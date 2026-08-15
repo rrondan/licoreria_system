@@ -48,6 +48,7 @@ Documentation, plus the toolchain the spike validated. Still not one line of bus
 | `.claude/commands/` | 4 commands |
 | `pubspec.yaml` + `pubspec.lock` | Codegen toolchain pinned, resolution versioned |
 | `build.yaml` | Builder order for ADR-0023. Load-bearing — see the spike section |
+| `lib/core/database/tables/analysis_options.yaml` | Scoped lint exception for drift's `check()` idiom |
 
 The documentation passed a publication audit on 2026-08-14. Its blockers are resolved; what stayed
 open is below. The report was deleted along with the source material it quoted.

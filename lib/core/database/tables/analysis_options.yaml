@@ -1,0 +1,25 @@
+# Scoped analyzer configuration. Applies to this directory only — drift table
+# definitions — and inherits everything else from the root options file.
+include: ../../../../analysis_options.yaml
+
+linter:
+  rules:
+    # `recursive_getters` is a structural false positive on drift's own documented
+    # idiom for column constraints:
+    #
+    #   IntColumn get factor => integer().check(factor.isBiggerOrEqualValue(1))();
+    #
+    # The getter does reference itself, and that is the point: `factor` inside the
+    # body resolves to the column builder drift is assembling, not to a recursive
+    # call. The expression is never evaluated as Dart recursion.
+    #
+    # What we lose by disabling it here: a genuinely recursive getter written inside
+    # a table definition file — `int get x => x;` — goes unreported in this directory.
+    # The blast radius is one directory that contains nothing but `Table` subclasses,
+    # which have no reason to hold real logic. Everywhere else in lib/ the rule stays
+    # on; that is why this file exists instead of a project-wide switch.
+    #
+    # Revisit if drift changes the idiom, or if this directory ever holds anything
+    # other than table definitions. In the second case, move the file rather than
+    # widening it.
+    recursive_getters: false
