@@ -6,7 +6,8 @@ testing and process. Their value is that each decision rests on measured figures
 was followed and how often it was broken — not on preferences. They are adapted to a different
 target: desktop, offline, no backend.
 
-ADRs **0022–0032** are decisions original to this project, taken during design.
+ADRs **0022–0032** are decisions original to this project, taken during design. **0033** is the
+first taken against running code: it records what the `@UseRowClass` spike measured.
 
 | # | Decision | Status |
 |---|---|---|
@@ -42,6 +43,7 @@ ADRs **0022–0032** are decisions original to this project, taken during design
 | 0030 | Business day with a configurable cutoff hour | Accepted |
 | 0031 | Packaging with Inno Setup and data in a visible folder | Accepted |
 | 0032 | macOS as development target, Windows as deployment target | Accepted |
+| 0033 | Deduplicate reactive reads at the repository boundary | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is

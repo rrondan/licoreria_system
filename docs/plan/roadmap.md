@@ -51,11 +51,16 @@ with its creation invariants.
 - `flutter run -d macos` launches the app (ADR-0032: this is a defect if it fails, not a limitation)
 - The Windows CI workflow is green, including its codegen step, and publishes a release artifact
 - A migration test exists that runs v1 from scratch
+- **A round-trip test per table**: build the entity, insert it, read it back, and compare by
+  structural equality. It catches unmapped columns regardless of whether the parameter is
+  `required`, and it is the direct verification that `build.yaml` is doing its job — an empty
+  insertable fails it immediately, at build time rather than in front of the shopkeeper
 - The `parameters` table is seeded with its eight rows
 - The invariants marked **Phase 0** in `docs/domain/04-invariants.md` have their tests and pass
 - `/review-architecture` on `catalog` reports no blockers
 
-**Prior blockers:** `@UseRowClass` + Freezed spike.
+**Prior blockers:** none. The `@UseRowClass` + Freezed spike was resolved on 2026-08-15 in favour of
+ADR-0023 as written; see the spike section of `docs/plan/status.md`.
 
 ---
 

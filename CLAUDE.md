@@ -70,6 +70,10 @@ flutter create --platforms=android .
 - **Commands** (record a sale, take in merchandise, close the session): the repository exposes
   `Future<Result<T, AppError>>`.
 - Do not mix them. `Stream<Result<...>>` does not exist.
+- **The repository deduplicates the stream before returning it** (ADR-0033). `watch()` re-emits on
+  every write to the table, even one that changes nothing, and `.distinct()` alone absorbs it not at
+  all because `List ==` in Dart is identity. Use the element-wise helper on `BaseRepository`; never
+  return a raw `watch()`, and never deduplicate in the BLoC.
 
 ### Transactions — ADR-0024
 
@@ -117,6 +121,26 @@ review time. `/review-architecture` verifies them.
 - Mandatory barrels in `presentation/widgets/`: `atoms.dart`, `molecules.dart`, `organisms.dart`,
   `widgets.dart`.
 
+### Every field of a `@UseRowClass` entity is `required` — including the nullable ones
+
+```dart
+const factory Product({
+  required String id,
+  required String name,
+  required int? deletedAt,   // required even though it is nullable
+}) = _Product;
+```
+
+Non-negotiable, and it costs nothing. `@UseRowClass` (ADR-0023) matches constructor parameters to
+columns by name. When a column and its field fall out of sync, drift's generated mapper calls the
+constructor without that argument — and `flutter analyze` fails with `missing_required_argument`.
+That safety net only exists for `required` parameters. An optional one is filled with its default
+and the column is dropped in silence, which is the same class of failure as the empty insertable
+`build.yaml` exists to prevent.
+
+Write `required int? deletedAt`, never `int? deletedAt`. Nullability describes the column;
+`required` describes the constructor. They are different questions.
+
 ### Language
 
 **Everything is in English** — code, comments, documentation, tests and commits.
@@ -157,6 +181,12 @@ No i18n. One language in the UI, one user.
 - Enums are stored as `TEXT` with a `CHECK`, never as an integer index.
 - File location: `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` next to it
   (ADR-0031). The folder is visible on purpose, so the shopkeeper can copy it to a USB stick.
+- **The SQLite native library is bundled by drift. Never add `sqlite3_flutter_libs`.** With drift
+  >= 2.32.0 and `sqlite3` on the 3.x line — which is what resolves today, 3.5.1 — drift ships the
+  library itself on both platforms, so behaviour does not differ between macOS and Windows. The
+  package is a deliberate no-op since its 0.6.0 and adding it fixes nothing. If Windows ever reports
+  "sqlite3 not found", check the `sqlite3` major version in `pubspec.lock` **before** adding
+  anything; the full procedure is in `docs/plan/status.md` under Decisions made.
 - **Every schema change goes through `/drift-migration`.** Bump `schemaVersion`, add the step, dump
   to `drift_schemas/` and **add its migration test**. No exceptions (ADR-0025).
 - Declared invariants live in `docs/domain/04-invariants.md` with their verification mechanism and
