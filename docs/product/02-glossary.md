@@ -1,0 +1,373 @@
+# Glossary
+
+The project's naming authority. Code uses exactly these terms.
+
+Every entry has three parts:
+
+- **The English term** and its code identifier — what you write.
+- ***"the Spanish word"*** — what the shopkeeper says. Requirements arrive in her vocabulary, and
+  this is the bridge back to it. When she says *"me quedan tres jabas"*, you need to know that is
+  `Crate`.
+- The definition.
+
+If a domain concept is not here, **do not name it yourself**: ask, and add it.
+`lexicon.md` is the ES → EN translation authority and stays in sync with this file.
+
+---
+
+## Catalog
+
+**Product** — *"producto"*
+Inventory unit. The thing you count. `Cerveza Pilsen 650ml retornable` is one product; the same
+brand in a can is a different product.
+→ `Product`
+
+**Packaging** — *"presentación"*
+The form in which a product is bought or sold, with its conversion factor and its own price.
+`Unidad`, `Six-pack`, `Paquete x15`, `Jaba x12`.
+→ `Packaging` — never `Presentation`, see false friends
+
+**Factor** — *"factor"*
+How many base units a packaging contains. The loose unit has factor 1; the crate of 12 has factor
+12.
+→ `factor`
+
+**Base unit** — *"unidad base"*
+The individual unit in which all stock is carried. Stock is never stored in packs.
+→ `baseQuantity`
+
+**Category** — *"categoría"*
+Catalog grouping for the POS grid: Cerveza, Ron, Gaseosa, Agua, Envases.
+→ `Category`
+
+**Barcode** — *"código de barras"*
+→ `barcode`
+
+**Quick add** — *"alta rápida"*
+Creating a product from the sales screen when scanning an unknown barcode.
+→ `quickAdd`
+
+---
+
+## Chilling
+
+**Chilled** — *"helada"*
+Sold cold, with a surcharge.
+→ `isChilled`
+
+**Ambient** — *"al tiempo"*
+Sold at room temperature, no surcharge. This is the base state.
+→ absence of `isChilled`
+
+**Chilled surcharge** — *"recargo por frío"*
+Absolute amount added to a packaging's price when sold chilled. Does not scale with the factor.
+→ `chilledSurcharge`
+
+**Chillable** — *"permite frío"*
+Whether the product offers the toggle at all.
+→ `isChillable`
+
+---
+
+## Returnables
+
+**Returnable** — *"envase"*
+A returnable container with value of its own: glass bottle or plastic crate. It is a product with
+`isReturnable = true`.
+→ `Returnable` — never `Container`, see false friends
+
+**Crate** — *"jaba"*
+The plastic case that holds returnable bottles. Note that Spanish *"caja"* is reserved for the
+disposable cardboard box, and also means the cash register — context disambiguates it for her, not
+for us, which is why we use `Crate`.
+→ in code it is a `Product` with `isReturnable = true`
+
+**Deposit** — *"depósito"*
+Amount charged for a returnable when the customer takes it away. Refunded on return. It is not
+merchandise revenue.
+→ `deposit`
+
+**Exchange** — *"canje"*
+Handing over empty returnables to avoid paying the deposit on a purchase. Can be partial.
+→ `exchange`
+
+**Returnable refund** — *"devolución de envase"*
+Bringing empties back without buying anything. Cash leaves the drawer.
+→ `returnableRefund`
+
+---
+
+## Sale
+
+**Sale** — *"venta"*
+A complete counter transaction. A sale has lines, payments and a receipt.
+→ `Sale`
+
+**Sale line** — *"línea"*
+Each row of a sale: product, packaging, quantity, price.
+→ `SaleLine`
+
+**Cart** — *"carrito"*
+The set of lines under construction, before charging. Not persisted until checkout.
+→ `Cart`
+
+**Checkout** — *"cobro"*
+The act of taking payment and closing the sale.
+→ `Checkout`
+
+**Receipt** — *"ticket"*
+Internal printed slip, **with no tax validity**. Do not call it a Boleta.
+→ `Receipt`
+
+**Boleta** — *"boleta"*
+Physical tax document from the SUNAT-authorized book. The system only records its series and
+number; it neither generates nor prints it. **Not translated** — see false friends.
+→ `issuedDocument`, `documentSeries`, `documentNumber`
+
+**Void** — *"anular"*
+Cancelling a sale that was already recorded, generating reversing movements. Sales are never
+edited or deleted.
+→ `void`, `voidSale`
+
+**Discount** — *"descuento"*
+Reduction on a sale total. **Exists in the schema but is switched off**
+(`store.discountEnabled`, default `false`): the store does not haggle today. No UI is built for it
+until it is switched on (BR-26). Not to be confused with the chilled surcharge, which adds.
+→ `discount`
+
+**Change** — *"vuelto"*
+Cash returned to the customer. Computed, shown, and not persisted.
+→ `change`
+
+---
+
+## Payment methods
+
+**Cash** — *"efectivo"*
+The only method that enters the cash count (BR-71).
+→ `cash`
+
+**Yape** — *"Yape"*
+Peruvian mobile wallet. Recorded as a payment method but **does not affect the physical count of
+the drawer**. Proper noun, **not translated**.
+→ `yape`
+
+**Plin** — *"Plin"*
+The other Peruvian mobile wallet. Same treatment as Yape, and recorded separately because she
+tells them apart. Proper noun, **not translated**.
+→ `plin`
+
+**Card** — *"tarjeta"*
+Payment on a bank terminal outside the system. The amount is recorded; the system does not
+integrate with the terminal.
+→ `card`
+
+---
+
+## People
+
+**Customer** — *"cliente"*
+The person buying. **Only recorded when needed**: for a tab (BR-80), or to put an ID number on a
+Boleta above the threshold (BR-42). An ordinary counter sale is anonymous and creates no customer.
+Not to be confused with the **shopkeeper**, who is the owner operating the system.
+→ `Customer`
+
+**Shopkeeper** — *"la dueña"*, *"la usuaria"*
+The owner who runs the store and operates the system. The only user. Appears throughout the
+product docs as the person whose time the UI is spending.
+→ not modelled: there is a single user and no login
+
+**Supplier** — *"proveedor"*
+Who supplies the merchandise.
+→ `Supplier`
+
+---
+
+## Tab
+
+**Tab** — *"fiado"*
+Informal running credit for a known customer, paid later. Does not enter the day's cash.
+→ `Tab`
+
+**Charge** — *"cargo"*
+A tab movement that increases the balance, normally originated by a sale.
+→ `charge`
+
+**Payment** — *"abono"*
+Partial or total settlement of a tab debt.
+→ `payment`
+
+**Balance** — *"saldo"*
+A single number per customer.
+→ `balance`
+
+**Credit limit** — *"límite de crédito"*
+Warns, does not block (BR-82).
+→ `creditLimit`
+
+---
+
+## Time
+
+**Business day** — *"día operativo"*
+The grouping unit for every report and for the cash session close. Starts at the configured cutoff
+hour (default 05:00) and ends at the same hour the next day. A sale at 00:30 belongs to the
+previous business day. **Never group by calendar date.**
+→ `businessDay`
+
+**Cutoff hour** — *"hora de corte"*
+The moment a new business day begins. Configurable in `store`.
+→ `cutoffHour`
+
+---
+
+## Cash
+
+**Cash session** — *"sesión de caja"*
+The period between opening and closing the register. Every sale belongs to one.
+→ `CashSession`
+
+**Cash count** — *"arqueo"*
+The act of counting physical cash and comparing it with the expected amount. Happens at close.
+→ `CashCount`
+
+**Opening float** — *"monto inicial"*
+Cash placed in the drawer when opening the session.
+→ `openingFloat`
+
+**Expected amount** — *"monto esperado"*
+What should be in the drawer according to the system.
+→ `expectedAmount`
+
+**Counted amount** — *"monto contado"*
+What is actually there, according to the shopkeeper's count.
+→ `countedAmount`
+
+**Variance** — *"diferencia"*
+`counted − expected`. Can be negative. It is recorded, not corrected.
+→ `variance`
+
+**Withdrawal / Cash deposit** — *"retiro"* / *"ingreso"*
+Cash leaving or entering that is not a sale: paying a supplier, bringing small change. Both require
+a reason.
+→ `withdrawal`, `cashDeposit`
+
+**Cash drawer** — *"gaveta"*, *"cajón"*
+The physical drawer, opened by a pulse from the receipt printer. Only opens on cash payments
+(BR-94).
+→ `openCashDrawer`
+
+---
+
+## Inventory
+
+**Stock movement** — *"movimiento de stock"*
+Every change in holdings. The source of truth for inventory.
+→ `StockMovement`
+
+**Shrinkage** — *"merma"*
+Loss from breakage, expiry or theft. Requires a reason.
+→ `shrinkage`
+
+**Adjustment** — *"ajuste"*
+Stock correction after a stocktake. Requires a reason.
+→ `adjustment`
+
+**Own use** — *"autoconsumo"*
+Merchandise consumed by the shopkeeper or her family. Leaves stock with no sale and no income.
+→ `ownUse`
+
+**External withdrawal** — *"salida externa"*
+Merchandise handed to a third party away from the counter. May or may not generate cash income.
+→ `externalWithdrawal`
+
+**Opening stock** — *"inventario inicial"*
+The movement that loads holdings for the first time, when the system goes live. Its own type, not
+an `adjustment`, so the first count is never confused with a later correction.
+→ `openingStock`
+
+**Stocktake** — *"conteo físico"*
+Counting the shelves and recording the difference as an adjustment (BR-65).
+→ `stocktake`
+
+**Average cost** — *"costo promedio"*
+Cost per base unit, recomputed as a weighted average on each purchase.
+→ `averageCost`
+
+**Reorder level** — *"stock mínimo"*
+Threshold below which the product appears in the restocking panel.
+→ `reorderLevel`
+
+---
+
+## Purchases
+
+**Purchase** — *"compra"*
+Merchandise intake from a supplier.
+→ `Purchase`
+
+---
+
+## Tax regime
+
+**NRUS** — *"NRUS"*
+*Nuevo Régimen Único Simplificado*, the simplified Peruvian tax regime the store is registered
+under. **Not translated.**
+→ `nrus`
+
+**NRUS category** — *"categoría NRUS"*
+1 or 2, depending on monthly income level. Determines the flat fee.
+→ `nrusCategory`
+
+**Threshold** — *"tope"*
+Monthly (S/8,000) or annual (S/96,000) NRUS income limit. The values live in the `parameters`
+table, never in code: they change by regulation (BR-53).
+→ `threshold`
+
+**Flat fee** — *"cuota"*
+The fixed monthly amount owed for the category.
+→ `flatFee`
+
+**RUC** — *"RUC"*
+Peruvian taxpayer identification number. **Not translated.**
+→ `ruc`
+
+**SUNAT** — *"SUNAT"*
+The Peruvian tax authority. **Not translated.**
+
+---
+
+## Local infrastructure
+
+Two technical terms used as if they were domain terms, which is why they are here.
+
+**Print queue** — *"cola de impresión"*
+Persistent list of receipts pending printing. A sale enqueues its receipt and is done; if the
+printer fails the receipt stays in the queue, visible and retryable, and the sale is not rolled
+back (BR-90, ADR-0027).
+→ `PrintQueue`
+
+**Outbox** — *"outbox"*
+Table where every syncable operation leaves a record, written **in the same transaction** as the
+operation (ADR-0029). Empty until phase 6, but present from v1 so we never migrate with real data
+on top.
+→ `syncOutbox`
+
+---
+
+## False friends
+
+The obvious translation is wrong in these ten cases. They are documented so nobody reverts them.
+
+| Do not use | Use | Why |
+|---|---|---|
+| `Presentation` | `Packaging` | Collides with the `presentation/` layer. A `PresentationRepository` in `domain/` would be unreadable. |
+| `Container` | `Returnable` | Collides with Flutter's `Container` widget and with the DI container. |
+| `Receipt` for the Boleta | `Boleta` | Two different documents: one internal with no tax validity, one regulated by SUNAT with legal requirements. Translating it would merge them. |
+| `Deposit` for cash in | `cashDeposit` | `deposit` is reserved for the returnable deposit. |
+| `Credit` | `Tab` | `Tab` captures the informal running balance of a neighborhood store; `Credit` suggests a formal facility with terms. |
+| `Cold` | `Chilled` | `Chilled` is the retail term. `Cold` is a temperature, not a product state. |
+| `Waste` | `Shrinkage` | `Shrinkage` is the inventory term and covers breakage, expiry and theft alike. |
+| `MinStock` | `reorderLevel` | Standard retail term for the same threshold. |
+| `Cancel` | `Void` | `Void` is annulling an already-issued document, which is what BR-24 describes. `Cancel` suggests aborting something in progress. |
+| `Date` for grouping | `businessDay` | The calendar date is not the grouping unit. Grouping by raw date is a defect (BR-12). |

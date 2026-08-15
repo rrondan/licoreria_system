@@ -1,0 +1,79 @@
+name: Windows
+
+# Continuous proof that the deployment target still compiles (ADR-0032).
+# Development happens on macOS; without this workflow, nothing would notice that
+# Windows had broken until the next visit to the store.
+#
+# It also publishes the built binary as an artifact, so going to the store does not
+# mean compiling there.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # A newer push to the same branch supersedes this run.
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Analyze, test and build release
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Reads environment.flutter from pubspec.yaml — the exact pinned version,
+          # never a channel (ADR-0015). One source of truth for CI and local dev.
+          flutter-version-file: pubspec.yaml
+          channel: stable
+          cache: true
+
+      - name: Report versions
+        run: |
+          flutter --version
+          dart --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Generated code is not versioned (ADR-0016 rule 3), so a fresh clone does not
+      # compile until this runs. Doing it here is what proves the repository is
+      # buildable from scratch.
+      #
+      # Skipped until Phase 0 adds build_runner: a workflow that is red from its first
+      # run is a workflow everyone learns to ignore. The guard removes itself the moment
+      # the dependency exists.
+      - name: Generate code
+        shell: pwsh
+        run: |
+          if (Select-String -Path pubspec.yaml -Pattern '^\s+build_runner:' -Quiet) {
+            dart run build_runner build --delete-conflicting-outputs
+          } else {
+            Write-Host 'build_runner is not a dependency yet (pre-Phase 0) - skipping codegen.'
+          }
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: licoreria-system-windows
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 30

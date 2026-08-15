@@ -1,0 +1,337 @@
+# Invariants and their verification
+
+The data model declares invariants in prose. Most of them **are not expressible as a `CHECK`**
+because they involve another table, another row, or an aggregation. Without this table, the first
+few get implemented and the rest are discovered in production.
+
+Every invariant has an `INV-XX` identifier, a verification mechanism and a named test. **The test
+is mandatory and is written in the same phase as the invariant.**
+
+---
+
+## Available mechanisms
+
+| Mechanism | When it applies |
+|---|---|
+| Row `CHECK` | The condition involves only columns of the same row |
+| Partial unique index | Conditional uniqueness, including "exactly one per group" |
+| `FOREIGN KEY` | Simple referential integrity |
+| Code in a transaction | Everything else: another table, aggregations, minimum cardinality |
+
+SQLite supports partial unique indexes, and they are the most forgotten mechanism. Reach for them
+before reaching for code.
+
+---
+
+## Catalog
+
+### INV-01 — Exactly one default packaging per active product
+
+**Mechanism:** partial unique index
+
+```sql
+CREATE UNIQUE INDEX idx_packaging_default
+  ON packagings(product_id)
+  WHERE is_default = 1 AND is_active = 1 AND deleted_at IS NULL;
+```
+
+Guarantees "at most one". "At least one" requires code: when the default packaging is
+deactivated, promote another.
+
+**Test:** `INV-01: cannot mark two default packagings for the same product`
+**Test:** `INV-01: deactivating the default packaging promotes another automatically`
+**Phase:** 0
+
+### INV-02 — Every product has a packaging with factor 1
+
+**Mechanism:** code, at product creation
+
+There is no way to express minimum cardinality in SQL. The repository creates product and base
+packaging in the same transaction; no API exists to create a product without one.
+
+**Test:** `INV-02: creating a product generates its factor-1 packaging`
+**Test:** `INV-02: cannot delete the factor-1 packaging of an active product`
+**Phase:** 0
+
+### INV-03 — No two active packagings with the same factor
+
+**Mechanism:** partial unique index
+
+```sql
+CREATE UNIQUE INDEX idx_packaging_factor
+  ON packagings(product_id, factor)
+  WHERE is_active = 1 AND deleted_at IS NULL;
+```
+
+**Test:** `INV-03: rejects a second active packaging with the same factor`
+**Phase:** 0
+
+### INV-04 — The barcode is unique among current packagings
+
+**Mechanism:** partial unique index
+
+```sql
+CREATE UNIQUE INDEX idx_packaging_barcode
+  ON packagings(barcode)
+  WHERE barcode IS NOT NULL AND deleted_at IS NULL;
+```
+
+Upholds BR-04: scanning a barcode can never return two packagings.
+
+**Test:** `INV-04: rejects a duplicate barcode`
+**Test:** `INV-04: allows several packagings with a null barcode`
+**Phase:** 0
+
+### INV-05 — `chilled_surcharge` only if the product is chillable
+
+**Mechanism:** code, in the repository
+
+It involves another table; a trigger would be required. It is validated in the repository when
+saving the packaging.
+
+**Test:** `INV-05: rejects chilled_surcharge on a product with is_chillable = 0`
+**Phase:** 1
+
+### INV-06 — A returnable product is not chillable
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (NOT (is_returnable = 1 AND is_chillable = 1))
+```
+
+The only one in this section verifiable by constraint.
+
+**Test:** `INV-06: rejects a returnable with is_chillable = 1`
+**Phase:** 0
+
+### INV-07 — A returnable has exactly one packaging with factor 1 and type sale
+
+**Mechanism:** code
+
+It is the packaging whose `price` defines the deposit (BR-30). Returnables are filtered out of the
+POS grid by `is_returnable`, not by lacking a sellable packaging.
+
+**Test:** `INV-07: creating a returnable generates its deposit packaging`
+**Test:** `INV-07: a returnable's deposit is never null`
+**Phase:** 1
+
+### INV-08 — `packaging_returnables` only references returnable products
+
+**Mechanism:** code, in the repository
+
+**Test:** `INV-08: rejects linking a product that is not a returnable`
+**Test:** `INV-08: rejects the same returnable twice in one packaging`
+**Phase:** 1
+
+### INV-09 — Price mandatory if the packaging is sold
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (type = 'purchase' OR price IS NOT NULL)
+```
+
+**Test:** `INV-09: rejects a sale packaging without a price`
+**Phase:** 0
+
+---
+
+## Sales
+
+### INV-10 — Payments sum exactly to the total
+
+**Mechanism:** code, inside the sale transaction
+
+It is an aggregation over another table: impossible as a constraint. It is verified before
+committing the transaction (BR-22).
+
+**Test:** `INV-10: rejects a sale whose payments do not match the total`
+**Test:** `INV-10: accepts a mixed payment that sums exactly`
+**Phase:** 2
+
+### INV-11 — Every sale belongs to an open cash session
+
+**Mechanism:** `FOREIGN KEY` + code
+
+The FK guarantees the session exists; that it is open is verified by the repository (BR-20).
+
+**Test:** `INV-11: rejects recording a sale with no open session`
+**Phase:** 2
+
+### INV-12 — The receipt number is unique and never reused
+
+**Mechanism:** `UNIQUE` + code
+
+```sql
+receipt_number INTEGER NOT NULL UNIQUE
+```
+
+The next number is computed as `MAX + 1` inside the transaction, including voided sales (BR-25).
+
+**Test:** `INV-12: a voided sale does not free its receipt number`
+**Phase:** 2
+
+### INV-13 — A voided sale has a reason and a void timestamp
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NULL))
+```
+
+**Test:** `INV-13: rejects voiding without a reason`
+**Phase:** 2
+
+### INV-14 — The ID number is mandatory above S/700 with a Boleta
+
+**Mechanism:** code (BR-42)
+
+Not a `CHECK` because the threshold lives in `parameters` and can change by regulation.
+
+**Test:** `INV-14: requires the ID number if the total exceeds the threshold and a Boleta is issued`
+**Test:** `INV-14: does not require the ID number if no Boleta is issued`
+**Phase:** 2
+
+---
+
+## Cash
+
+### INV-15 — At most one open cash session
+
+**Mechanism:** partial unique index
+
+```sql
+CREATE UNIQUE INDEX idx_cash_session_open
+  ON cash_sessions(status)
+  WHERE status = 'open';
+```
+
+The trick: the index is on a column whose value is constant within the subset, which forces global
+uniqueness of the open rows.
+
+**Test:** `INV-15: rejects opening a session while another is open`
+**Phase:** 2
+
+### INV-16 — Withdrawals, cash deposits, voids and external withdrawals require a reason
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (type NOT IN ('withdrawal','cash_deposit','void','external_withdrawal') OR reason IS NOT NULL)
+```
+
+**Test:** `INV-16: rejects a withdrawal without a reason`
+**Phase:** 2
+
+### INV-17 — A closed session has a counted amount and a variance
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (status = 'open' OR (counted_amount IS NOT NULL AND variance IS NOT NULL
+       AND expected_amount IS NOT NULL AND closed_at IS NOT NULL))
+```
+
+**Test:** `INV-17: rejects closing a session without a counted amount`
+**Phase:** 2
+
+---
+
+## Inventory
+
+### INV-18 — `current_stock` equals the sum of movements
+
+**Mechanism:** code, plus `recalculateStock()` as a safety net
+
+It is the most important invariant and the least verifiable. The cache is updated in the same
+transaction as the movement (BR-60), and a command exists that rebuilds it from scratch.
+
+**Test:** `INV-18: after 100 random movements, current_stock equals the sum`
+**Test:** `INV-18: recalculateStock repairs a manually corrupted cache`
+**Phase:** 0
+
+This test must run with volume, not with three movements. Volume is where sign errors show up.
+
+### INV-19 — Shrinkage, adjustment, own use and external withdrawal require a reason
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (type NOT IN ('shrinkage','adjustment','own_use','external_withdrawal') OR reason IS NOT NULL)
+```
+
+**Test:** `INV-19: rejects shrinkage without a reason`
+**Phase:** 4
+
+### INV-20 — Average cost is never negative
+
+**Mechanism:** row `CHECK` + code
+
+```sql
+CHECK (average_cost >= 0)
+```
+
+The code handles the negative-previous-stock case, where the weighted formula does not apply
+(BR-61).
+
+**Test:** `INV-20: with negative previous stock, the cost becomes the purchase cost`
+**Phase:** 4
+
+### INV-21 — `reference_type` is null or from the list
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (reference_type IS NULL OR reference_type IN ('sale','purchase','void'))
+```
+
+Written this way on purpose: `x IN (NULL)` is never true in SQL, and a `CHECK` on a nullable column
+passes by evaluating to `UNKNOWN`, not because of the `NULL` in the list. The `IS NULL OR` form is
+explicit.
+
+**Test:** `INV-21: accepts a null reference_type`
+**Phase:** 0
+
+---
+
+## Tab
+
+### INV-22 — `tab_balance` equals charges minus payments
+
+**Mechanism:** code, plus recalculation
+
+Same nature as INV-18.
+
+**Test:** `INV-22: after 20 charges and payments, tab_balance reconciles`
+**Phase:** 2
+
+### INV-23 — A tab requires a customer
+
+**Mechanism:** code (BR-80)
+
+Not a `CHECK` because it involves `sale_payments` and `sales`.
+
+**Test:** `INV-23: rejects a tab payment without a customer`
+**Phase:** 2
+
+---
+
+## Summary
+
+| Mechanism | Count |
+|---|---|
+| Row `CHECK` | 8 |
+| Partial unique index | 4 |
+| Code in a transaction | 11 |
+
+**Eleven of twenty-three require code.** That is the set that gets forgotten, and the reason this
+document exists.
+
+## Rules
+
+- An invariant with no assigned test **is not implemented**, even if the code happens to respect
+  it today.
+- When an invariant is added to the data model, it is added here in the same change.
+- Tests name their invariant in the description, just as business-rule tests name their `BR-XX`.
+- `/review-architecture` checks that every `INV-XX` in this document has a test naming it.

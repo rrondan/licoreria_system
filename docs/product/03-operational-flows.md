@@ -1,0 +1,201 @@
+# Operational flows
+
+How the system is used at the counter, step by step. These flows are the UX contract: if a screen
+requires more steps than described here, it is badly designed.
+
+**Guiding principle:** the sales screen is operated **without a mouse**. Scan, type, Enter.
+
+---
+
+## F1 — Normal sale
+
+The flow that happens hundreds of times a day. Optimizing this one is worth more than anything
+else.
+
+1. The shopkeeper scans a bottle. The scanner emits the EAN-13 and an Enter (BR-92).
+2. The system looks up the packaging by barcode and adds **1 unit** of the default packaging to the
+   cart (BR-05).
+3. If the product is chillable (BR-17), the line shows the chilled toggle. Initial state: ambient
+   (BR-19).
+4. Repeat scanning for more products. Scanning the same barcode twice **increments the quantity of
+   the existing line**, it does not create a second one.
+5. For large quantities, typing the number before scanning applies it as the quantity.
+6. `Enter` or `F12` opens checkout.
+7. She picks a payment method. For cash, she types the amount received and the system shows the
+   change (BR-22). Change is not persisted.
+8. `Enter` confirms. The sale is persisted in full in one transaction (BR-21).
+9. The receipt is enqueued and printed. The cash drawer opens if the payment was cash.
+10. The screen returns to an empty cart, ready for the next customer.
+
+**Never:** a confirmation dialog between steps 8 and 9. If step 9 fails, the sale is already
+recorded and the receipt stays in the queue (BR-90).
+
+### Variant: keyboard without scanner
+
+If the barcode will not read, she types part of the name and the system filters live. With 50–70
+products the filter is local and needs no index.
+
+### Variant: unknown product
+
+If the scanned barcode does not exist, quick add opens with the barcode already filled in (BR-93).
+Minimum fields: name, category, unit price. Everything else is completed later. On save, the
+product goes into the cart and the sale continues.
+
+---
+
+## F2 — Sale with chilled surcharge
+
+Identical to F1, with one extra step:
+
+3b. She presses the line's toggle. The line price goes up by that packaging's `chilledSurcharge`
+    (BR-16). The surcharge is **not multiplied by the factor**: a chilled crate adds the crate's
+    surcharge, not twelve bottle surcharges.
+
+On the receipt, the line reads "HELADA" so the customer sees why they paid more. *(Receipt text is
+customer-facing and stays in Spanish — see `docs/hardware/escpos-printer.md`.)*
+
+---
+
+## F3 — Sale with returnables
+
+Three scenarios. She picks one when adding the line (BR-32).
+
+### F3a — Brings the empties (full exchange)
+
+1. Adds the crate of 12 to the cart.
+2. Marks "exchange" and states how many returnables come back, by type (12 bottles, 1 crate).
+3. Only the contents are charged. No deposit lines are generated.
+4. On confirm: product stock goes out, returnable stock **comes in**.
+
+### F3b — Brings no empties
+
+1. Adds the crate of 12 to the cart.
+2. The system automatically adds the deposit lines from `packaging_returnables`: 12 bottle deposits
+   + 1 crate deposit, each with `isReturnableLine = true`.
+3. Contents + deposits are charged.
+4. On confirm: product stock goes out and returnable stock **goes out**.
+
+### F3c — Partial exchange
+
+She brings 8 of the 12 bottles (BR-33). Four bottle deposits are charged. The returned amount is
+captured **per returnable type**, not as a yes/no.
+
+> UX consequence: the returnable control is a small per-line form, not a checkbox. It is the most
+> expensive point on the sales screen.
+
+---
+
+## F4 — Returnable refund without a purchase
+
+Someone brings empties back and takes cash.
+
+1. From the cash screen, "Returnable refund".
+2. Pick the returnable and the quantity.
+3. The system computes the amount to refund from the current deposit.
+4. On confirm: returnable stock **comes in**, cash **goes out** as a `cash_movements` row of type
+   `returnable_refund` (BR-34).
+
+It is not a sale and generates no sale receipt. It is not a discrepancy.
+
+---
+
+## F5 — Merchandise intake
+
+The supplier arrives. This flow is done calmly, not with customers waiting.
+
+1. New purchase. Optionally supplier and document number.
+2. For each product that arrived:
+   a. Scan **one unit** from the pack (BR-03) — the shrink-wrap has no barcode.
+   b. Pick the purchase packaging: paquete x15, jaba x12, caja x24.
+   c. Type how many packs arrived.
+   d. Type the cost per pack. The system computes the cost per base unit.
+3. The system shows the total and she compares it with the supplier's invoice.
+4. On confirm, in a single transaction:
+   - The purchase and its lines are created, with `applied_factor` as a snapshot
+   - Stock comes in: `pack_quantity × factor`
+   - Each product's `average_cost` is recomputed (BR-61)
+
+**If the sale price ended up below the new cost**, the system warns. This is the exact moment when
+you discover a product is being sold at nearly cost.
+
+---
+
+## F6 — Opening and closing the cash session
+
+### Opening
+
+1. On starting the system, if there is no open session, it asks for the opening float.
+2. No open session, no selling (BR-20).
+
+### Closing
+
+1. She chooses "Close session".
+2. The system shows, for the **business day** in progress:
+   - Total sales and count
+   - Breakdown by payment method
+   - Withdrawals and cash deposits with their reasons
+   - Returnable refunds
+   - **Expected cash amount** (cash only, BR-71)
+   - The consolidated amount of undocumented sales, for the day's single Boleta (BR-43)
+3. If she issues that Boleta from the book, she records its series and number; they are stored in
+   `cash_sessions.consolidated_boleta_*`. A sale documented individually stores
+   `issued_document = 'boleta'` instead (BR-41).
+4. She counts the drawer and types the counted amount.
+5. The system shows the variance. If it does not balance, it is stored as-is with an optional note
+   (BR-72). **The system does not adjust numbers.**
+6. It prints the closing summary (BR-74).
+
+---
+
+## F7 — Voiding
+
+1. Find the sale by receipt number or from the day's list.
+2. It can only be voided if it belongs to the **current cash session** (BR-24).
+3. A written reason is required.
+4. On confirm, in one transaction: reversing stock movements, reversing cash movement, and
+   `status = 'voided'`.
+5. The receipt number is not reused (BR-25).
+
+---
+
+## F8 — Inventory adjustments
+
+### Stocktake
+
+1. Pick products or a category.
+2. Type the counted quantity for each.
+3. The system generates an `adjustment` movement for the difference, with reason "stocktake"
+   (BR-65). **It never overwrites stock directly.**
+
+### Shrinkage, own use, external withdrawal
+
+Same form, different type. All three require a reason (BR-62). `external_withdrawal` allows
+optionally recording an associated cash inflow.
+
+---
+
+## F9 — Tab
+
+### Tab sale
+
+1. At checkout, method "tab". Requires picking a customer (BR-80).
+2. If the balance exceeds the limit, it warns but allows continuing (BR-82).
+3. The sale is recorded normally, but **generates no cash movement** (BR-81).
+4. It generates a `charge` in `tab_movements`.
+
+### Tab payment
+
+1. From the customer, "Record payment".
+2. Amount and method. Generates a `payment` and a cash movement if it was cash.
+3. It is not applied to specific sales: the balance is a single number (BR-83).
+
+---
+
+## F10 — First run
+
+1. Setup wizard: trade name, RUC, address, phone, NRUS category, business-day cutoff hour.
+2. Printer selection from those installed in Windows.
+3. Printing a test receipt.
+4. Backup folder configuration.
+
+These values are **never versioned in git**. They live only in the local database.

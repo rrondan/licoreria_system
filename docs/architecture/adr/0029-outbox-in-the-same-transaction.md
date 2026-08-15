@@ -1,0 +1,46 @@
+# ADR-0029: The outbox is written in the same transaction; sync lives off the critical path
+
+Status: Accepted
+Date: 2026-08-14
+
+## Context
+
+Syncing with Supabase is phase 6, but its design constrains the schema and the shape of the
+transactions from v1.
+
+The critical guarantee is that no window exists where a sale is persisted and its outbox entry is
+not, or vice versa. Any failure there produces silent divergence between local and cloud.
+
+## Decision
+
+1. The `sync_outbox` row is inserted **inside the same drift transaction** as the business
+   operation.
+2. An independent `SyncService` drains the outbox. It is not a decorating repository.
+3. **Movements are synced, not balances.** `stock_movements` travels; `current_stock` does not.
+   Remote stock is derived from the movements.
+4. A sync failure **never** blocks or delays a sale, and its errors do not use the same UI channel
+   as cash errors.
+
+## Alternatives considered
+
+**A `SyncingRepository` wrapping the local one.** Elegant on the surface. Rejected because the
+decorator would write the outbox outside the wrapped repository's transaction, which is exactly the
+window we want to eliminate.
+
+**Syncing balances instead of movements.** Simpler to implement. Rejected because it makes
+convergence impossible if two devices ever write: two conflicting absolute balances cannot be
+reconciled, two movement logs can.
+
+**Postponing the outbox table to phase 6.** Rejected: creating the table with real data on top is
+an unnecessary migration. The table exists, empty, from v1.
+
+## Consequences
+
+### Positive
+- Guaranteed atomicity between business data and outbox.
+- The design is immune to stock conflicts by construction.
+- Phase 6 requires touching neither the domain nor the existing transactions.
+
+### Negative and accepted costs
+- Every syncable operation pays for one extra write, even while sync does not exist.
+- The outbox grows indefinitely until its purge is implemented.

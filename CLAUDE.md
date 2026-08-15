@@ -1,0 +1,217 @@
+# CLAUDE.md
+
+**licoreria_system** — point of sale and inventory for a liquor store in Peru.
+Flutter Desktop (Windows), 100% offline. SQLite via drift is the only source of truth.
+One user, one PC, no backend. Syncing to Supabase is phase 6, optional.
+
+This file holds the rules that always apply. The *why* lives in `docs/architecture/adr/`.
+The *what* lives in `docs/product/` and `docs/domain/`.
+
+---
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| UI | Flutter Desktop Windows, Material 3, light theme only |
+| State | `flutter_bloc` + `freezed` (sealed events and states) |
+| Persistence | `drift` over SQLite — source of truth |
+| Preferences | `shared_preferences` — app preferences **only**, never domain data |
+| DI | `get_it` + `injectable`, single flat container |
+| Errors | Own sealed `Result<T, AppError>`. No `dartz`, no `Either` |
+| Native | `dart:ffi` + `package:win32` for ESC/POS printing |
+| Tests | `flutter_test` + `bloc_test` + `mocktail` |
+| Packaging | Inno Setup |
+
+---
+
+## Platforms
+
+Two platforms are versioned, and they have different jobs (ADR-0032).
+
+- **Windows is the deployment target.** It is what gets installed on the store's PC, and the only
+  platform the release build and the installer care about.
+- **macOS is the development target.** The app **must run on macOS at all times**. If it stops
+  running there, that is a defect to fix, not an accepted limitation — the moment macOS breaks,
+  development stops being possible on the machine where it actually happens.
+
+That constraint is what forces the architecture to stay honest:
+
+- Every Windows-specific component sits **behind a domain contract with a fake**, and the
+  implementation is chosen in the DI container by `Platform.isWindows` (ADR-0028). Printing, the
+  cash drawer and anything else touching win32 follow this rule without exception.
+- A feature that can only be exercised on Windows is a feature that will not be tested, because the
+  suite runs where the developer is.
+
+`ios/`, `android/`, `linux/` and `web/` are **not** versioned. They were removed before the first
+commit because this project targets neither. If a later phase needs one — the read-only phase 6
+report viewer, say — it is regenerated with one command and nothing has been lost:
+
+```bash
+flutter create --platforms=android .
+```
+
+---
+
+## Architecture
+
+1. Clean Architecture with vertical slices. Every feature has `domain/`, `data/`, `presentation/`.
+2. `domain/` is **pure Dart**. It imports neither Flutter, nor `data/`, nor the design system.
+3. `data/` implements the contracts in `domain/`. `presentation/` consumes `domain/` and the
+   design system.
+4. Features **never import each other**. Anything shared moves up to `core/`.
+5. All imports are absolute (`package:...`). No relative imports.
+6. `test/` mirrors `lib/` file by file.
+
+### Reads and commands travel different paths — ADR-0022
+
+- **Live UI reads** (stock, cart, cash count, listings): the repository exposes `Stream<T>` built
+  with drift's `watch`. The UI updates itself; there are no "reload" events.
+- **Commands** (record a sale, take in merchandise, close the session): the repository exposes
+  `Future<Result<T, AppError>>`.
+- Do not mix them. `Stream<Result<...>>` does not exist.
+
+### Transactions — ADR-0024
+
+The transactional boundary is the **repository**. A business operation touching several tables is
+exposed as a single atomic method. The use case orchestrates but never knows about the database.
+
+### Errors
+
+`AppError` is a sealed Freezed union with these variants and no others:
+`persistence`, `hardware`, `validation`, `business`, `sync`, `unknown`.
+
+Converting an infrastructure exception into an `AppError` happens **only** in the datasource, via
+`BaseLocalDataSource`. Repositories re-propagate, never reclassify. The BLoC translates `AppError`
+into UI text.
+
+---
+
+## Prohibitions
+
+Each one corresponds to a real, measured failure in the reference project. They are blocking at
+review time. `/review-architecture` verifies them.
+
+1. **Never** a file in `domain/` that imports Flutter, `data/`, or the design system.
+2. **Never** an entity that is not `@freezed` with complete structural equality.
+3. **Never** money in `double`. All amounts are `int` in **céntimos**.
+4. **Never** decimal quantities. Everything is `int` in base units.
+5. **Never** a `catch` that returns an empty list or a default value, silencing the error.
+6. **Never** domain data in `shared_preferences`, nor JSON blobs as a substitute for a table.
+7. **Never** colors, spacings, font sizes or literal strings outside the tokens and the `XxxStrings`
+   classes.
+8. **Never** a use case that only forwards one line to the repository.
+9. **Never** a live join to `products` for historical reports. Reports read the snapshots in
+   `sale_lines`.
+10. **Never** block recording a sale because printing failed.
+
+---
+
+## Conventions
+
+- Files and folders `snake_case`; classes `PascalCase`; members `camelCase`; private `_`.
+- Constants: `static const camelCase`.
+- Suffixes: `*RepositoryImpl`, `*LocalDataSource`, `*UseCase`, `*Bloc` / `*Event` / `*State`,
+  `*Table` for drift tables.
+- BLoC events in the **past tense**: `saleRecorded`, `productSearched`.
+- Mandatory barrels in `presentation/widgets/`: `atoms.dart`, `molecules.dart`, `organisms.dart`,
+  `widgets.dart`.
+
+### Language
+
+**Everything is in English** — code, comments, documentation, tests and commits.
+
+**Commit messages are in English**, Conventional Commits, imperative mood, subject line ≤72
+characters. This is the single language the `commit-msg` hook of ADR-0019 rule 5 enforces; there is
+no second authority. Decided 2026-08-15, before the first commit.
+
+The only exceptions are Peruvian proper nouns that name institutions, legal instruments or
+services, which have no equivalent and would lose precision if translated:
+**`RUC`, `NRUS`, `SUNAT`, `Boleta`, `Yape`, `Plin`**.
+
+`Boleta` stays because it is a tax document regulated by SUNAT with its own legal requirements.
+Translating it to `Receipt` would merge it with the internal slip, which *is* a `Receipt`.
+
+Two more categories stay in Spanish, and both are content rather than code: the **receipt
+template** in `docs/hardware/escpos-printer.md`, which the customer reads at the counter, and the
+**seeded data** in `docs/domain/03-test-data.md` (product, category and customer names).
+
+`docs/product/02-glossary.md` is the naming authority, and it is **bidirectional**: each entry
+gives the English term, its code identifier, and the Spanish word the shopkeeper uses. Requirements
+arrive in her vocabulary, so that mapping is how they land in the code without losing anything. If
+a term is not there, ask before inventing it. The glossary also carries a table of **false
+friends** — `Presentation`, `Container`, `Cold`, `Cancel` and six more: respect it.
+
+`docs/product/lexicon.md` is the mechanical ES → EN table, including tables, columns and enum
+values.
+
+No i18n. One language in the UI, one user.
+
+---
+
+## Database
+
+- PK of every syncable table: `TEXT` with a client-generated **UUID v7** (ADR-0026). Never
+  autoincrement.
+- Every table carries `created_at`, `updated_at`, `deleted_at` (logical deletion).
+- Enums are stored as `TEXT` with a `CHECK`, never as an integer index.
+- File location: `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` next to it
+  (ADR-0031). The folder is visible on purpose, so the shopkeeper can copy it to a USB stick.
+- **Every schema change goes through `/drift-migration`.** Bump `schemaVersion`, add the step, dump
+  to `drift_schemas/` and **add its migration test**. No exceptions (ADR-0025).
+- Declared invariants live in `docs/domain/04-invariants.md` with their verification mechanism and
+  their mandatory test. Eleven of the twenty-three are not expressible as constraints.
+
+### Business day — ADR-0030
+
+The store sometimes trades until 1 a.m. **Every report and the cash session close group by business
+day**, not by calendar date. The business day starts at `store.cutoff_hour` (default 05:00). A sale
+at 00:30 belongs to the previous day. Never group by the raw date.
+
+---
+
+## Project commands
+
+| Command | When |
+|---|---|
+| `/new-feature <name>` | Full scaffolding of a new vertical slice |
+| `/drift-migration <change>` | Any schema change. **Mandatory.** |
+| `/review-architecture [path]` | Before every commit |
+| `/end-session` | When you finish working |
+
+```bash
+fvm flutter pub get
+fvm dart run build_runner build --delete-conflicting-outputs
+fvm flutter analyze
+fvm flutter test
+fvm flutter run -d windows --dart-define=SEED=demo
+fvm flutter build windows --release
+```
+
+---
+
+## Public repository
+
+This repo is part of a portfolio and is public. Therefore:
+
+- **Never** commit real business data: trade name, RUC, address, phone, real prices or customers.
+  Seeds are fictional (`docs/domain/03-test-data.md`).
+- Real data is captured by the first-run wizard and lives only in the local database on the store's
+  PC.
+- No `.env` with secrets is ever versioned.
+
+---
+
+## When to stop and ask
+
+Do not decide on your own and do not infer silently. Stop and ask if:
+
+- A field, rule or case is missing from `docs/domain/`.
+- A concept is not in the glossary, or a Spanish term is not in the lexicon.
+- Two documents contradict each other, or an ADR contradicts the domain.
+- A business rule admits two reasonable interpretations.
+- You would need to violate one of the prohibitions to make progress.
+- A schema change would affect data that already exists.
+
+A question costs a minute. A badly inferred schema costs a migration with a real business's data on
+top of it.

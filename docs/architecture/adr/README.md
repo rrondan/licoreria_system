@@ -1,0 +1,70 @@
+# Architecture decision records
+
+ADRs **0001–0021** capture conventions derived from the audit of a Flutter codebase that predates
+this project: layer structure, BLoC with Freezed, `Result`, repository contracts, DI, design tokens,
+testing and process. Their value is that each decision rests on measured figures — how often a rule
+was followed and how often it was broken — not on preferences. They are adapted to a different
+target: desktop, offline, no backend.
+
+ADRs **0022–0032** are decisions original to this project, taken during design.
+
+| # | Decision | Status |
+|---|---|---|
+| 0001 | Clean Architecture with vertical slices per feature | Accepted |
+| 0002 | State with BLoC and Freezed sealed unions | Accepted |
+| 0003 | Model expected failures with `Result<T,E>` | Accepted |
+| 0004 | `AppError` taxonomy for an offline domain with peripherals | Accepted |
+| 0005 | DI with GetIt + Injectable in a single container | Accepted |
+| 0006 | Repository contracts in the domain | Accepted |
+| 0007 | A single, enforced use case contract | Accepted |
+| 0008 | Separate entity from row with canonical mapping | **Superseded by 0023** |
+| 0009 | Error mapping centralized in the local datasource | Accepted |
+| 0010 | Design tokens exposed as const widgets | Accepted |
+| 0011 | Atomic Design with mandatory barrels | Accepted |
+| 0012 | Text in per-feature constant classes, no i18n | Accepted |
+| 0013 | Declarative GoRouter adapted to desktop | Accepted |
+| 0014 | Environments with `.env` and `--dart-define`, no versioned secrets | Accepted |
+| 0015 | Exact SDK version pinned with FVM | Accepted |
+| 0016 | Codegen with build_runner, generated files not versioned | Accepted |
+| 0017 | Tests with AAA, mocktail and bloc_test, mirroring `lib/` | Accepted |
+| 0018 | Coverage measured without exclusions that inflate it | Accepted |
+| 0019 | Quality gates in CI, not only in local hooks | Accepted |
+| 0020 | Logging to a rotating file and capturing uncaught errors | Accepted\* |
+| 0021 | Key-value storage only for preferences, never for domain data | Accepted |
+| 0022 | Separate reactive reads from transactional commands | Accepted |
+| 0023 | A single type for row and entity | Accepted |
+| 0024 | The transactional boundary is the repository | Accepted |
+| 0025 | Versioned migrations with a test and a prior backup | Accepted |
+| 0026 | UUID v7 as primary key from v1 | Accepted |
+| 0027 | Decoupled printing through a persistent queue | Accepted |
+| 0028 | Printing FFI behind a domain contract | Accepted |
+| 0029 | The outbox is written in the same transaction | Accepted |
+| 0030 | Business day with a configurable cutoff hour | Accepted |
+| 0031 | Packaging with Inno Setup and data in a visible folder | Accepted |
+| 0032 | macOS as development target, Windows as deployment target | Accepted |
+
+\* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
+in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
+written in the ADR's own header.
+
+No ADR is left in `Proposed`. A proposed ADR with no explicit exit condition — what is missing and
+in which phase it gets decided — is a decision nobody is going to take.
+
+## How to add an ADR
+
+Sequential numbering, never reusing numbers. An accepted ADR is not edited: if the decision changes,
+a new one is written and the old one moves to `Superseded by ADR-XXXX`.
+
+Format:
+
+```
+# ADR-NNNN: <title in the imperative>
+Status: Accepted | Proposed | Superseded by ADR-XXXX
+Date: <date>
+## Context
+## Decision
+## Alternatives considered   (at least two, with the real reason for rejection)
+## Consequences
+### Positive
+### Negative and accepted costs
+```

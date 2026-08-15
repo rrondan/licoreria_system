@@ -1,0 +1,155 @@
+# Test data
+
+The seeds serve two purposes, and the second matters more than the first.
+
+1. Allow development and demos without the store's PC.
+2. **Exercise every edge case in the domain.** A seed with ten ordinary products is worthless: the
+   bugs live in the returnable with a partial exchange, in the sale after midnight and in the pack
+   with no barcode.
+
+They load with `--dart-define=SEED=demo`. Without that flag the database starts empty.
+
+---
+
+## Rules for the fictional data
+
+**Every piece of business data is invented and obviously fake.** This is the practical defence
+against real data leaking into a public repository.
+
+| Field | Mandatory value |
+|---|---|
+| `trade_name` | `Licorería Demo` |
+| `ruc` | `00000000000` — invalid on purpose |
+| `address` | `Av. Ficticia 123, Lima` |
+| `phone` | `999999999` |
+| `nrus_category` | `2` |
+| `cutoff_hour` | `300` (05:00) |
+| `discount_enabled` | `0` |
+
+Customer names: `Cliente Uno`, `Cliente Dos`, `Cliente Tres`. Never real people's names, not even
+common ones.
+
+Product brands: real Peruvian market brands are used (Pilsen, Cielo, Kola Real) because the catalog
+has to be recognizable when testing. They are not attributed to the store and carry no real
+prices — prices are round and toy-like.
+
+Note that the seeded content stays in Spanish: it is shopkeeper-facing data displayed on screen and
+on the receipt, not identifiers.
+
+---
+
+## Catalog
+
+Twelve products, chosen to cover every problematic combination in the model.
+
+### Categories
+
+`Cerveza`, `Gaseosa`, `Agua`, `Ron`, `Envases`
+
+### Products and packagings
+
+| # | Product | Category | `is_chillable` | Packagings | Case covered |
+|---|---|---|---|---|---|
+| 1 | Cerveza Pilsen 650ml retornable | Cerveza | yes | Unidad (f1, EAN, S/4.00, chilled S/1.00) · Jaba x12 (f12, no barcode, S/45.00, chilled S/5.00) | **The central case**: returnable, two returnable types, surcharge that does not scale |
+| 2 | Cerveza Pilsen 355ml lata | Cerveza | yes | Unidad (f1, EAN, S/3.50, chilled S/0.50) · Six-pack (f6, EAN, S/20.00, chilled S/2.00) | Same commercial brand as #1 but a **different product**; both packagings have barcodes |
+| 3 | Cerveza Cusqueña 620ml retornable | Cerveza | yes | Unidad (f1, EAN, S/5.00, chilled S/1.00) · Jaba x12 (f12, no barcode, S/55.00, chilled S/5.00) | Second returnable, shares a returnable type with #1 |
+| 4 | Agua Cielo 625ml | Agua | yes | Unidad (f1, EAN, S/1.50, chilled S/0.50) · Paquete x15 (f15, **no barcode**, S/18.00, **no surcharge**) | Pack with no barcode; a packaging that does not allow chilling even though the product does |
+| 5 | Gaseosa Kola Real 3L | Gaseosa | no | Unidad (f1, EAN, S/6.00) | Product that cannot be chilled: the toggle must not appear |
+| 6 | Gaseosa Inca Kola 500ml | Gaseosa | yes | Unidad (f1, EAN, S/2.50, chilled S/0.50) · Paquete x12 (f12, no barcode, S/26.00, no surcharge) | Same as #4, different category |
+| 7 | Ron Cartavio 750ml | Ron | no | Unidad (f1, EAN, S/28.00) | Expensive product with no chilling; used to test the S/700 threshold by quantity |
+| 8 | Gaseosa Guaraná 1.5L | Gaseosa | yes | Unidad (f1, EAN, S/4.50, chilled S/1.00) | Product seeded **below its reorder level** |
+| 9 | Cerveza Pilsen 305ml | Cerveza | yes | Unidad (f1, EAN, S/3.00, chilled S/0.50) | Product with **zero stock** |
+| 10 | Agua San Luis 2.5L | Agua | no | Unidad (f1, EAN, S/3.50) · Paquete x6 (f6, no barcode, S/19.00) | **Inactive** product: hidden from the POS but keeps history |
+| 11 | Botella 650ml retornable | Envases | no | Unidad (f1, no barcode, S/2.00) | **Returnable**: `is_returnable = 1`, its price is the deposit |
+| 12 | Jaba plástica x12 | Envases | no | Unidad (f1, no barcode, S/8.00) | **Returnable**: the crate, with a different deposit from the bottle |
+
+### Returnable relations
+
+| Packaging | Returnable | Quantity |
+|---|---|---|
+| Pilsen 650ml → Unidad | Botella 650ml retornable | 1 |
+| Pilsen 650ml → Jaba x12 | Botella 650ml retornable | 12 |
+| Pilsen 650ml → Jaba x12 | Jaba plástica x12 | 1 |
+| Cusqueña 620ml → Unidad | Botella 650ml retornable | 1 |
+| Cusqueña 620ml → Jaba x12 | Botella 650ml retornable | 12 |
+| Cusqueña 620ml → Jaba x12 | Jaba plástica x12 | 1 |
+
+That #1 and #3 share a returnable type is deliberate: it verifies that returnable stock is global
+and not per product.
+
+---
+
+## Customers
+
+| Name | `tab_enabled` | `credit_limit` | Seeded `tab_balance` |
+|---|---|---|---|
+| Cliente Uno | yes | S/200.00 | S/45.00 |
+| Cliente Dos | yes | S/100.00 | **S/120.00** — over the limit, to test the warning |
+| Cliente Tres | no | 0 | 0 |
+
+---
+
+## Suppliers
+
+`Distribuidora Demo SAC` (RUC `00000000000`) and `Proveedor Sin RUC` (to test the nullable field).
+
+---
+
+## Seeded history
+
+Without history the reports cannot be tested, and the reports are half the value of the system.
+
+**Volume:** 200 sales spread across the 45 business days before the seeding date.
+
+**Mandatory distribution:**
+
+| Case | Minimum count | Why |
+|---|---|---|
+| Sales after midnight (00:00–01:30) | 15 | **Tests the business day.** They must group into the previous day. |
+| Sales with at least one chilled line | 60 | Chilled-surcharge revenue report |
+| Sales with a crate and full deposits (F3b) | 10 | `is_returnable_line` lines |
+| Sales with a full exchange (F3a) | 10 | No deposit lines |
+| Sales with a **partial exchange** (F3c) | 5 | The most fragile case in the domain |
+| Sales with mixed payment | 15 | `SUM(payments) = total` |
+| Tab sales | 8 | Generate no cash movement |
+| Voided sales | 5 | Excluded from revenue, visible in history |
+| Sales with a Boleta from the book recorded | 12 | Series and number |
+| Sales over S/700 with an ID number captured | 2 | BR-42 threshold |
+| Returnable refunds without a sale | 3 | Cash out with no sale |
+| `own_use` movements | 4 | Stock out with no income |
+| `external_withdrawal` movements | 2 | One with cash income, one without |
+| `shrinkage` movements | 3 | With a reason |
+| Purchases | 6 | Two of the same product at **different prices**, to verify weighted average cost |
+
+**Cash sessions:** 45 closed, one per business day, with mixed variances — most at zero, three
+short and two over. The current day's session is left **open**.
+
+**Month-to-date total:** it must land around **75% of the S/8,000 threshold**, so the NRUS status
+indicator shows amber without triggering the red alert. It is the only way to see that component
+working without manipulating the system date.
+
+---
+
+## Factory reset
+
+Command available from settings, protected by typed confirmation.
+
+1. Copies the current database to `backups/pre-reset-{timestamp}.sqlite`.
+2. Drops all business tables.
+3. Keeps `parameters` (regulatory thresholds are not business data).
+4. Leaves `store` empty, so restarting launches the first-run wizard.
+
+It is the step before handover: develop and demo with seeds, reset, and the store starts clean.
+
+---
+
+## Implementation rules
+
+- Seeds live in `lib/core/database/seeds/`, not in `test/`. They run in the app, not only in tests.
+- Ids are UUID v7 generated at seeding time, not hardcoded constants. Seeding twice produces
+  different data, and that is fine.
+- Dates are computed **relative to the execution date**, never absolute. A seed with fixed dates
+  ages and stops testing the business day.
+- The seed is idempotent in the practical sense: if the database already has data, it does not seed
+  and says so.
+- **Seeds never run in a release build** without the explicit flag.

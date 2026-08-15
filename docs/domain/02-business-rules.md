@@ -1,0 +1,307 @@
+# Business rules
+
+Every rule has a stable identifier (`BR-XX`) so tests and code comments can reference it. If a
+rule is not here, it does not exist: ask before inventing it.
+
+---
+
+## 1. Catalog and packagings
+
+**BR-01 — Stock lives in base units.**
+Every stored quantity is in individual units. Packagings are a *way of counting*, not a unit of
+inventory. Buying 5 packs of 15 bottles records `+75`.
+
+**BR-02 — Price belongs to the packaging, not to the product.**
+Selling the unit at S/4.00 and the crate of 12 at S/45.00 is not a discount: they are two
+independent prices. There is no price derived from the factor.
+
+**BR-03 — The barcode is optional on a packaging.**
+Most shrink-wrapped packs carry no barcode of their own. The intake flow is: scan *one unit* from
+the pack → pick the purchase packaging → state how many packs.
+
+**BR-04 — One barcode identifies exactly one packaging.**
+If scanning finds more than one match, that is a data error and must be reported, not resolved by
+picking the first one.
+
+**BR-05 — Scanning without choosing uses the default packaging.**
+Scanning a bottle's EAN-13 adds 1 unit. Selling a crate requires picking the packaging explicitly
+or using the grid shortcut.
+
+**BR-06 — Editing a packaging never alters history.**
+Changing price, surcharge or factor affects future sales only.
+
+**BR-07 — Returnable and one-way are different products.**
+The same brand in a returnable bottle and in a can has its own EAN, price and stock.
+
+**BR-08 — Search by barcode or by name.**
+With 50–70 products, name search is a local filter over the in-memory catalog. No full-text index
+is required.
+
+---
+
+## 2. Business day
+
+**BR-10 — Reports group by business day, never by calendar date.**
+The store sometimes trades until 1 a.m. A sale at 00:30 belongs to the previous day.
+
+```
+businessDay(timestamp) = localDate(timestamp − cutoffHour)
+```
+
+**BR-11 — The cutoff hour is configurable.**
+`store.cutoff_hour`, default 05:00. Chosen during first-run setup.
+
+**BR-12 — It applies everywhere.**
+Daily, weekly and monthly reports; cash session close; consolidation of undocumented sales; NRUS
+threshold accumulation. Any query that groups by the raw date is a defect.
+
+---
+
+## 3. Chilled sales
+
+**BR-15 — Chilling is a surcharge, not a packaging.**
+A chilled bottle and an ambient one are the **same inventory unit**. Only the line price changes.
+
+**BR-16 — The surcharge is absolute per packaging and does not scale with the factor.**
+A chilled bottle may add S/1.00 and a chilled crate S/5.00, not S/12.00.
+
+**BR-17 — The toggle only appears if the product allows it.**
+`products.is_chillable` governs visibility. A packaging with a null or zero `chilled_surcharge`
+does not offer it either.
+
+**BR-18 — The surcharge is persisted in its own column.**
+Never folded into `unit_price`. This makes it possible to report the revenue attributable to
+chilling.
+
+**BR-19 — The toggle starts in "ambient".**
+Pending confirmation with the shopkeeper, based on the real proportion of sales.
+
+---
+
+## 4. Sale
+
+**BR-20 — Every sale belongs to an open cash session.**
+No open session, no selling. The app blocks it and offers to open the session.
+
+**BR-21 — The sale is persisted before printing.**
+Validate → transaction (sale + lines + payments + stock movements + cash movement + outbox) →
+confirm → enqueue printing. A printer failure **never** rolls back a sale.
+
+**BR-22 — Payments must balance exactly.**
+The sum of `sale_payments` equals the total. Mixed payment is allowed. Change is not persisted.
+
+**BR-23 — Selling without enough stock.**
+It **warns but allows**, and stock goes negative. Negative stock indicates unrecorded goods; it is
+information, not an error to hide. It shows highlighted in inventory.
+
+**BR-24 — Sales are not edited or deleted, they are voided.**
+Voiding generates reversing movements and requires a reason. Only a sale from the **current cash
+session** can be voided.
+
+**BR-25 — The receipt number is global and never reused.**
+A voided sale keeps its number. Gaps are normal and auditable.
+
+**BR-26 — Discount exists but is switched off.**
+`store.discount_enabled` defaults to `false`. The store does not haggle today. If it ever does, it
+is switched on without a migration.
+
+---
+
+## 5. Returnables
+
+**BR-30 — A returnable is a product with a deposit price.**
+The deposit is the `price` of its packaging with `factor = 1`.
+
+**BR-31 — One packaging may involve several distinct returnables.**
+A crate of 12 involves 12 bottles **and** 1 crate. The relation lives in `packaging_returnables`.
+
+**BR-32 — The three counter scenarios.**
+
+| Scenario | Effect |
+|---|---|
+| Brings the empties and buys (*exchange*) | Charges the contents only. Returnable stock comes in. |
+| Brings no empties and buys | Charges contents + deposits as `is_returnable_line` lines. Returnable stock goes out. |
+| Only returns empties | No sale. Returnable stock comes in, cash goes out. |
+
+**BR-33 — Exchange can be partial.**
+If 8 of the 12 bottles come back, 4 deposits are charged. The returned amount is captured **per
+returnable type**, not as a yes/no.
+
+**BR-34 — Refunding without a purchase takes cash out of the drawer.**
+It generates a `cash_movements` row of type `returnable_refund` with a negative amount. It is not
+a discrepancy.
+
+---
+
+## 6. Tax documents
+
+The store is registered under the **Nuevo RUS** and is **not required to issue electronic tax
+documents** (art. 3 of *R.S. 279-2019/SUNAT* and amendments — Peruvian tax authority resolution).
+
+**BR-40 — What the system prints is an internal receipt with no tax validity.**
+The receipt footer must say so explicitly, so nobody is misled.
+
+**BR-41 — The physical Boleta is recorded, not generated.**
+It is filled in from a printer-authorized book; the shopkeeper records its series and number.
+Stored as `sales.issued_document = 'boleta'` — the same string `purchases.document_type` uses for a
+supplier's Boleta. One document, one value: the two tables are read together in the tax reports.
+
+**BR-42 — Identification threshold: S/700.**
+If the total exceeds it and a Boleta from the book is issued, the system requires the customer's
+national ID number. Also if the customer asks for it.
+
+**BR-43 — Mandatory issuance threshold: S/5.**
+Below it, issuance is optional unless the customer demands it. Undocumented sales are consolidated
+into a single Boleta at the close of the **business day**; the system computes that amount.
+
+**BR-44 — NRUS cannot issue invoices.**
+The option does not exist in the UI. Not hidden, not conditional.
+
+---
+
+## 7. Tax regime monitoring
+
+This section is not accounting: it is an alarm. Exceeding the threshold without changing regime
+triggers retroactive exclusion, with penalties and interest.
+
+**BR-50 — Current thresholds.**
+
+| Concept | Value |
+|---|---|
+| Category 1 — monthly income or purchases | up to S/5,000 → flat fee S/20 |
+| Category 2 — monthly income or purchases | up to S/8,000 → flat fee S/50 |
+| Annual income threshold | S/96,000 |
+| Annual purchases threshold | S/96,000 |
+
+**BR-51 — Monthly status indicator.**
+Month-to-date against S/8,000: green <70%, amber 70–90%, red >90%. And against the current
+category's threshold, to advise whether declaring category 2 is warranted.
+
+**BR-52 — Warning on exceeding the threshold.**
+A persistent notice stating that the regime should change from the following month and that she
+must consult her accountant. It is not a block.
+
+**BR-53 — The values are configurable.**
+Thresholds and flat fees live in the `parameters` table, not hardcoded. They change by regulation.
+
+---
+
+## 8. Inventory
+
+**BR-60 — The movement is the truth, stock is the cache.**
+Every change in holdings inserts a row into `stock_movements` within the same transaction that
+updates `products.current_stock`.
+
+**BR-61 — Weighted average cost, recomputed only on purchase.**
+If previous stock is zero or negative, the new cost is the purchase cost.
+
+**BR-62 — Shrinkage, adjustment, own use and external withdrawal require a reason.**
+Nothing is recorded without a written reason. These are the ways to reduce stock without a sale,
+and the ones that lend themselves to covering shortfalls.
+
+**BR-63 — Own use and external withdrawal are distinct types.**
+`own_use`: consumed by the shopkeeper or her family; no money comes in.
+`external_withdrawal`: handed to a third party; may optionally generate a cash inflow.
+
+**BR-64 — Reorder level alert.**
+An active product with `current_stock <= reorder_level` appears in the restocking panel.
+
+**BR-65 — A stocktake is recorded as an adjustment.**
+A count produces an `adjustment` movement for the difference, with reason "stocktake". Stock is
+never overwritten directly.
+
+**BR-66 — Warning when price falls below cost.**
+If after a purchase any packaging's `price` ends up below the new `average_cost` scaled by the
+factor, the system warns.
+
+---
+
+## 9. Cash
+
+**BR-70 — One open session at a time.**
+Opening requires an opening float. Closing requires a counted amount.
+
+**BR-71 — Only cash enters the cash count.**
+Yape, Plin and card are reported separately and do not affect the physical count of the drawer.
+
+**BR-72 — The variance is recorded, not corrected.**
+If it does not balance, it is stored as-is with an optional note. The system does not adjust
+numbers.
+
+**BR-73 — Withdrawals and cash deposits require a reason.**
+Taking money out to pay a supplier is a `withdrawal` with a reason, not a discrepancy.
+
+**BR-74 — Closing prints the summary.**
+Total per payment method, number of sales, expected, counted, variance, undocumented-sales
+consolidation (BR-43) and total returnable refunds.
+
+---
+
+## 10. Tab
+
+**BR-80 — A tab requires a registered customer.** There is no anonymous tab.
+
+**BR-81 — A tab does not enter the day's cash.**
+A `tab` payment generates no cash movement. The tab payment does.
+
+**BR-82 — The credit limit warns, it does not block.**
+She knows her customers better than the system does.
+
+**BR-83 — Tab payments are independent movements.**
+They are not applied to specific sales. The balance is a single number per customer.
+
+---
+
+## 11. Hardware
+
+**BR-90 — The system operates without a printer.**
+If it fails, the sale completes anyway and the receipt stays in the queue, visible and retryable.
+
+**BR-91 — Hardware failures are reported persistently.**
+"Out of paper" is actionable and stays visible until resolved. It is not a 4-second toast.
+
+**BR-92 — The scanner is told apart from typing by speed.**
+Characters less than ~50 ms apart, terminated by Enter, are a scan.
+
+**BR-93 — An unknown barcode offers to create the product.**
+It opens quick add with the barcode already filled in. This is how the catalog gets built in
+practice.
+
+**BR-94 — The cash drawer only opens on cash payments.**
+
+---
+
+## 12. Reports
+
+**BR-100 — Reports read snapshots, never live joins.**
+Every historical report is built from `sale_lines`.
+
+**BR-101 — Minimum reports.**
+Sales by day, week and month (by business day). Gross margin. Best sellers. Non-moving products.
+Sales by payment method. Sales by hour. Revenue from chilled surcharge.
+
+**BR-102 — Every voided sale is excluded from revenue but stays consultable.**
+
+**BR-103 — Returnable deposits are not revenue.**
+Lines with `is_returnable_line = 1` are reported apart from merchandise revenue. A deposit is
+money that may go back out.
+
+**BR-104 — Own use and external withdrawals are reported separately.**
+They are not sales, but they do consume stock. A product that "disappears" without a sale must be
+visible.
+
+---
+
+## Rules not yet decided
+
+**Do not resolve these on your own.**
+
+1. Is selling with negative stock allowed, or blocked? (BR-23 proposes allowing it)
+2. Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)
+3. Can a sale from an already-closed business day be voided, and with what authorization?
+4. Is a PIN or separate users needed if her assistant serves customers?
+5. Are returnables tracked as lent per customer, or only as global stock?
+6. Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
+   the UI only, not the schema.
+7. Do prices change by hour or by day of week? (assumed: no)
+8. Does she sell bundles or promotions made of several products? (assumed: no)

@@ -1,0 +1,80 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Environments and secrets (ADR-0014, rule 6)
+# One rule per pattern. If a .env ever has to be versioned, it is changed here and
+# nowhere else: a contradiction between two blocks is the defect this prevents.
+.env
+.env.*
+!.env.example
+
+# Local database and backups (ADR-0031)
+# Business data is never versioned. See docs/domain/03-test-data.md.
+*.sqlite
+*.sqlite-journal
+backups/
+
+# Source material, not publishable
+_fuentes/
+
+# Generated code (ADR-0016, rule 3)
+# One rule per pattern, no whitelists. CI runs codegen before compiling and before
+# the tests, so a freshly cloned repo does not compile until build_runner has run.
+*.g.dart
+*.freezed.dart
+*.gen.dart
+*.config.dart
+
+# EXCEPTION (ADR-0016, rule 4) — these two ARE versioned, deliberately:
+#   drift_schemas/                    schema dumps, one per published version
+#   test/core/database/generated/     schema classes generated from those dumps
+# They are the historical record of the published schema, not a reproducible
+# artifact: without them the migration tests cannot rebuild the previous version
+# to verify that data survives (ADR-0025, step 4). No pattern above matches them —
+# drift emits them as plain .dart / .json, not as *.g.dart. Do not add them here.
+
+# FVM Version Cache
+.fvm/
