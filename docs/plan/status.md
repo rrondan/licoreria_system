@@ -19,12 +19,15 @@ the system does.
 - Builds on macOS: **yes**, verified `flutter build macos --debug`
 - Builds on Windows: not verified locally — that is what the CI workflow is for (ADR-0032)
 - Flutter SDK: **3.47.0**, pinned exactly in `.fvmrc` and `pubspec.yaml` (ADR-0015)
+- Codegen toolchain: resolved and stable, **no prereleases** — `analyzer` 10.2.0, `drift` 2.34.3,
+  `drift_dev` 2.34.0, `freezed` 3.2.5, `build_runner` 2.15.1. `pubspec.lock` is versioned and is the
+  resolution authority; see the spike section for why these cannot float to latest yet.
 
 ---
 
 ## What exists and works
 
-Documentation only. Not one line of code.
+Documentation, plus the toolchain the spike validated. Still not one line of business code.
 
 | Document | Status |
 |---|---|
@@ -43,6 +46,8 @@ Documentation only. Not one line of code.
 | `docs/plan/roadmap.md` | Complete |
 | `docs/architecture/adr/` | 32 ADRs — 21 inherited and sanitized, 11 original |
 | `.claude/commands/` | 4 commands |
+| `pubspec.yaml` + `pubspec.lock` | Codegen toolchain pinned, resolution versioned |
+| `build.yaml` | Builder order for ADR-0023. Load-bearing — see the spike section |
 
 The documentation passed a publication audit on 2026-08-14. Its blockers are resolved; what stayed
 open is below. The report was deleted along with the source material it quoted.

@@ -1,0 +1,14 @@
+# Load-bearing. Do not delete.
+#
+# `@UseRowClass` (ADR-0023) points drift at a Freezed entity. Freezed declares that
+# entity's getters in the generated `_$Xxx` mixin, so if `drift_dev` runs first it
+# analyses a class it sees as having no fields, and emits an insertable that maps no
+# columns at all. The build only warns; the failure surfaces later, as an
+# `InvalidDataException` at runtime.
+#
+# Forcing the order fixes it. Verified by clean rebuild in both directions — see the
+# spike section in docs/plan/status.md.
+global_options:
+  freezed:
+    runs_before:
+      - drift_dev:drift_dev

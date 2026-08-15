@@ -42,6 +42,11 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
 
+  # Persistence and entities. See the code-generation note under dev_dependencies:
+  # these two and their generators move together, and `pubspec.lock` is what pins them.
+  drift: ^2.34.3
+  freezed_annotation: ^3.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -52,6 +57,28 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+
+  # Code generation. These ranges are informative, not restrictive: `^2.34.0` does
+  # include 2.34.5, and `^2.15.1` does include 2.16.0. **`pubspec.lock` is the
+  # resolution authority**, and it is versioned precisely because this is an
+  # application, not a package.
+  #
+  # What actually holds the versions down is `freezed`, not these carets.
+  # `freezed 3.2.5` requires `analyzer <11.0.0`, while `drift_dev >=2.34.1+1` and
+  # `build_runner >=2.15.2` require `analyzer ^13.0.0`. Pub therefore walks
+  # `drift_dev` and `build_runner` back to the newest releases that fit — today
+  # 2.34.0 and 2.15.1. Raising these carets would not change the outcome; only
+  # `freezed` moving would.
+  #
+  # Left alone, pub resolves `freezed 4.0.0-dev.3` to satisfy everyone. That is a
+  # prerelease and is not acceptable as a foundation, which is why `freezed` is
+  # pinned to the stable line.
+  #
+  # Revisit when freezed 4 goes stable: at that point all three can float again and
+  # this comment should shrink to nothing.
+  drift_dev: ^2.34.0
+  build_runner: ^2.15.1
+  freezed: ^3.2.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
