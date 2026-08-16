@@ -41,6 +41,13 @@ Same as P3 for stock, quantities, factors and units.
 Search for `catch` blocks returning an empty list, `null`, a default value, or not propagating. In
 particular `catch (_) => []`.
 
+**Excluded: `AppLogger`'s own write failures** (`lib/core/logging/app_logger.dart`, the
+`.catchError((_) {})` around the file append). Decided 2026-08-16: if the log itself cannot write,
+there is nowhere left to report that failure without risking a crash in the app that exists to
+diagnose crashes — a different kind of catch than silencing a business error. This is the only
+exclusion P5 has; a new one elsewhere in the codebase is a finding until reasoned through here the
+same way.
+
 **P6 — Domain data in `shared_preferences`.**
 Search for writes to prefs holding business data, or serialized JSON used as a substitute for a
 table. Prefs are for app preferences only.
@@ -148,6 +155,21 @@ positive that teaches the reader to skip the section:**
 
 Anything excluded here is excluded because a *tool* cannot see its consumer, never because the
 consumer is merely hypothetical. "Phase 2 will need it" is not an exclusion — it is the finding.
+
+**Unreferenced `static const` members.** Every `static const` field on a `*Strings`, `AppColors`,
+`AppSpacing` or `AppTextStyles`-shaped class — the token classes rule 7 exists to route every
+literal through. Added 2026-08-16, after a session found four orphaned entries in `CatalogStrings`
+by hand: a string defined for a piece of UI (a success toast, a badge, an intro line) that the
+widget was never actually wired up to show. Each one compiled, and each one's *concept* had a real
+test elsewhere, which is exactly why coverage did not catch it — the same blind spot the
+public-declaration check above exists for, one level down, on class members instead of top-level
+declarations.
+
+How to run it: for each `static const` member of a `*Strings`/`AppColors`/`AppSpacing`/
+`AppTextStyles` class touched by the diff, `grep` its qualified name (`ClassName.memberName`)
+across `lib/`, excluding the declaring file. Zero is a finding. Skip members already flagged by
+`flutter analyze`'s own unused-field lint if that ever covers public statics — today it does not,
+which is the whole reason this check exists.
 
 ## Report format
 

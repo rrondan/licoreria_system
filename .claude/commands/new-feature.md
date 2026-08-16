@@ -16,7 +16,27 @@ Additional context from the user: $ARGUMENTS
    You will reference them in comments and tests.
 4. Look at an existing feature in `lib/features/` and **copy its shape**, not your idea of what it
    should be.
-5. Verify the feature does not already exist, wholly or partially.
+5. **Check whether `$1` already exists, wholly or partially.** Two different jobs follow from the
+   answer, and the difference matters — this command's first real use extended `catalog` from a
+   read-only Phase 0 slice into Phase 1's write path, and treating that as greenfield scaffolding
+   would have meant regenerating files that already worked.
+
+   - **Does not exist.** Scaffold fresh, as the rest of this document describes.
+   - **Exists, wholly or partially** (a prior phase built part of it — commonly the read path, per
+     ADR-0022's split). **Read every file in `lib/features/$1/` and its test mirror before writing
+     anything.** Then:
+     - **Extend, never regenerate.** A file that already works does not get rewritten to fit a
+       template; new methods are added to existing classes (a repository contract gains a method,
+       a datasource gains one, a BLoC gains an event/handler) rather than duplicated into a second
+       one.
+     - **The existing decisions are load-bearing, not optional context.** If the feature's own doc
+       comments, its `constants/` file, or a project doc already settled something this extension
+       touches — a naming choice, a validation rule, which layer owns a piece of logic — follow it.
+       Surface a conflict if the new work seems to call for reopening it; do not silently override
+       it because the new code would be simpler that way.
+     - Everything in "What to generate" below still applies to the **new** files this extension
+       needs; it does not mean regenerating the barrels, the entities, or anything already present
+       and correct.
 
 If any of the above is ambiguous, ask before writing. A question costs a minute.
 
@@ -61,8 +81,20 @@ The domain entity does live in the feature: with `@UseRowClass`, drift uses the 
 - Never `Stream<Result<...>>`.
 
 **Layers**
-- `domain/` does not import Flutter, `data/`, or `core/design_system`. Only `core/error`,
-  `core/utils/result`, `core/usecase` and annotations.
+- `domain/` does not import Flutter, `data/`, or `core/design_system`. What it may import:
+  `core/error`, `core/usecase`, any other pure-Dart file under `core/utils/` (not only `result` —
+  `id_generator.dart` is the precedent: a use case that assembles an aggregate in memory before
+  persisting it needs to assign identity to the new rows itself, and `IdGenerator.newId()` exists
+  specifically to be callable without touching the database), the feature's own `constants/`
+  (`AppError.validation`/`.business` are constructed in the use case per ADR-0004 rule 2, and the
+  message they carry lives in the `*Strings` class like every other user-facing string — not
+  `core/design_system`, which is about Flutter, and not another feature's constants), and
+  annotations (`freezed_annotation`, `injectable` — a use case still needs `@injectable` to be
+  registered). The boundary is Flutter, `data/`, `core/design_system` and other features, not an
+  enumerated whitelist of `core/` subfolders — narrowing it further than that is how a legitimate
+  need (Phase 1's write path) ends up looking like a violation of a rule nobody meant to block it.
+  Decided 2026-08-16, when Phase 1 needed both for the first time; recorded here rather than left as
+  a silent divergence between this file and what `/review-architecture`'s P1 actually checks.
 - This feature imports no other feature. If you need something from another, promote it to `core/`
   and tell me.
 - All imports absolute.
@@ -93,6 +125,24 @@ The domain entity does live in the feature: with `@UseRowClass`, drift uses the 
 - Zero colors, spacings, font sizes or literal strings. Everything from the tokens and from
   `<feature>_strings.dart`.
 - All four `widgets/` barrels exist and are complete.
+
+**Navigation — ADR-0013**
+- **Every screen this feature adds is a route in `lib/core/navigation/app_router.dart`**, no
+  exceptions. "Screen" means anything with its own `Scaffold` that the shopkeeper navigates *to* —
+  she can leave it and come back, and leaving it should not lose the rest of the app's state.
+  Register it there; do not mount it via a manual widget stack or a bare `Navigator.push` with an
+  inline route.
+- **A `showDialog` (or `showModalBottomSheet`) over the current screen, not a route, when the
+  interaction does not change context and must be cancellable back to exactly where she was.**
+  The test: does dismissing it need to *return* somewhere, or does it just need to *close*? A
+  packaging edit inside the product form closes and leaves her on the same form with the same
+  scroll position — that is `showPackagingDialog` (`lib/features/catalog/presentation/widgets/
+  organisms/packaging_dialog.dart`), the precedent to copy. Checkout and session-close in Phase 2
+  are the same shape for the same reason (ADR-0013's own rule 4).
+- If you are unsure which one a given screen is, ask rather than default to whichever is less code
+  — a dialog masquerading as a screen has no URL and cannot be linked or tested in isolation
+  (exactly ADR-0013's account of what the reference project got wrong); a screen masquerading as a
+  dialog loses state the moment something else is shown over it.
 
 **Money and quantities**
 - Money as `int` céntimos. Quantities as `int`. Never `double`.
