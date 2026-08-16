@@ -35,6 +35,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     on<CatalogSearchTermEntered>(_onSearchTermEntered);
     on<CatalogBarcodeSubmitted>(_onBarcodeSubmitted);
     on<CatalogSearchCleared>(_onSearchCleared);
+    on<CatalogProductActiveToggled>(_onProductActiveToggled);
   }
 
   final CatalogRepository _repository;
@@ -108,6 +109,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
                     'barcode': barcode,
                   })
                 : CatalogStrings.barcodeFound,
+            notFoundBarcode: data == null ? barcode : null,
           ),
         );
       case Error(:final error):
@@ -126,6 +128,22 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     Emitter<CatalogState> emit,
   ) {
     emit(CatalogState.ready(products: _allProducts));
+  }
+
+  Future<void> _onProductActiveToggled(
+    CatalogProductActiveToggled event,
+    Emitter<CatalogState> emit,
+  ) async {
+    final result = await _repository.setProductActive(
+      event.productId,
+      isActive: event.isActive,
+    );
+    // On success, nothing to do here: watchCatalog's own stream re-emits the
+    // updated row (ADR-0022) — the same reason this BLoC has no reload event
+    // anywhere else. On failure, the notice is shown without losing the list.
+    if (result case Error(:final error)) {
+      emit(CatalogState.failure(message: error.message, products: _allProducts));
+    }
   }
 
   List<ProductWithPackagings> get _allProducts => switch (state) {

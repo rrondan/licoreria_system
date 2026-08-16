@@ -1,0 +1,141 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/catalog_fixtures.dart';
+
+class _MockCatalogRepository extends Mock implements CatalogRepository {}
+
+void main() {
+  late _MockCatalogRepository repository;
+
+  setUpAll(() {
+    registerFallbackValue(buildCategory());
+  });
+
+  setUp(() {
+    repository = _MockCatalogRepository();
+  });
+
+  CategoryManagementBloc build() => CategoryManagementBloc(repository);
+
+  group('opened', () {
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should move from loading to ready with the streamed categories',
+      build: build,
+      setUp: () {
+        when(
+          () => repository.watchCategories(),
+        ).thenAnswer((_) => Stream.value([buildCategory()]));
+      },
+      act: (bloc) => bloc.add(const CategoryManagementEvent.opened()),
+      expect: () => [
+        isA<CategoryManagementReady>().having(
+          (s) => s.categories,
+          'categories',
+          [buildCategory()],
+        ),
+      ],
+    );
+  });
+
+  group('createRequested', () {
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should assign the next sortOrder and call the repository',
+      build: build,
+      seed: () => CategoryManagementState.ready(
+        categories: [buildCategory(), buildCategory(id: 'cat-2', name: 'Ron')],
+      ),
+      setUp: () {
+        when(
+          () => repository.createCategory(any()),
+        ).thenAnswer((_) async => Success(buildCategory(id: 'cat-3')));
+      },
+      act: (bloc) =>
+          bloc.add(const CategoryManagementEvent.createRequested('Whisky')),
+      verify: (_) {
+        final captured = verify(
+          () => repository.createCategory(captureAny()),
+        ).captured.single as Category;
+        expect(captured.name, 'Whisky');
+        expect(captured.sortOrder, 2);
+      },
+    );
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should surface the error without losing the current list',
+      build: build,
+      seed: () => CategoryManagementState.ready(categories: [buildCategory()]),
+      setUp: () {
+        when(() => repository.createCategory(any())).thenAnswer(
+          (_) async => const Error(
+            AppError.persistence(
+              message: 'ya existe',
+              code: '2067',
+              context: 'createCategory',
+            ),
+          ),
+        );
+      },
+      act: (bloc) =>
+          bloc.add(const CategoryManagementEvent.createRequested('Cerveza')),
+      expect: () => [
+        isA<CategoryManagementReady>()
+            .having((s) => s.errorMessage, 'errorMessage', 'ya existe')
+            .having((s) => s.categories, 'categories', [buildCategory()]),
+      ],
+    );
+  });
+
+  group('renameRequested', () {
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should forward the id and the new name to the repository',
+      build: build,
+      seed: () => CategoryManagementState.ready(categories: [buildCategory()]),
+      setUp: () {
+        when(
+          () => repository.renameCategory('cat-1', 'Cervezas artesanales'),
+        ).thenAnswer((_) async => const Success(null));
+      },
+      act: (bloc) => bloc.add(
+        const CategoryManagementEvent.renameRequested(
+          'cat-1',
+          'Cervezas artesanales',
+        ),
+      ),
+      verify: (_) {
+        verify(
+          () => repository.renameCategory('cat-1', 'Cervezas artesanales'),
+        ).called(1);
+      },
+    );
+  });
+
+  group('reordered', () {
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should forward the complete ordered id list to the repository',
+      build: build,
+      seed: () => CategoryManagementState.ready(
+        categories: [buildCategory(), buildCategory(id: 'cat-2', name: 'Ron')],
+      ),
+      setUp: () {
+        when(
+          () => repository.reorderCategories(['cat-2', 'cat-1']),
+        ).thenAnswer((_) async => const Success(null));
+      },
+      act: (bloc) => bloc.add(
+        const CategoryManagementEvent.reordered(['cat-2', 'cat-1']),
+      ),
+      verify: (_) {
+        verify(
+          () => repository.reorderCategories(['cat-2', 'cat-1']),
+        ).called(1);
+      },
+    );
+  });
+}

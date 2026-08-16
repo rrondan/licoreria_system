@@ -1,5 +1,9 @@
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 
 /// The catalog's contract — ADR-0006.
@@ -8,11 +12,10 @@ import 'package:licoreria_system/features/catalog/domain/entities/product_with_p
 /// from `data/` and nothing from Flutter, which is what makes adding Supabase in
 /// Phase 6 an addition in `data/` rather than a rewrite.
 ///
-/// **Read only.** Creating, editing and soft-deleting products and packagings is
-/// Phase 1, whole, together with the invariants that only a write path can uphold —
-/// INV-02, INV-05, INV-07, INV-08. Phase 0 builds the read direction so that the
-/// slice exists end to end and can be copied; a product form appearing here would
-/// mean the cut had broken.
+/// **Read and write, since Phase 1.** Phase 0 built only the read direction, as
+/// the template for the rest of the project; this is the write half, together
+/// with the invariants that only a write path can uphold — INV-02, INV-05,
+/// INV-07, INV-08.
 ///
 /// Note the two shapes and the fact that they do not mix (ADR-0022):
 ///
@@ -44,4 +47,81 @@ abstract class CatalogRepository {
   /// fits in memory, and a round trip per keystroke would be slower and no more
   /// correct.
   Future<Result<ProductWithPackagings?, AppError>> findByBarcode(String barcode);
+
+  /// Creates or updates [product] together with [packagings] and the returnable
+  /// links each packaging implies, all in **one transaction** (ADR-0024) — the
+  /// mechanism behind INV-02.
+  ///
+  /// [isNew] selects insert vs. update for the product row. Every packaging
+  /// whose `id` is not already in the database is inserted; the rest are
+  /// updated in place — **editing a packaging never alters history** (BR-06),
+  /// which is exactly why sale lines snapshot instead of joining. No packaging
+  /// is ever removed by this call: deactivating one is [setPackagingActive],
+  /// and Phase 1 exposes no delete for either products or packagings
+  /// (2026-08-16 decision — irreversible deletion has no UI in this phase).
+  ///
+  /// [returnableLinksByPackagingId] gives, for each packaging's `id`, the
+  /// complete set of returnable links it should have after this call — existing
+  /// links for that packaging not present in the new set are removed, which is
+  /// safe because a link carries no history of its own (unlike a packaging,
+  /// which sale lines reference).
+  ///
+  /// The write is also the outbox's first producer (ADR-0029 rule 1): the
+  /// product's and every touched packaging's row is mirrored into
+  /// `sync_outbox` inside the same transaction.
+  ///
+  /// **INV-01 (exactly one default), INV-02 (a factor-1 packaging), INV-05
+  /// (`chilledSurcharge` only if chillable) and INV-07 (a returnable's
+  /// factor-1 packaging has a price)** are validated by `SaveProductUseCase`
+  /// before this method is ever called — it has [product] and [packagings]
+  /// together in memory, same as this method, and ADR-0004 rule 2 puts
+  /// business validation in the use case. What stays here is what a use case
+  /// cannot check without a live query: **INV-08's first clause**, that each
+  /// `returnableProductId` actually points at a product with
+  /// `isReturnable = true`.
+  Future<Result<ProductWithPackagings, AppError>> saveProduct({
+    required Product product,
+    required bool isNew,
+    required List<Packaging> packagings,
+    required Map<String, List<PackagingReturnable>> returnableLinksByPackagingId,
+  });
+
+  /// Toggles `products.is_active`. Reversible from the same screen — the
+  /// shopkeeper's own decision (2026-08-16): deactivating hides the product
+  /// from the POS grid and keeps its history, activating undoes exactly that.
+  /// Nothing is promoted here, unlike [setPackagingActive]: there is no
+  /// "default among products" for a hidden product to leave behind.
+  Future<Result<void, AppError>> setProductActive(
+    String productId, {
+    required bool isActive,
+  });
+
+  /// Toggles `packagings.is_active`. If [isActive] is `false` and the
+  /// packaging being deactivated was the product's default, promotes another
+  /// active packaging of the same product to default in the same transaction —
+  /// INV-01's "at least one" half, which only a write path can uphold.
+  Future<Result<void, AppError>> setPackagingActive(
+    String packagingId, {
+    required bool isActive,
+  });
+
+  /// Every live category, ordered by `sort_order` — the read half of category
+  /// management. Deduplicated the same way [watchCatalog] is (ADR-0033).
+  Stream<List<Category>> watchCategories();
+
+  /// Creates a category. Phase 1 scope is create, rename and reorder — no
+  /// delete: `categories` is catalog structure, not store data, and no use
+  /// case for removing one has appeared yet (2026-08-16 decision, noted in
+  /// `docs/plan/status.md`).
+  Future<Result<Category, AppError>> createCategory(Category category);
+
+  /// Renames a category. Every product referencing it keeps its `categoryId`
+  /// unchanged; nothing snapshots a category name, so a rename is visible in
+  /// every report immediately, past ones included.
+  Future<Result<void, AppError>> renameCategory(String id, String name);
+
+  /// Reassigns `sort_order` to match [orderedIds]'s position, in one
+  /// transaction — the POS grid order is a single ordering, not a per-category
+  /// value the caller computes.
+  Future<Result<void, AppError>> reorderCategories(List<String> orderedIds);
 }

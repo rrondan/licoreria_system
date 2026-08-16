@@ -29,6 +29,31 @@ abstract final class Money {
     AppStrings.numberLocale,
   );
 
+  /// Turns what she typed in a price field into céntimos, or `null` if it is
+  /// not a valid non-negative amount — the Phase 1 concern the class doc
+  /// above flagged before there was a form to need it.
+  ///
+  /// Accepts both `.` and `,` as the decimal separator: the numpad types `.`,
+  /// but muscle memory from other apps sometimes types `,`, and rejecting the
+  /// second is a paper cut with no upside at the counter.
+  ///
+  /// A `double` appears here too, exactly as it does in [format]: contained to
+  /// the one line that needs it, never stored or compared. `.round()` rather
+  /// than truncation absorbs the float imprecision `4.10 * 100` can produce
+  /// (`409.99999999994`), which truncating would silently turn into `409`.
+  static int? parse(String input) {
+    final trimmed = input
+        .trim()
+        .replaceAll(AppStrings.currencySymbol, '')
+        .trim();
+    if (trimmed.isEmpty) return null;
+
+    final value = double.tryParse(trimmed.replaceAll(',', '.'));
+    if (value == null || value < 0) return null;
+
+    return (value * 100).round();
+  }
+
   /// `450` becomes `S/ 4.50`.
   ///
   /// A negative amount reads `-S/ 12.50`, with the sign outside the symbol. Cash

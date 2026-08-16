@@ -44,4 +44,12 @@ sealed class CatalogEvent with _$CatalogEvent {
 
   /// The search was cleared, by the button or by emptying the field.
   const factory CatalogEvent.searchCleared() = CatalogSearchCleared;
+
+  /// The deactivate/reactivate action on a product row — immediate and
+  /// reversible from this same screen (2026-08-16 decision). Not a use case:
+  /// it is exactly the one-line forward prohibition 8 forbids one from being.
+  const factory CatalogEvent.productActiveToggled(
+    String productId,
+    bool isActive,
+  ) = CatalogProductActiveToggled;
 }

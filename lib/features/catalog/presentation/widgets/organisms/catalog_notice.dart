@@ -14,11 +14,19 @@ class CatalogNotice extends StatelessWidget {
   const CatalogNotice({
     required this.message,
     this.isError = false,
+    this.actionLabel,
+    this.onAction,
     super.key,
   });
 
   final String message;
   final bool isError;
+
+  /// An optional trailing action — BR-93's "unknown barcode offers to create
+  /// the product" is what this exists for. `null` unless [onAction] is also
+  /// given.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +55,8 @@ class CatalogNotice extends StatelessWidget {
               style: AppTextStyles.body.copyWith(color: AppColors.textPrimary),
             ),
           ),
+          if (actionLabel != null && onAction != null)
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
         ],
       ),
     );

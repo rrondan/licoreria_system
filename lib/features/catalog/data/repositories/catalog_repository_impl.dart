@@ -3,6 +3,10 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
@@ -29,4 +33,52 @@ class CatalogRepositoryImpl extends BaseRepository implements CatalogRepository 
   Future<Result<ProductWithPackagings?, AppError>> findByBarcode(
     String barcode,
   ) => guard(() => _dataSource.findByBarcode(barcode));
+
+  @override
+  Future<Result<ProductWithPackagings, AppError>> saveProduct({
+    required Product product,
+    required bool isNew,
+    required List<Packaging> packagings,
+    required Map<String, List<PackagingReturnable>>
+    returnableLinksByPackagingId,
+  }) => guard(
+    () => _dataSource.saveProduct(
+      product: product,
+      isNew: isNew,
+      packagings: packagings,
+      returnableLinksByPackagingId: returnableLinksByPackagingId,
+    ),
+  );
+
+  @override
+  Future<Result<void, AppError>> setProductActive(
+    String productId, {
+    required bool isActive,
+  }) => guard(
+    () => _dataSource.setProductActive(productId, isActive: isActive),
+  );
+
+  @override
+  Future<Result<void, AppError>> setPackagingActive(
+    String packagingId, {
+    required bool isActive,
+  }) => guard(
+    () => _dataSource.setPackagingActive(packagingId, isActive: isActive),
+  );
+
+  @override
+  Stream<List<Category>> watchCategories() =>
+      distinctList(_dataSource.watchCategories());
+
+  @override
+  Future<Result<Category, AppError>> createCategory(Category category) =>
+      guard(() => _dataSource.createCategory(category));
+
+  @override
+  Future<Result<void, AppError>> renameCategory(String id, String name) =>
+      guard(() => _dataSource.renameCategory(id, name));
+
+  @override
+  Future<Result<void, AppError>> reorderCategories(List<String> orderedIds) =>
+      guard(() => _dataSource.reorderCategories(orderedIds));
 }

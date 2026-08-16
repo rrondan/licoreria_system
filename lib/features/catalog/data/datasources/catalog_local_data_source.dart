@@ -1,8 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/data/datasources/catalog_outbox_serializer.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 
@@ -100,6 +105,363 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
       return ProductWithPackagings(product: product, packagings: siblings);
     }, context: 'findByBarcode');
+  }
+
+  /// Creates or updates [product], upserts [packagings] and replaces the
+  /// returnable links of every packaging named in
+  /// [returnableLinksByPackagingId] — all in one transaction (ADR-0024), and
+  /// the mechanism behind INV-02.
+  ///
+  /// `SaveProductUseCase` already validated INV-01, INV-02, INV-05 and INV-07
+  /// against the assembled aggregate before this was ever called. What this
+  /// method adds is what only a live query can check: **INV-08's first
+  /// clause**, that every `returnableProductId` actually points at a live
+  /// product with `isReturnable = true`.
+  Future<ProductWithPackagings> saveProduct({
+    required Product product,
+    required bool isNew,
+    required List<Packaging> packagings,
+    required Map<String, List<PackagingReturnable>>
+    returnableLinksByPackagingId,
+  }) {
+    return transaction(() async {
+      await _checkReturnableLinks(returnableLinksByPackagingId);
+
+      if (isNew) {
+        await database.into(database.productsTable).insert(
+          product.toInsertable(),
+        );
+      } else {
+        await database.update(database.productsTable).replace(
+          product.toInsertable(),
+        );
+      }
+      await _writeOutbox(
+        entity: 'products',
+        entityId: product.id,
+        operation: isNew ? 'insert' : 'update',
+        payload: CatalogOutboxSerializer.product(product),
+      );
+
+      final existingPackagingRows =
+          await (database.select(database.packagingsTable)
+                ..where((row) => row.productId.equals(product.id)))
+              .get();
+      final existingPackagingIds = existingPackagingRows
+          .map((row) => row.id)
+          .toSet();
+
+      for (final packaging in packagings) {
+        final packagingIsNew = !existingPackagingIds.contains(packaging.id);
+        if (packagingIsNew) {
+          await database.into(database.packagingsTable).insert(
+            packaging.toInsertable(),
+          );
+        } else {
+          await database.update(database.packagingsTable).replace(
+            packaging.toInsertable(),
+          );
+        }
+        await _writeOutbox(
+          entity: 'packagings',
+          entityId: packaging.id,
+          operation: packagingIsNew ? 'insert' : 'update',
+          payload: CatalogOutboxSerializer.packaging(packaging),
+        );
+      }
+
+      for (final entry in returnableLinksByPackagingId.entries) {
+        await _replaceReturnableLinks(entry.key, entry.value);
+      }
+
+      final freshPackagings =
+          await (database.select(database.packagingsTable)
+                ..where(
+                  (row) =>
+                      row.productId.equals(product.id) &
+                      row.deletedAt.isNull(),
+                )
+                ..orderBy([(row) => OrderingTerm(expression: row.factor)]))
+              .get();
+
+      return ProductWithPackagings(product: product, packagings: freshPackagings);
+    }, context: 'saveProduct');
+  }
+
+  /// INV-08's code half: every linked product must be live and
+  /// `isReturnable = true`. Checked once for the whole batch rather than per
+  /// link, so a form with several returnables costs one query, not N.
+  Future<void> _checkReturnableLinks(
+    Map<String, List<PackagingReturnable>> returnableLinksByPackagingId,
+  ) async {
+    final linkedIds = returnableLinksByPackagingId.values
+        .expand((links) => links)
+        .map((link) => link.returnableProductId)
+        .toSet();
+    if (linkedIds.isEmpty) return;
+
+    final returnables =
+        await (database.select(database.productsTable)..where(
+              (row) =>
+                  row.id.isIn(linkedIds) &
+                  row.isReturnable.equals(true) &
+                  row.deletedAt.isNull(),
+            ))
+            .get();
+    final validIds = returnables.map((row) => row.id).toSet();
+    final invalid = linkedIds.difference(validIds);
+
+    if (invalid.isNotEmpty) {
+      throw const AppError.business(
+        message: CatalogStrings.validationReturnableLinkNotReturnable,
+        code: 'INV-08',
+        context: 'saveProduct',
+      );
+    }
+  }
+
+  /// Replaces [packagingId]'s returnable links with exactly [desired]: removes
+  /// what is no longer there, updates what changed, inserts what is new.
+  ///
+  /// A hard delete for the removed ones — unlike a packaging, a link carries no
+  /// history a sale line could reference, so nothing downstream needs it to
+  /// survive as a soft-deleted row.
+  Future<void> _replaceReturnableLinks(
+    String packagingId,
+    List<PackagingReturnable> desired,
+  ) async {
+    final existing =
+        await (database.select(database.packagingReturnablesTable)..where(
+              (row) =>
+                  row.packagingId.equals(packagingId) & row.deletedAt.isNull(),
+            ))
+            .get();
+    final existingIds = existing.map((row) => row.id).toSet();
+    final desiredIds = desired.map((link) => link.id).toSet();
+
+    for (final id in existingIds.difference(desiredIds)) {
+      await (database.delete(
+        database.packagingReturnablesTable,
+      )..where((row) => row.id.equals(id))).go();
+      await _writeOutbox(
+        entity: 'packaging_returnables',
+        entityId: id,
+        operation: 'delete',
+        payload: '{"id":"$id"}',
+      );
+    }
+
+    for (final link in desired) {
+      final linkIsNew = !existingIds.contains(link.id);
+      if (linkIsNew) {
+        await database.into(database.packagingReturnablesTable).insert(
+          link.toInsertable(),
+        );
+      } else {
+        await database.update(database.packagingReturnablesTable).replace(
+          link.toInsertable(),
+        );
+      }
+      await _writeOutbox(
+        entity: 'packaging_returnables',
+        entityId: link.id,
+        operation: linkIsNew ? 'insert' : 'update',
+        payload: CatalogOutboxSerializer.returnableLink(link),
+      );
+    }
+  }
+
+  /// Toggles `products.is_active`. No promotion logic: unlike a packaging, a
+  /// product has no "default" for a hidden one to leave behind.
+  Future<void> setProductActive(String productId, {required bool isActive}) {
+    return transaction(() async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await (database.update(
+        database.productsTable,
+      )..where((row) => row.id.equals(productId))).write(
+        ProductsTableCompanion(
+          isActive: Value(isActive),
+          updatedAt: Value(now),
+        ),
+      );
+      await _writeOutboxById(
+        entity: 'products',
+        entityId: productId,
+        operation: 'update',
+      );
+    }, context: 'setProductActive');
+  }
+
+  /// Toggles `packagings.is_active`. Refuses to deactivate a product's only
+  /// remaining active packaging, and promotes another active packaging to
+  /// default when the one being deactivated held that role — INV-01's "at
+  /// least one" half.
+  Future<void> setPackagingActive(String packagingId, {required bool isActive}) {
+    return transaction(() async {
+      final packaging = await (database.select(
+        database.packagingsTable,
+      )..where((row) => row.id.equals(packagingId))).getSingleOrNull();
+      if (packaging == null) {
+        throw const AppError.business(
+          message: CatalogStrings.packagingNotFound,
+          code: null,
+          context: 'setPackagingActive',
+        );
+      }
+
+      if (!isActive) {
+        final activeSiblings =
+            await (database.select(database.packagingsTable)..where(
+                  (row) =>
+                      row.productId.equals(packaging.productId) &
+                      row.isActive.equals(true) &
+                      row.deletedAt.isNull(),
+                ))
+                .get();
+        if (activeSiblings.length <= 1) {
+          throw const AppError.business(
+            message: CatalogStrings.validationCannotDeactivateLastPackaging,
+            code: 'INV-02',
+            context: 'setPackagingActive',
+          );
+        }
+      }
+
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final loseDefault = !isActive && packaging.isDefault;
+      await (database.update(
+        database.packagingsTable,
+      )..where((row) => row.id.equals(packagingId))).write(
+        PackagingsTableCompanion(
+          isActive: Value(isActive),
+          isDefault: loseDefault ? const Value(false) : const Value.absent(),
+          updatedAt: Value(now),
+        ),
+      );
+
+      if (loseDefault) {
+        final candidate =
+            await (database.select(database.packagingsTable)
+                  ..where(
+                    (row) =>
+                        row.productId.equals(packaging.productId) &
+                        row.id.equals(packagingId).not() &
+                        row.isActive.equals(true) &
+                        row.deletedAt.isNull(),
+                  )
+                  ..orderBy([(row) => OrderingTerm(expression: row.factor)])
+                  ..limit(1))
+                .getSingleOrNull();
+        if (candidate != null) {
+          await (database.update(
+            database.packagingsTable,
+          )..where((row) => row.id.equals(candidate.id))).write(
+            PackagingsTableCompanion(
+              isDefault: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+      }
+
+      await _writeOutboxById(
+        entity: 'packagings',
+        entityId: packagingId,
+        operation: 'update',
+      );
+    }, context: 'setPackagingActive');
+  }
+
+  /// Every live category, ordered for the POS grid.
+  Stream<List<Category>> watchCategories() {
+    final query = database.select(database.categoriesTable)
+      ..where((row) => row.deletedAt.isNull())
+      ..orderBy([(row) => OrderingTerm(expression: row.sortOrder)]);
+    return query.watch();
+  }
+
+  Future<Category> createCategory(Category category) {
+    return transaction(() async {
+      await database.into(database.categoriesTable).insert(
+        category.toInsertable(),
+      );
+      await _writeOutbox(
+        entity: 'categories',
+        entityId: category.id,
+        operation: 'insert',
+        payload: CatalogOutboxSerializer.category(category),
+      );
+      return category;
+    }, context: 'createCategory');
+  }
+
+  Future<void> renameCategory(String id, String name) {
+    return transaction(() async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await (database.update(
+        database.categoriesTable,
+      )..where((row) => row.id.equals(id))).write(
+        CategoriesTableCompanion(name: Value(name), updatedAt: Value(now)),
+      );
+      await _writeOutboxById(entity: 'categories', entityId: id, operation: 'update');
+    }, context: 'renameCategory');
+  }
+
+  /// Reassigns `sort_order` to match [orderedIds]'s position, in one
+  /// transaction — the POS grid order is a single ordering, not a value each
+  /// caller computes independently.
+  Future<void> reorderCategories(List<String> orderedIds) {
+    return transaction(() async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      for (var index = 0; index < orderedIds.length; index++) {
+        final id = orderedIds[index];
+        await (database.update(
+          database.categoriesTable,
+        )..where((row) => row.id.equals(id))).write(
+          CategoriesTableCompanion(
+            sortOrder: Value(index),
+            updatedAt: Value(now),
+          ),
+        );
+        await _writeOutboxById(
+          entity: 'categories',
+          entityId: id,
+          operation: 'update',
+        );
+      }
+    }, context: 'reorderCategories');
+  }
+
+  Future<void> _writeOutbox({
+    required String entity,
+    required String entityId,
+    required String operation,
+    required String payload,
+  }) {
+    return database.into(database.syncOutboxTable).insert(
+      SyncOutboxTableCompanion.insert(
+        entity: entity,
+        entityId: entityId,
+        operation: operation,
+        payload: payload,
+        createdAt: DateTime.now().toUtc().millisecondsSinceEpoch,
+      ),
+    );
+  }
+
+  /// Writes an outbox row for an update that touched only a couple of
+  /// columns — cheaper than re-reading the whole row just to serialize it.
+  Future<void> _writeOutboxById({
+    required String entity,
+    required String entityId,
+    required String operation,
+  }) {
+    return _writeOutbox(
+      entity: entity,
+      entityId: entityId,
+      operation: operation,
+      payload: '{"id":"$entityId"}',
+    );
   }
 
   /// Folds the joined rows into one aggregate per product.

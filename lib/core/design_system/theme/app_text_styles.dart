@@ -79,6 +79,19 @@ abstract final class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
+  /// A validation or persistence failure inline in a form — rule 6: the
+  /// value was missing, so it is added here rather than written inline as
+  /// `TextStyle(color: Theme.of(context).colorScheme.error)`, which is not
+  /// this file and reads the platform's error colour instead of
+  /// [AppColors.danger].
+  static const TextStyle error = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
+    color: AppColors.danger,
+  );
+
   // ------------------------------------------------------------ Small print
 
   /// A field label above its control.

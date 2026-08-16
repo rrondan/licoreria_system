@@ -1,0 +1,122 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/usecase/usecase.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+
+part 'save_product_usecase.freezed.dart';
+
+/// Creates or updates a product with its packagings — the product form's save
+/// action, whole (BR-01 through BR-07).
+///
+/// This is not a one-line forward (prohibition 8): it validates the shape of
+/// the whole aggregate before the repository ever opens a transaction, which
+/// is the real reason it exists as a use case rather than the BLoC calling
+/// `CatalogRepository.saveProduct` directly.
+///
+/// **What it checks, and why it and not `CatalogRepositoryImpl`** — ADR-0004
+/// rule 2 puts business validation in the use case, and every one of these
+/// needs [SaveProductParams.product] and [SaveProductParams.packagings]
+/// together, which this class has and the database schema cannot see across
+/// as a single `CHECK`:
+///
+/// - **INV-02** — at least one packaging has `factor == 1`. The row `CHECK`s
+///   in `packagings` cannot express "at least one row exists"; only code can.
+/// - **INV-01** — exactly one *active* packaging is the default. The partial
+///   unique index only guarantees "at most one"; "at least one" is this.
+/// - **INV-05** — no packaging has a `chilledSurcharge` unless the product is
+///   `isChillable`.
+/// - **INV-07** — if the product `isReturnable`, its factor-1 packaging (the
+///   one INV-02 requires to exist) is not purchase-only and has a price: it is
+///   the packaging whose price *is* the deposit (BR-30).
+///
+/// What it does **not** check: INV-08's first clause, that a linked
+/// `returnableProductId` is actually a returnable. That needs a live query
+/// against `products`, which only the repository can do without duplicating
+/// the read.
+@injectable
+class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductParams> {
+  const SaveProductUseCase(this._repository);
+
+  final CatalogRepository _repository;
+
+  @override
+  Future<Result<ProductWithPackagings, AppError>> call(
+    SaveProductParams params,
+  ) async {
+    final error = _validate(params.product, params.packagings);
+    if (error != null) return Error(error);
+
+    return _repository.saveProduct(
+      product: params.product,
+      isNew: params.isNew,
+      packagings: params.packagings,
+      returnableLinksByPackagingId: params.returnableLinksByPackagingId,
+    );
+  }
+
+  AppError? _validate(Product product, List<Packaging> packagings) {
+    final baseCandidates = packagings.where((p) => p.factor == 1).toList();
+    if (baseCandidates.isEmpty) {
+      return const AppError.validation(
+        message: CatalogStrings.validationMissingBasePackaging,
+        code: 'INV-02',
+        context: 'SaveProductUseCase',
+      );
+    }
+
+    final activeDefaults = packagings
+        .where((p) => p.isActive && p.isDefault)
+        .length;
+    if (activeDefaults != 1) {
+      return const AppError.validation(
+        message: CatalogStrings.validationExactlyOneDefault,
+        code: 'INV-01',
+        context: 'SaveProductUseCase',
+      );
+    }
+
+    final surchargeOnNonChillable = !product.isChillable &&
+        packagings.any((p) => (p.chilledSurcharge ?? 0) != 0);
+    if (surchargeOnNonChillable) {
+      return const AppError.validation(
+        message: CatalogStrings.validationSurchargeNeedsChillable,
+        code: 'INV-05',
+        context: 'SaveProductUseCase',
+      );
+    }
+
+    if (product.isReturnable) {
+      final basePackaging = baseCandidates.first;
+      final missingDeposit = basePackaging.type == PackagingType.purchase ||
+          basePackaging.price == null;
+      if (missingDeposit) {
+        return const AppError.validation(
+          message: CatalogStrings.validationReturnableNeedsDeposit,
+          code: 'INV-07',
+          context: 'SaveProductUseCase',
+        );
+      }
+    }
+
+    return null;
+  }
+}
+
+@freezed
+sealed class SaveProductParams with _$SaveProductParams {
+  const factory SaveProductParams({
+    required Product product,
+    required bool isNew,
+    required List<Packaging> packagings,
+    required Map<String, List<PackagingReturnable>>
+    returnableLinksByPackagingId,
+  }) = _SaveProductParams;
+}

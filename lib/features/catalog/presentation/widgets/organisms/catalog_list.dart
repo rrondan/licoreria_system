@@ -14,6 +14,8 @@ class CatalogList extends StatelessWidget {
   const CatalogList({
     required this.entries,
     required this.emptyMessage,
+    required this.onEdit,
+    required this.onToggleActive,
     this.highlightedProductId,
     super.key,
   });
@@ -21,6 +23,8 @@ class CatalogList extends StatelessWidget {
   final List<ProductWithPackagings> entries;
   final String emptyMessage;
   final String? highlightedProductId;
+  final ValueChanged<String> onEdit;
+  final void Function(String productId, bool isActive) onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +50,9 @@ class CatalogList extends StatelessWidget {
         return CatalogProductCard(
           entry: entry,
           isHighlighted: entry.product.id == highlightedProductId,
+          onEdit: () => onEdit(entry.product.id),
+          onToggleActive: (isActive) =>
+              onToggleActive(entry.product.id, isActive),
         );
       },
     );

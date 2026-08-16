@@ -29,6 +29,12 @@ sealed class CatalogState with _$CatalogState {
     /// result: "no product has this code" and "nothing matches what you typed" are
     /// different sentences and she should get the right one.
     @Default(null) String? notice,
+
+    /// The barcode [notice] reports as not found, kept apart from the
+    /// already-formatted message — BR-93: an unknown code opens quick add
+    /// with it pre-filled, which needs the raw value, not the sentence built
+    /// around it.
+    @Default(null) String? notFoundBarcode,
   }) = CatalogReady;
 
   /// Something failed, **and the screen keeps what it had** — rule 5.
