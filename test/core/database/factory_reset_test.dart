@@ -1,0 +1,131 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/factory_reset.dart';
+import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
+
+import '../../support/test_database.dart';
+
+/// The step before handover: develop and demo with the seeds, reset, and the store
+/// starts clean — `docs/domain/03-test-data.md`.
+void main() {
+  late AppDatabase db;
+  late FactoryReset reset;
+
+  setUp(() async {
+    db = openTestDatabase();
+    reset = FactoryReset(db);
+    await DemoSeed.apply(db);
+  });
+
+  tearDown(() => db.close());
+
+  test('should empty every business table', () async {
+    // Arrange
+    expect(await db.select(db.productsTable).get(), isNotEmpty);
+
+    // Act
+    await reset.run();
+
+    // Assert
+    expect(await db.select(db.storeTable).get(), isEmpty);
+    expect(await db.select(db.categoriesTable).get(), isEmpty);
+    expect(await db.select(db.productsTable).get(), isEmpty);
+    expect(await db.select(db.packagingsTable).get(), isEmpty);
+    expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
+    expect(await db.select(db.customersTable).get(), isEmpty);
+    expect(await db.select(db.suppliersTable).get(), isEmpty);
+    expect(await db.select(db.stockMovementsTable).get(), isEmpty);
+    expect(await db.select(db.printQueueTable).get(), isEmpty);
+    expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+  });
+
+  test('should preserve the regulatory parameters', () async {
+    // Arrange & Act
+    await reset.run();
+
+    // Assert
+    // They are the tax regime's data, not the store's (BR-53), and they survive
+    // precisely because they were never business data.
+    final parameters = await db.select(db.parametersTable).get();
+    expect(parameters, hasLength(RegulatoryParameters.all.length));
+    expect(
+      parameters.firstWhere((p) => p.key == 'monthly_threshold_cat2').value,
+      800000,
+    );
+  });
+
+  test('should leave the store empty so the first-run wizard opens', () async {
+    // Arrange & Act
+    await reset.run();
+
+    // Assert
+    // The signal the app reads on launch. A half-filled store row would send the
+    // shopkeeper into a POS configured with a developer's demo details.
+    expect(await db.select(db.storeTable).get(), isEmpty);
+  });
+
+  test('should keep the schema intact rather than dropping the tables',
+      () async {
+    // Arrange & Act
+    await reset.run();
+
+    // Assert
+    // `03-test-data.md` says "drops all business tables"; dropping them would leave
+    // `schemaVersion` recording v1 against a database with no tables — a state no
+    // migration step describes and none could repair.
+    final tables = await schemaObjectNames(db, 'table');
+    expect(tables, contains('products'));
+    expect(tables, contains('sales'));
+    expect(await schemaObjectNames(db, 'index'), contains('idx_packaging_barcode'));
+  });
+
+  test('should let the demo seed run again afterwards', () async {
+    // Arrange
+    await reset.run();
+
+    // Act
+    final seeded = await DemoSeed.apply(db);
+
+    // Assert
+    // The practical proof that nothing was left behind: a leftover row would
+    // either stop the seed or collide with the barcode index.
+    expect(seeded, isTrue);
+    expect(await db.select(db.productsTable).get(), hasLength(12));
+  });
+
+  test('should copy the database before destroying anything', () async {
+    // Arrange
+    final directory = await Directory.systemTemp.createTemp('reset_test');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final databaseFile = File('${directory.path}/licoreria.sqlite')
+      ..writeAsBytesSync(List<int>.filled(200, 0));
+    final backups = Directory('${directory.path}/backups');
+
+    // Act
+    final backup = await reset.run(
+      databaseFile: databaseFile,
+      backupsDirectory: backups,
+    );
+
+    // Assert
+    // This is the only operation in the app that deliberately destroys data, so it
+    // is also the one that most needs an undo.
+    expect(backup, isNotNull);
+    expect(backup!.existsSync(), isTrue);
+    expect(backup.path, contains('pre-reset-'));
+  });
+
+  test('should still reset when there is no file to copy', () async {
+    // Arrange & Act
+    final backup = await reset.run();
+
+    // Assert
+    // An in-memory database has no file. The reset must not depend on the backup
+    // succeeding to happen at all.
+    expect(backup, isNull);
+    expect(await db.select(db.productsTable).get(), isEmpty);
+  });
+}

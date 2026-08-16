@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+
+/// Typography, named by role — ADR-0010, rule 2.
+///
+/// This is the token that worked in the reference project: **2 violations across 316
+/// files**, against colour's 15 and spacing's 92. The reason is stated in ADR-0010
+/// and is worth repeating here, because it is the design brief for this file: the
+/// typography token won because it **covered every real case**. Nobody had to invent
+/// a style, so nobody did.
+///
+/// Rule 2's obligation follows from that: a style that is missing gets **added
+/// here**, never written inline. The moment one `TextStyle(` appears in a widget,
+/// this file has stopped being the authority and the count starts climbing.
+abstract final class AppTextStyles {
+  static const String _fontFamily = 'Roboto';
+
+  // --------------------------------------------------------------- Structure
+
+  /// A page's title. One per screen.
+  static const TextStyle pageTitle = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppColors.textPrimary,
+  );
+
+  /// A section heading inside a page.
+  static const TextStyle sectionTitle = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+    color: AppColors.textPrimary,
+  );
+
+  /// A card or panel heading.
+  static const TextStyle cardTitle = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  // -------------------------------------------------------------------- Body
+
+  static const TextStyle body = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
+    color: AppColors.textPrimary,
+  );
+
+  /// Body text carrying emphasis — a product name in a list, for instance.
+  static const TextStyle bodyStrong = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.45,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle bodySecondary = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle bodySmall = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+    color: AppColors.textSecondary,
+  );
+
+  // ------------------------------------------------------------ Small print
+
+  /// A field label above its control.
+  static const TextStyle label = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+    letterSpacing: 0.2,
+    color: AppColors.textSecondary,
+  );
+
+  /// Supporting text: a hint, a count, a unit.
+  static const TextStyle caption = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    height: 1.35,
+    color: AppColors.textMuted,
+  );
+
+  /// Text inside a chip or badge.
+  static const TextStyle badge = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+    letterSpacing: 0.3,
+    color: AppColors.textSecondary,
+  );
+
+  // ------------------------------------------------------------------ Money
+  //
+  // Amounts get their own roles and are tabular on purpose: a column of prices
+  // that does not align on the decimal point is harder to scan, and scanning a
+  // price list is most of what the catalog screen is for.
+
+  static const List<FontFeature> _tabularFigures = [
+    FontFeature.tabularFigures(),
+  ];
+
+  /// A price in a list row.
+  static const TextStyle price = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// A total, or a price that has to be readable across the counter.
+  static const TextStyle priceLarge = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// A quantity or a stock figure.
+  static const TextStyle quantity = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  // ----------------------------------------------------------------- Controls
+
+  static const TextStyle button = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+    letterSpacing: 0.2,
+  );
+
+  static const TextStyle input = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle inputHint = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+    color: AppColors.textMuted,
+  );
+}

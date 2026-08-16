@@ -67,18 +67,40 @@ persisted first; the receipt is enqueued.
 
 ## Additional checks
 
-**Relative imports.** Any `import '../` or `import './`. They must all be absolute.
+**Relative imports.** Any `import '../` or `import './` **inside `lib/`**. They must all be
+absolute (ADR-0001, rule 5).
+
+Scoped to `lib/` on purpose, and this is not a leniency. Dart exposes a `package:` URI only for
+`lib/`, so a test importing `test/support/` has no absolute form available — the import is
+relative because it cannot be anything else. `always_use_package_imports` is enabled as an **error**
+in `analysis_options.yaml` and stays silent on those files for exactly this reason; the analyzer
+already encodes the correct scope, and a check that contradicts it just teaches the reader to skip
+the section. Flag a relative import in `test/` only if the target lives under `lib/`, which *does*
+have a package URI and *is* a violation.
 
 **Event naming.** BLoC events not in the past tense.
 
 **Incomplete barrels.** Features with a `presentation/widgets/` missing any of the four barrels, or
 where a barrel does not export everything in its folder.
 
-**Glossary.** Identifiers using terms from the "false friends" table in
+**Glossary.** Domain concepts **named** with a term from the "false friends" table in
 `docs/product/02-glossary.md` — `Presentation`, `Container`, `Cold`, `Waste`, `Cancel`, `Credit`,
-`MinStock` — or domain concepts named with words that are not in the glossary at all. Spanish
-identifiers are a violation on their own: the code is in English, with the exceptions listed in
+`MinStock` — or named with words that are not in the glossary at all. Spanish identifiers are a
+violation on their own: the code is in English, with the exceptions listed in
 `docs/product/lexicon.md` §8.
+
+**Search for the term as a domain identifier, not as a substring.** What the table forbids is
+calling a returnable a `Container`, not using Flutter's `Container` widget — the entry exists
+*because* that widget occupies the name. So look for:
+
+- a declaration: `class Container`, `Presentation`, `enum Cold`, a field or parameter named with
+  one of the terms;
+- any occurrence of the term inside `domain/`, where a Flutter type has no business being anyway;
+- `AppColors.stockLow` and friends are not `MinStock`; the token names a colour, not the threshold.
+
+Do **not** report `Container(` used as a widget in `presentation/`, `Colors.` matched inside
+`AppColors.`, or the word appearing in a doc comment that explains the rule. A check that fires on
+legitimate use is a check everyone learns to ignore, and then it stops catching the real thing.
 
 **Transactions without outbox.** Syncable operations writing to the database without inserting
 their corresponding row in `sync_outbox` within the same transaction.
@@ -88,6 +110,44 @@ test in `test/core/database/`. Report the missing ones.
 
 **Invariants without a test.** Every `INV-XX` in `docs/domain/04-invariants.md` whose phase has
 already been built must have a test naming it. Report the missing ones.
+
+**Public declaration with no call site.** Any public class, method, getter or top-level function
+in `lib/` that is referenced nowhere outside its own file and its own test.
+
+This is the check that catches what no linter does: code that compiles, is tested, reads well, and
+is used by nobody. It was added on 2026-08-15 after the Phase 0 review found two by hand —
+`openInMemoryDatabase` and `BaseRepository.distinctValue`, both written by symmetry with something
+that *did* have a consumer. Being tested is what makes them invisible: coverage says they are fine.
+
+How to run it: for each public declaration, count references across `lib/` and `test/`, excluding
+the file that declares it and its mirrored `_test.dart`. Zero is a finding.
+
+**Excluded, and these are not loopholes — each one would otherwise generate a permanent false
+positive that teaches the reader to skip the section:**
+
+1. **The public surface of an algebraic type** — `Result` and `AppError`. ADR-0004's rule against
+   helpers with no consumer governs *infrastructure helpers*: a getter wrapping a `switch`, a
+   convenience nobody asked for. It does **not** govern what a type *is*. `Result` without `fold`
+   and `flatMap` is an incomplete `Result`, exactly as `Option` without `map` would be, and
+   ADR-0003 point 4 names them as part of the decision. Likewise `AppError.hardware` and
+   `AppError.sync` stay while they have no producer, because ADR-0004 says removing a variant later
+   means touching every exhaustive `switch` in the codebase. **State this distinction when
+   reporting**, or the next run marks them again and somebody deletes them.
+2. **DI entry points** — anything annotated `@injectable`, `@lazySingleton`, `@singleton`,
+   `@module`, `@preResolve`, and `configureDependencies`. Their call sites are in generated code
+   (`injection.config.dart`), which this check does not read.
+3. **Anything `build_runner` consumes** — `Table` subclasses, `@freezed` classes, and every
+   `part` file. A table class is referenced only from the `@DriftDatabase` list; a Freezed factory
+   only from generated code.
+4. **`main()`** and the widget entry point.
+5. **Test support** (`test/support/`), which exists to be imported by tests and nothing else.
+6. **Symbols annotated `@visibleForTesting`** — justified by construction. The annotation is the
+   ecosystem's way of saying "public for testability, not as API", and the analyzer already
+   reports any use from elsewhere in `lib/`. A symbol that carries it has declared its reason and
+   has a machine enforcing it, which is strictly better than an exception argued in a review.
+
+Anything excluded here is excluded because a *tool* cannot see its consumer, never because the
+consumer is merely hypothetical. "Phase 2 will need it" is not an exclusion — it is the finding.
 
 ## Report format
 

@@ -12,3 +12,31 @@ global_options:
   freezed:
     runs_before:
       - drift_dev:drift_dev
+
+targets:
+  $default:
+    builders:
+      freezed:
+        options:
+          # Freezed 3.2.5 emits invalid Dart for a **named** collection parameter.
+          #
+          # With the default `make_collections_unmodifiable: true`, a `List` field is
+          # backed by a private `_field` and the constructor is generated as
+          # `const X({required final List<T> items}) : _items = items`. `final` is
+          # legal on a *positional* parameter and **illegal on a named one**, so the
+          # file fails to compile with "Can't have modifier 'final' here".
+          #
+          # How it shows up is the part worth knowing: `flutter analyze` reports
+          # nothing and `flutter test` fails to load the library. Measured on
+          # `ProductWithPackagings` and on the two `CatalogState` variants that carry
+          # a list — every union state with a collection would hit it.
+          #
+          # Turning the wrapper off generates `required this.items` instead, which is
+          # valid. The cost is that a `List` on an entity is no longer wrapped in an
+          # unmodifiable view, so nothing stops a caller from mutating it in place.
+          # Equality is unaffected — Freezed still compares collections deeply, which
+          # is what ADR-0033's deduplication depends on.
+          #
+          # Revisit with the freezed 4 upgrade: this is a generator defect, not a
+          # decision, and it should disappear rather than be inherited.
+          make_collections_unmodifiable: false

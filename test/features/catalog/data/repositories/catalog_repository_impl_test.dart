@@ -1,0 +1,163 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
+import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/catalog_fixtures.dart';
+
+class _MockCatalogLocalDataSource extends Mock
+    implements CatalogLocalDataSource {}
+
+/// The repository, against a mocked datasource.
+///
+/// It has two jobs and this file is about both: **deduplicate the reactive read**
+/// (ADR-0033) and **re-propagate failures without reclassifying them** (ADR-0006
+/// rule 4). Everything else it does is forwarding, which is why it is thin.
+void main() {
+  late _MockCatalogLocalDataSource dataSource;
+  late CatalogRepositoryImpl repository;
+
+  setUp(() {
+    dataSource = _MockCatalogLocalDataSource();
+    repository = CatalogRepositoryImpl(dataSource);
+  });
+
+  group('watchCatalog', () {
+    test('ADR-0033: should absorb a re-emission whose contents did not change',
+        () async {
+      // Arrange
+      // Exactly what drift's `watch()` does: it re-emits on every write to a
+      // watched table, including one that leaves the rows identical. The spike
+      // measured four emissions where three were correct.
+      final entries = [buildEntry()];
+      when(() => dataSource.watchCatalog()).thenAnswer(
+        (_) => Stream.fromIterable([
+          entries,
+          [buildEntry()],
+          [buildEntry(product: buildProduct(currentStock: 47))],
+        ]),
+      );
+
+      // Act
+      final emissions = await repository.watchCatalog().toList();
+
+      // Assert
+      // Two, not three. A bare `.distinct()` would have absorbed nothing at all,
+      // because `List ==` in Dart is identity.
+      expect(emissions, hasLength(2));
+      expect(emissions.last.single.product.currentStock, 47);
+    });
+
+    test('should still emit when the data genuinely changed', () async {
+      // Arrange
+      when(() => dataSource.watchCatalog()).thenAnswer(
+        (_) => Stream.fromIterable([
+          [buildEntry(packagings: [buildPackaging(price: 400)])],
+          [buildEntry(packagings: [buildPackaging(price: 450)])],
+        ]),
+      );
+
+      // Act
+      final emissions = await repository.watchCatalog().toList();
+
+      // Assert
+      // The risk ADR-0033 takes on is a comparator that is too loose, because it
+      // produces a UI that does not update — silent, and investigated in the wrong
+      // layer.
+      expect(emissions, hasLength(2));
+    });
+
+    test('should not swallow the first emission even when it is empty',
+        () async {
+      // Arrange
+      when(() => dataSource.watchCatalog()).thenAnswer(
+        (_) => Stream.fromIterable([<ProductWithPackagings>[]]),
+      );
+
+      // Act
+      final emissions = await repository.watchCatalog().toList();
+
+      // Assert
+      // "No products yet" and "still loading" are different screens.
+      expect(emissions, hasLength(1));
+      expect(emissions.single, isEmpty);
+    });
+  });
+
+  group('findByBarcode', () {
+    test('should wrap a found product in Success', () async {
+      // Arrange
+      final entry = buildEntry();
+      when(
+        () => dataSource.findByBarcode('7750182001019'),
+      ).thenAnswer((_) async => entry);
+
+      // Act
+      final result = await repository.findByBarcode('7750182001019');
+
+      // Assert
+      expect(result, Success<ProductWithPackagings?, AppError>(entry));
+    });
+
+    test('should wrap a miss in Success with null, not in an error', () async {
+      // Arrange
+      when(
+        () => dataSource.findByBarcode(any()),
+      ).thenAnswer((_) async => null);
+
+      // Act
+      final result = await repository.findByBarcode('0000000000000');
+
+      // Assert
+      // Not found is a normal outcome. Modelling it as a failure would make the
+      // BLoC treat an unknown barcode — which is how the catalog gets built in
+      // practice (BR-93) — as something going wrong.
+      expect(result, isA<Success<ProductWithPackagings?, AppError>>());
+      expect(result.dataOrNull, isNull);
+    });
+
+    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
+        () async {
+      // Arrange
+      const original = AppError.persistence(
+        message: 'mensaje ya resuelto',
+        code: '2067',
+        context: 'findByBarcode',
+      );
+      when(() => dataSource.findByBarcode(any())).thenThrow(original);
+
+      // Act
+      final result = await repository.findByBarcode('7750182001019');
+
+      // Assert
+      // Classification belongs to the datasource. A repository that knew
+      // `SqliteException` would have to be rewritten when Phase 6 adds Supabase,
+      // which is precisely what ADR-0006 exists to prevent.
+      expect(result.errorOrNull, same(original));
+      expect(result.errorOrNull?.code, '2067');
+    });
+
+    test('should not degrade an error into a null result', () async {
+      // Arrange
+      when(() => dataSource.findByBarcode(any())).thenThrow(
+        const AppError.persistence(message: 'x', code: null, context: null),
+      );
+
+      // Act
+      final result = await repository.findByBarcode('7750182001019');
+
+      // Assert
+      // Prohibition 5. The reference project's two history slices dissolved every
+      // failure into an empty list, which made corrupted data indistinguishable
+      // from no data — and here it would make a database failure look like an
+      // unknown barcode.
+      expect(result, isA<Error<ProductWithPackagings?, AppError>>());
+      expect(result.dataOrNull, isNull);
+    });
+  });
+}

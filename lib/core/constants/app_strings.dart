@@ -1,0 +1,87 @@
+/// Shared user-facing text — ADR-0012, rule 1.
+///
+/// English identifiers, Spanish values. This class is the boundary between the two
+/// languages the project speaks: the code is in English (`CLAUDE.md`), the single
+/// user is not. There is no i18n and there will not be one.
+///
+/// Rule 4 of ADR-0012 puts error messages here rather than in the datasource that
+/// constructs them, which is where the reference project leaked 16 literals. Every
+/// message below is written to say **what to do**, not what failed: the person
+/// reading it is behind a counter with customers waiting, and "SqliteException 787"
+/// is not an instruction.
+library;
+
+abstract final class AppStrings {
+  // ---------------------------------------------------------------- Common actions
+
+  static const String cancel = 'Cancelar';
+  static const String retry = 'Reintentar';
+  static const String search = 'Buscar';
+
+  // ------------------------------------------------------------------- Units
+
+  /// The sol's symbol. Here rather than inline in a formatter because it is text
+  /// the shopkeeper reads, on screen and on the receipt.
+  static const String currencySymbol = 'S/';
+
+  /// The locale used for **separators only** — never for translation (ADR-0012,
+  /// rule 6).
+  ///
+  /// Deliberately `es_419` (Latin American Spanish) and **not** `es_PE`, which is
+  /// the tag anyone would reach for first. CLDR's `es_PE` data formats
+  /// `S/ 8,000.00` as `8.000,00 S/ ` — comma as the decimal separator and the
+  /// symbol trailing. The receipt template in `docs/hardware/escpos-printer.md`
+  /// writes `S/  87.00`, and that template is what the customer reads at the
+  /// counter, so it is the authority. `es_419` produces the separators it uses.
+  ///
+  /// Symbol placement is not taken from the locale at all — see `Money`.
+  static const String numberLocale = 'es_419';
+
+  // ------------------------------------------------------- Persistence failures
+  //
+  // Consumed by BaseLocalDataSource when it maps a SqliteException (ADR-0009,
+  // rule 1). One message per category the operator can tell apart; categories she
+  // cannot act on differently share one.
+
+  static const String persistenceDuplicate =
+      'Ese dato ya está registrado. Revisa si el producto o el código de barras '
+      'ya existe.';
+
+  static const String persistenceMissingReference =
+      'Falta un dato relacionado y no se pudo guardar. Vuelve a intentar; si '
+      'continúa, avisa al técnico.';
+
+  static const String persistenceRuleViolated =
+      'Los datos no cumplen una regla del sistema y no se guardaron. Revisa lo '
+      'que ingresaste.';
+
+  static const String persistenceDiskFull =
+      'No queda espacio en el disco. Libera espacio y vuelve a intentar.';
+
+  static const String persistenceBusy =
+      'La base de datos está ocupada. Espera unos segundos y vuelve a intentar.';
+
+  static const String persistenceCorrupted =
+      'La base de datos está dañada. Deja de usar el sistema y avisa al técnico: '
+      'hay copias de respaldo en la carpeta backups.';
+
+  static const String persistenceUnexpected =
+      'No se pudo guardar la información. Vuelve a intentar; si continúa, avisa '
+      'al técnico.';
+
+  static const String unknownFailure =
+      'Ocurrió un error inesperado. Avisa al técnico.';
+
+  /// Replaces `{key}` placeholders — ADR-0012, rule 5.
+  ///
+  /// Concatenating a message from fragments puts word order in the caller's hands,
+  /// and Spanish does not share English's. A template keeps the whole sentence in
+  /// one place, which is the point of this class.
+  static String replace(String text, Map<String, String> values) {
+    var result = text;
+    for (final entry in values.entries) {
+      result = result.replaceAll('{${entry.key}}', entry.value);
+    }
+    return result;
+  }
+}

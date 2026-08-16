@@ -109,6 +109,27 @@ review time. `/review-architecture` verifies them.
    `sale_lines`.
 10. **Never** block recording a sale because printing failed.
 
+### Closing a record moves it. It never deletes it.
+
+Debt, an open question, a defect note: when it is resolved, it moves to "Decisions made" in
+`docs/plan/status.md` **with the date and the reason**. It is not deleted, and it is not quietly
+dropped while rewriting the section around it.
+
+This is not tidiness. It is the failure this project has come closest to, three times, and every
+one is in the incident log of `status.md`:
+
+- **The commit-language question** was open question 4. A translation pass rewrote the section that
+  raised it, and the question stopped existing. The surviving default happened to be the right one;
+  nobody decided anything.
+- **D1** was debt against a defect that had already been fixed. The record outlived what it
+  described, and the next reader spent time on a bug that was not there.
+- **D2** was resolved at the start of Phase 0 and moved rather than removed, so the next session can
+  tell "decided" from "never noticed".
+
+A deleted record leaves no trace that it existed, so nothing can detect the loss — which is exactly
+what makes this class of mistake silent. The same rule is why the spike record survives the branch
+being deleted, and why `status.md` carries an archive instead of a summary.
+
 ---
 
 ## Conventions

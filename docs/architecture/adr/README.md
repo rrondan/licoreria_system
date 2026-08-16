@@ -7,7 +7,9 @@ was followed and how often it was broken — not on preferences. They are adapte
 target: desktop, offline, no backend.
 
 ADRs **0022–0032** are decisions original to this project, taken during design. **0033** is the
-first taken against running code: it records what the `@UseRowClass` spike measured.
+first taken against running code: it records what the `@UseRowClass` spike measured. **0034** is the
+first taken against a review of that code: it refines the scope of ADR-0004's rule after the Phase 0
+audit applied it too broadly.
 
 | # | Decision | Status |
 |---|---|---|
@@ -44,6 +46,7 @@ first taken against running code: it records what the `@UseRowClass` spike measu
 | 0031 | Packaging with Inno Setup and data in a visible folder | Accepted |
 | 0032 | macOS as development target, Windows as deployment target | Accepted |
 | 0033 | Deduplicate reactive reads at the repository boundary | Accepted |
+| 0034 | Unconsumed public declarations are a finding, except on algebraic types | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is

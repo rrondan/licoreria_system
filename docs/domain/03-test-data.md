@@ -11,6 +11,34 @@ They load with `--dart-define=SEED=demo`. Without that flag the database starts 
 
 ---
 
+## Which blocks exist when — decided 2026-08-15
+
+This document describes the seed in full. The seed is **built in two instalments**, and the split is
+recorded here so the document never describes data the code does not produce.
+
+| Block | Phase | Why |
+|---|---|---|
+| `store`, `parameters`, categories, products, packagings, `packaging_returnables`, customers, suppliers, `opening_stock` movements | **0** | Everything `catalog` reads, plus the eight regulatory rows Phase 0's exit criteria require. |
+| The 200 sales, the 45 cash sessions, the 6 purchases, and the shrinkage / own-use / external-withdrawal movements | **2** | Deferred, for two reasons below. |
+
+**Why the history is deferred.** The invariants that protect it — INV-10 (payments sum to the
+total), INV-11, INV-12, INV-15 (one open session), INV-17, INV-22, INV-23 — are all Phase 2. A
+generator written now would have to uphold them on its own: a second set of rules, untested, running
+in parallel with the real ones. When Phase 2 implements the real ones and the two disagree, the
+defect surfaces in the data and gets investigated in the code. The second reason is simpler: nothing
+in Phase 0 reads a sale. `catalog` lists products.
+
+**How it gets written in Phase 2.** Through the **real write path** — the repositories and their
+transactional methods — never through raw drift companions. That way the invariants that exist by
+then protect the seeded history, and seeding doubles as an exercise of the path that records a sale.
+
+**What the Phase 0 seed owes in the meantime.** Its output must satisfy **all 23 invariants** of
+`04-invariants.md`, including the ones with no enforcing code yet, and there is a test that asserts
+exactly that. Phase 0 seeds *do* write with raw companions, so nothing else would stop a seeded
+product from lacking its factor-1 packaging.
+
+---
+
 ## Rules for the fictional data
 
 **Every piece of business data is invented and obviously fake.** This is the practical defence
@@ -96,6 +124,9 @@ and not per product.
 ---
 
 ## Seeded history
+
+> **Phase 2.** Everything in this section is deferred, and is written through the repositories
+> rather than through raw companions. See "Which blocks exist when" at the top of this document.
 
 Without history the reports cannot be tested, and the reports are half the value of the system.
 

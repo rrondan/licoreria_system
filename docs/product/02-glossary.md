@@ -47,6 +47,13 @@ Catalog grouping for the POS grid: Cerveza, Ron, Gaseosa, Agua, Envases.
 Creating a product from the sales screen when scanning an unknown barcode.
 → `quickAdd`
 
+**Product with packagings** — *"producto con sus presentaciones"*
+The read model the catalog listing and the POS grid consume: one product together with the
+packagings that belong to it. It is an **aggregate**, not a table, and it is the one case in the
+catalog where ADR-0023 rule 2 justifies a type of its own — it collapses two tables into the shape
+the screen actually needs. Added 2026-08-15, when Phase 0 needed to name it.
+→ `ProductWithPackagings`
+
 ---
 
 ## Chilling

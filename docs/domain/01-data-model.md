@@ -18,7 +18,20 @@ it is explicitly updated. Every change goes through `/drift-migration`.
 | Timestamps | `INTEGER` epoch ms UTC. Conversion to local time happens in presentation. |
 
 **PK exception:** `sync_outbox` and `print_queue` are local and ephemeral. They may use
-autoincrement because they never travel as entities.
+autoincrement because they never travel as entities. `store` and `parameters` are excepted too, for
+the opposite reason: their key is natural and stable — the constant `'store'` for the single-row
+table, and the parameter key referenced from code — and neither row is ever addressed by a generated
+identifier.
+
+**Audit exception:** a table that is **local and ephemeral** — it does not sync, and its rows are
+*consumed* rather than edited — carries only `created_at`. Every other table carries the full trio.
+Today that exception covers `sync_outbox` and `print_queue`, and only those two: a queued receipt is
+printed and done with, and an outbox entry is sent and done with. Neither is ever soft-deleted, and
+neither has a second state worth stamping an `updated_at` on — `status` and `attempts` already carry
+that. `store` and `parameters` are long-lived configuration and carry the trio like everything else.
+
+The criterion is written as a criterion, not as a list, so a table added later knows what it owes
+without asking. *(Closes debt D2 of `docs/plan/status.md`, 2026-08-15.)*
 
 ### Business day
 

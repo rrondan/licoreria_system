@@ -38,9 +38,12 @@ CREATE UNIQUE INDEX idx_packaging_default
 Guarantees "at most one". "At least one" requires code: when the default packaging is
 deactivated, promote another.
 
-**Test:** `INV-01: cannot mark two default packagings for the same product`
-**Test:** `INV-01: deactivating the default packaging promotes another automatically`
-**Phase:** 0
+**Test:** `INV-01: cannot mark two default packagings for the same product` — **Phase 0**
+**Test:** `INV-01: deactivating the default packaging promotes another automatically` — **Phase 1**
+
+The index is Phase 0 because it is part of the v1 schema. The promotion test is Phase 1 because
+deactivating a packaging is a write, and Phase 0 builds only the read path (see the phase-assignment
+note at the end of this document).
 
 ### INV-02 — Every product has a packaging with factor 1
 
@@ -51,7 +54,7 @@ packaging in the same transaction; no API exists to create a product without one
 
 **Test:** `INV-02: creating a product generates its factor-1 packaging`
 **Test:** `INV-02: cannot delete the factor-1 packaging of an active product`
-**Phase:** 0
+**Phase:** 1 *(was 0 — see the phase-assignment note at the end of this document)*
 
 ### INV-03 — No two active packagings with the same factor
 
@@ -335,3 +338,33 @@ document exists.
 - When an invariant is added to the data model, it is added here in the same change.
 - Tests name their invariant in the description, just as business-rule tests name their `BR-XX`.
 - `/review-architecture` checks that every `INV-XX` in this document has a test naming it.
+
+---
+
+## Phase assignment — note of 2026-08-15
+
+The phases in this document were assigned before `roadmap.md` drew the Phase 0 / Phase 1 cut, which
+splits `catalog` by **direction of data**: Phase 0 builds the read path, Phase 1 builds every write.
+Two assignments predated that cut and contradicted it, and `roadmap.md` already listed one of them
+differently. They are corrected here rather than resolved silently in favour of one document.
+
+| Invariant | Was | Now | Why |
+|---|---|---|---|
+| INV-02, both tests | 0 | 1 | Its mechanism is *code at product creation*. There is no creation API in Phase 0. |
+| INV-01, promotion test | 0 | 1 | Deactivating a packaging is a write. The index itself stays in Phase 0. |
+
+Everything else keeps its original phase. INV-18 and INV-21 stay in Phase 0: they belong to
+`stock_movements`, not to catalog writing, and `recalculateStock()` is maintenance over movements the
+seed already creates — no feature is required to exercise either.
+
+**What covers the gap while INV-01's promotion and INV-02 are deferred.** Phase 0 seeds write with
+drift companions directly, without passing through any repository, so nothing yet stops a seeded
+product from lacking its factor-1 packaging. Phase 0 therefore carries one extra test, which is not
+tied to a single invariant:
+
+**Test:** `seeded demo data satisfies all 23 invariants`
+
+It asserts the whole seeded dataset against every rule in this document, including the ones with no
+enforcing code yet. It is the temporary net until Phase 1 brings the write path, and it has a second
+use that outlives it: it exercises the real indexes and `CHECK` constraints against realistic data
+instead of against hand-built test cases.

@@ -1,7 +1,7 @@
 # Project status
 
 Last updated: 2026-08-15
-Current phase: **0 — Foundations (not started)**
+Current phase: **1 — Usable catalog (not started)**. Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -10,57 +10,231 @@ session, which will probably have no context at all.
 
 ## Health
 
-Scaffolding only — there is no business code yet, so these numbers say the toolchain works, not that
-the system does.
+- `flutter analyze`: **No issues found!**
+- `flutter test`: **241 passing, 0 failing**, across 22 test files
+- Database `schemaVersion`: **1** — 19 tables, dumped to `drift_schemas/drift_schema_v1.json`
+- Runs on macOS: **PASS** on the canonical check below (build, launch, still alive after 5s), with
+  and without `--dart-define=SEED=demo`
+- Compiles on Windows: **yes, verified by CI** — see below
 
-- `flutter analyze`: clean, no issues
-- `flutter test`: 1 passing (the `flutter create` smoke test)
-- Database `schemaVersion`: n/a — no schema yet
-- Runs on macOS: **PASS** on the canonical check below (build, launch, still alive after 5s)
-- Builds on Windows: not verified locally — that is what the CI workflow is for (ADR-0032)
-- Flutter SDK: **3.47.0**, pinned exactly in `.fvmrc` and `pubspec.yaml` (ADR-0015)
-- Codegen toolchain: resolved and stable, **no prereleases** — `analyzer` 10.2.0, `drift` 2.34.3,
-  `drift_dev` 2.34.0, `freezed` 3.2.5, `build_runner` 2.15.1. `pubspec.lock` is versioned and is the
-  resolution authority; see the spike section for why these cannot float to latest yet.
+### What the Windows CI actually proves, and what it does not
+
+Run [`31925721348`](https://github.com/rrondan/licoreria_system/actions/runs/31925721348) on
+`ae8bfc2`, green in 5m34s, all ten steps: checkout → Flutter 3.47.0 → `pub get` → **codegen** →
+`flutter analyze` → `flutter test` → `flutter build windows --release` → artifact
+`licoreria-system-windows` (12.4 MB).
+
+**Proven on Windows:** the repository builds from a **fresh clone** — the codegen step runs there,
+so nothing depends on a generated file someone happened to have locally. `flutter analyze` is clean
+on Windows. **All 241 tests pass on Windows**, and most of them open a real SQLite database, which
+settles the `sqlite3` question empirically: `sqlite3` 3.5.1 ships `hook/build.dart` and compiles the
+native library as a code asset for the host. There was never anything for `sqlite3_flutter_libs` to
+add. Do not add it (see the Database section of `CLAUDE.md`).
+
+The workflow's codegen guard **removed itself as designed**. It was written to skip codegen until
+`build_runner` became a dependency, so that the workflow would not be red from its first run;
+Phase 0 added the dependency and the step now runs on every push.
+
+**Not proven on Windows, because CI compiles and tests but never executes the app:**
+
+| Untested on Windows | Why it matters | Closes in |
+|---|---|---|
+| `getApplicationDocumentsDirectory()` | Resolves `Documents\LicoreriaSystem\`. The whole data location of ADR-0031 depends on it returning what we expect. | **Phase 3**, on the store's PC |
+| Creation of `backups/` | The last safety net before a migration. Never exercised on a Windows filesystem. | **Phase 3** |
+| Path separators | `Platform.pathSeparator` is used in all three path constructions (`database_location.dart`, `database_backup.dart`, `factory_reset.dart`). That is a **precaution, not a verification**. | **Phase 3** |
+
+These three are the same dev/deploy boundary ADR-0032 accepts openly. They cannot be closed by CI;
+they close the first time the app runs on the machine it was built for.
 
 ---
 
 ## What exists and works
 
-Documentation, plus the toolchain the spike validated. Still not one line of business code.
+Genuinely finished, not merely created:
 
-| Document | Status |
+| Area | State |
 |---|---|
-| `README.md` | Complete |
-| `CLAUDE.md` | Complete |
-| `docs/product/01-vision-and-scope.md` | Complete |
-| `docs/product/02-glossary.md` | Complete — bidirectional EN ↔ ES |
-| `docs/product/03-operational-flows.md` | Complete |
-| `docs/product/lexicon.md` | Complete — ES → EN translation authority |
-| `docs/domain/01-data-model.md` | Complete |
-| `docs/domain/02-business-rules.md` | Complete, with 8 undecided rules |
-| `docs/domain/03-test-data.md` | Complete |
-| `docs/domain/04-invariants.md` | Complete — 23 invariants with test and phase assigned |
-| `docs/hardware/escpos-printer.md` | Complete, with one open risk |
-| `docs/hardware/hid-scanner.md` | Complete |
-| `docs/plan/roadmap.md` | Complete |
-| `docs/architecture/adr/` | 33 ADRs — 21 inherited and sanitized, 12 original |
-| `.claude/commands/` | 4 commands |
-| `pubspec.yaml` + `pubspec.lock` | Codegen toolchain pinned, resolution versioned |
-| `build.yaml` | Builder order for ADR-0023. Load-bearing — see the spike section |
-| `lib/core/database/tables/analysis_options.yaml` | Scoped lint exception for drift's `check()` idiom |
-
-The documentation passed a publication audit on 2026-08-14. Its blockers are resolved; what stayed
-open is below. The report was deleted along with the source material it quoted.
-
-The whole corpus was translated to English on 2026-08-15, before any code existed and before the
-repository was initialized — the only moment at which it was free.
+| **Database schema** | All **19 tables** of `01-data-model.md`, `schemaVersion` 1. UUID v7 PKs, audit columns, money and quantities as `INTEGER`, enums as `TEXT` with `CHECK`. Verified by reading the DDL back out of `sqlite_master`, not by trusting the table classes. |
+| **Invariants** | 8 row `CHECK`s and 4 partial unique indexes in the database. Every Phase 0 invariant has its declared named test and passes: INV-01, 03, 04, 06, 09, 18, 21. Plus one extra suite asserting the **seeded dataset satisfies all 23**, including the eleven with no enforcing code yet. |
+| **Migrations** | `MigrationStrategy`, `drift_schemas/drift_schema_v1.json` versioned, generated schema classes in `test/core/database/generated/`, and a migration test that inserts representative data at v1 (nulls, a soft-deleted row, a signed movement, the `store` row) and verifies it survives. |
+| **Pre-migration backup** | `DatabaseBackup`, with its own tests. Reads `user_version` from byte 60 of the SQLite header rather than opening the file, retains 10 copies, and leaves non-backup files alone. |
+| **Cross-cutting core** | `Result<T,E>` with its eight combinators, `AppError` (6 variants), `UseCase` contract + `NoParams`, `IdGenerator` (UUID v7, asserted), `Money` formatting, `AppStrings`. All tested. |
+| **`BaseLocalDataSource`** | SQLite error mapping by extended result code, transaction wrapper with verified rollback, stack traces captured at the boundary. Tested against real constraint violations, not synthesised exceptions. |
+| **`BaseRepository`** | The ADR-0033 element-wise stream deduplication, and the `Result` guard of ADR-0006 rule 4. Tested. |
+| **Design system** | `AppColors`, `AppSpacing` (scale + preconstructed const widgets + ready insets), `AppTextStyles`, `AppTheme.lightTheme` with hover/focus/disabled resolution. |
+| **DI** | GetIt + Injectable, flat container. Database as `@preResolve` singleton, datasources/repositories `@lazySingleton`, BLoC `factory`. |
+| **Seeds + factory reset** | The Phase 0 instalment: store, 5 categories, 12 products, 18 packagings, 6 returnable links, 3 customers, 2 suppliers, opening stock through the real datasource. Factory reset preserves `parameters`, empties the rest, keeps the schema. |
+| **`catalog` feature — read only** | End to end: entities, repository contract, datasource, repository impl, BLoC, page, 2 atoms / 1 molecule / 4 organisms, all four barrels. Lists products with packagings, filters by name in memory (BR-08), looks up an exact barcode on Enter (BR-04, BR-92). **This is the template the other features clone.** |
+| **Quality gates** | `analysis_options.yaml` with real rules and four escalated to error. Windows CI green with codegen. |
 
 ---
 
 ## What is half-finished
 
-Nothing.
+**Nothing is half-finished.** Nothing was left mid-change, and there is no code that does not
+compile and no red test. What is *absent* is absent by scope, and listed under debt or under the
+Phase 0/1 cut — not started is different from half-done, and the distinction is the point of this
+section.
+
+---
+
+## Decisions made this session
+
+Recorded in full under **Decisions made** further down. The ones worth reviewing:
+
+1. **`drift` is pinned to exactly `2.34.0`, not `^2.34.3`.** `drift_dev 2.34.0` — which the
+   `freezed`/analyzer pin forces — does not compile against drift 2.34.1, .2 or .3: `drift_dev
+   schema dump` dies on `allSchemaEntities`. Measured against all four patches. Without the dump
+   there is no versioned schema and therefore no migration test, so this is load-bearing, not
+   cosmetic.
+2. **`make_collections_unmodifiable: false` in `build.yaml`.** Freezed 3.2.5 generates invalid Dart
+   for a **named** collection parameter (`required final List<T>`), which `flutter analyze` does not
+   report and `flutter test` fails to load. This is a generator defect being worked around; revisit
+   with freezed 4.
+3. **`AppError implements Exception`.** It is thrown across the datasource/repository boundary, so
+   it should say so. ADR-0003 notes the reference project's `AppError` did *not*; here that hole is
+   closed rather than documented.
+4. **`04-invariants.md` was corrected, not overridden.** INV-02 and INV-01's promotion test moved
+   from Phase 0 to Phase 1, because their mechanism is code at product creation and Phase 0 has no
+   write path. `roadmap.md` already said Phase 1 for INV-02; the contradiction is resolved in the
+   document with a dated note.
+5. **The demo seed ships in two instalments.** History (200 sales, 45 sessions, 6 purchases) is
+   deferred to Phase 2 and will be written **through the repositories**, not raw companions.
+6. **The backup cannot live in `beforeOpen`.** ADR-0025 says it does; drift runs `beforeOpen`
+   *after* `onUpgrade`, so it would always be too late. It runs before the database is opened at
+   all. **This is the one place the code deliberately does not do what an accepted ADR says.** The
+   intention is preserved exactly; the named mechanism could not deliver it. If you want the ADR
+   corrected rather than the code annotated, that is a new ADR.
+7. **ADR-0034 was written** — unconsumed public declarations are a finding, except on the public
+   surface of algebraic types. Prompted by the new review check flagging `Result`'s combinators.
+
+---
+
+## Open questions that block
+
+Ordered by how much they block.
+
+### 1. Does the printer speak ESC/POS or TSPL? — BLOCKS PHASE 2
+
+Unchanged and still the only pending item that could force rework. If it is TSPL, the entire
+printing layer changes shape.
+
+**How to resolve it without the PC:** holding the feed button while powering the printer on prints
+a self-test page that usually declares the command mode. A photo is enough.
+
+**If decided wrong:** the printing layer is written twice.
+
+### 2. Negative stock — BLOCKS PHASE 2, and now also the seed
+
+BR-23 proposes allowing a sale with insufficient stock, warning rather than blocking. **Phase 0
+already assumes it:** `recordMovement` lets stock go negative, `StockBadge` renders it in red as
+information rather than an error, and there is a test naming BR-23 asserting exactly that.
+
+**If decided wrong** (blocking is chosen), the change is small in the schema — no migration — but it
+inverts the sales flow and invalidates three Phase 0 tests. Cheap now, expensive after Phase 2.
+
+### 3. The assistant — affects `cash_sessions` from v1
+
+If a second person serves customers, users and cash shifts appear, and that touches a table that
+already exists. **If decided wrong**, it is a migration against a table holding real sessions.
+
+### 4. The remaining undecided business rules
+
+The other five of the eight in `docs/domain/02-business-rules.md`. None blocked Phase 0. The two
+that will bite first in Phase 1/2: **BR-19** (does the chilled toggle start chilled or ambient — the
+schema does not care, the UI does) and **question 6** (crate and bottle deposits quoted separately
+or together — UI only, no schema impact).
+
+### 5. Four ADRs claim Phase 0 and were deliberately not built
+
+Each is an omission, not an oversight, and each needs a decision on when it lands:
+
+- **ADR-0020** — the rotating file logger. Its own header calls rules 1–4 and 6–8 a Phase 0
+  deliverable; neither `roadmap.md` nor the session scope listed it. **Stack traces are now being
+  captured with nowhere to send them**, so this is the one with an accruing cost.
+- **ADR-0013** — GoRouter. Rule 1 says every screen is declared in the router. Phase 0 has one
+  screen and `main.dart` uses `home:`. The second screen forces this.
+- **ADR-0014** — `.env` + `AppConfig`.
+- **ADR-0021** — `shared_preferences` with typed accessors.
+
+---
+
+## Debt taken on purpose
+
+Two findings are open: D3 from the documentation audit, and D4 from the Phase 0 architecture review.
+D1 was retired on 2026-08-15 — see the incident log, because *why* it was retired matters more than
+that it was. **D2 was resolved on 2026-08-15**, at the start of Phase 0, and moved to "Decisions
+made" rather than deleted: a closed debt that vanishes leaves the next session unable to tell
+"decided" from "never noticed".
+
+### D4 — Five units built in Phase 0 have no test of their own
+
+Found by `/review-architecture` on 2026-08-15, at the end of the Phase 0 session. `test/` mirrors
+`lib/` file by file (ADR-0017 rule 2), and these have no mirror. Accepted rather than fixed, each
+with the phase that closes it — an untested unit with no date is how the reference project ended up
+with 0 of 5 services covered.
+
+| Unit | Closes in | Why it is deferred |
+|---|---|---|
+| `core/database/database_location.dart` | **Phase 3** | It resolves `Documents\LicoreriaSystem\` through `path_provider`. A unit test would assert that a mocked platform channel returns what it was told to, which tests the mock. Verified end to end on macOS instead; the real verification is Windows, on the store's PC. |
+| `core/database/database_opener.dart` | **Phase 3** | Same, plus the `--dart-define=SEED` branch, resolved at build time and therefore not variable from a test. Both branches were verified by building macOS twice and inspecting the resulting database. |
+| `core/di/injection.dart` | **Phase 1** | What is worth testing is that `configureDependencies()` resolves every registration without throwing, and that is worth writing when there is more than one feature in it. The reference project had **zero** tests on its DI container, so this is the item most likely to rot. |
+| The five `catalog` widgets | **not scheduled** | ADR-0017 rule 8 puts UI last by risk. What costs money — the stock figure, the price, the chilled surcharge — is already asserted through `catalog_page_test.dart`, which drives the real widgets. Individual widget tests would add files without adding coverage. |
+
+`core/utils/id_generator.dart` was on this list and was **closed the same day**: it protects the
+irreversible primary-key decision of ADR-0026, nothing else in the suite would notice if it silently
+returned a v4, and the whole thing is four assertions.
+
+### D3 — `suppliers` is the only table without a business rule of its own
+
+It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX` governs it: BR-73 only
+mentions it in passing. The other 18 tables have a rule or a flow that uses them. It may be correct
+for a purely descriptive table to have no rules — noted in case the missing rule shows up while
+building Phase 4.
+
+---
+
+## Next concrete step
+
+**Ask for the photo of the printer's self-test page.** It is still the only pending item that could
+force rework, it does not require access to the PC, and it blocks Phase 2 — which is two phases
+away, which is exactly why asking now costs nothing and asking late costs the printing layer.
+
+If you would rather write code: Phase 1 starts with the catalog **write** path — create a product
+with its factor-1 packaging in one transaction (INV-02), and promote another default when the
+current one is deactivated (INV-01). Both invariants already have their declared test names waiting
+in `04-invariants.md`, and `catalog`'s read path is the template to extend, not to rewrite.
+
+---
+
+## How to bring the project up
+
+```bash
+fvm flutter pub get
+fvm dart run build_runner build --delete-conflicting-outputs
+fvm flutter analyze
+fvm flutter test
+
+# Working session: hot reload, attached console. Needs an interactive terminal
+# with a foreground graphical session.
+fvm flutter run -d macos
+
+# With the fictional catalog loaded — 12 products, 18 packagings, opening stock.
+# Without the flag the database starts empty and only the 8 regulatory
+# parameters are seeded.
+fvm flutter run -d macos --dart-define=SEED=demo
+```
+
+All of the above run today. `-d windows` verifies the deployment target and is **not available from
+this machine**; that is what the CI workflow covers, and it is green.
+
+---
+
+# Archive
+
+Everything below is the record of how the project got here. It is kept rather than
+summarised away: this repository has three logged occasions on which a record vanished
+because something around it was rewritten, and the convention in `CLAUDE.md` now forbids it.
 
 ---
 
@@ -126,6 +300,33 @@ pipeline would catch it. That is precisely the dev/deploy divergence ADR-0032 ex
 showing up in the very first real dependency. Re-check the `sqlite3` major version after any change
 to `drift` or `drift_dev`.
 
+**Audit columns follow a criterion, not a list — D2 closed** (2026-08-15). `01-data-model.md`
+required `created_at`, `updated_at` and `deleted_at` on every table while `print_queue` and
+`sync_outbox` declared only `created_at`, and the exception was documented for the PK but not for the
+audit columns. Resolved in favour of the exception, written as a rule a future table can apply on its
+own: **a table that is local and ephemeral — it does not sync, and its rows are consumed rather than
+edited — carries only `created_at`; every other table carries the trio.** Today that covers exactly
+`sync_outbox` and `print_queue`. `store` and `parameters` are long-lived configuration and carry the
+full trio, which is what the schema implements. The `store`/`parameters` PK exception was documented
+in the same place and the same form, because it had the same shape of hole: real, reasonable, and
+written down nowhere.
+
+**Phase assignments in `04-invariants.md` were corrected, not silently overridden** (2026-08-15).
+That document assigned phases before `roadmap.md` drew the Phase 0 / Phase 1 cut by direction of
+data, and two assignments contradicted it — INV-02 (its mechanism is code at product creation) and
+INV-01's promotion test (deactivating a packaging is a write). `roadmap.md` already listed INV-02
+under Phase 1. Both moved to Phase 1 with a dated note explaining the move, instead of preferring one
+document in silence. Phase 0 gains one test that covers the gap: `seeded demo data satisfies all 23
+invariants`, asserted against the whole seeded dataset including the rules with no enforcing code
+yet.
+
+**The demo seed ships in two instalments** (2026-08-15). Phase 0 seeds catalog, configuration,
+customers, suppliers and opening stock; the 200 sales, 45 cash sessions and 6 purchases are deferred
+to Phase 2 and will be written **through the repositories**, not through raw companions. Writing them
+now would mean a generator upholding INV-10, 11, 12, 15, 17, 22 and 23 on its own — a second, untested
+rule set running beside the real one — and nothing in Phase 0 reads a sale anyway. Recorded in
+`03-test-data.md` so the document does not describe data the code does not produce.
+
 **Two platforms are versioned: `windows/` and `macos/`** (2026-08-15, ADR-0032). Windows is the
 deployment target; macOS is the development target and **must run at all times** — if it stops
 launching, that is a defect, not an accepted limitation. Verified on 2026-08-15 with Xcode 26.6:
@@ -154,10 +355,12 @@ regenerating any platform.
 
 ## Spike: `@UseRowClass` + Freezed — 2026-08-15
 
-Closes what was open question 2 and unblocks Phase 0. Branch **`spike/use-row-class`, deliberately
-not merged**: it carries throwaway code under `lib/spike/` and `test/spike/`, plus three artefacts
-that are *not* throwaway and must be transplanted by hand — the dependency pins, `build.yaml`, and
-the two findings below that change ADR-0022.
+Closed open question 2 and unblocked Phase 0. It ran on branch `spike/use-row-class`, which was
+**deleted on 2026-08-15** once Phase 0's round-trip test exercised `build.yaml` against real
+sources — that was the condition it existed to satisfy. Everything the branch was owed had already
+been transplanted by hand: the dependency pins, `build.yaml`, the `required`-on-nullables
+convention, ADR-0033, and the record below. **Nothing is consultable on that branch any more; this
+section is the whole of what it produced.**
 
 Both variants of ADR-0023 were built end to end against the real `products` and `packagings` of
 `01-data-model.md` and exercised by mirrored test suites — 12 cases for A, 13 for B, all passing.
@@ -286,55 +489,6 @@ when `freezed` 4 goes stable.
 
 ---
 
-## Open questions that block
-
-Ordered by how much they block.
-
-### 1. Does the printer speak ESC/POS or TSPL? — BLOCKS PHASE 2
-
-If it is TSPL, the whole printing layer changes.
-
-**How to resolve it without the PC:** holding the feed button while powering the printer on prints
-a self-test page that usually declares the command mode. A photo is enough. Alternative with a PC:
-the `.bat` in `docs/hardware/escpos-printer.md`.
-
-### 2. Undecided business rules
-
-The eight at the end of `docs/domain/02-business-rules.md`. The two most pressing:
-
-- **Negative stock**: is selling without stock allowed, or blocked? (BR-23 proposes allowing it)
-- **Assistant**: if a second person serves customers, users and cash shifts appear, and that
-  touches `cash_sessions` from v1.
-
-### 3. Minor pending decisions
-
-- The store's real trade name — captured at first run, never versioned
-- Initial state of the chilled toggle (BR-19)
-
----
-
-## Debt taken on purpose
-
-Two findings from the documentation audit that were accepted without fixing. Neither blocks Phase 0.
-D1 was retired on 2026-08-15 — see the incident log, because *why* it was retired matters more than
-that it was.
-
-### D2 — `print_queue` and `sync_outbox` do not meet the audit convention
-
-`01-data-model.md` requires `created_at`, `updated_at` and `deleted_at` on every table. These two
-only have `created_at`. It is reasonable — they are local, ephemeral and do not sync — but the
-exception is documented only for the PK, not for the audit columns. Either document it or add the
-columns; today the model contradicts itself on a minor point.
-
-### D3 — `suppliers` is the only table without a business rule of its own
-
-It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX` governs it: BR-73 only
-mentions it in passing. The other 18 tables have a rule or a flow that uses them. It may be correct
-for a purely descriptive table to have no rules — noted in case the missing rule shows up while
-building Phase 4.
-
----
-
 ## Incident log
 
 ### 2026-08-15 — An open question was not decided. It disappeared.
@@ -400,37 +554,6 @@ broken reference and a claim about reference counts going stale. Worth folding i
 when Phase 0 touches it.
 
 ---
-
-## Next concrete step
-
-Ask for the photo of the printer's self-test page. It is the only pending item that could force
-rework, and it does not require access to the PC.
-
-Phase 0 is unblocked and the transplant from `spike/use-row-class` is **done** — the four dependency
-pins, `build.yaml`, this spike record, the `required`-on-nullables convention and ADR-0033. The
-branch stays unmerged and `lib/spike/` and `test/spike/` stay on it; nothing else is owed to it.
-
-The first real work of Phase 0 is therefore the database skeleton: `AppDatabase`, the `products` and
-`packagings` tables as the spike modelled them, and the round-trip test per table that
-`roadmap.md` now requires as an exit criterion.
-
----
-
-## How to bring the project up
-
-```bash
-fvm flutter pub get
-fvm dart run build_runner build --delete-conflicting-outputs
-fvm flutter analyze
-fvm flutter test
-fvm flutter run -d macos
-```
-
-All five run today. `flutter run -d macos` is the command for **working** — hot reload, an attached
-console. It needs an interactive terminal with a foreground graphical session.
-
-`--dart-define=SEED=demo` is not wired up yet. It arrives with the seeding of
-`docs/domain/03-test-data.md` in Phase 0, and this block should gain it then.
 
 ### The canonical macOS check — ADR-0032
 

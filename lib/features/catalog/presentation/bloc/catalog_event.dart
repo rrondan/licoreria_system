@@ -1,0 +1,47 @@
+part of 'catalog_bloc.dart';
+
+/// What happened — ADR-0002, rule 4.
+///
+/// **Events are named in the past tense**, because an event is a fact that has
+/// already occurred, not an instruction. `searchTermEntered`, never `search`. The
+/// reference project named 19 of its 32 events imperatively (`loadX`, `refresh`),
+/// which turns the BLoC into a remote control and makes it impossible to tell a user
+/// action from a request the code made of itself.
+@freezed
+sealed class CatalogEvent with _$CatalogEvent {
+  /// The screen was opened. Subscribes to the catalog stream.
+  const factory CatalogEvent.opened() = CatalogOpened;
+
+  /// The repository emitted a new catalog.
+  ///
+  /// Internal: the BLoC raises it on itself when the stream fires. It exists as an
+  /// event rather than as a direct `emit` so that every state transition goes
+  /// through one place and `bloc_test` can assert the sequence.
+  ///
+  /// The stream is **already deduplicated** at the repository boundary (ADR-0033),
+  /// so this does not fire on a write that changed nothing, and the BLoC does not
+  /// defend itself against repeats.
+  const factory CatalogEvent.catalogUpdated(
+    List<ProductWithPackagings> products,
+  ) = CatalogUpdated;
+
+  /// She typed in the search field.
+  ///
+  /// Filtering happens in memory over the already-loaded catalog (BR-08), so this
+  /// does not touch the database. With 50 to 70 products a query per keystroke
+  /// would be slower and no more correct.
+  const factory CatalogEvent.searchTermEntered(String term) =
+      CatalogSearchTermEntered;
+
+  /// Enter was pressed, or the scanner finished a scan — which is the same thing:
+  /// the scanner types the code and presses Enter (BR-92).
+  ///
+  /// Unlike the name filter, this is an exact lookup against the database, because
+  /// BR-04 makes a duplicate barcode an error worth reporting rather than a match
+  /// worth guessing at.
+  const factory CatalogEvent.barcodeSubmitted(String barcode) =
+      CatalogBarcodeSubmitted;
+
+  /// The search was cleared, by the button or by emptying the field.
+  const factory CatalogEvent.searchCleared() = CatalogSearchCleared;
+}

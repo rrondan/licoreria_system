@@ -1,0 +1,43 @@
+import 'package:drift/native.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/database_backup.dart';
+import 'package:licoreria_system/core/database/database_location.dart';
+import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+
+/// Brings the database up, in the order the guarantees require.
+///
+/// 1. Resolve `Documents\LicoreriaSystem\` and create it if missing (ADR-0031).
+/// 2. **Copy the file if a migration is pending** (ADR-0025). This happens before
+///    the open, because `beforeOpen` runs *after* `onUpgrade` and would be too late
+///    — see `DatabaseBackup` for the whole argument.
+/// 3. Open. `onCreate` builds v1 and seeds the regulatory parameters; `onUpgrade`
+///    runs whatever steps apply; `beforeOpen` turns foreign keys on.
+/// 4. Load the demo data if `--dart-define=SEED=demo` was passed.
+///
+/// The seed flag is read with `String.fromEnvironment`, which is resolved at **build
+/// time**. A release build compiled without it cannot be talked into seeding at
+/// runtime, which is what `03-test-data.md` means by "seeds never run in a release
+/// build without the explicit flag".
+Future<AppDatabase> openAppDatabase({bool seedDemoData = _seedRequested}) async {
+  final file = await DatabaseLocation.resolveFile();
+  final backups = await DatabaseLocation.resolveBackupsDirectory();
+
+  await DatabaseBackup(
+    databaseFile: file,
+    backupsDirectory: backups,
+  ).backupIfMigrationPending(
+    targetSchemaVersion: AppDatabase.latestSchemaVersion,
+  );
+
+  final database = AppDatabase(NativeDatabase.createInBackground(file));
+
+  if (seedDemoData) {
+    await DemoSeed.apply(database);
+  }
+
+  return database;
+}
+
+/// Whether this build was compiled with `--dart-define=SEED=demo`.
+const bool _seedRequested =
+    String.fromEnvironment('SEED') == DemoSeed.flagValue;
