@@ -89,6 +89,7 @@ dependencies:
   # importing that into a repository would suggest Freezed where there is none, and
   # `depend_on_referenced_packages` is right that a file using `meta` depends on it.
   meta: ^1.16.0
+  go_router: ^17.5.0
 
 dev_dependencies:
   flutter_test:
