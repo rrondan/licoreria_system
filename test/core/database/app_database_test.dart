@@ -18,12 +18,13 @@ void main() {
   tearDown(() => database.close());
 
   group('schema', () {
-    test('should create all nineteen tables at version 1', () async {
+    test('should create all nineteen tables at the current schema version',
+        () async {
       // Arrange & Act
       final tables = await schemaObjectNames(database, 'table');
 
       // Assert
-      expect(database.schemaVersion, 1);
+      expect(database.schemaVersion, AppDatabase.latestSchemaVersion);
       expect(
         tables,
         containsAll(<String>{
@@ -155,15 +156,16 @@ void main() {
   });
 
   group('invariants verified by partial unique index', () {
-    test('should create the four partial unique indexes the invariants '
+    test('should create the five partial unique indexes the invariants '
         'declare', () async {
       // Arrange & Act
       final indexes = await schemaObjectNames(database, 'index');
 
       // Assert
-      // INV-01, INV-03, INV-04 and INV-15. Each one expresses a rule about *other
-      // rows*, which no row CHECK can reach — this is exactly the mechanism
-      // 04-invariants.md says to reach for before reaching for code.
+      // INV-01, INV-03, INV-04, INV-15 and, since schemaVersion 2, INV-08's
+      // second clause. Each one expresses a rule about *other rows*, which no row
+      // CHECK can reach — this is exactly the mechanism 04-invariants.md says to
+      // reach for before reaching for code.
       expect(
         indexes,
         containsAll(<String>{
@@ -171,6 +173,7 @@ void main() {
           'idx_packaging_factor',
           'idx_packaging_barcode',
           'idx_cash_session_open',
+          'idx_packaging_returnable',
         }),
       );
     });
@@ -193,10 +196,15 @@ void main() {
       final defaultIndex = await schemaSqlFor(database, 'idx_packaging_default');
       final factorIndex = await schemaSqlFor(database, 'idx_packaging_factor');
       final barcodeIndex = await schemaSqlFor(database, 'idx_packaging_barcode');
+      final returnableIndex = await schemaSqlFor(
+        database,
+        'idx_packaging_returnable',
+      );
 
       // Assert
-      // A deleted packaging must not reserve a barcode or a factor forever.
-      for (final sql in [defaultIndex, factorIndex, barcodeIndex]) {
+      // A deleted packaging must not reserve a barcode or a factor forever, and a
+      // deleted returnable link must not reserve its combination forever either.
+      for (final sql in [defaultIndex, factorIndex, barcodeIndex, returnableIndex]) {
         expect(sql, contains('deleted_at IS NULL'));
       }
     });

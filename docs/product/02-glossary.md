@@ -47,6 +47,13 @@ Catalog grouping for the POS grid: Cerveza, Ron, Gaseosa, Agua, Envases.
 Creating a product from the sales screen when scanning an unknown barcode.
 → `quickAdd`
 
+**Packaging returnable link** — *no shopkeeper-facing name; structural only*
+One row of `packaging_returnables`: which returnable a packaging implies, and how
+many (BR-31). A crate of beer links to two: 12 bottles and 1 crate. Added
+2026-08-16, when Phase 1 first read and wrote this table through the repository —
+Phase 0 never consumed it as a domain concept.
+→ `PackagingReturnable`
+
 **Product with packagings** — *"producto con sus presentaciones"*
 The read model the catalog listing and the POS grid consume: one product together with the
 packagings that belong to it. It is an **aggregate**, not a table, and it is the one case in the
@@ -356,8 +363,8 @@ back (BR-90, ADR-0027).
 
 **Outbox** — *"outbox"*
 Table where every syncable operation leaves a record, written **in the same transaction** as the
-operation (ADR-0029). Empty until phase 6, but present from v1 so we never migrate with real data
-on top.
+operation (ADR-0029). Present from v1 so we never migrate with real data on top, and filling since
+Phase 1 — Phase 6 is when something starts draining it, not when it starts being written.
 → `syncOutbox`
 
 ---

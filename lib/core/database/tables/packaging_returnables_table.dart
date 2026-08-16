@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/packagings_table.dart';
 import 'package:licoreria_system/core/database/tables/products_table.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 
 /// Which returnables a packaging implies — BR-31.
 ///
@@ -12,13 +13,26 @@ import 'package:licoreria_system/core/database/tables/products_table.dart';
 /// Each returnable's deposit is the `price` of its own packaging with factor 1
 /// (BR-30), so no amount is stored here — only how many of each.
 ///
-/// **INV-08 is not enforced here.** Its two clauses — that
-/// `returnable_product_id` points at a product with `is_returnable = 1`, and that
-/// the same returnable is not repeated within one packaging — are declared in
-/// `04-invariants.md` as *code, in the repository*, in Phase 1. The second clause is
-/// conditional uniqueness and would fit a partial unique index; the mechanism a
-/// declared invariant uses is not something to change quietly while implementing it,
-/// so it is left as declared and raised for review instead.
+/// `@UseRowClass` since 2026-08-16, when Phase 1 first needed to read and write
+/// this table through the repository (ADR-0023) — Phase 0 never consumed it.
+/// This is a codegen-level change only, not a schema one: it does not go through
+/// `/drift-migration`.
+///
+/// **INV-08 is split across two mechanisms**, decided at `schemaVersion` 2
+/// (`/drift-migration`, 2026-08-16). Its first clause — that
+/// `returnable_product_id` points at a product with `is_returnable = 1` — stays
+/// code in the repository, because it looks at another table and no trigger exists
+/// for that. Its second clause — the same returnable not repeated within one
+/// packaging — is conditional uniqueness, which `04-invariants.md` puts ahead of
+/// code whenever it applies. The index below enforces it unconditionally: a seed
+/// writing raw companions, a future caller bypassing the repository, or a migration
+/// cannot skip it the way a repository-side check could.
+@UseRowClass(PackagingReturnable, generateInsertable: true)
+@TableIndex.sql('''
+  CREATE UNIQUE INDEX idx_packaging_returnable
+    ON packaging_returnables(packaging_id, returnable_product_id)
+    WHERE deleted_at IS NULL;
+''')
 class PackagingReturnablesTable extends Table with AuditedTable {
   @override
   String get tableName => 'packaging_returnables';
