@@ -24,27 +24,42 @@ import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_p
 /// product form, because they do not change context and must be cancellable
 /// back to exactly where the shopkeeper was — the same reasoning the ADR gives
 /// for checkout and session-close dialogs in Phase 2.
+///
+/// **Every catalog sub-screen is a child of `/`, never a sibling.** With
+/// `context.go`, the page stack is built from the route *tree*: a sibling route
+/// yields a one-page stack, so the `AppBar` has nothing to pop and draws no back
+/// button — the shopkeeper was stranded in quick add and category management
+/// with no way out short of saving (found in the first Windows walkthrough,
+/// 2026-12-08). As children, `go('/categories')` yields `[catalog, categories]`:
+/// the back button appears on its own, and bulk load's `PopScope` exit
+/// confirmation finally has a pop to guard. The URLs are unchanged.
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   routes: [
-    GoRoute(path: '/', builder: (context, state) => const CatalogPage()),
     GoRoute(
-      path: '/products/new',
-      builder: (context, state) =>
-          QuickAddPage(initialBarcode: state.uri.queryParameters['barcode']),
-    ),
-    GoRoute(
-      path: '/products/:id/edit',
-      builder: (context, state) =>
-          ProductFormPage(productId: state.pathParameters['id']),
-    ),
-    GoRoute(
-      path: '/categories',
-      builder: (context, state) => const CategoryManagementPage(),
-    ),
-    GoRoute(
-      path: '/bulk-load',
-      builder: (context, state) => const BulkLoadPage(),
+      path: '/',
+      builder: (context, state) => const CatalogPage(),
+      routes: [
+        GoRoute(
+          path: 'products/new',
+          builder: (context, state) => QuickAddPage(
+            initialBarcode: state.uri.queryParameters['barcode'],
+          ),
+        ),
+        GoRoute(
+          path: 'products/:id/edit',
+          builder: (context, state) =>
+              ProductFormPage(productId: state.pathParameters['id']),
+        ),
+        GoRoute(
+          path: 'categories',
+          builder: (context, state) => const CategoryManagementPage(),
+        ),
+        GoRoute(
+          path: 'bulk-load',
+          builder: (context, state) => const BulkLoadPage(),
+        ),
+      ],
     ),
   ],
   // Tokens and centralized strings, never hardcoded text or Colors.red — rule 7
