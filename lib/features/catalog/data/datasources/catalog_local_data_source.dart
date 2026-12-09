@@ -151,6 +151,15 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
   /// Only the linking packagings are listed under each product, not all of
   /// them: this answers "what would lose this envase", which is what the
   /// un-flag confirmation shows (D6.1, 2026-12-09).
+  ///
+  /// Two differences from what [saveProduct] then removes, both on purpose:
+  /// - This list skips links whose packaging or product is soft-deleted,
+  ///   because the shopkeeper cannot see those rows. The cascade still
+  ///   deletes them: a dangling link to a product that stopped being
+  ///   returnable would break INV-08 all the same.
+  /// - It is a snapshot. A link added after the confirmation dialog was shown
+  ///   is removed by the cascade without having been listed. Acceptable on one
+  ///   PC with one open form at a time.
   Future<List<ProductWithPackagings>> findPackagingsLinkingTo(
     String returnableProductId,
   ) {
@@ -243,10 +252,6 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         stored = await (database.select(
           database.productsTable,
         )..where((row) => row.id.equals(product.id))).getSingle();
-
-        if (!product.isReturnable) {
-          await _unlinkFromEveryPackaging(product.id);
-        }
       }
       await _writeOutbox(
         entity: 'products',
@@ -284,6 +289,15 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
       for (final entry in returnableLinksByPackagingId.entries) {
         await _replaceReturnableLinks(entry.key, entry.value);
+      }
+
+      // Last, on purpose: the form's draft links are written back above, and
+      // they include the product's own packagings, which may link to the
+      // product itself. Cascading before that would let the draft re-insert a
+      // link to a product that just stopped being returnable (INV-08, PR #2
+      // review B1).
+      if (!isNew && !product.isReturnable) {
+        await _unlinkFromEveryPackaging(product.id);
       }
 
       final freshPackagings =
@@ -351,10 +365,14 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             ))
             .get();
 
+    if (linked.isEmpty) return;
+
+    // One statement for the whole set; the outbox still gets a row per link.
+    await (database.delete(database.packagingReturnablesTable)..where(
+          (row) => row.id.isIn(linked.map((link) => link.id)),
+        ))
+        .go();
     for (final link in linked) {
-      await (database.delete(
-        database.packagingReturnablesTable,
-      )..where((row) => row.id.equals(link.id))).go();
       await _writeOutbox(
         entity: 'packaging_returnables',
         entityId: link.id,

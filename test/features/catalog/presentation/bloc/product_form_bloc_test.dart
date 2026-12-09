@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
@@ -469,6 +472,8 @@ void main() {
       ),
     ];
 
+    late Completer<Result<List<ProductWithPackagings>, AppError>> lookup;
+
     ProductFormState readyWith({required bool isReturnable}) =>
         ProductFormState.ready(
           product: crate.copyWith(isReturnable: isReturnable),
@@ -594,6 +599,35 @@ void main() {
         verifyNever(() => repository.findPackagingsLinkingTo(any()));
         verify(() => saveProduct(any())).called(1);
       },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should keep an edit that lands while it looks for linking packagings',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        lookup = Completer<Result<List<ProductWithPackagings>, AppError>>();
+        when(
+          () => repository.findPackagingsLinkingTo('prod-crate'),
+        ).thenAnswer((_) => lookup.future);
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.submitted());
+        await bloc.stream.firstWhere(
+          (s) => s is ProductFormReady && s.isSaving,
+        );
+        bloc.add(const ProductFormEvent.nameChanged('Jaba nueva'));
+        await bloc.stream.firstWhere(
+          (s) => s is ProductFormReady && s.product.name == 'Jaba nueva',
+        );
+        lookup.complete(Success(linking));
+      },
+      skip: 2, // saving, then the edit
+      expect: () => [
+        isA<ProductFormReady>()
+            .having((s) => s.product.name, 'name', 'Jaba nueva')
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', linking),
+      ],
     );
 
     blocTest<ProductFormBloc, ProductFormState>(

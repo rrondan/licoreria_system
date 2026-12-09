@@ -279,7 +279,7 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     ProductFormSubmitted event,
     Emitter<ProductFormState> emit,
   ) async {
-    final current = state;
+    var current = state;
     if (current is! ProductFormReady || current.isSaving) return;
 
     // D6.1, decided 2026-12-09: saving a product that is not returnable
@@ -290,6 +290,14 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
       final linking = await _repository.findPackagingsLinkingTo(
         current.product.id,
       );
+
+      // A field edit or a catalog update may have landed during the await.
+      // Emitting from the snapshot taken before it would overwrite that, and
+      // the confirmed save would then write the stale draft (PR #2 review).
+      final latest = state;
+      if (latest is! ProductFormReady) return;
+      current = latest;
+
       switch (linking) {
         case Error(:final error):
           emit(current.copyWith(isSaving: false, errorMessage: error.message));

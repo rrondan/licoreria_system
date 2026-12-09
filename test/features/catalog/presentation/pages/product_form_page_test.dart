@@ -177,6 +177,70 @@ void main() {
       expect(captured.product.isReturnable, isFalse);
       expect(find.text(_catalogStandIn), findsOneWidget);
     });
+
+    testWidgets('should use the singular title for a single packaging', (
+      tester,
+    ) async {
+      // Arrange
+      when(
+        () => repository.findPackagingsLinkingTo('prod-crate'),
+      ).thenAnswer((_) async => Success([linking.first]));
+      await pumpForm(tester);
+
+      // Act
+      await unflagAndSave(tester);
+
+      // Assert
+      expect(find.text(CatalogStrings.unlinkConfirmTitleOne), findsOneWidget);
+      expect(find.text('Cerveza Pilsen 650ml · Jaba x12'), findsOneWidget);
+    });
+
+    testWidgets('should treat tapping outside the dialog as declining it', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act — the barrier resolves the dialog to null.
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      final toggle = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, CatalogStrings.isReturnableLabel),
+      );
+      expect(toggle.value, isTrue);
+      verifyNever(() => saveProduct(any()));
+    });
+
+    testWidgets('should stay on the form when the confirmed save fails', (
+      tester,
+    ) async {
+      // Arrange
+      when(() => saveProduct(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(
+            message: 'La base de datos está ocupada.',
+            code: '5',
+            context: 'saveProduct',
+          ),
+        ),
+      );
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act
+      await tester.tap(find.text(CatalogStrings.unlinkConfirmAction));
+      await tester.pumpAndSettle();
+
+      // Assert — nothing navigated away and the dialog does not reopen.
+      verify(() => saveProduct(any())).called(1);
+      expect(find.text(_catalogStandIn), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(CatalogStrings.isReturnableLabel), findsOneWidget);
+    });
   });
 
   testWidgets('should offer Reintentar after a failed load, and open the form '
