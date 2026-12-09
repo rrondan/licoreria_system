@@ -132,7 +132,16 @@ POS grid by `is_returnable`, not by lacking a sellable packaging.
 
 - **That `returnable_product_id` points at a product with `is_returnable = 1`** —
   code, in the repository. It looks at another table; no trigger exists for that in
-  this schema.
+  this schema. It is held from **both sides**:
+  - *Linking:* a link to a product that is not returnable is rejected.
+  - *Un-flagging* (added 2026-12-09, D6.1): saving a product with
+    `is_returnable = 0` **removes every live link pointing at it**, with an outbox
+    row each, in the same transaction as the product update. This cascades rather
+    than blocks, by the shopkeeper's decision. The product form lists the
+    packagings that would lose the deposit and asks her to confirm before saving;
+    if she backs out, the product is marked returnable again and nothing is
+    written. The links are hard-deleted, as on the linking side: a link carries
+    no history that a sale line references. The packagings themselves are kept.
 - **That the same returnable is not repeated within one packaging** — partial
   unique index, added by `/drift-migration` at `schemaVersion` 2:
 
@@ -150,6 +159,8 @@ POS grid by `is_returnable`, not by lacking a sellable packaging.
   repository, or a migration, and a repository-side check can.
 
 **Test:** `INV-08: rejects linking a product that is not a returnable` — **Phase 1**
+**Test:** `saveProduct should remove every link to it, with an outbox row each, when it is saved as not returnable` — **Phase 1** (2026-12-09)
+**Test:** `saveProduct should keep every link while it stays returnable` — **Phase 1** (2026-12-09)
 **Test:** `INV-08: rejects the same returnable twice in one packaging` — **Phase 0**
 **Test:** `INV-08: allows the same returnable again once the link is deleted` — **Phase 0**
 

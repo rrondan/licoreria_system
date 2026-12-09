@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 
 import '../../../../support/catalog_fixtures.dart';
 import '../../../../support/test_database.dart';
@@ -352,6 +353,136 @@ void main() {
       // Act & Assert
       await expectLater(
         () => dataSource.findReturnableLinks('prod-1'),
+        throwsA(isA<AppError>()),
+      );
+
+      // Reopened so tearDown has something to close.
+      db = openTestDatabase();
+    });
+  });
+
+  group('un-flagging a returnable — INV-08, D6.1 decided 2026-12-09', () {
+    // The seed: the bottle is linked by the unit and the crate of both
+    // Pilsen and Cusqueña; the plastic crate by both crates only
+    // (docs/domain/03-test-data.md).
+    Future<ProductWithPackagings> seededEnvase(String name) async {
+      await db.close();
+      db = openTestDatabase();
+      dataSource = CatalogLocalDataSource(db);
+      await DemoSeed.apply(db);
+      final catalog = await dataSource.watchCatalog().first;
+      return catalog.firstWhere((entry) => entry.product.name == name);
+    }
+
+    Future<int> liveLinksTo(String productId) async {
+      final rows = await (db.select(db.packagingReturnablesTable)..where(
+            (row) =>
+                row.returnableProductId.equals(productId) &
+                row.deletedAt.isNull(),
+          ))
+          .get();
+      return rows.length;
+    }
+
+    test('findPackagingsLinkingTo should list only the linking packagings, '
+        'under their products', () async {
+      // Arrange
+      final jaba = await seededEnvase('Jaba plástica x12');
+
+      // Act
+      final linking = await dataSource.findPackagingsLinkingTo(jaba.product.id);
+
+      // Assert — ordered by product name; each holds only its crate.
+      expect(linking.map((entry) => entry.product.name), [
+        'Cerveza Cusqueña 620ml retornable',
+        'Cerveza Pilsen 650ml retornable',
+      ]);
+      for (final entry in linking) {
+        expect(entry.packagings.map((p) => p.factor), [12]);
+      }
+    });
+
+    test('findPackagingsLinkingTo should group several packagings of one '
+        'product, by factor', () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+
+      // Act
+      final linking = await dataSource.findPackagingsLinkingTo(
+        bottle.product.id,
+      );
+
+      // Assert
+      expect(linking, hasLength(2));
+      for (final entry in linking) {
+        expect(entry.packagings.map((p) => p.factor), [1, 12]);
+      }
+    });
+
+    test('findPackagingsLinkingTo should return nothing for a product no one '
+        'links', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+
+      // Act & Assert
+      expect(await dataSource.findPackagingsLinkingTo('prod-1'), isEmpty);
+    });
+
+    test('saveProduct should remove every link to it, with an outbox row '
+        'each, when it is saved as not returnable', () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+      expect(await liveLinksTo(bottle.product.id), 4);
+      await db.delete(db.syncOutboxTable).go();
+
+      // Act
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(isReturnable: false),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 0);
+      final outbox = await db.select(db.syncOutboxTable).get();
+      final deletes = outbox.where(
+        (row) =>
+            row.entity == 'packaging_returnables' && row.operation == 'delete',
+      );
+      expect(deletes, hasLength(4));
+      // The other envase's links are untouched.
+      final jaba = (await dataSource.watchCatalog().first).firstWhere(
+        (entry) => entry.product.name == 'Jaba plástica x12',
+      );
+      expect(await liveLinksTo(jaba.product.id), 2);
+    });
+
+    test('saveProduct should keep every link while it stays returnable',
+        () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+
+      // Act
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(name: 'Botella 650ml'),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 4);
+    });
+
+    test('findPackagingsLinkingTo should translate a database failure into '
+        'an AppError', () async {
+      // Arrange
+      await db.close();
+
+      // Act & Assert
+      await expectLater(
+        () => dataSource.findPackagingsLinkingTo('prod-1'),
         throwsA(isA<AppError>()),
       );
 

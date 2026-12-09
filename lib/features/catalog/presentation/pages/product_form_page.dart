@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
@@ -32,13 +33,15 @@ class ProductFormPage extends StatelessWidget {
     return BlocProvider(
       create: (_) =>
           getIt<ProductFormBloc>()..add(ProductFormEvent.opened(id)),
-      child: const _ProductFormPageBody(),
+      child: const ProductFormPageBody(),
     );
   }
 }
 
-class _ProductFormPageBody extends StatelessWidget {
-  const _ProductFormPageBody();
+/// The form itself, without the `BlocProvider` above it — public for the same
+/// reason as `CatalogPageBody`: widget tests mount it with a BLoC they built.
+class ProductFormPageBody extends StatelessWidget {
+  const ProductFormPageBody({super.key});
 
   Future<void> _openPackagingDialog(
     BuildContext context,
@@ -63,14 +66,74 @@ class _ProductFormPageBody extends StatelessWidget {
     }
   }
 
+  /// D6.1, decided 2026-12-09: she is told which packagings will stop
+  /// charging this envase's deposit before the links are removed. Dismissing
+  /// the dialog any other way counts as backing out.
+  Future<void> _confirmUnlink(
+    BuildContext context,
+    List<ProductWithPackagings> linking,
+  ) async {
+    final bloc = context.read<ProductFormBloc>();
+    final labels = [
+      for (final entry in linking)
+        for (final packaging in entry.packagings)
+          '${entry.product.name}${CatalogStrings.detailSeparator}'
+              '${packaging.name}',
+    ];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          labels.length == 1
+              ? CatalogStrings.unlinkConfirmTitleOne
+              : AppStrings.replace(CatalogStrings.unlinkConfirmTitleMany, {
+                  'count': '${labels.length}',
+                }),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final label in labels) Text(label),
+              AppSpacing.verticalMd,
+              const Text(CatalogStrings.unlinkConfirmMessage),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(CatalogStrings.unlinkConfirmAction),
+          ),
+        ],
+      ),
+    );
+    bloc.add(
+      confirmed ?? false
+          ? const ProductFormEvent.unlinkConfirmed()
+          : const ProductFormEvent.unlinkDeclined(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ProductFormBloc, ProductFormState>(
       listenWhen: (previous, current) =>
           current is ProductFormReady &&
           previous is ProductFormReady &&
-          current.saveToken != previous.saveToken,
+          (current.saveToken != previous.saveToken ||
+              (current.packagingsToUnlink != null &&
+                  previous.packagingsToUnlink == null)),
       listener: (context, state) {
+        if (state case ProductFormReady(:final packagingsToUnlink?)) {
+          _confirmUnlink(context, packagingsToUnlink);
+          return;
+        }
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text(CatalogStrings.productSaved)));
@@ -104,12 +167,20 @@ class _ProductFormPageBody extends StatelessWidget {
               child: Text(CatalogStrings.loading),
             ),
             // Nothing to edit: a draft without its stored returnable links
-            // would delete them on save. The back button is the way out.
+            // would delete them on save. Retry reads them again — the failure
+            // may be transient (PR #1 follow-up review); the back button is
+            // the other way out.
             ProductFormFailure(:final message) => Padding(
               padding: AppSpacing.pagePadding,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: CatalogNotice(message: message, isError: true),
+                child: CatalogNotice(
+                  message: message,
+                  isError: true,
+                  actionLabel: AppStrings.retry,
+                  onAction: () =>
+                      bloc.add(const ProductFormEvent.retryRequested()),
+                ),
               ),
             ),
             ProductFormReady() => SingleChildScrollView(

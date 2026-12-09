@@ -113,6 +113,21 @@ abstract final class CatalogStrings {
 
   static const String productSaved = 'Producto guardado.';
 
+  /// D6.1 confirmation, decided 2026-12-09 — shown when she saves an envase
+  /// un-flagged as returnable while other packagings still link it.
+  static const String unlinkConfirmTitleOne =
+      'Este envase está enlazado a 1 presentación';
+
+  /// `{count}` is replaced with how many packagings link the envase (≥ 2).
+  static const String unlinkConfirmTitleMany =
+      'Este envase está enlazado a {count} presentaciones';
+
+  static const String unlinkConfirmMessage =
+      'Si lo desmarcas como envase, se quitarán esos enlaces y esas '
+      'presentaciones dejarán de cobrar su depósito. ¿Deseas continuar?';
+
+  static const String unlinkConfirmAction = 'Sí, quitar enlaces';
+
   /// The value a new product's base packaging is named, before she renames it.
   static const String defaultPackagingName = 'Unidad';
 

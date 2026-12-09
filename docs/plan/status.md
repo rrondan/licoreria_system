@@ -1,8 +1,9 @@
 # Project status
 
-Last updated: 2026-12-08
-Current phase: **1 — Usable catalog, walked through on Windows; merge to `main` pending this
-push's CI.** Phase 0 completed 2026-08-15.
+Last updated: 2026-12-09
+Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
+`catalog/returnable-unflag-and-retry`, closes D6.1 and the PR #1 follow-up review's retry
+suggestion. Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -12,8 +13,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **368 passing, 0 failing**, across 31 test files (2026-12-08, on Windows, after
-  the PR #1 review fixes; the flaky logger test, W4 below, was fixed the same day)
+- `flutter test`: **389 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, after
+  D6.1 and the product form's retry; it was 368 across 31 at the PR #1 merge)
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -212,7 +213,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
 
@@ -222,7 +223,7 @@ suggestions. Both blockers and six suggestions were fixed in the PR — see Deci
 
 | # | Suggestion | Why not now | Closes in |
 |---|---|---|---|
-| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | Before Phase 2's returnable lines |
+| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | **Closed 2026-12-09** — cascade after confirmation, the shopkeeper's decision. See Decisions made, 2026-12-09. |
 | D6.2 | `_reviveOrReject` can reactivate a product while the scanned packaging stays inactive, and returns the pre-revival snapshot. | Real, but only on undo-then-rescan of a product whose packaging was *also* deactivated separately; needs its own test matrix. | Phase 2 start |
 | D6.3 | Outbox payloads for `setProductActive`, `setPackagingActive`, rename and reorder are `{"id":…}` only, and some write a row for ids matching nothing. | Nothing reads the outbox until Phase 6's `SyncService`; the payload shape is that phase's design. | Phase 6 |
 | D6.4 | `watch().listen` in `CategoryManagementBloc`, `ProductFormBloc`, `QuickAddBloc` has no `onError`. | Two of the three states have no failure variant to land in; adding them is a design pass over all three. | Phase 2 start |
@@ -240,11 +241,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-1/catalog-crud` into `main` once both CI runs for the 2026-12-08 push are green** —
-Windows, and the new macOS workflow on its first run. Both
-steps the 2026-08-16 version of this section asked for are done — the CI run was green and the five
-screens were walked through on Windows (see Decisions made, 2026-12-08); this push only adds the
-walkthrough's fixes.
+**Merge `catalog/returnable-unflag-and-retry` once its CI is green.** The step the 2026-12-08
+version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
+2026-12-09 (PR #1), with both workflows green.
 
 Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
 it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
@@ -305,6 +304,39 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — D6.1 closed: un-flagging a returnable cascades, after she confirms
+
+**The shopkeeper decided D6.1**, the business question the PR #1 review left open: un-flagging a
+product as returnable while packagings link it should **warn her that it will remove those links and
+ask whether she agrees**. That means cascade, not block.
+
+- **Data.** `CatalogRepository.findPackagingsLinkingTo` lists the packagings that link a returnable,
+  grouped under their products. `saveProduct`, when it updates a product to `is_returnable = 0`,
+  hard-deletes every live link pointing at it, writing an outbox row for each. This happens in the
+  same transaction as the product update. INV-08 in `docs/domain/04-invariants.md` now describes
+  both sides of clause 1.
+- **Form.** On save, `ProductFormBloc` checks for linking packagings first. If there are any, it
+  writes nothing and sets `packagingsToUnlink`. The page then shows a dialog listing
+  `product · packaging` with "Cancelar" and "Sí, quitar enlaces".
+  - Confirming saves (`unlinkConfirmed`).
+  - Backing out, including dismissing the dialog, marks the product returnable again and saves
+    nothing (`unlinkDeclined`). It is not named "cancelled" because `Cancel` is a glossary false
+    friend.
+  - The packagings themselves are kept; only their deposit links go.
+
+**The PR #1 follow-up review's suggestion was taken in the same branch.** The suggestion: the
+`ProductFormFailure` state leaves the back button as the only way out, and a retry would help when
+the read failure is transient, such as a database locked during a backup. The failure notice now
+has a "Reintentar" action (`retryRequested`). It re-runs the same load from the top and fails again
+if the links still cannot be read. It never falls back to an empty draft, which would bring back
+the data loss that state exists to prevent.
+
+The regression tests fail without the fix:
+- Disabling the cascade call fails the datasource test.
+- Skipping the confirmation step fails four BLoC tests.
+
+21 new tests in total; 389 pass.
 
 ### 2026-12-08 — PR #1 review: two blockers fixed, six suggestions taken, eight deferred
 

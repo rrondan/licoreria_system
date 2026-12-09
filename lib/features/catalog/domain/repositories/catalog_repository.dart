@@ -59,6 +59,17 @@ abstract class CatalogRepository {
   Future<Result<Map<String, List<PackagingReturnable>>, AppError>>
   findReturnableLinks(String productId);
 
+  /// The packagings that link [returnableProductId] as a returnable, grouped
+  /// under their products — only the linking packagings, not all of them.
+  ///
+  /// What the product form shows before un-flagging a returnable, because
+  /// saving that un-flag removes every one of those links (D6.1, decided
+  /// 2026-12-09; see [saveProduct]). One-shot: it is asked once, at the moment
+  /// of the decision.
+  Future<Result<List<ProductWithPackagings>, AppError>> findPackagingsLinkingTo(
+    String returnableProductId,
+  );
+
   /// Creates or updates [product] together with [packagings] and the returnable
   /// links each packaging implies, all in **one transaction** (ADR-0024) — the
   /// mechanism behind INV-02.
@@ -90,6 +101,11 @@ abstract class CatalogRepository {
   /// cannot check without a live query: **INV-08's first clause**, that each
   /// `returnableProductId` actually points at a product with
   /// `isReturnable = true`.
+  ///
+  /// The same clause from the other side: updating a product to
+  /// `isReturnable = false` **removes every link pointing at it**, in the same
+  /// transaction (D6.1, decided 2026-12-09). Callers confirm that with the
+  /// shopkeeper first, using [findPackagingsLinkingTo].
   Future<Result<ProductWithPackagings, AppError>> saveProduct({
     required Product product,
     required bool isNew,

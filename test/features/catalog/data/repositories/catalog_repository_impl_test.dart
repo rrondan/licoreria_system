@@ -131,6 +131,39 @@ void main() {
     });
   });
 
+  group('findPackagingsLinkingTo', () {
+    test('should wrap the linking packagings in Success', () async {
+      // Arrange
+      final linking = [buildEntry()];
+      when(
+        () => dataSource.findPackagingsLinkingTo('prod-crate'),
+      ).thenAnswer((_) async => linking);
+
+      // Act
+      final result = await repository.findPackagingsLinkingTo('prod-crate');
+
+      // Assert
+      expect(result.dataOrNull, linking);
+    });
+
+    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
+        () async {
+      // Arrange
+      const original = AppError.persistence(
+        message: 'mensaje ya resuelto',
+        code: '5',
+        context: 'findPackagingsLinkingTo',
+      );
+      when(() => dataSource.findPackagingsLinkingTo(any())).thenThrow(original);
+
+      // Act
+      final result = await repository.findPackagingsLinkingTo('prod-crate');
+
+      // Assert
+      expect(result.errorOrNull, original);
+    });
+  });
+
   group('findByBarcode', () {
     test('should wrap a found product in Success', () async {
       // Arrange

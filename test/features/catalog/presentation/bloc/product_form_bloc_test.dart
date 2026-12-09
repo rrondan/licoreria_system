@@ -48,6 +48,9 @@ void main() {
     when(
       () => repository.findReturnableLinks(any()),
     ).thenAnswer((_) async => const Success({}));
+    when(
+      () => repository.findPackagingsLinkingTo(any()),
+    ).thenAnswer((_) async => const Success([]));
   });
 
   ProductFormBloc build() => ProductFormBloc(repository, saveProduct);
@@ -451,6 +454,262 @@ void main() {
             )
             .having((s) => s.saveToken, 'saveToken', 0),
       ],
+    );
+  });
+
+  group('un-flagging a linked envase — D6.1, decided 2026-12-09', () {
+    // A crate that is no longer returnable cannot stay linked (INV-08). The
+    // save removes the links, so she sees which packagings lose the deposit
+    // and confirms before anything is written.
+    final crate = buildProduct(id: 'prod-crate', isReturnable: true);
+    final linking = [
+      buildEntry(
+        product: buildProduct(id: 'prod-beer', name: 'Cerveza Pilsen 620 ml'),
+        packagings: [buildPackaging(id: 'p-jaba', factor: 12, name: 'Jaba')],
+      ),
+    ];
+
+    ProductFormState readyWith({required bool isReturnable}) =>
+        ProductFormState.ready(
+          product: crate.copyWith(isReturnable: isReturnable),
+          packagings: entry.packagings,
+          returnableLinksByPackagingId: const {},
+          returnableProducts: const [],
+          categories: const [],
+        );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should ask first, saving nothing, when other packagings link it',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        when(
+          () => repository.findPackagingsLinkingTo('prod-crate'),
+        ).thenAnswer((_) async => Success(linking));
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
+      expect: () => [
+        isA<ProductFormReady>().having((s) => s.isSaving, 'isSaving', isTrue),
+        isA<ProductFormReady>()
+            .having((s) => s.isSaving, 'isSaving', isFalse)
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', linking)
+            .having((s) => s.saveToken, 'saveToken', 0),
+      ],
+      verify: (_) => verifyNever(() => saveProduct(any())),
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should save un-flagged once she confirms',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        when(
+          () => repository.findPackagingsLinkingTo('prod-crate'),
+        ).thenAnswer((_) async => Success(linking));
+        when(
+          () => saveProduct(any()),
+        ).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.submitted());
+        await bloc.stream.firstWhere(
+          (s) => s is ProductFormReady && s.packagingsToUnlink != null,
+        );
+        bloc.add(const ProductFormEvent.unlinkConfirmed());
+      },
+      skip: 2, // the confirmation request, pinned above
+      expect: () => [
+        isA<ProductFormReady>()
+            .having((s) => s.isSaving, 'isSaving', isTrue)
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', isNull),
+        isA<ProductFormReady>()
+            .having((s) => s.isSaving, 'isSaving', isFalse)
+            .having((s) => s.saveToken, 'saveToken', 1),
+      ],
+      verify: (_) {
+        final captured =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        expect(captured.product.isReturnable, isFalse);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should mark it returnable again and save nothing when she backs out',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        when(
+          () => repository.findPackagingsLinkingTo('prod-crate'),
+        ).thenAnswer((_) async => Success(linking));
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.submitted());
+        await bloc.stream.firstWhere(
+          (s) => s is ProductFormReady && s.packagingsToUnlink != null,
+        );
+        bloc.add(const ProductFormEvent.unlinkDeclined());
+      },
+      skip: 2,
+      expect: () => [
+        isA<ProductFormReady>()
+            .having((s) => s.product.isReturnable, 'isReturnable', isTrue)
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', isNull)
+            .having((s) => s.saveToken, 'saveToken', 0),
+      ],
+      verify: (_) => verifyNever(() => saveProduct(any())),
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should save directly when nothing links it',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        when(
+          () => saveProduct(any()),
+        ).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
+      expect: () => [
+        isA<ProductFormReady>().having((s) => s.isSaving, 'isSaving', isTrue),
+        // The save's own isSaving emission equals the one above, so bloc
+        // dedupes it; what matters is that the save ran.
+        isA<ProductFormReady>()
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', isNull)
+            .having((s) => s.saveToken, 'saveToken', 1),
+      ],
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should not even ask while the product stays returnable',
+      build: build,
+      seed: () => readyWith(isReturnable: true),
+      setUp: () {
+        when(
+          () => saveProduct(any()),
+        ).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
+      verify: (_) {
+        verifyNever(() => repository.findPackagingsLinkingTo(any()));
+        verify(() => saveProduct(any())).called(1);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should show the message and save nothing when the check fails',
+      build: build,
+      seed: () => readyWith(isReturnable: false),
+      setUp: () {
+        when(() => repository.findPackagingsLinkingTo('prod-crate')).thenAnswer(
+          (_) async => const Error(
+            AppError.persistence(
+              message: 'La base de datos está ocupada.',
+              code: '5',
+              context: 'findPackagingsLinkingTo',
+            ),
+          ),
+        );
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
+      skip: 1,
+      expect: () => [
+        isA<ProductFormReady>()
+            .having((s) => s.isSaving, 'isSaving', isFalse)
+            .having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              'La base de datos está ocupada.',
+            )
+            .having((s) => s.packagingsToUnlink, 'packagingsToUnlink', isNull),
+      ],
+      verify: (_) => verifyNever(() => saveProduct(any())),
+    );
+  });
+
+  group('retryRequested — PR #1 follow-up review', () {
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should open the form once the links can be read again',
+      build: build,
+      setUp: () {
+        var calls = 0;
+        when(() => repository.findReturnableLinks('prod-1')).thenAnswer((
+          _,
+        ) async {
+          calls++;
+          return calls == 1
+              ? const Error(
+                  AppError.persistence(
+                    message: 'La base de datos está ocupada.',
+                    code: '5',
+                    context: 'findReturnableLinks',
+                  ),
+                )
+              : const Success({});
+        });
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.opened('prod-1'));
+        await bloc.stream.firstWhere((s) => s is ProductFormFailure);
+        bloc.add(const ProductFormEvent.retryRequested());
+      },
+      skip: 1, // the failure, pinned in the stored-links group
+      expect: () => [
+        const ProductFormState.loading(),
+        isA<ProductFormReady>().having(
+          (s) => s.product.id,
+          'product.id',
+          'prod-1',
+        ),
+        isA<ProductFormReady>(), // the categories patch
+      ],
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should fail again, never fall back to an empty draft, if it still '
+      'cannot read them',
+      build: build,
+      setUp: () {
+        when(() => repository.findReturnableLinks('prod-1')).thenAnswer(
+          (_) async => const Error(
+            AppError.persistence(
+              message: 'La base de datos está ocupada.',
+              code: '5',
+              context: 'findReturnableLinks',
+            ),
+          ),
+        );
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.opened('prod-1'));
+        await bloc.stream.firstWhere((s) => s is ProductFormFailure);
+        bloc.add(const ProductFormEvent.retryRequested());
+      },
+      expect: () => [
+        const ProductFormState.failure(
+          message: 'La base de datos está ocupada.',
+        ),
+        const ProductFormState.loading(),
+        const ProductFormState.failure(
+          message: 'La base de datos está ocupada.',
+        ),
+      ],
+      verify: (_) => verifyNever(() => repository.watchCatalog()),
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should do nothing outside the failure state',
+      build: build,
+      seed: () => ProductFormState.ready(
+        product: entry.product,
+        packagings: entry.packagings,
+        returnableLinksByPackagingId: const {},
+        returnableProducts: const [],
+        categories: const [],
+      ),
+      act: (bloc) => bloc.add(const ProductFormEvent.retryRequested()),
+      expect: () => <Object>[],
+      verify: (_) => verifyNever(() => repository.findReturnableLinks(any())),
     );
   });
 }

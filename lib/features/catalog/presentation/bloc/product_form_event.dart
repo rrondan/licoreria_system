@@ -43,4 +43,18 @@ sealed class ProductFormEvent with _$ProductFormEvent {
   ) = ProductFormPackagingActiveToggled;
 
   const factory ProductFormEvent.submitted() = ProductFormSubmitted;
+
+  /// She agreed to remove this envase from the packagings listed in
+  /// [ProductFormReady.packagingsToUnlink] — the save goes ahead (D6.1).
+  const factory ProductFormEvent.unlinkConfirmed() = ProductFormUnlinkConfirmed;
+
+  /// She backed out of un-flagging: nothing is saved and the product is
+  /// marked returnable again (D6.1). Not "cancelled" — `Cancel` is a false
+  /// friend in the glossary.
+  const factory ProductFormEvent.unlinkDeclined() = ProductFormUnlinkDeclined;
+
+  /// From [ProductFormFailure]: read the stored links again. The failure may
+  /// be transient — the database locked by a backup, say (PR #1 follow-up
+  /// review, 2026-12-09).
+  const factory ProductFormEvent.retryRequested() = ProductFormRetryRequested;
 }
