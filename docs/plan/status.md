@@ -12,8 +12,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **347 passing, 0 failing**, across 31 test files (2026-12-08, on Windows; the
-  flaky logger test, W4 below, was fixed the same day)
+- `flutter test`: **368 passing, 0 failing**, across 31 test files (2026-12-08, on Windows, after
+  the PR #1 review fixes; the flaky logger test, W4 below, was fixed the same day)
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -197,7 +197,8 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Two findings are open: D3 (unchanged since Phase 0) and D4 (partially closed this session). D1 and
+Three findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session) and
+D6 (opened 2026-12-08 by the PR #1 review). D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -212,6 +213,23 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
 | Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. |
+
+### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
+
+The PR #1 review ("audit council", 2026-12-08) raised two blocking defects and a list of
+suggestions. Both blockers and six suggestions were fixed in the PR — see Decisions made,
+2026-12-08. These were **not**, each for a stated reason, and each with where it should close:
+
+| # | Suggestion | Why not now | Closes in |
+|---|---|---|---|
+| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | Before Phase 2's returnable lines |
+| D6.2 | `_reviveOrReject` can reactivate a product while the scanned packaging stays inactive, and returns the pre-revival snapshot. | Real, but only on undo-then-rescan of a product whose packaging was *also* deactivated separately; needs its own test matrix. | Phase 2 start |
+| D6.3 | Outbox payloads for `setProductActive`, `setPackagingActive`, rename and reorder are `{"id":…}` only, and some write a row for ids matching nothing. | Nothing reads the outbox until Phase 6's `SyncService`; the payload shape is that phase's design. | Phase 6 |
+| D6.4 | `watch().listen` in `CategoryManagementBloc`, `ProductFormBloc`, `QuickAddBloc` has no `onError`. | Two of the three states have no failure variant to land in; adding them is a design pass over all three. | Phase 2 start |
+| D6.5 | `QuickAddUndoRequested` and `QuickAddSubmitted` can run concurrently. | The fix is a sequential event transformer, i.e. `bloc_concurrency` — a new dependency, worth deciding once for every BLoC. | Phase 2 start |
+| D6.6 | Log line injection in `AppLogger._format` (`\n` not escaped). | Low impact while nothing user-typed is logged; the reviewer's own suggestion. | Phase 2 business log (ADR-0020 rule 5) |
+| D6.7 | Route paths hard-coded in presentation; accent-folding map could move to `core/utils`. | Refactors with no defect behind them. | When a second feature routes, or folds text |
+| D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: Phase 2 start. The rest: with D4. |
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -287,6 +305,29 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-08 — PR #1 review: two blockers fixed, six suggestions taken, eight deferred
+
+A review of PR #1 confirmed two defects by reading the code, both now fixed with regression tests
+that fail without the fix:
+
+- **Editing a packaging deleted its stored returnable links** (INV-08 data loss). The product form
+  seeded its draft with no links, and `saveProduct` *replaces* the links of every packaging in the
+  map — so re-saving a packaging, even just for its price, deleted them. New
+  `CatalogRepository.findReturnableLinks`; the form loads them before seeding, and **refuses to
+  open** (new `ProductFormState.failure`) if they cannot be read, rather than open in a state whose
+  save would destroy data. This also means the 2026-12-08 walkthrough's "opening a packaging's
+  returnable links" passed without noticing they were absent for stored links — the walkthrough
+  did not catch it; the review did.
+- **Quick add without a barcode stored `''`, not `NULL`**, so the second barcode-less product hit
+  INV-04's unique index. Normalised in `QuickAddProductUseCase`.
+
+Six suggestions were taken in the same PR: a product edit now writes only the form's own columns
+and bumps `updated_at` (it used to write back the opening snapshot, reverting stock, cost and
+activation changed meanwhile); `Money.parse` rejects `NaN`, `Infinity` and anything over
+`Money.maxCentimos`; category create/rename reject blank names and trim; the `' · '` literal moved
+to `CatalogStrings.detailSeparator`; both workflows declare `permissions: contents: read`. The
+remaining eight are D6, each with its reason and its phase.
 
 ### 2026-12-08 — Windows becomes the development target (ADR-0035)
 
