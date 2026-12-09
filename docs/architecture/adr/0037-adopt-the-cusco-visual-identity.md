@@ -28,6 +28,12 @@ postcards:
 | San Blas blue, the doors and balconies | `info`, `focus`, `chilled` | `#1F4E8C` |
 | *Maíz*, the corn | `corn` | `#F6C453` |
 
+> **About the link (owner, 2026-12-09, PR #3 review S12).** The canvas is a private claude.ai
+> artifact, so public readers of this repository cannot open it. It holds **seed data only**.
+> "Licorería Cusco" is its working title, taken from the city the store is in; it is not the
+> store's trade name, which has not been chosen. When it is, it goes into the first-run wizard,
+> never into this repository.
+
 One decorative element only: a thin **tocapu stripe** under the top bar. No llamas, no chakana, no
 rainbow flag, no textile patterns behind content. A counter screen is a tool; the identity lives in
 the colours, the type and one stripe.
@@ -364,7 +370,7 @@ follow, and each one is an ADR-0010 violation fixed in this PR, not a new design
 | Widget | What it did | Fix |
 |---|---|---|
 | `CatalogProductCard` | returnable chip neutral grey; chillable tinted `info`; highlight in `primary` | `returnable`, `chilled` on their surfaces; highlight in `focus`. The card itself was then replaced by ADR-0038's table |
-| `PackagingRow` | "Por defecto" tinted `primary`; chilled tinted `info` | `defaultBadge` pill; `chilled` on `chilledSurface` |
+| `PackagingRow` | "Por defecto" tinted `primary`; chilled tinted `info` | `defaultBadge` pill; `chilled` on `chilledSurface`. Renamed `PackagingCard` and its pills moved into the `PackagingChips` molecule (PR #3 review S7) |
 | `QuickAddForm` | "Heredado" tinted `info` | `inheritedBadge` (corn) |
 | `StockBadge` | one tinted chip for every non-healthy state | the four states of rule 4 |
 | `ProductFormPage` | "Guardar" was a `TextButton`, so it became link blue | `FilledButton` (teja) |

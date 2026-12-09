@@ -16,8 +16,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **433 passing, 0 failing**, across 33 test files (2026-12-09, on Windows, on
-  `design/cusco-visual-identity` rebased onto `main` after PR #2 merged; 418 before the rebase, 396
+- `flutter test`: **497 passing, 0 failing**, across 50 test files (2026-12-09, on Windows, on
+  `design/cusco-visual-identity` after answering the PR #3 review; 433 before it, 418 before the
+  rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
 - Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **done.** The owner
@@ -282,7 +283,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
 
@@ -326,14 +327,11 @@ governs it directly.
 
 ## Next concrete step
 
-**Answer the PR #3 review (`design/cusco-visual-identity`).** PR #2 was merged into `main` on
-2026-12-09 and PR #3 was rebased onto it. The walk through the five screens in the running app,
-which this section asked for, was done by the owner on 2026-12-09 (see Decisions made). The
-council audit posted on PR #3 the same day requests changes: two blocking findings, B1 (↑ ↓ can
-scroll the selected catalog row off screen past about forty rows) and B2 (changing "Por defecto"
-and "Presentación activa" in one dialog loses the default), plus twelve suggestions, S1 to S12.
-Fix B1 and B2, decide which suggestions to take, and then mark ADR-0037 and ADR-0038
-`Accepted`. The step the 2026-12-08
+**Approve PR #3 (`design/cusco-visual-identity`) and mark ADR-0037 and ADR-0038 `Accepted`.**
+PR #2 was merged into `main` on 2026-12-09 and PR #3 was rebased onto it. The owner walked the
+five screens in the running app the same day, and every finding of the council audit posted on
+PR #3 (B1, B2, S1 to S12) was answered on the branch; see Decisions made. What is left is the
+owner's approval. The step the 2026-12-08
 version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
 2026-12-09 (PR #1), with both workflows green.
 
@@ -398,6 +396,53 @@ until their pull request (#3) is approved, two are superseded (ADR-0008 by ADR-0
 are `Accepted`; ADR-0010 stays accepted with its palette and typography values amended by ADR-0037.
 The count was updated 2026-12-09; it had said 33, then 36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — PR #3 review answered: two blockers fixed, twelve suggestions taken
+
+**Decided:** the owner asked for every finding of the council audit on PR #3 to be fixed in the
+PR, suggestions included.
+
+**Blockers:**
+
+- **B1.** ↑ ↓ in the catalog could leave the selected row off screen past about row 40. Each row
+  was 1 px taller than the scroll arithmetic assumed, because of the divider between rows. The
+  list now enforces the row height with `itemExtent`, and each row draws its own bottom rule.
+  `catalog_table_test.dart` selects rows 20 to 79 of 80; it failed on the old table at row 20.
+- **B2.** Reactivating a packaging and ticking "Por defecto" in the same dialog lost the default.
+  The stream reconcile copied the stored default onto every draft packaging. It now takes the
+  server's default only when the server moved it and she has not picked her own. That also stops
+  an unrelated catalog write from undoing an unsaved default. The default is a radio in the draft,
+  and the dialog will not tick it on an inactive packaging.
+
+**Suggestions:**
+
+- **S2.** The decision about the dialog result moved from the page into `ProductFormBloc`, and
+  `packagingActiveToggled` is gone. A packaging that exists only in the draft has its flag
+  drafted, not sent to the repository.
+- **S1.** `StockBadge` follows `Product.needsRestock`; negative stock still shows on any product.
+- **S3.** Undo and save in bulk load re-read the state after awaiting, and undo is refused while a
+  save is in flight.
+- **S4.** A hidden selection follows the row the pane shows.
+- **S5.** A barcode lookup she typed over is dropped.
+- **S6.** `sessionCount` is derived from `sessionAdded`.
+- **S7.** `ProductChips` and `PackagingChips` are the one place each set of pills is drawn.
+  `PackagingRow` became the `PackagingCard` organism because it now composes a molecule.
+- **S8.** "Por reponer" is in the glossary and the lexicon, and "below" became "at or below".
+- **S9.** Fixed in `73724a7`.
+- **S10.** Seventeen new test files; see D4.
+- **S11.** `tool/contrast_palette.dart` holds the palette the tool measures, and
+  `test/tool/contrast_palette_test.dart` checks it against `AppColors`. The tool's output is
+  byte-identical.
+
+**S12, answered by the owner:**
+
+- The store is in Cusco, and "Licorería Cusco" is the canvas's working title, not a trade name.
+  None has been chosen.
+- The canvas holds seed data only.
+- Both answers are recorded beside the link in ADR-0037.
+
+**Why:** B1 only shows in a catalog past about forty products, which the twelve-product demo seed
+never reaches, so the walk in the running app could not have found it.
 
 ### 2026-12-09 — PR #3 screens walked in the running app
 

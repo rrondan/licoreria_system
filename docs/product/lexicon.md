@@ -116,6 +116,7 @@ how they land in the code without losing anything.
 | Movimiento de stock | Stock movement | `StockMovement` |
 | Stock actual | Current stock | `currentStock` |
 | Stock mínimo | Reorder level | `reorderLevel` |
+| Por reponer | Needs restocking | `needsRestock`, `CatalogFilter.restock` |
 | Costo promedio | Average cost | `averageCost` |
 | Merma | Shrinkage | `shrinkage` |
 | Ajuste | Adjustment | `adjustment` |

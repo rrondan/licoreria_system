@@ -340,8 +340,16 @@ Cost per base unit, recomputed as a weighted average on each purchase.
 → `averageCost`
 
 **Reorder level** — *"stock mínimo"*
-Threshold below which the product appears in the restocking panel.
+Threshold at or below which an active product appears in the restocking panel (BR-64:
+`current_stock <= reorder_level`). Read "at or below": a product exactly at its level already
+qualifies. Said "below" until 2026-12-09, which disagreed with BR-64 (PR #3 review S8).
 → `reorderLevel`
+
+**Needs restocking** — *"por reponer"*
+An active product at or below its reorder level (BR-64). It names the catalog's "Por reponer"
+filter, and the restocking panel BR-64 describes. An inactive product never needs restocking: nobody
+restocks what the store stopped selling.
+→ `needsRestock` (`Product`), `CatalogFilter.restock`
 
 ---
 

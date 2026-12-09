@@ -13,7 +13,8 @@ ADR-0037 changed the palette and the type, and deliberately left the layouts alo
 review of the first screenshots (2026-12-09) liked the colours and rejected the rest: the screens
 looked **too large, with too many gaps**, and the design canvas
 ([Licorería Cusco — rediseño del POS](https://claude.ai/artifact/KyfviVHW5hwWYf7WB7A3Ng#page-dcb81aee8d83))
-had already solved that. "What the artifact proposes is the path we have to follow."
+had already solved that. The link is private and holds seed data only (see ADR-0037's note on
+it). "What the artifact proposes is the path we have to follow."
 
 The measurement behind the complaint:
 
