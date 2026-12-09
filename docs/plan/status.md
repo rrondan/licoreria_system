@@ -1,9 +1,9 @@
 # Project status
 
 Last updated: 2026-12-09
-Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
-`catalog/returnable-unflag-and-retry` (PR #2), closes D6.1 and the PR #1 follow-up review's retry
-suggestion. Stacked on it, `design/cusco-visual-identity` applies the Cusco visual identity
+Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
+`catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
+same day. On top of `main`, `design/cusco-visual-identity` (PR #3) applies the Cusco visual identity
 (ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, and the design canvas's layouts
 for the five Phase 1 screens at 1366×768 (ADR-0038, proposed).
 Phase 0 completed 2026-08-15.
@@ -16,9 +16,10 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **418 passing, 0 failing**, across 33 test files (2026-12-09, on Windows, on
-  `design/cusco-visual-identity` after the ADR-0038 layouts; 396 before them, 389 after D6.1 and the product form's retry, and 368
-  across 31 at the PR #1 merge)
+- `flutter test`: **428 passing, 0 failing**, across 33 test files (2026-12-09, on Windows, on
+  `design/cusco-visual-identity` rebased onto `main` after PR #2 merged; 418 before the rebase, 396
+  before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
+  the PR #1 merge)
 - Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **partial.** The
   ADR-0037 catalog and product form were checked on screen. After the ADR-0038 layouts, all five
   screens were rendered at 1366×768 with Archivo and the demo seed by an off-repo widget harness
@@ -325,8 +326,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `catalog/returnable-unflag-and-retry` (PR #2) once its CI is green, then review
-`design/cusco-visual-identity`** (PR #3), which is stacked on it. Before approving, **walk the five
+**Review `design/cusco-visual-identity` (PR #3).** PR #2 was merged into `main` on 2026-12-09 and PR #3
+was rebased onto it. Before approving, **walk the five
 screens in the running app** at 1366×768 (`fvm flutter run -d windows --dart-define=SEED=demo`):
 ↑ ↓ and Enter from the catalog search, a double click on a row, inline rename, and a few saves and
 an undo in bulk load. They were checked as rendered screenshots only. Then mark ADR-0037 and
