@@ -23,14 +23,28 @@ class StockBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (color, note) = switch (currentStock) {
-      < 0 => (AppColors.stockEmpty, CatalogStrings.negativeStock),
-      0 => (AppColors.stockEmpty, CatalogStrings.outOfStock),
+    // ADR-0037: warning, danger, and **solid** danger for negative stock — the
+    // loudest badge in the palette, because it is the one she must not miss.
+    final (color, note, noteColor, noteFill) = switch (currentStock) {
+      < 0 => (
+        AppColors.stockEmpty,
+        CatalogStrings.negativeStock,
+        AppColors.onDanger,
+        AppColors.stockEmpty,
+      ),
+      0 => (
+        AppColors.stockEmpty,
+        CatalogStrings.outOfStock,
+        AppColors.stockEmpty,
+        AppColors.dangerSurface,
+      ),
       _ when currentStock <= reorderLevel => (
         AppColors.stockLow,
         CatalogStrings.belowReorderLevel,
+        AppColors.stockLow,
+        AppColors.warningSurface,
       ),
-      _ => (AppColors.stockHealthy, null),
+      _ => (AppColors.stockHealthy, null, null, null),
     };
 
     return Row(
@@ -44,7 +58,24 @@ class StockBadge extends StatelessWidget {
         const Text(CatalogStrings.baseUnits, style: AppTextStyles.caption),
         if (note != null) ...[
           AppSpacing.horizontalSm,
-          Text(note, style: AppTextStyles.badge.copyWith(color: color)),
+          // Painted here rather than through `InfoChip`, so this stays an
+          // atom (ADR-0011 rule 1: an atom composes no in-house component).
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: noteFill,
+              borderRadius: AppSpacing.borderRadiusSm,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xxxs,
+              ),
+              child: Text(
+                note,
+                style: AppTextStyles.badge.copyWith(color: noteColor),
+              ),
+            ),
+          ),
         ],
       ],
     );

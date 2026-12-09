@@ -16,7 +16,8 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 /// dropped: the target is one Windows PC behind a counter. Adapting to window
 /// resizing is a different problem and is handled by the layouts themselves.
 ///
-/// Light theme only, as `CLAUDE.md` fixes.
+/// Light theme only today. The night set is specified in ADR-0037 and built in a
+/// later phase, as a second `ThemeData` over the same roles.
 abstract final class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
@@ -31,11 +32,19 @@ abstract final class AppTheme {
       cardTheme: _cardTheme,
       dividerTheme: _dividerTheme,
       inputDecorationTheme: _inputDecorationTheme,
+      // The caret is where the keyboard is, so it is blue like the focus border,
+      // not teja like the button that commits (ADR-0037 semantic rule 3).
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.focus,
+        selectionColor: AppColors.selectedSurface,
+        selectionHandleColor: AppColors.focus,
+      ),
       filledButtonTheme: _filledButtonTheme,
       outlinedButtonTheme: _outlinedButtonTheme,
       textButtonTheme: _textButtonTheme,
       listTileTheme: _listTileTheme,
       chipTheme: _chipTheme,
+      switchTheme: _switchTheme,
       // The default splash is a phone idiom. On desktop the hover and focus
       // overlays below carry the feedback, and an ink ripple under a mouse
       // pointer reads as lag.
@@ -61,7 +70,7 @@ abstract final class AppTheme {
     surfaceContainerHighest: AppColors.surfaceMuted,
     onSurfaceVariant: AppColors.textSecondary,
     outline: AppColors.border,
-    outlineVariant: AppColors.n100,
+    outlineVariant: AppColors.divider,
   );
 
   static const TextTheme _textTheme = TextTheme(
@@ -84,7 +93,8 @@ abstract final class AppTheme {
     scrolledUnderElevation: 0,
     centerTitle: false,
     titleTextStyle: AppTextStyles.pageTitle,
-    shape: Border(bottom: BorderSide(color: AppColors.border)),
+    // The identity's one decorative element, under the top bar (ADR-0037).
+    shape: _TocapuStripeBorder(),
   );
 
   static const CardThemeData _cardTheme = CardThemeData(
@@ -117,15 +127,17 @@ abstract final class AppTheme {
     labelStyle: AppTextStyles.label,
     border: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,
-      borderSide: BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.borderStrong),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,
-      borderSide: BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.borderStrong),
     ),
+    // Focus is San Blas blue, never teja: where the keyboard is must not look
+    // like the call to action (ADR-0037).
     focusedBorder: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,
-      borderSide: BorderSide(color: AppColors.primary, width: 2),
+      borderSide: BorderSide(color: AppColors.focus, width: 2),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,
@@ -185,19 +197,21 @@ abstract final class AppTheme {
           return const BorderSide(color: AppColors.n100);
         }
         if (states.contains(WidgetState.hovered)) {
-          return const BorderSide(color: AppColors.primary);
+          return const BorderSide(color: AppColors.focus);
         }
-        return const BorderSide(color: AppColors.border);
+        return const BorderSide(color: AppColors.borderStrong);
       }),
+      // The secondary action in the Cusco design: white, stone-coloured text.
+      // Teja is reserved for the one primary action on screen.
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
           return AppColors.textDisabled;
         }
-        return AppColors.primary;
+        return AppColors.textPrimary;
       }),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered)) {
-          return AppColors.primaryLight;
+          return AppColors.surfaceMuted;
         }
         return AppColors.surface;
       }),
@@ -212,11 +226,13 @@ abstract final class AppTheme {
       shape: const WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: AppSpacing.borderRadiusSm),
       ),
+      // Text-only actions are links in the Cusco design: San Blas blue.
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
           return AppColors.textDisabled;
         }
-        return AppColors.primary;
+        if (states.contains(WidgetState.hovered)) return AppColors.linkHover;
+        return AppColors.link;
       }),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered)) return AppColors.hoverOverlay;
@@ -231,14 +247,14 @@ abstract final class AppTheme {
     titleTextStyle: AppTextStyles.bodyStrong,
     subtitleTextStyle: AppTextStyles.bodySmall,
     iconColor: AppColors.textSecondary,
-    selectedTileColor: AppColors.primaryLight,
-    selectedColor: AppColors.primaryDark,
+    selectedTileColor: AppColors.selectedSurface,
+    selectedColor: AppColors.textPrimary,
     shape: RoundedRectangleBorder(borderRadius: AppSpacing.borderRadiusMd),
   );
 
   static const ChipThemeData _chipTheme = ChipThemeData(
-    backgroundColor: AppColors.surfaceMuted,
-    side: BorderSide(color: AppColors.border),
+    backgroundColor: AppColors.surface,
+    side: BorderSide(color: AppColors.borderStrong),
     labelStyle: AppTextStyles.badge,
     padding: EdgeInsets.symmetric(
       horizontal: AppSpacing.sm,
@@ -246,4 +262,76 @@ abstract final class AppTheme {
     ),
     shape: RoundedRectangleBorder(borderRadius: AppSpacing.borderRadiusSm),
   );
+
+  /// On is San Blas blue, off is the strong border: a toggle is a state, not
+  /// the call to action, so it is never teja (ADR-0037 semantic rule 3). The
+  /// thumb is white in both states, as the design draws it.
+  static final SwitchThemeData _switchTheme = SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? AppColors.disabledSurface
+          : AppColors.surface,
+    ),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return AppColors.disabledSurface;
+      }
+      return states.contains(WidgetState.selected)
+          ? AppColors.focus
+          : AppColors.borderStrong;
+    }),
+    trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+  );
+}
+
+/// The tocapu stripe: teja, maíz, San Blas and cal, repeating along the bottom
+/// edge of the top bar — the identity's only decorative element (ADR-0037).
+///
+/// Inspired by the geometric bands of Andean textiles, kept to one thin line
+/// on purpose: no folklore motifs anywhere else. Painted by the bar's own
+/// `Material` as its shape border, so every screen gets it from the theme and
+/// no page lays it out.
+class _TocapuStripeBorder extends ShapeBorder {
+  const _TocapuStripeBorder();
+
+  static const double _height = AppSpacing.xs;
+
+  /// One width per colour in [AppColors.tocapuStripe]: wide, narrow, wide,
+  /// narrow — the rhythm the design draws.
+  static const List<double> _segmentWidths = [14, 6, 14, 6];
+
+  @override
+  EdgeInsetsGeometry get dimensions => const EdgeInsets.only(bottom: _height);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(
+        Rect.fromLTRB(rect.left, rect.top, rect.right, rect.bottom - _height),
+      );
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRect(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final top = rect.bottom - _height;
+    final paint = Paint();
+    var left = rect.left;
+    var index = 0;
+    while (left < rect.right) {
+      final slot = index % AppColors.tocapuStripe.length;
+      final right = left + _segmentWidths[slot];
+      paint.color = AppColors.tocapuStripe[slot];
+      canvas.drawRect(
+        Rect.fromLTRB(left, top, right < rect.right ? right : rect.right, rect.bottom),
+        paint,
+      );
+      left = right;
+      index++;
+    }
+  }
+
+  @override
+  ShapeBorder scale(double t) => this;
 }

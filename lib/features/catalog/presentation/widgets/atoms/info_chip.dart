@@ -11,15 +11,31 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 ///
 /// Takes a resolved [Color] instead of a semantic name so that the caller decides
 /// meaning and this stays a shape. All colours still come from `AppColors`.
+///
+/// Two looks. By default the label is [color] on a 10% tint of it, outlined:
+/// the neutral marks (`Inactivo`, `Solo compra`). With [background] the chip is
+/// **filled**: the label is [color] (the primary text colour if not given) on
+/// [background], with no outline. That is how the Cusco design (ADR-0037) draws
+/// every meaningful pill: chilled and returnable on their semantic surfaces,
+/// "Por defecto" in solid ink, "Heredado" on corn. Every pair the catalog uses
+/// is measured at AA in that ADR.
 class InfoChip extends StatelessWidget {
-  const InfoChip({required this.label, this.color, super.key});
+  const InfoChip({
+    required this.label,
+    this.color,
+    this.background,
+    super.key,
+  });
 
   final String label;
   final Color? color;
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
-    final resolved = color ?? AppColors.textSecondary;
+    final fill = background;
+    final resolved =
+        color ?? (fill == null ? AppColors.textSecondary : AppColors.textPrimary);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -27,9 +43,11 @@ class InfoChip extends StatelessWidget {
         vertical: AppSpacing.xxxs,
       ),
       decoration: BoxDecoration(
-        color: resolved.withValues(alpha: 0.10),
+        color: fill ?? resolved.withValues(alpha: 0.10),
         borderRadius: AppSpacing.borderRadiusSm,
-        border: Border.all(color: resolved.withValues(alpha: 0.35)),
+        border: fill == null
+            ? Border.all(color: resolved.withValues(alpha: 0.35))
+            : null,
       ),
       child: Text(label, style: AppTextStyles.badge.copyWith(color: resolved)),
     );

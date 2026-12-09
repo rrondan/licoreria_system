@@ -1,0 +1,166 @@
+// Measures the WCAG 2.x contrast of every colour pair ADR-0037 relies on.
+//
+// The tables in docs/architecture/adr/0037-adopt-the-cusco-visual-identity.md
+// are this script's output, pasted as is. When a token changes, run it again and
+// paste again; a hand-edited ratio is how a failing pair goes unnoticed.
+//
+//   fvm dart run tool/measure_contrast.dart
+//
+// The values are written out here rather than imported from AppColors on
+// purpose: AppColors imports Flutter, and this has to run with plain `dart`.
+// The night set has no AppColors counterpart yet (ADR-0037, "implemented later").
+import 'dart:io';
+import 'dart:math';
+
+double _channel(int c) {
+  final s = c / 255.0;
+  return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4).toDouble();
+}
+
+double _luminance(int rgb) =>
+    0.2126 * _channel((rgb >> 16) & 0xFF) +
+    0.7152 * _channel((rgb >> 8) & 0xFF) +
+    0.0722 * _channel(rgb & 0xFF);
+
+double _ratio(int a, int b) {
+  final la = _luminance(a), lb = _luminance(b);
+  return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
+}
+
+/// [fg] at [alpha] over [bg] — how InfoChip tints its own background.
+int _blend(int fg, int bg, double alpha) {
+  int ch(int shift) {
+    final f = (fg >> shift) & 0xFF, b = (bg >> shift) & 0xFF;
+    return (f * alpha + b * (1 - alpha)).round();
+  }
+
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+String _hex(int c) => '#${c.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+var _failures = 0;
+
+/// Text pairs need 4.5:1 (WCAG 1.4.3); boundaries and icons need 3:1 (1.4.11).
+void _row(String role, int fg, int bg, {double min = 4.5}) {
+  final r = _ratio(fg, bg);
+  final pass = r >= min;
+  if (!pass) _failures++;
+  stdout.writeln('| $role | `${_hex(fg)}` on `${_hex(bg)}` | '
+      '${r.toStringAsFixed(2)}:1 | ${pass ? 'pass' : '**FAIL**'} (≥ $min) |');
+}
+
+void _header(String title) {
+  stdout
+    ..writeln()
+    ..writeln('#### $title')
+    ..writeln()
+    ..writeln('| Pair | Colours | Ratio | Verdict |')
+    ..writeln('|---|---|---|---|');
+}
+
+void main() {
+  // Light — the values in AppColors.
+  const background = 0xF6F2EA, surface = 0xFFFFFF, surfaceMuted = 0xFBF9F5;
+  const ink = 0x1E1F1C, andesita = 0x55584F, muted = 0x6A6C63;
+  const disabled = 0x9C978B, borderStrong = 0xD3CABA;
+  const teja = 0xA8471F, tejaDark = 0x8C3A18, primaryLight = 0xF7E7DF;
+  const blue = 0x1F4E8C, blueHover = 0x163A6A, infoSurface = 0xE3EEF8;
+  const corn = 0xF6C453, white = 0xFFFFFF;
+  const success = 0x2F6B3F, successSurface = 0xE5F0E6;
+  const warning = 0x7A4F00, warningSurface = 0xFDF1DF;
+  const danger = 0x8A1C2B, dangerSurface = 0xFBE9EA;
+
+  // Light — in the design, not (yet) tokens.
+  const bar = 0x1E1F1C, onBar = 0xF6F2EA, onBarMuted = 0xCFC8BA;
+  const warningBorder = 0xE8C27A, selectedRowDesign = 0xF3F7FC;
+  const tipBox = 0xFFF6DB, openDot = 0x6FBF7E;
+
+  _header('Light — text pairs the brief lists');
+  _row('textPrimary on background', ink, background);
+  _row('textPrimary on surface', ink, surface);
+  _row('textSecondary on background', andesita, background);
+  _row('textSecondary on surface', andesita, surface);
+  _row('onPrimary on primary', white, teja);
+  _row('onPrimary on primaryDark (hover)', white, tejaDark);
+  _row('white on info (San Blas)', white, blue);
+  _row('info on infoSurface', blue, infoSurface);
+  _row('corn on bar (shortcut keys)', corn, bar);
+  _row('textPrimary on corn (Heredado)', ink, corn);
+  _row('success on successSurface', success, successSurface);
+  _row('warning on warningSurface', warning, warningSurface);
+  _row('danger on dangerSurface', danger, dangerSurface);
+  _row('onDanger on danger (negative stock)', white, danger);
+
+  _header('Light — pairs this PR derives or the theme now draws');
+  _row('textMuted on background', muted, background);
+  _row('textMuted on surface', muted, surface);
+  _row('textMuted on surfaceMuted', muted, surfaceMuted);
+  _row('inactive (= n600) on surface', andesita, surface);
+  _row('textPrimary on surfaceMuted', ink, surfaceMuted);
+  _row('textPrimary on selectedSurface', ink, infoSurface);
+  _row('primary on primaryLight', teja, primaryLight);
+  _row('link on surface', blue, surface);
+  _row('link on background', blue, background);
+  _row('linkHover on surface', blueHover, surface);
+  _row('warning on surface', warning, surface);
+  _row('chilled on chilledSurface (pill)', blue, infoSurface);
+  _row('returnable on returnableSurface (pill)', success, successSurface);
+  _row('onDefaultBadge on defaultBadge (pill)', background, ink);
+  // The outlined look: InfoChip paints its colour at 10% over the surface. The
+  // inactive and the neutral chip are both n600, so one row covers both.
+  _row('inactive/neutral chip label on its 10% tint', andesita,
+      _blend(andesita, surface, 0.10));
+  _row('focus border vs surface (non-text)', blue, surface, min: 3);
+
+  _header('Light — in the design, not tokens in this PR');
+  _row('onBar on bar', onBar, bar);
+  _row('onBarMuted on bar', onBarMuted, bar);
+  _row('textPrimary on selected row #F3F7FC', ink, selectedRowDesign);
+  _row('textPrimary on tip box', ink, tipBox);
+  _row('"caja abierta" dot on bar (non-text)', openDot, bar, min: 3);
+
+  _header('Light — known failures (open questions in the PR)');
+  _row('borderStrong as input boundary vs surface (non-text)', borderStrong,
+      surface, min: 3);
+  for (final candidate in [0x9D9483, 0x948B7A, 0x8F877A]) {
+    _row('  candidate input border', candidate, surface, min: 3);
+  }
+  _row('warningBorder vs warningSurface (non-text)', warningBorder,
+      warningSurface, min: 3);
+  _row('warningBorder vs surface (non-text)', warningBorder, surface, min: 3);
+  _row('textDisabled on surface (exempt: WCAG 1.4.3 inactive UI)', disabled,
+      surface, min: 0);
+
+  // Night — planned, not implemented.
+  const nBg = 0x141512, nSurface = 0x1E1F1B, nMuted = 0x262722;
+  const nText = 0xF2EDE3, nText2 = 0xBDB6A8, nText3 = 0xA39D90;
+  const nTeja = 0xB85023, nBlue = 0x8DB4EA, nInfoSurface = 0x1A2940;
+  const nSuccess = 0x8CC79A, nSuccessSurface = 0x1B2E21;
+  const nWarning = 0xF2C46D, nWarningSurface = 0x33270F;
+  const nDanger = 0xF2949C, nDangerSurface = 0x3B1A1F, nDangerSolid = 0x9E2333;
+
+  _header('Night — planned, not implemented');
+  _row('textPrimary on background', nText, nBg);
+  _row('textPrimary on surface', nText, nSurface);
+  _row('textSecondary on background', nText2, nBg);
+  _row('textSecondary on surface', nText2, nSurface);
+  _row('textMuted on surface', nText3, nSurface);
+  _row('textMuted on surfaceMuted', nText3, nMuted);
+  _row('onPrimary on primary', white, nTeja);
+  _row('primary vs background (non-text)', nTeja, nBg, min: 3);
+  _row('info on background', nBlue, nBg);
+  _row('info on infoSurface', nBlue, nInfoSurface);
+  _row('background on info (chilled pill)', nBg, nBlue);
+  _row('corn on background', corn, nBg);
+  _row('background on corn (Heredado)', nBg, corn);
+  _row('success on successSurface', nSuccess, nSuccessSurface);
+  _row('warning on warningSurface', nWarning, nWarningSurface);
+  _row('danger on dangerSurface', nDanger, nDangerSurface);
+  _row('onDanger on danger solid (negative stock)', white, nDangerSolid);
+  _row('focus vs surface (non-text)', nBlue, nSurface, min: 3);
+
+  stdout
+    ..writeln()
+    ..writeln('$_failures pair(s) below their threshold.');
+}

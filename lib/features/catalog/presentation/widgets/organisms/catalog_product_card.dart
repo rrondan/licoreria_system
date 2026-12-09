@@ -37,7 +37,7 @@ class CatalogProductCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: AppSpacing.borderRadiusMd,
         side: BorderSide(
-          color: isHighlighted ? AppColors.primary : AppColors.border,
+          color: isHighlighted ? AppColors.focus : AppColors.border,
           width: isHighlighted ? 2 : 1,
         ),
       ),
@@ -86,11 +86,16 @@ class CatalogProductCard extends StatelessWidget {
                     color: AppColors.inactive,
                   ),
                 if (product.isReturnable)
-                  const InfoChip(label: CatalogStrings.returnable),
+                  const InfoChip(
+                    label: CatalogStrings.returnable,
+                    color: AppColors.returnable,
+                    background: AppColors.returnableSurface,
+                  ),
                 if (product.isChillable)
                   const InfoChip(
                     label: CatalogStrings.chillable,
-                    color: AppColors.info,
+                    color: AppColors.chilled,
+                    background: AppColors.chilledSurface,
                   ),
               ],
             ),

@@ -175,3 +175,20 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  # Archivo, bundled (ADR-0037). The app is offline-first: no font is ever
+  # fetched at runtime. Static instances, one per weight the tokens use;
+  # licence in assets/fonts/archivo/OFL.txt (SIL Open Font License 1.1).
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/archivo/Archivo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/archivo/Archivo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/archivo/Archivo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/archivo/Archivo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/archivo/Archivo-ExtraBold.ttf
+          weight: 800

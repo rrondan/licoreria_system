@@ -71,7 +71,8 @@ class PackagingRow extends StatelessWidget {
                     if (packaging.isDefault)
                       const InfoChip(
                         label: CatalogStrings.defaultPackaging,
-                        color: AppColors.primary,
+                        color: AppColors.onDefaultBadge,
+                        background: AppColors.defaultBadge,
                       ),
                     if (packaging.type == PackagingType.purchase)
                       const InfoChip(label: CatalogStrings.purchaseOnly),
@@ -81,7 +82,8 @@ class PackagingRow extends StatelessWidget {
                           CatalogStrings.chilledSurcharge,
                           {'amount': Money.format(packaging.chilledSurcharge!)},
                         ),
-                        color: AppColors.info,
+                        color: AppColors.chilled,
+                        background: AppColors.chilledSurface,
                       ),
                   ],
                 ),

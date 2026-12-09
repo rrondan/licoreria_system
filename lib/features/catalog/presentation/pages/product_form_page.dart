@@ -149,15 +149,20 @@ class ProductFormPageBody extends StatelessWidget {
                   : CatalogStrings.editProductTitle,
             ),
             actions: [
+              // Saving commits, so it is the teja filled button, never a
+              // blue link (ADR-0037 semantic rule 3).
               if (state is ProductFormReady)
-                TextButton(
-                  onPressed: state.isSaving
-                      ? null
-                      : () => bloc.add(const ProductFormEvent.submitted()),
-                  child: Text(
-                    state.isSaving
-                        ? CatalogStrings.loading
-                        : CatalogStrings.saveProduct,
+                Padding(
+                  padding: AppSpacing.horizontalPaddingMd,
+                  child: FilledButton(
+                    onPressed: state.isSaving
+                        ? null
+                        : () => bloc.add(const ProductFormEvent.submitted()),
+                    child: Text(
+                      state.isSaving
+                          ? CatalogStrings.loading
+                          : CatalogStrings.saveProduct,
+                    ),
                   ),
                 ),
             ],

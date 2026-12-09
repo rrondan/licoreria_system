@@ -104,7 +104,7 @@ class QuickAddForm extends StatelessWidget {
                         widthFactor: 1,
                         child: InfoChip(
                           label: CatalogStrings.bulkLoadInheritedBadge,
-                          color: AppColors.info,
+                          background: AppColors.inheritedBadge,
                         ),
                       ),
                     )
@@ -144,7 +144,7 @@ class QuickAddForm extends StatelessWidget {
                   AppSpacing.horizontalSm,
                   const InfoChip(
                     label: CatalogStrings.bulkLoadInheritedBadge,
-                    color: AppColors.info,
+                    background: AppColors.inheritedBadge,
                   ),
                 ],
               ],
