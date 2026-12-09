@@ -40,6 +40,11 @@ class CatalogRepositoryImpl extends BaseRepository implements CatalogRepository 
       guard(() => _dataSource.findReturnableLinks(productId));
 
   @override
+  Future<Result<List<ProductWithPackagings>, AppError>> findPackagingsLinkingTo(
+    String returnableProductId,
+  ) => guard(() => _dataSource.findPackagingsLinkingTo(returnableProductId));
+
+  @override
   Future<Result<ProductWithPackagings, AppError>> saveProduct({
     required Product product,
     required bool isNew,

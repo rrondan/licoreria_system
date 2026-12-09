@@ -10,7 +10,8 @@ ADRs **0022–0032** are decisions original to this project, taken during design
 first taken against running code: it records what the `@UseRowClass` spike measured. **0034** is the
 first taken against a review of that code: it refines the scope of ADR-0004's rule after the Phase 0
 audit applied it too broadly. **0035** is the first to supersede one of this project's own decisions:
-development moved to Windows, and the first walkthrough there is the evidence it cites.
+development moved to Windows, and the first walkthrough there is the evidence it cites. **0036**
+changes a design premise rather than an ADR: the system gains a second user, the assistant.
 
 | # | Decision | Status |
 |---|---|---|
@@ -49,6 +50,7 @@ development moved to Windows, and the first walkthrough there is the evidence it
 | 0033 | Deduplicate reactive reads at the repository boundary | Accepted |
 | 0034 | Unconsumed public declarations are a finding, except on algebraic types | Accepted |
 | 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted |
+| 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is

@@ -26,6 +26,45 @@ hybrid label/receipt printers sometimes speak TSPL instead of ESC/POS.
 
 **Do not write the printing layer until this is confirmed.** If it is TSPL, everything changes.
 
+### Findings from the box and manual photos — 2026-12-09
+
+Photos of the box and the user guide were sent on 2026-12-09, without the printer at hand.
+
+**What they add:**
+- **Model: `MHT-L80G`**, from the box label: "Thermal Printer, Interface: USB+BT, Width: 80mm,
+  Cash Box Output: 24V 1A". The box says **USB+BT**, while the table above says Bluetooth is not
+  present. The table is unchanged until the unit is checked.
+- **The vendor's naming points to the label line.** On `mhtclouding.com`'s driver page (read
+  2026-12-09), `L`-prefixed models are label machines: "L80E面单机驱动" (L80E label-machine driver),
+  "L8001驱动" with file `80LabelSetup_…`, and "四寸面单机驱动 L1081". The receipt line is `P80A` /
+  `P80I`, and there is a separate "小票驱动" (receipt driver). The `L80G` itself is not listed.
+- **The manual describes a label-capable machine:**
+  - The packing list includes label paper.
+  - "Paper automatic correction function" and a "Correction paper" button sequence are label-gap
+    calibration.
+  - There is a "Scan and download the tag software" app.
+- **It also has receipt hardware:** a cash box interface and a 24V drawer output.
+- **"Switch printing mode"** is listed among the feed-button sequences. That is how 2-in-1
+  receipt/label printers usually toggle between receipt mode (ESC/POS) and label mode (TSPL).
+- **No autocutter is mentioned**, only a paper outlet. The `GS V` cut in the test below may do
+  nothing; that is not a failure of the test.
+
+**Reading (inference, not confirmation):** most likely a **2-in-1 printer with a mode switch**,
+with TSPL in label mode and probably ESC/POS in receipt mode. The cash drawer output only makes
+sense in receipt mode. The risk is now sharper, not smaller: the printer may be shipped, or left,
+in label mode. The project needs to:
+- confirm that receipt mode exists and speaks ESC/POS;
+- learn how to switch to it;
+- make sure it stays in that mode.
+
+No search found a page naming the `MHT-L80G`'s command set.
+
+**Still the deciding test:** the self-test page below. It usually prints the current mode and the
+command set. If the self-test page says label/TSPL:
+1. Run the "Switch printing mode" sequence.
+2. Print the self-test page again.
+3. Run the PowerShell test with the receipt driver ("小票驱动"), not a label driver.
+
 ### Verification without access to the PC (preferred)
 
 Holding the feed button while powering the printer on prints a **self-test page**. That page

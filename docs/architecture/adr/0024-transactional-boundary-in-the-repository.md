@@ -25,7 +25,7 @@ transaction. Rejected because it forces `domain/` to know about drift, violating
 rule that is the foundation of the whole architecture.
 
 **An injectable `UnitOfWork` passed as a parameter.** It preserves domain purity and allows
-composition. Rejected as disproportionately complex: this project has one user, one PC, and no
+composition. Rejected as disproportionately complex: this project has one process, one PC, and no
 operation that needs to compose two distinct aggregates.
 
 ## Consequences

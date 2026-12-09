@@ -145,6 +145,65 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     }, context: 'findReturnableLinks');
   }
 
+  /// The live packagings that link [returnableProductId] as one of their
+  /// returnables, each under its own product — BR-31 read backwards.
+  ///
+  /// Only the linking packagings are listed under each product, not all of
+  /// them: this answers "what would lose this envase", which is what the
+  /// un-flag confirmation shows (D6.1, 2026-12-09).
+  ///
+  /// Two differences from what [saveProduct] then removes, both on purpose:
+  /// - This list skips links whose packaging or product is soft-deleted,
+  ///   because the shopkeeper cannot see those rows. The cascade still
+  ///   deletes them: a dangling link to a product that stopped being
+  ///   returnable would break INV-08 all the same.
+  /// - It is a snapshot. A link added after the confirmation dialog was shown
+  ///   is removed by the cascade without having been listed. Acceptable on one
+  ///   PC with one open form at a time.
+  Future<List<ProductWithPackagings>> findPackagingsLinkingTo(
+    String returnableProductId,
+  ) {
+    return guard(() async {
+      final links = database.packagingReturnablesTable;
+      final packagings = database.packagingsTable;
+      final products = database.productsTable;
+
+      final rows =
+          await (database.select(links).join([
+                  innerJoin(
+                    packagings,
+                    packagings.id.equalsExp(links.packagingId),
+                  ),
+                  innerJoin(
+                    products,
+                    products.id.equalsExp(packagings.productId),
+                  ),
+                ])
+                ..where(
+                  links.returnableProductId.equals(returnableProductId) &
+                      links.deletedAt.isNull() &
+                      packagings.deletedAt.isNull() &
+                      products.deletedAt.isNull(),
+                )
+                ..orderBy([
+                  OrderingTerm(expression: products.name),
+                  OrderingTerm(expression: packagings.factor),
+                ]))
+              .get();
+
+      final byProduct = <String, ProductWithPackagings>{};
+      for (final row in rows) {
+        final product = row.readTable(products);
+        final packaging = row.readTable(packagings);
+        final entry = byProduct[product.id];
+        byProduct[product.id] = entry == null
+            ? ProductWithPackagings(product: product, packagings: [packaging])
+            : entry.copyWith(packagings: [...entry.packagings, packaging]);
+      }
+      return byProduct.values.toList();
+    }, context: 'findPackagingsLinkingTo');
+  }
+
   /// Creates or updates [product], upserts [packagings] and replaces the
   /// returnable links of every packaging named in
   /// [returnableLinksByPackagingId] — all in one transaction (ADR-0024), and
@@ -232,6 +291,15 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         await _replaceReturnableLinks(entry.key, entry.value);
       }
 
+      // Last, on purpose: the form's draft links are written back above, and
+      // they include the product's own packagings, which may link to the
+      // product itself. Cascading before that would let the draft re-insert a
+      // link to a product that just stopped being returnable (INV-08, PR #2
+      // review B1).
+      if (!isNew && !product.isReturnable) {
+        await _unlinkFromEveryPackaging(product.id);
+      }
+
       final freshPackagings =
           await (database.select(database.packagingsTable)
                 ..where(
@@ -274,6 +342,42 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         message: CatalogStrings.validationReturnableLinkNotReturnable,
         code: 'INV-08',
         context: 'saveProduct',
+      );
+    }
+  }
+
+  /// INV-08's first clause, from the other side: a product that is no longer
+  /// returnable cannot stay linked as one. Removes every link pointing at
+  /// [productId], with its outbox row, inside [saveProduct]'s transaction.
+  ///
+  /// Decided 2026-12-09 (D6.1): un-flagging **cascades** rather than being
+  /// blocked — after the shopkeeper confirms it in the product form, which
+  /// lists the packagings that would lose this envase first. A hard delete,
+  /// for the same reason as [_replaceReturnableLinks]: a link carries no
+  /// history a sale line could reference. Running when there is nothing to
+  /// remove costs one indexed query.
+  Future<void> _unlinkFromEveryPackaging(String productId) async {
+    final linked =
+        await (database.select(database.packagingReturnablesTable)..where(
+              (row) =>
+                  row.returnableProductId.equals(productId) &
+                  row.deletedAt.isNull(),
+            ))
+            .get();
+
+    if (linked.isEmpty) return;
+
+    // One statement for the whole set; the outbox still gets a row per link.
+    await (database.delete(database.packagingReturnablesTable)..where(
+          (row) => row.id.isIn(linked.map((link) => link.id)),
+        ))
+        .go();
+    for (final link in linked) {
+      await _writeOutbox(
+        entity: 'packaging_returnables',
+        entityId: link.id,
+        operation: 'delete',
+        payload: '{"id":"${link.id}"}',
       );
     }
   }

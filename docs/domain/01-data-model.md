@@ -367,6 +367,47 @@ separately, but do not affect the physical count of the drawer.
 
 `expected_amount = opening_float + SUM(cash_movements.amount)`.
 
+### `users` — planned for Phase 2 (ADR-0036)
+
+**Not in the schema yet.** It is added in Phase 2 by `/drift-migration`, together with the
+"who did it" columns below, and before the first real cash session exists.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | TEXT PK | |
+| `name` | TEXT | as shown on screen and on the close report |
+| `role` | TEXT | `CHECK IN ('admin','assistant')` — BR-110 |
+| `pin_hash` | TEXT | salted hash of the 4-digit PIN, never the PIN (BR-111) |
+| `pin_salt` | TEXT | random per user |
+| `is_active` | INTEGER | an assistant who leaves is deactivated, not deleted: their sales keep pointing at them |
+| `created_at`, `updated_at`, `deleted_at` | INTEGER | the usual trio |
+
+At least one active `admin` must always exist. This cannot be expressed as a constraint, so it is
+code, with its own test; it becomes an invariant in `04-invariants.md` when the table is added.
+
+**Who did it (BR-112).** Each of these gets a `TEXT FK → users.id` column in the same migration:
+
+| Table | Column | Meaning |
+|---|---|---|
+| `sales` | `user_id` | who made the sale |
+| `sales` | `voided_by_user_id` NULL | who voided it |
+| `cash_sessions` | `opened_by_user_id` | who opened the session |
+| `cash_sessions` | `closed_by_user_id` NULL | who closed it and counted |
+| `cash_movements` | `user_id` | who recorded the movement |
+| `purchases` | `user_id` | who recorded the purchase (BR-115) |
+| `purchases` | `authorized_by_user_id` NULL | the administrator who typed her PIN for an assistant |
+| `products` | `created_by_user_id` NULL | NULL for products that predate users |
+
+Also planned in the same migration (2026-12-09):
+- `products.pending_review INTEGER DEFAULT 0` — set when the assistant creates a product
+  mid-sale; cleared when the administrator saves it in the product form (BR-114).
+- `users.recovery_hash` and `users.recovery_salt` — the administrator's one-time recovery code
+  (BR-116), hashed like the PIN. NULL for assistants. They are excluded from sync for the same
+  reason as the PIN columns.
+
+The PIN hash and salt, and the recovery hash and salt, **must not travel** to Supabase in Phase 6.
+That phase's sync design excludes these four columns, which is a reason to keep them on `users` and not anywhere else.
+
 ---
 
 ## 6. Customers and tab
@@ -490,7 +531,9 @@ for Phase 6 is `SyncService` draining it, not the writes into it.
 4. **Chilled stock is not tracked separately.**
 5. **Returnables are modelled as products** with `is_returnable = 1`, linked by a bridge table.
 6. **Lent returnables are not tracked per customer.** Only the stock moves.
-7. **A single open cash session**, with no users or shifts.
+7. **A single open cash session**, with no users or shifts. **Revisited 2026-12-09
+   (ADR-0036):** users now exist (administrator and assistant), but there are still no shifts. The
+   session stays single and shared, and each operation records who did it.
 8. **No lots and no expiry dates.**
 9. **`discount` exists switched off.** If she is never going to haggle, delete it and save the
    column.

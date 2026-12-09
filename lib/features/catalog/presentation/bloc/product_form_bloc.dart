@@ -53,6 +53,9 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     on<ProductFormPackagingSaved>(_onPackagingSaved);
     on<ProductFormPackagingActiveToggled>(_onPackagingActiveToggled);
     on<ProductFormSubmitted>(_onSubmitted);
+    on<ProductFormUnlinkConfirmed>(_onUnlinkConfirmed);
+    on<ProductFormUnlinkDeclined>(_onUnlinkDeclined);
+    on<ProductFormRetryRequested>(_onRetryRequested);
   }
 
   final CatalogRepository _repository;
@@ -68,9 +71,23 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
   Future<void> _onOpened(
     ProductFormOpened event,
     Emitter<ProductFormState> emit,
+  ) => _load(event.productId, emit);
+
+  /// The same load as opening, from the top — never a fallback to an empty
+  /// draft, which is the data loss `ProductFormFailure` exists to prevent.
+  Future<void> _onRetryRequested(
+    ProductFormRetryRequested event,
+    Emitter<ProductFormState> emit,
   ) async {
+    final productId = _productId;
+    if (state is! ProductFormFailure || productId == null) return;
+    emit(const ProductFormState.loading());
+    await _load(productId, emit);
+  }
+
+  Future<void> _load(String productId, Emitter<ProductFormState> emit) async {
     _seeded = false;
-    _productId = event.productId;
+    _productId = productId;
     _latestCategories = const [];
 
     // The stored links load **before** the draft can be seeded. `saveProduct`
@@ -78,7 +95,7 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     // seeded with none deleted the real ones the moment she re-saved a
     // packaging just to change its price (PR #1 review, 2026-12-08). If they
     // cannot be read, the form does not open at all rather than open unsafe.
-    final links = await _repository.findReturnableLinks(event.productId);
+    final links = await _repository.findReturnableLinks(productId);
     switch (links) {
       case Success(:final data):
         _storedLinks = data;
@@ -262,9 +279,66 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     ProductFormSubmitted event,
     Emitter<ProductFormState> emit,
   ) async {
-    final current = state;
+    var current = state;
     if (current is! ProductFormReady || current.isSaving) return;
 
+    // D6.1, decided 2026-12-09: saving a product that is not returnable
+    // removes every link other packagings hold to it. If there are any, she
+    // sees which ones and confirms before anything is written.
+    if (!current.product.isReturnable) {
+      emit(current.copyWith(isSaving: true, errorMessage: null));
+      final linking = await _repository.findPackagingsLinkingTo(
+        current.product.id,
+      );
+
+      // A field edit or a catalog update may have landed during the await.
+      // Emitting from the snapshot taken before it would overwrite that, and
+      // the confirmed save would then write the stale draft (PR #2 review).
+      final latest = state;
+      if (latest is! ProductFormReady) return;
+      current = latest;
+
+      switch (linking) {
+        case Error(:final error):
+          emit(current.copyWith(isSaving: false, errorMessage: error.message));
+          return;
+        case Success(:final data) when data.isNotEmpty:
+          emit(current.copyWith(isSaving: false, packagingsToUnlink: data));
+          return;
+        case Success():
+        // Nothing links it — save as usual.
+      }
+    }
+
+    await _save(current, emit);
+  }
+
+  Future<void> _onUnlinkConfirmed(
+    ProductFormUnlinkConfirmed event,
+    Emitter<ProductFormState> emit,
+  ) async {
+    final current = state;
+    if (current is! ProductFormReady || current.packagingsToUnlink == null) {
+      return;
+    }
+    await _save(current.copyWith(packagingsToUnlink: null), emit);
+  }
+
+  void _onUnlinkDeclined(
+    ProductFormUnlinkDeclined event,
+    Emitter<ProductFormState> emit,
+  ) => _update(
+    emit,
+    (r) => r.copyWith(
+      packagingsToUnlink: null,
+      product: r.product.copyWith(isReturnable: true),
+    ),
+  );
+
+  Future<void> _save(
+    ProductFormReady current,
+    Emitter<ProductFormState> emit,
+  ) async {
     emit(current.copyWith(isSaving: true, errorMessage: null));
 
     final result = await _saveProduct(

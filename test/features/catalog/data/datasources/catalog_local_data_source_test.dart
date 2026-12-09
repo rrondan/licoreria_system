@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 
 import '../../../../support/catalog_fixtures.dart';
 import '../../../../support/test_database.dart';
@@ -352,6 +353,286 @@ void main() {
       // Act & Assert
       await expectLater(
         () => dataSource.findReturnableLinks('prod-1'),
+        throwsA(isA<AppError>()),
+      );
+
+      // Reopened so tearDown has something to close.
+      db = openTestDatabase();
+    });
+  });
+
+  group('un-flagging a returnable — INV-08, D6.1 decided 2026-12-09', () {
+    // The seed: the bottle is linked by the unit and the crate of both
+    // Pilsen and Cusqueña; the plastic crate by both crates only
+    // (docs/domain/03-test-data.md).
+    Future<ProductWithPackagings> seededEnvase(String name) async {
+      await db.close();
+      db = openTestDatabase();
+      dataSource = CatalogLocalDataSource(db);
+      await DemoSeed.apply(db);
+      final catalog = await dataSource.watchCatalog().first;
+      return catalog.firstWhere((entry) => entry.product.name == name);
+    }
+
+    Future<int> liveLinksTo(String productId) async {
+      final rows = await (db.select(db.packagingReturnablesTable)..where(
+            (row) =>
+                row.returnableProductId.equals(productId) &
+                row.deletedAt.isNull(),
+          ))
+          .get();
+      return rows.length;
+    }
+
+    test('findPackagingsLinkingTo should list only the linking packagings, '
+        'under their products', () async {
+      // Arrange
+      final jaba = await seededEnvase('Jaba plástica x12');
+
+      // Act
+      final linking = await dataSource.findPackagingsLinkingTo(jaba.product.id);
+
+      // Assert — ordered by product name; each holds only its crate.
+      expect(linking.map((entry) => entry.product.name), [
+        'Cerveza Cusqueña 620ml retornable',
+        'Cerveza Pilsen 650ml retornable',
+      ]);
+      for (final entry in linking) {
+        expect(entry.packagings.map((p) => p.factor), [12]);
+      }
+    });
+
+    // Each soft-delete filter in the query, pinned on its own: dropping any
+    // one of the three must fail exactly one of these (PR #2 review).
+    Future<List<String>> linkingNamesAfter(
+      Future<void> Function(ProductWithPackagings pilsen) softDelete,
+    ) async {
+      final jaba = await seededEnvase('Jaba plástica x12');
+      final before = await dataSource.findPackagingsLinkingTo(jaba.product.id);
+      final pilsen = before.firstWhere(
+        (entry) => entry.product.name == 'Cerveza Pilsen 650ml retornable',
+      );
+      await softDelete(pilsen);
+      final after = await dataSource.findPackagingsLinkingTo(jaba.product.id);
+      return after.map((entry) => entry.product.name).toList();
+    }
+
+    test('findPackagingsLinkingTo should skip a soft-deleted link', () async {
+      final names = await linkingNamesAfter((pilsen) async {
+        await (db.update(db.packagingReturnablesTable)..where(
+              (row) => row.packagingId.equals(pilsen.packagings.single.id),
+            ))
+            .write(const PackagingReturnablesTableCompanion(deletedAt: Value(1)));
+      });
+
+      expect(names, ['Cerveza Cusqueña 620ml retornable']);
+    });
+
+    test('findPackagingsLinkingTo should skip a soft-deleted packaging',
+        () async {
+      final names = await linkingNamesAfter((pilsen) async {
+        await (db.update(db.packagingsTable)
+              ..where((row) => row.id.equals(pilsen.packagings.single.id)))
+            .write(const PackagingsTableCompanion(deletedAt: Value(1)));
+      });
+
+      expect(names, ['Cerveza Cusqueña 620ml retornable']);
+    });
+
+    test('findPackagingsLinkingTo should skip a soft-deleted product',
+        () async {
+      final names = await linkingNamesAfter((pilsen) async {
+        await (db.update(db.productsTable)
+              ..where((row) => row.id.equals(pilsen.product.id)))
+            .write(const ProductsTableCompanion(deletedAt: Value(1)));
+      });
+
+      expect(names, ['Cerveza Cusqueña 620ml retornable']);
+    });
+
+    test('findPackagingsLinkingTo should group several packagings of one '
+        'product, by factor', () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+
+      // Act
+      final linking = await dataSource.findPackagingsLinkingTo(
+        bottle.product.id,
+      );
+
+      // Assert
+      expect(linking, hasLength(2));
+      for (final entry in linking) {
+        expect(entry.packagings.map((p) => p.factor), [1, 12]);
+      }
+    });
+
+    test('findPackagingsLinkingTo should return nothing for a product no one '
+        'links', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+
+      // Act & Assert
+      expect(await dataSource.findPackagingsLinkingTo('prod-1'), isEmpty);
+    });
+
+    test('saveProduct should remove every link to it, with an outbox row '
+        'each, when it is saved as not returnable', () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+      expect(await liveLinksTo(bottle.product.id), 4);
+      await db.delete(db.syncOutboxTable).go();
+
+      // Act
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(isReturnable: false),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 0);
+      final outbox = await db.select(db.syncOutboxTable).get();
+      final deletes = outbox.where(
+        (row) =>
+            row.entity == 'packaging_returnables' && row.operation == 'delete',
+      );
+      expect(deletes, hasLength(4));
+      // Each row names the link it removes, in the payload and the entity id.
+      for (final row in deletes) {
+        expect(row.payload, '{"id":"${row.entityId}"}');
+      }
+      final linkIds = (await db.select(db.packagingReturnablesTable).get())
+          .map((link) => link.id)
+          .toSet();
+      expect(
+        deletes.map((row) => row.entityId).toSet().intersection(linkIds),
+        isEmpty,
+        reason: 'the removed links no longer exist',
+      );
+      // The other envase's links are untouched.
+      final jaba = (await dataSource.watchCatalog().first).firstWhere(
+        (entry) => entry.product.name == 'Jaba plástica x12',
+      );
+      expect(await liveLinksTo(jaba.product.id), 2);
+    });
+
+    test('saveProduct should not leave a self-link behind when the product '
+        'is un-flagged with its own link in the draft (PR #2 B1)', () async {
+      // Arrange — the form sends a draft entry for every packaging of the
+      // product, and the picker offers the product itself.
+      final bottle = await seededEnvase('Botella 650ml retornable');
+      final own = bottle.packagings.first;
+      final selfLink = buildReturnableLink(
+        id: 'self-link',
+        packagingId: own.id,
+        returnableProductId: bottle.product.id,
+      );
+
+      // Act — drafted in the same edit that un-flags it.
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(isReturnable: false),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: {
+          own.id: [selfLink],
+        },
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 0);
+    });
+
+    test('saveProduct should remove a stored self-link that the draft sends '
+        'back when the product is un-flagged (PR #2 B1)', () async {
+      // Arrange — a self-link already stored while the product is returnable.
+      final bottle = await seededEnvase('Botella 650ml retornable');
+      final own = bottle.packagings.first;
+      final selfLink = buildReturnableLink(
+        id: 'self-link',
+        packagingId: own.id,
+        returnableProductId: bottle.product.id,
+      );
+      await dataSource.saveProduct(
+        product: bottle.product,
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: {
+          own.id: [selfLink],
+        },
+      );
+      expect(await liveLinksTo(bottle.product.id), 5);
+
+      // Act — the confirmed un-flag, with the draft still holding the link.
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(isReturnable: false),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: {
+          own.id: [selfLink],
+        },
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 0);
+    });
+
+    test('saveProduct should roll the un-flag and the cascade back together '
+        'when an outbox write fails', () async {
+      // Arrange — the product update and the link deletes succeed, then the
+      // first `delete` outbox row is refused.
+      final bottle = await seededEnvase('Botella 650ml retornable');
+      await db.customStatement(
+        'CREATE TRIGGER refuse_delete_rows BEFORE INSERT ON sync_outbox '
+        "WHEN NEW.operation = 'delete' "
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+      final outboxBefore = (await db.select(db.syncOutboxTable).get()).length;
+
+      // Act
+      Future<void> unflag() => dataSource.saveProduct(
+        product: bottle.product.copyWith(isReturnable: false),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      await expectLater(unflag, throwsA(isA<AppError>()));
+      expect(await liveLinksTo(bottle.product.id), 4);
+      final stored = await (db.select(
+        db.productsTable,
+      )..where((row) => row.id.equals(bottle.product.id))).getSingle();
+      expect(stored.isReturnable, isTrue);
+      expect((await db.select(db.syncOutboxTable).get()).length, outboxBefore);
+    });
+
+    test('saveProduct should keep every link while it stays returnable',
+        () async {
+      // Arrange
+      final bottle = await seededEnvase('Botella 650ml retornable');
+
+      // Act
+      await dataSource.saveProduct(
+        product: bottle.product.copyWith(name: 'Botella 650ml'),
+        isNew: false,
+        packagings: bottle.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(await liveLinksTo(bottle.product.id), 4);
+    });
+
+    test('findPackagingsLinkingTo should translate a database failure into '
+        'an AppError', () async {
+      // Arrange
+      await db.close();
+
+      // Act & Assert
+      await expectLater(
+        () => dataSource.findPackagingsLinkingTo('prod-1'),
         throwsA(isA<AppError>()),
       );
 

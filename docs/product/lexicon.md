@@ -77,7 +77,13 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Cliente | Customer | `Customer` |
-| La dueña / la usuaria | Shopkeeper | not modelled — single user |
+| La dueña / la usuaria | Shopkeeper | a `User` with `UserRole.admin` (ADR-0036) |
+| Usuario | User | `User` |
+| Administrador | Administrator | `UserRole.admin` |
+| Asistente | Assistant | `UserRole.assistant` |
+| PIN | PIN | `pin` |
+| Pendiente de revisión | Pending review | `pendingReview` / `products.pending_review` (BR-114) |
+| Código de recuperación | Recovery code | `recoveryCode` / `users.recovery_hash` (BR-116) |
 | Fiado | Tab | `Tab` |
 | Cargo (de fiado) | Charge | `charge` |
 | Abono | Payment | `payment` |
@@ -191,6 +197,7 @@ drift.
 | `movimientos_fiado` | `tab_movements` |
 | `movimientos_stock` | `stock_movements` |
 | `cola_impresion` | `print_queue` |
+| `usuarios` | `users` |
 | `sync_outbox` | `sync_outbox` |
 
 ## 12. Columns that are not a direct translation
@@ -289,6 +296,9 @@ The obvious ones follow the lexicon. These are worth pinning down.
 
 **`packagings.type`**
 `compra` → `purchase` · `venta` → `sale` · `ambas` → `both`
+
+**`users.role`** *(planned for Phase 2, ADR-0036)*
+`administrador` → `admin` · `asistente` → `assistant`
 
 **`cash_sessions.status`**
 `abierta` → `open` · `cerrada` → `closed`

@@ -74,7 +74,8 @@ Never folded into `unit_price`. This makes it possible to report the revenue att
 chilling.
 
 **BR-19 — The toggle starts in "ambient".**
-Pending confirmation with the shopkeeper, based on the real proportion of sales.
+**Confirmed by the shopkeeper, 2026-12-09:** the chilled toggle is off by default, and she turns it
+on per line when the customer wants it cold.
 
 ---
 
@@ -130,6 +131,16 @@ returnable type**, not as a yes/no.
 **BR-34 — Refunding without a purchase takes cash out of the drawer.**
 It generates a `cash_movements` row of type `returnable_refund` with a negative amount. It is not
 a discrepancy.
+
+**BR-35 — Each returnable's deposit is shown separately.**
+Decided by the shopkeeper on 2026-12-09, closing undecided question 6. The crate deposit and the
+bottle deposit are quoted and shown as separate amounts, one per returnable type, never as a
+single combined deposit. They come from different situations:
+- The crate usually comes with beer.
+- Returnable soft-drink bottles are handled one by one.
+
+This matches BR-33, which already counts returns per returnable type. UI only: the schema already
+stores one `is_returnable_line` line per returnable.
 
 ---
 
@@ -292,16 +303,74 @@ visible.
 
 ---
 
+## 13. Users
+
+Decided by the shopkeeper on 2026-12-09. The design is in ADR-0036.
+
+**BR-110 — Two roles: administrator and assistant.**
+The shopkeeper is the administrator and can do everything. The assistant can do everything
+**except**:
+- edit products, packagings and prices (creating one mid-sale is the exception, BR-114);
+- see reports, costs and margins;
+- record purchases without the administrator's PIN (BR-115).
+
+They **can** sell, void a sale of the current session (BR-24), record withdrawals and cash
+deposits, and open and close the cash session.
+
+**BR-111 — Each user signs in with their own 4-digit PIN.**
+The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,
+never in plain text and never in `shared_preferences` (ADR-0021 rule 5).
+
+**BR-112 — One shared cash session; every operation records who did it.**
+The assistant does not open a shift of their own: BR-70's single open session stays. Every sale,
+void and cash movement, and the opening and closing of the session, records the user who did it.
+The count at close is one count for the whole drawer.
+
+**BR-113 — A restricted action is hidden, not refused after the fact.**
+The assistant does not see the menu entries for the catalog editor or the reports. A screen
+reached anyway, for example by a stale route, shows that it needs the administrator rather than
+the data.
+
+**BR-114 — The assistant can create an unknown product in the middle of a sale, for later
+review.**
+Decided by the shopkeeper on 2026-12-09. BR-93 still applies to the assistant: an unknown barcode
+opens quick add, and the assistant may fill in the name and the price, so the sale is never held
+up (vision: the system never prevents a sale).
+- The product is marked **pending review**.
+- The administrator sees the pending products and confirms or corrects them.
+- Saving such a product in the product form clears the mark.
+
+This is the only catalog write the assistant can make; editing stays administrator-only (BR-110).
+
+**BR-115 — Purchases are administrator-only, unless the administrator types her PIN on the spot.**
+Decided by the shopkeeper on 2026-12-09. Recording a purchase shows the cost, which is what margins
+are made of. The assistant cannot open it on their own. If the administrator types her PIN at that
+moment, the assistant can record that one purchase. The purchase stores both the user who
+recorded it and the administrator who authorized it.
+
+**BR-116 — A forgotten administrator PIN is recovered with a one-time recovery code.**
+Decided by the shopkeeper on 2026-12-09.
+- The first-run wizard shows a recovery code **once**, for the shopkeeper to keep on paper.
+- The code is stored only as a salted hash, like a PIN.
+- Typing it lets her set a new administrator PIN, and then a new recovery code is issued.
+
+No internet and no support call is needed, because the system is offline (vision).
+
+---
+
 ## Rules not yet decided
 
 **Do not resolve these on your own.**
 
 1. Is selling with negative stock allowed, or blocked? (BR-23 proposes allowing it)
-2. Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)
+2. ~~Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)~~ **Decided
+   2026-12-09: ambient**, the toggle is off by default. See BR-19.
 3. Can a sale from an already-closed business day be voided, and with what authorization?
-4. Is a PIN or separate users needed if her assistant serves customers?
+4. ~~Is a PIN or separate users needed if her assistant serves customers?~~ **Decided
+   2026-12-09: separate users, each with a PIN, and one shared cash session.** See §13,
+   BR-110 to BR-116, and ADR-0036.
 5. Are returnables tracked as lent per customer, or only as global stock?
-6. Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
-   the UI only, not the schema.
+6. ~~Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
+   the UI only, not the schema.~~ **Decided 2026-12-09: separately.** See BR-35.
 7. Do prices change by hour or by day of week? (assumed: no)
 8. Does she sell bundles or promotions made of several products? (assumed: no)

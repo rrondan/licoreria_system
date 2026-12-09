@@ -1,8 +1,9 @@
 # Project status
 
-Last updated: 2026-12-08
-Current phase: **1 — Usable catalog, walked through on Windows; merge to `main` pending this
-push's CI.** Phase 0 completed 2026-08-15.
+Last updated: 2026-12-09
+Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
+`catalog/returnable-unflag-and-retry`, closes D6.1 and the PR #1 follow-up review's retry
+suggestion. Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -12,8 +13,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **368 passing, 0 failing**, across 31 test files (2026-12-08, on Windows, after
-  the PR #1 review fixes; the flaky logger test, W4 below, was fixed the same day)
+- `flutter test`: **389 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, after
+  D6.1 and the product form's retry; it was 368 across 31 at the PR #1 merge)
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -152,6 +153,16 @@ Ordered by how much they block.
 
 ### 1. Does the printer speak ESC/POS or TSPL? — BLOCKS PHASE 2
 
+**2026-12-09:** the shopkeeper's side does not know yet and the printer is not at hand. They will
+send the photos they have so the model can be identified and checked online.
+
+**Photos received, same day.** The model is the **MHT-L80G**. The research is in
+`docs/hardware/escpos-printer.md`, under "Findings from the box and manual photos". It is **not
+resolved**: most likely a 2-in-1 receipt/label printer with a "Switch printing mode" sequence. The
+vendor files its `L` models as label machines (TSPL), and it has a cash-drawer output, which is a
+receipt feature (ESC/POS). Still needed: the self-test page, and the mode switch if that page says
+label.
+
 Unchanged and still the only pending item that could force rework. If it is TSPL, the entire
 printing layer changes shape.
 
@@ -160,10 +171,55 @@ a self-test page that usually declares the command mode. A photo is enough.
 
 **If decided wrong:** the printing layer is written twice.
 
-### 2. The assistant — affects `cash_sessions` from v1
+### ~~2. The assistant — affects `cash_sessions` from v1~~ — closed 2026-12-09
+
+**Fully decided the same day** — ADR-0036 and BR-110 to BR-116; see Decisions made, 2026-12-09.
+Original text kept:
 
 If a second person serves customers, users and cash shifts appear, and that touches a table that
 already exists. **If decided wrong**, it is a migration against a table holding real sessions.
+
+**Decided in full, 2026-12-09, later the same day; recorded as ADR-0036 and BR-110 to BR-113.**
+The answers to the three questions below:
+- The assistant **cannot edit products or prices, nor see reports or margins**. Everything else
+  is allowed: selling, voiding, withdrawals, and opening and closing the cash session.
+- Each user signs in with a **PIN**.
+- **One shared cash session**, with each operation recording who did it (option a).
+
+The questions remain open only in what they left unanswered: see the follow-ups below. The
+original text is kept as written.
+
+**The follow-ups below were answered the same day, 2026-12-09.** The answers are now BR-114 to
+BR-116, and the data model is extended:
+- **(c)** The assistant creates the unknown product with a price, and it is marked pending review
+  for the administrator.
+- Purchases are administrator-only, unless the administrator types her PIN on the spot.
+- A forgotten administrator PIN is recovered with **(a)**, a one-time recovery code shown by the
+  first-run wizard.
+
+Open question 2 is now fully decided. The list is kept as it was asked:
+
+**Follow-ups (asked 2026-12-09, answered the same day as BR-114 to BR-116):**
+- An **unknown barcode during a sale** while the assistant is signed in. BR-93 opens quick add,
+  which creates a product with a price, and creating one is administrator-only.
+- **Recording a purchase** shows the cost, and cost is what margins are made of. Can the
+  assistant record purchases?
+- **A forgotten administrator PIN**: what is the recovery path? It must be decided before the
+  first-run wizard is built.
+
+**Decided in principle, 2026-12-09:** yes, separate users. The assistant gets a user of their own
+with less power than the administrator (the shopkeeper). Still to be answered before the cash
+session is designed:
+- **Which actions are administrator-only.** Candidates: editing products and prices, voiding a
+  sale, cash withdrawals, closing the session, reports and margins.
+- **How each person signs in.** A PIN is the obvious candidate. ADR-0021 rule 5 already says a
+  PIN never goes in `shared_preferences`.
+- **How users meet the cash session.** One shared session with each sale tagged by who made it, or
+  a shift per person with its own count.
+
+This changes the "one user, one PC" premise in `CLAUDE.md` and in the rationale of ADR-0005 and
+ADR-0024. Those need to be revisited by an ADR once the three points above are answered, not
+edited before then.
 
 ### 3. The remaining undecided business rules
 
@@ -173,6 +229,10 @@ ambient at the point of sale — the catalog schema does not care, the POS UI do
 (crate and bottle deposits quoted separately or together — UI only, no schema impact). Two more,
 lower urgency: whether returnables are tracked per customer or only as global stock, and whether
 prices ever vary by hour or day (assumed: no).
+
+**Both of the first two were decided on 2026-12-09.** BR-19 is ambient by default, and question 6
+is separately, recorded as the new BR-35. The text above is kept as it was written. The two
+lower-urgency rules remain open, along with question 3 (voiding a sale from a closed business day).
 
 ### 4. Category deletion — no phase assigned
 
@@ -197,8 +257,8 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Three findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session) and
-D6 (opened 2026-12-08 by the PR #1 review). D1 and
+Four findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+(opened 2026-12-08 by the PR #1 review) and D7 (opened 2026-12-09 by the PR #2 review). D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -212,7 +272,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
 
@@ -222,7 +282,7 @@ suggestions. Both blockers and six suggestions were fixed in the PR — see Deci
 
 | # | Suggestion | Why not now | Closes in |
 |---|---|---|---|
-| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | Before Phase 2's returnable lines |
+| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | **Closed 2026-12-09** — cascade after confirmation, the shopkeeper's decision. See Decisions made, 2026-12-09. |
 | D6.2 | `_reviveOrReject` can reactivate a product while the scanned packaging stays inactive, and returns the pre-revival snapshot. | Real, but only on undo-then-rescan of a product whose packaging was *also* deactivated separately; needs its own test matrix. | Phase 2 start |
 | D6.3 | Outbox payloads for `setProductActive`, `setPackagingActive`, rename and reorder are `{"id":…}` only, and some write a row for ids matching nothing. | Nothing reads the outbox until Phase 6's `SyncService`; the payload shape is that phase's design. | Phase 6 |
 | D6.4 | `watch().listen` in `CategoryManagementBloc`, `ProductFormBloc`, `QuickAddBloc` has no `onError`. | Two of the three states have no failure variant to land in; adding them is a design pass over all three. | Phase 2 start |
@@ -230,6 +290,22 @@ suggestions. Both blockers and six suggestions were fixed in the PR — see Deci
 | D6.6 | Log line injection in `AppLogger._format` (`\n` not escaped). | Low impact while nothing user-typed is logged; the reviewer's own suggestion. | Phase 2 business log (ADR-0020 rule 5) |
 | D6.7 | Route paths hard-coded in presentation; accent-folding map could move to `core/utils`. | Refactors with no defect behind them. | When a second feature routes, or folds text |
 | D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: Phase 2 start. The rest: with D4. |
+
+### D7 — PR #2 review items that need the shopkeeper's decision — opened 2026-12-09
+
+The PR #2 review raised two blockers and a list of suggestions. Both blockers and every suggestion
+that was a fix were done in the PR. These were **not**, because each is a business or security
+decision and not a defect (CLAUDE.md: stop and ask when a rule admits two reasonable
+interpretations). They block the Phase 2 PIN work, not this PR.
+
+| # | Item | Why not now | Closes in |
+|---|---|---|---|
+| D7.1 | BR-111 sets no limit on failed PIN attempts, and failed sign-ins are not logged. A 4-digit PIN with unlimited tries is guessable during quiet shifts. | A lockout policy (how many tries, how long, whether the administrator can lift it) is hers to choose. | Phase 2 start, before the PIN is built |
+| D7.2 | BR-116 does not state the recovery code's length, nor who may enter it and how often. | Same: a rule about her own recovery path. | Phase 2 start |
+| D7.3 | No slow hash is named for the PIN and the recovery code. A fast hash over 10,000 PINs is no protection. | Technical, but it fixes the dependency list (PBKDF2 or Argon2 in Dart); decide with the PIN design. | Phase 2 start |
+| D7.4 | ADR-0036 should say that the role cannot be protected against someone who can open the SQLite file, which ADR-0031 makes deliberately visible. | Partly said already ("access control, not security"); needs wording agreed with the lockout decision. | With D7.1 |
+| D7.5 | Require the user to be picked before the PIN is typed, so PINs never have to be unique. Otherwise "PIN already taken" tells the assistant the administrator's PIN. | A sign-in flow decision. | Phase 2 start |
+| D7.6 | The D6.1 cascade has no business rule of its own: it is recorded only as a note in INV-08, while every other answer in PR #2 got a BR. | The number and wording of a BR come from her answer; proposed text is pending her review. | Next session with her |
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -240,16 +316,14 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-1/catalog-crud` into `main` once both CI runs for the 2026-12-08 push are green** —
-Windows, and the new macOS workflow on its first run. Both
-steps the 2026-08-16 version of this section asked for are done — the CI run was green and the five
-screens were walked through on Windows (see Decisions made, 2026-12-08); this push only adds the
-walkthrough's fixes.
+**Merge `catalog/returnable-unflag-and-retry` once its CI is green.** The step the 2026-12-08
+version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
+2026-12-09 (PR #1), with both workflows green.
 
 Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
 it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
-(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`), 2 (the assistant,
-which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). W4, listed here as a
+(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`). Questions 2 (the
+assistant) and the two rules in 3 (BR-19, question 6) were answered 2026-12-09. W4, listed here as a
 side task when this section was first written, was fixed the same day because it failed PR #1's CI.
 
 ---
@@ -302,9 +376,98 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
-by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
+All design-phase decisions are recorded as ADRs. All 36 are `Accepted` except two that are
+superseded: ADR-0008 by ADR-0023, and ADR-0032 by ADR-0035. The count was updated 2026-12-09; it
+had said 33. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — Three Phase 2 business questions answered
+
+The shopkeeper's side answered the questions Phase 2 was waiting on:
+
+- **BR-19: the chilled toggle starts in ambient.** It is off by default. This confirms the
+  assumption BR-19 already wrote down.
+- **Question 6: crate and bottle deposits are shown separately.** The crate usually comes with
+  beer, while returnable soft-drink bottles are handled one by one. This is recorded as the new
+  BR-35. UI only.
+- **Open question 2: the assistant gets a user of their own, with less power than the
+  administrator.** This is decided in principle only. Which actions are restricted, how each person
+  signs in, and how users relate to the cash session are still open, and they block the
+  `cash_sessions` design. See open question 2.
+
+The printer question, open question 1, is still open; photos are on the way.
+
+**Later the same day, the assistant's details were answered as well, recorded as ADR-0036 and
+BR-110 to BR-113:**
+- The assistant cannot edit products or prices, nor see reports or margins. Voiding,
+  withdrawals and closing the session were offered as restrictions and not chosen.
+- Each user has a 4-digit PIN.
+- There is one shared cash session, and every operation records its user (option a).
+
+Glossary and lexicon:
+- New entries: `User`, `UserRole.admin`, `UserRole.assistant` and `pin`.
+- The shopkeeper entry no longer says "not modelled".
+
+Data model:
+- `users`, and the eight "who did it" columns, are documented as **planned for Phase 2**.
+- Nothing is in the schema yet; it goes in through `/drift-migration` before the first cash
+  session exists.
+
+CLAUDE.md: the "one user, one PC" premise is updated.
+
+BR-111's "on start and on *Cambiar usuario*" and BR-113's "hidden, not refused after the fact"
+are the model's proposals, accepted as defaults; the shopkeeper may revise them. The three
+follow-ups this entry first listed as open were answered later the same day; see the next entry.
+
+### 2026-12-09 — Open question 2 closed: the three assistant follow-ups answered (BR-114 to BR-116)
+
+Closed with the shopkeeper's answers, which complete ADR-0036:
+
+- **BR-114, unknown barcode during a sale:** the assistant creates the product with a price, and it
+  is marked **pending review** for the administrator. *Why:* a sale must not stop at the counter
+  because the product is missing, and the administrator keeps the last word on prices.
+- **BR-115, purchases:** administrator-only, unless the administrator types her PIN on the spot.
+  *Why:* recording a purchase shows the cost, and cost is what margins are made of.
+- **BR-116, forgotten administrator PIN:** recovered with a one-time **recovery code** shown by the
+  first-run wizard. *Why:* the wizard is the one moment she is guaranteed to be present, and it
+  needs no second device or backend.
+
+Open question 2 is struck through above, with its original text kept. Still to settle before Phase 2
+builds the PIN, from the PR #2 review: a failed-attempt limit, the recovery code's length and who may
+enter it, and naming a slow hash.
+
+### 2026-12-09 — D6.1 closed: un-flagging a returnable cascades, after she confirms
+
+**The shopkeeper decided D6.1**, the business question the PR #1 review left open: un-flagging a
+product as returnable while packagings link it should **warn her that it will remove those links and
+ask whether she agrees**. That means cascade, not block.
+
+- **Data.** `CatalogRepository.findPackagingsLinkingTo` lists the packagings that link a returnable,
+  grouped under their products. `saveProduct`, when it updates a product to `is_returnable = 0`,
+  hard-deletes every live link pointing at it, writing an outbox row for each. This happens in the
+  same transaction as the product update. INV-08 in `docs/domain/04-invariants.md` now describes
+  both sides of clause 1.
+- **Form.** On save, `ProductFormBloc` checks for linking packagings first. If there are any, it
+  writes nothing and sets `packagingsToUnlink`. The page then shows a dialog listing
+  `product · packaging` with "Cancelar" and "Sí, quitar enlaces".
+  - Confirming saves (`unlinkConfirmed`).
+  - Backing out, including dismissing the dialog, marks the product returnable again and saves
+    nothing (`unlinkDeclined`). It is not named "cancelled" because `Cancel` is a glossary false
+    friend.
+  - The packagings themselves are kept; only their deposit links go.
+
+**The PR #1 follow-up review's suggestion was taken in the same branch.** The suggestion: the
+`ProductFormFailure` state leaves the back button as the only way out, and a retry would help when
+the read failure is transient, such as a database locked during a backup. The failure notice now
+has a "Reintentar" action (`retryRequested`). It re-runs the same load from the top and fails again
+if the links still cannot be read. It never falls back to an empty draft, which would bring back
+the data loss that state exists to prevent.
+
+The regression tests fail without the fix:
+- Disabling the cascade call fails the datasource test.
+- Skipping the confirmation step fails four BLoC tests.
+
+21 new tests in total; 389 pass.
 
 ### 2026-12-08 — PR #1 review: two blockers fixed, six suggestions taken, eight deferred
 

@@ -17,6 +17,12 @@ sealed class ProductFormState with _$ProductFormState {
     @Default(false) bool isSaving,
     String? errorMessage,
 
+    /// Set when she saves the product un-flagged as returnable while other
+    /// packagings still link it: those packagings, grouped by product. The
+    /// page asks her to confirm; nothing is saved until
+    /// [ProductFormUnlinkConfirmed]. `null` the rest of the time (D6.1).
+    List<ProductWithPackagings>? packagingsToUnlink,
+
     /// Bumped on every successful save — the page's `BlocListener` compares
     /// it between consecutive states the same way `QuickAddBloc.saveToken`
     /// does.

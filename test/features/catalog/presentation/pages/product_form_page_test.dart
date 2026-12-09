@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/catalog_fixtures.dart';
+
+class _MockCatalogRepository extends Mock implements CatalogRepository {}
+
+class _MockSaveProductUseCase extends Mock implements SaveProductUseCase {}
+
+/// What the router shows at `/` — the real catalog is not under test here.
+const _catalogStandIn = 'catalog';
+
+/// The product form's two ways of not losing data: the confirmation before
+/// un-flagging a linked envase (D6.1) and the retry after a failed load.
+/// Mounted without `getIt`, the same way as `catalog_page_test.dart`.
+void main() {
+  late _MockCatalogRepository repository;
+  late _MockSaveProductUseCase saveProduct;
+
+  final crate = buildEntry(
+    product: buildProduct(
+      id: 'prod-crate',
+      name: 'Jaba plástica x12',
+      isReturnable: true,
+      isChillable: false,
+    ),
+    packagings: [buildPackaging(id: 'p-crate', productId: 'prod-crate')],
+  );
+  final linking = [
+    buildEntry(
+      product: buildProduct(id: 'prod-a', name: 'Cerveza Pilsen 650ml'),
+      packagings: [buildPackaging(id: 'pa', name: 'Jaba x12', factor: 12)],
+    ),
+    buildEntry(
+      product: buildProduct(id: 'prod-b', name: 'Cerveza Cusqueña 620ml'),
+      packagings: [buildPackaging(id: 'pb', name: 'Jaba x12', factor: 12)],
+    ),
+  ];
+
+  setUpAll(() {
+    registerFallbackValue(
+      SaveProductParams(
+        product: buildProduct(),
+        isNew: false,
+        packagings: const [],
+        returnableLinksByPackagingId: const {},
+      ),
+    );
+  });
+
+  setUp(() {
+    repository = _MockCatalogRepository();
+    saveProduct = _MockSaveProductUseCase();
+    when(
+      () => repository.watchCatalog(),
+    ).thenAnswer((_) => Stream.value([crate]));
+    when(
+      () => repository.watchCategories(),
+    ).thenAnswer((_) => Stream.value([buildCategory()]));
+    when(
+      () => repository.findReturnableLinks(any()),
+    ).thenAnswer((_) async => const Success({}));
+    when(
+      () => repository.findPackagingsLinkingTo('prod-crate'),
+    ).thenAnswer((_) async => Success(linking));
+  });
+
+  Future<void> pumpForm(WidgetTester tester) async {
+    final bloc = ProductFormBloc(repository, saveProduct)
+      ..add(const ProductFormEvent.opened('prod-crate'));
+    addTearDown(bloc.close);
+    // A saved form goes back to the catalog with `context.go('/')`.
+    final router = GoRouter(
+      initialLocation: '/edit',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Text(_catalogStandIn),
+          routes: [
+            GoRoute(
+              path: 'edit',
+              builder: (_, _) => BlocProvider.value(
+                value: bloc,
+                child: const ProductFormPageBody(),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> unflagAndSave(WidgetTester tester) async {
+    await tester.tap(find.text(CatalogStrings.isReturnableLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(CatalogStrings.saveProduct));
+    await tester.pumpAndSettle();
+  }
+
+  group('un-flagging a linked envase — D6.1, decided 2026-12-09', () {
+    testWidgets('should list the packagings that lose the deposit and ask', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpForm(tester);
+
+      // Act
+      await unflagAndSave(tester);
+
+      // Assert
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(
+          AppStrings.replace(CatalogStrings.unlinkConfirmTitleMany, {
+            'count': '2',
+          }),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cerveza Pilsen 650ml · Jaba x12'), findsOneWidget);
+      expect(find.text('Cerveza Cusqueña 620ml · Jaba x12'), findsOneWidget);
+      expect(find.text(CatalogStrings.unlinkConfirmMessage), findsOneWidget);
+      verifyNever(() => saveProduct(any()));
+    });
+
+    testWidgets('should switch it back on and save nothing on Cancelar', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act
+      await tester.tap(find.text(AppStrings.cancel));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      final toggle = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, CatalogStrings.isReturnableLabel),
+      );
+      expect(toggle.value, isTrue);
+      verifyNever(() => saveProduct(any()));
+    });
+
+    testWidgets('should save un-flagged once she confirms', (tester) async {
+      // Arrange
+      when(() => saveProduct(any())).thenAnswer((_) async => Success(crate));
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act
+      await tester.tap(find.text(CatalogStrings.unlinkConfirmAction));
+      await tester.pumpAndSettle();
+
+      // Assert
+      final captured =
+          verify(() => saveProduct(captureAny())).captured.single
+              as SaveProductParams;
+      expect(captured.product.isReturnable, isFalse);
+      expect(find.text(_catalogStandIn), findsOneWidget);
+    });
+
+    testWidgets('should use the singular title for a single packaging', (
+      tester,
+    ) async {
+      // Arrange
+      when(
+        () => repository.findPackagingsLinkingTo('prod-crate'),
+      ).thenAnswer((_) async => Success([linking.first]));
+      await pumpForm(tester);
+
+      // Act
+      await unflagAndSave(tester);
+
+      // Assert
+      expect(find.text(CatalogStrings.unlinkConfirmTitleOne), findsOneWidget);
+      expect(find.text('Cerveza Pilsen 650ml · Jaba x12'), findsOneWidget);
+    });
+
+    testWidgets('should treat tapping outside the dialog as declining it', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act — the barrier resolves the dialog to null.
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      final toggle = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, CatalogStrings.isReturnableLabel),
+      );
+      expect(toggle.value, isTrue);
+      verifyNever(() => saveProduct(any()));
+    });
+
+    testWidgets('should stay on the form when the confirmed save fails', (
+      tester,
+    ) async {
+      // Arrange
+      when(() => saveProduct(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(
+            message: 'La base de datos está ocupada.',
+            code: '5',
+            context: 'saveProduct',
+          ),
+        ),
+      );
+      await pumpForm(tester);
+      await unflagAndSave(tester);
+
+      // Act
+      await tester.tap(find.text(CatalogStrings.unlinkConfirmAction));
+      await tester.pumpAndSettle();
+
+      // Assert — nothing navigated away and the dialog does not reopen.
+      verify(() => saveProduct(any())).called(1);
+      expect(find.text(_catalogStandIn), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(CatalogStrings.isReturnableLabel), findsOneWidget);
+    });
+  });
+
+  testWidgets('should offer Reintentar after a failed load, and open the form '
+      'when it works', (tester) async {
+    // Arrange — a backup holding the database, then released.
+    var calls = 0;
+    when(() => repository.findReturnableLinks('prod-crate')).thenAnswer((
+      _,
+    ) async {
+      calls++;
+      return calls == 1
+          ? const Error(
+              AppError.persistence(
+                message: 'La base de datos está ocupada.',
+                code: '5',
+                context: 'findReturnableLinks',
+              ),
+            )
+          : const Success({});
+    });
+    await pumpForm(tester);
+    expect(find.text('La base de datos está ocupada.'), findsOneWidget);
+
+    // Act
+    await tester.tap(find.text(AppStrings.retry));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('La base de datos está ocupada.'), findsNothing);
+    expect(find.text(CatalogStrings.isReturnableLabel), findsOneWidget);
+  });
+}
