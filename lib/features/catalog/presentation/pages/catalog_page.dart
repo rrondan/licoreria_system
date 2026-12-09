@@ -109,6 +109,21 @@ class CatalogPageBody extends StatelessWidget {
                                     ),
                             ),
                             AppSpacing.verticalMd,
+                          ] else if (state.creatableBarcode
+                              case final typedBarcode?) ...[
+                            // BR-93 without Enter: a code typed by hand is
+                            // offered the same way a scanned one is.
+                            CatalogNotice(
+                              message: AppStrings.replace(
+                                CatalogStrings.typedBarcodeCreatable,
+                                {'barcode': typedBarcode},
+                              ),
+                              actionLabel: CatalogStrings.newProduct,
+                              onAction: () => context.go(
+                                '/products/new?barcode=$typedBarcode',
+                              ),
+                            ),
+                            AppSpacing.verticalMd,
                           ],
                           Expanded(
                             child: CatalogList(

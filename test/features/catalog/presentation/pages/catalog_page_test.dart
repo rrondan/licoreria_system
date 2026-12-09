@@ -208,6 +208,56 @@ void main() {
     expect(find.text(CatalogStrings.barcodeFound), findsOneWidget);
   });
 
+  testWidgets(
+    'BR-93: should offer to create a typed unknown barcode without Enter',
+    (tester) async {
+      // Arrange
+      when(
+        () => repository.watchCatalog(),
+      ).thenAnswer((_) => Stream.value([buildEntry()]));
+      await pumpCatalog(tester);
+
+      // Act — typed by hand, no Enter: the scanner would have sent one.
+      await tester.enterText(find.byType(TextField), '7750000000001');
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.text(
+          'Si 7750000000001 es un código de barras, puedes crear el '
+          'producto con él.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(CatalogNotice),
+          matching: find.text(CatalogStrings.newProduct),
+        ),
+        findsOneWidget,
+      );
+      // An offer, not a lookup: nothing was asked of the database.
+      verifyNever(() => repository.findByBarcode(any()));
+    },
+  );
+
+  testWidgets('should not offer to create a product from a name', (
+    tester,
+  ) async {
+    // Arrange
+    when(
+      () => repository.watchCatalog(),
+    ).thenAnswer((_) => Stream.value([buildEntry()]));
+    await pumpCatalog(tester);
+
+    // Act
+    await tester.enterText(find.byType(TextField), 'pisco');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(CatalogNotice), findsNothing);
+  });
+
   testWidgets('ADR-0002 rule 5: should keep the list when a lookup fails', (
     tester,
   ) async {

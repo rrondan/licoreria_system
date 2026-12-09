@@ -30,6 +30,11 @@ abstract final class CatalogStrings {
 
   static const String barcodeFound = 'Producto encontrado por código.';
 
+  /// Above the empty filter result when what she typed is barcode-shaped and
+  /// Enter was not pressed. `{barcode}` is replaced with the typed digits.
+  static const String typedBarcodeCreatable =
+      'Si {barcode} es un código de barras, puedes crear el producto con él.';
+
   static const String clearSearch = 'Limpiar búsqueda';
 
   // ------------------------------------------------------------- Product row

@@ -72,6 +72,30 @@ sealed class CatalogState with _$CatalogState {
     CatalogFailure(:final searchTerm) => searchTerm,
   };
 
+  /// The typed term, when it looks like a barcode nobody has — so the screen can
+  /// offer BR-93's "create the product with this code" **without Enter**.
+  ///
+  /// The scanner sends Enter on its own; a code typed by hand often does not,
+  /// and then all she got was the name-filter sentence, a dead end (first
+  /// Windows walkthrough, 2026-12-08). Digits only and at least 8 of them —
+  /// EAN-8 is the shortest retail code, and the same floor BR-92 uses to tell a
+  /// scan from typing — so a short number or a name never triggers it. The
+  /// filter already searches every packaging's barcode (`matches`), so an empty
+  /// result means no listed packaging carries it; anything subtler (a
+  /// deactivated owner, BR-04) is the quick-add use case's to resolve, exactly
+  /// as on the Enter path.
+  ///
+  /// `null` after an Enter lookup: that clears the term and sets [notice],
+  /// which already carries the same action.
+  String? get creatableBarcode {
+    if (this is! CatalogReady) return null;
+    final term = currentSearchTerm.trim();
+    if (!_barcodeShape.hasMatch(term)) return null;
+    return visibleProducts.isEmpty ? term : null;
+  }
+
+  static final RegExp _barcodeShape = RegExp(r'^\d{8,}$');
+
   /// Whether the catalog itself is empty, as opposed to the filter excluding
   /// everything. The two need different sentences: one says the catalog has not
   /// been loaded yet, the other says to try another word.
