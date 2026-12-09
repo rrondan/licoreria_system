@@ -8,6 +8,12 @@ sealed class CategoryManagementEvent with _$CategoryManagementEvent {
     List<Category> categories,
   ) = CategoryManagementCategoriesUpdated;
 
+  /// Internal: the catalog stream re-emitted, so the "N productos" beside
+  /// each category is recounted.
+  const factory CategoryManagementEvent.catalogUpdated(
+    List<ProductWithPackagings> products,
+  ) = CategoryManagementCatalogUpdated;
+
   const factory CategoryManagementEvent.createRequested(String name) =
       CategoryManagementCreateRequested;
 

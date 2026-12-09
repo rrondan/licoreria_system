@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,6 +22,9 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
+    when(
+      () => repository.watchCatalog(),
+    ).thenAnswer((_) => const Stream<List<ProductWithPackagings>>.empty());
   });
 
   CategoryManagementBloc build() => CategoryManagementBloc(repository);
@@ -42,6 +46,30 @@ void main() {
           [buildCategory()],
         ),
       ],
+    );
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should count the products in each category, inactive ones included',
+      build: build,
+      setUp: () {
+        when(
+          () => repository.watchCategories(),
+        ).thenAnswer((_) => Stream.value([buildCategory()]));
+        when(() => repository.watchCatalog()).thenAnswer(
+          (_) => Stream.value([
+            buildEntry(product: buildProduct(id: 'a')),
+            buildEntry(product: buildProduct(id: 'b', isActive: false)),
+            buildEntry(product: buildProduct(id: 'c', categoryId: 'cat-2')),
+          ]),
+        );
+      },
+      act: (bloc) => bloc.add(const CategoryManagementEvent.opened()),
+      // An inactive product is still filed under its category, so a rename
+      // touches it too.
+      verify: (bloc) {
+        final state = bloc.state as CategoryManagementReady;
+        expect(state.productCounts, {'cat-1': 2, 'cat-2': 1});
+      },
     );
   });
 

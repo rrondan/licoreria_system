@@ -17,6 +17,10 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dar
 /// (2026-08-16 decision). The surcharge field only exists in the tree when
 /// [state] is chillable, following the same rule the product row already
 /// applies: a field nobody can act on yet is not shown disabled, it is absent.
+///
+/// Laid out for 1366×768 (ADR-0038): the categories are buttons, all in view
+/// and one click each, and price, chilling and surcharge share one row,
+/// because they are one decision — what this costs, cold or not.
 class QuickAddForm extends StatelessWidget {
   const QuickAddForm({
     required this.state,
@@ -27,6 +31,8 @@ class QuickAddForm extends StatelessWidget {
     required this.onChillableToggled,
     required this.onSurchargeChanged,
     required this.onSubmitted,
+    this.submitLabel = CatalogStrings.saveProduct,
+    this.onCancelled,
     super.key,
   });
 
@@ -38,9 +44,22 @@ class QuickAddForm extends StatelessWidget {
   final ValueChanged<bool> onChillableToggled;
   final ValueChanged<String> onSurchargeChanged;
   final VoidCallback onSubmitted;
+  final String submitLabel;
+
+  /// Shown as "Cancelar" beside the save button when given. Bulk load has its
+  /// own way out, "Salir", in the bar.
+  final VoidCallback? onCancelled;
+
+  static const Widget _inheritedBadge = InfoChip(
+    label: CatalogStrings.bulkLoadInheritedBadge,
+    background: AppColors.inheritedBadge,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final anyInherited =
+        state.categoryIsInherited || state.chillableIsInherited;
+
     // One subtree per entry. The text fields take `initialValue`, which a
     // `TextFormField` reads once, at creation — so when a chained save resets
     // the state to a blank entry, the previous product's text stayed on
@@ -56,12 +75,21 @@ class QuickAddForm extends StatelessWidget {
           // Only the unknown-barcode flow (BR-93) pre-fills a barcode; the
           // "Nuevo producto" button and every chained bulk-load entry start
           // with none, so this is exactly the case that needs explaining.
-          if (state.barcode != null) ...[
-            const Text(
-              CatalogStrings.quickAddIntro,
-              style: AppTextStyles.bodySecondary,
+          if (state.barcode != null && !state.chained) ...[
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.warningSurface,
+                borderRadius: AppSpacing.borderRadiusMd,
+              ),
+              child: Padding(
+                padding: AppSpacing.paddingMd,
+                child: Text(
+                  CatalogStrings.quickAddIntro,
+                  style: AppTextStyles.body.copyWith(color: AppColors.warning),
+                ),
+              ),
             ),
-            AppSpacing.verticalMd,
+            AppSpacing.verticalLg,
           ],
           if (state.errorMessage != null) ...[
             Text(state.errorMessage!, style: AppTextStyles.error),
@@ -79,7 +107,7 @@ class QuickAddForm extends StatelessWidget {
             ),
             onChanged: onBarcodeChanged,
           ),
-          AppSpacing.verticalMd,
+          AppSpacing.verticalLg,
           TextFormField(
             key: const ValueKey('quick_add_name'),
             initialValue: state.name,
@@ -89,93 +117,131 @@ class QuickAddForm extends StatelessWidget {
             ),
             onChanged: onNameChanged,
           ),
-          AppSpacing.verticalMd,
-          DropdownButtonFormField<String>(
+          AppSpacing.verticalLg,
+          Row(
+            children: [
+              const Text(
+                CatalogStrings.categoryLabel,
+                style: AppTextStyles.label,
+              ),
+              // Inherited from the previous entry until she touches it —
+              // 2026-08-16 decision: an invisible default is a default
+              // nobody reviews.
+              if (state.categoryIsInherited) ...[
+                AppSpacing.horizontalSm,
+                _inheritedBadge,
+              ],
+            ],
+          ),
+          AppSpacing.verticalSm,
+          Wrap(
             key: const ValueKey('quick_add_category'),
-            initialValue: state.categoryId,
-            decoration: InputDecoration(
-              labelText: CatalogStrings.categoryLabel,
-              // Heredada de la entrada anterior hasta que la toque — 2026-08-16
-              // decision: an invisible default is a default nobody reviews.
-              suffixIcon: state.categoryIsInherited
-                  ? const Padding(
-                      padding: EdgeInsets.only(right: AppSpacing.sm),
-                      child: Center(
-                        widthFactor: 1,
-                        child: InfoChip(
-                          label: CatalogStrings.bulkLoadInheritedBadge,
-                          background: AppColors.inheritedBadge,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            items: [
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
               for (final category in state.categories)
-                DropdownMenuItem(
-                  value: category.id,
-                  child: Text(category.name),
+                ChoiceButton(
+                  key: ValueKey('quick_add_category_${category.id}'),
+                  label: category.name,
+                  isSelected: category.id == state.categoryId,
+                  onPressed: () => onCategorySelected(category.id),
                 ),
             ],
-            onChanged: (value) {
-              if (value != null) onCategorySelected(value);
-            },
           ),
-          AppSpacing.verticalMd,
-          TextFormField(
-            key: const ValueKey('quick_add_price'),
-            initialValue: state.priceInput,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: CatalogStrings.quickAddPriceLabel,
-              prefixText: '${AppStrings.currencySymbol} ',
-            ),
-            onChanged: onPriceChanged,
-          ),
-          AppSpacing.verticalMd,
-          SwitchListTile(
-            key: const ValueKey('quick_add_chillable'),
-            contentPadding: EdgeInsets.zero,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(CatalogStrings.isChillableLabel),
-                if (state.chillableIsInherited) ...[
-                  AppSpacing.horizontalSm,
-                  const InfoChip(
-                    label: CatalogStrings.bulkLoadInheritedBadge,
-                    background: AppColors.inheritedBadge,
+          AppSpacing.verticalLg,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: const ValueKey('quick_add_price'),
+                  initialValue: state.priceInput,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                ],
-              ],
-            ),
-            value: state.isChillable,
-            onChanged: onChillableToggled,
+                  decoration: const InputDecoration(
+                    labelText: CatalogStrings.quickAddPriceLabel,
+                    prefixText: '${AppStrings.currencySymbol} ',
+                  ),
+                  onChanged: onPriceChanged,
+                ),
+              ),
+              AppSpacing.horizontalLg,
+              Expanded(
+                child: SwitchListTile(
+                  key: const ValueKey('quick_add_chillable'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Flexible(
+                        child: Text(CatalogStrings.isChillableLabel),
+                      ),
+                      if (state.chillableIsInherited) ...[
+                        AppSpacing.horizontalSm,
+                        _inheritedBadge,
+                      ],
+                    ],
+                  ),
+                  value: state.isChillable,
+                  onChanged: onChillableToggled,
+                ),
+              ),
+              AppSpacing.horizontalLg,
+              Expanded(
+                child: state.isChillable
+                    ? TextFormField(
+                        key: const ValueKey('quick_add_surcharge'),
+                        initialValue: state.surchargeInput,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: CatalogStrings.chilledSurchargeLabel,
+                          prefixText: '${AppStrings.currencySymbol} ',
+                        ),
+                        onChanged: onSurchargeChanged,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
-          if (state.isChillable) ...[
-            AppSpacing.verticalMd,
-            TextFormField(
-              key: const ValueKey('quick_add_surcharge'),
-              initialValue: state.surchargeInput,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+          if (anyInherited) ...[
+            AppSpacing.verticalLg,
+            const Text.rich(
+              TextSpan(
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: _inheritedBadge,
+                  ),
+                  WidgetSpan(child: AppSpacing.horizontalXs),
+                  TextSpan(text: CatalogStrings.bulkLoadInheritedHelp),
+                ],
               ),
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.chilledSurchargeLabel,
-                prefixText: '${AppStrings.currencySymbol} ',
-              ),
-              onChanged: onSurchargeChanged,
+              style: AppTextStyles.bodySmall,
             ),
           ],
-          AppSpacing.verticalLg,
-          FilledButton(
-            key: const ValueKey('quick_add_submit'),
-            onPressed: state.isSaving ? null : onSubmitted,
-            child: Text(
-              state.isSaving
-                  ? CatalogStrings.loading
-                  : CatalogStrings.saveProduct,
-            ),
+          AppSpacing.verticalXl,
+          Row(
+            children: [
+              if (onCancelled case final cancel?) ...[
+                OutlinedButton(
+                  onPressed: cancel,
+                  child: const Text(AppStrings.cancel),
+                ),
+                AppSpacing.horizontalMd,
+              ],
+              Expanded(
+                child: FilledButton(
+                  key: const ValueKey('quick_add_submit'),
+                  onPressed: state.isSaving ? null : onSubmitted,
+                  child: Text(
+                    state.isSaving ? CatalogStrings.loading : submitLabel,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

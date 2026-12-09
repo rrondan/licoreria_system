@@ -173,9 +173,6 @@ abstract final class AppColors {
   /// hide (BR-23): at zero it is danger text, below zero a solid danger badge.
   static const Color stockEmpty = danger;
 
-  /// Stock comfortably above the reorder level.
-  static const Color stockHealthy = success;
-
   /// An inactive product: hidden from the POS, kept in history. Was `n400`,
   /// 2.57:1 on white — under AA for the label it colours; fixed by ADR-0037.
   static const Color inactive = n600;

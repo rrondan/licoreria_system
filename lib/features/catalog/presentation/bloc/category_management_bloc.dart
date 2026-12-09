@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
 part 'category_management_bloc.freezed.dart';
@@ -30,6 +31,7 @@ class CategoryManagementBloc
     : super(const CategoryManagementState.loading()) {
     on<CategoryManagementOpened>(_onOpened);
     on<CategoryManagementCategoriesUpdated>(_onCategoriesUpdated);
+    on<CategoryManagementCatalogUpdated>(_onCatalogUpdated);
     on<CategoryManagementCreateRequested>(_onCreateRequested);
     on<CategoryManagementRenameRequested>(_onRenameRequested);
     on<CategoryManagementReordered>(_onReordered);
@@ -38,15 +40,24 @@ class CategoryManagementBloc
   final CatalogRepository _repository;
 
   StreamSubscription<List<Category>>? _subscription;
+  StreamSubscription<List<ProductWithPackagings>>? _catalogSubscription;
+
+  /// The latest counts, kept apart from the state so a categories emission
+  /// arriving first does not lose them, nor they it.
+  Map<String, int> _productCounts = const {};
 
   Future<void> _onOpened(
     CategoryManagementOpened event,
     Emitter<CategoryManagementState> emit,
   ) async {
     await _subscription?.cancel();
+    await _catalogSubscription?.cancel();
     _subscription = _repository.watchCategories().listen(
       (categories) =>
           add(CategoryManagementEvent.categoriesUpdated(categories)),
+    );
+    _catalogSubscription = _repository.watchCatalog().listen(
+      (products) => add(CategoryManagementEvent.catalogUpdated(products)),
     );
   }
 
@@ -54,7 +65,27 @@ class CategoryManagementBloc
     CategoryManagementCategoriesUpdated event,
     Emitter<CategoryManagementState> emit,
   ) {
-    emit(CategoryManagementState.ready(categories: event.categories));
+    emit(
+      CategoryManagementState.ready(
+        categories: event.categories,
+        productCounts: _productCounts,
+      ),
+    );
+  }
+
+  void _onCatalogUpdated(
+    CategoryManagementCatalogUpdated event,
+    Emitter<CategoryManagementState> emit,
+  ) {
+    final counts = <String, int>{};
+    for (final entry in event.products) {
+      final id = entry.product.categoryId;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    _productCounts = counts;
+    if (state case final CategoryManagementReady ready) {
+      emit(ready.copyWith(productCounts: counts));
+    }
   }
 
   Future<void> _onCreateRequested(
@@ -146,6 +177,7 @@ class CategoryManagementBloc
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _catalogSubscription?.cancel();
     return super.close();
   }
 }

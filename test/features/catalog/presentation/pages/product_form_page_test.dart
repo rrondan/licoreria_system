@@ -78,6 +78,12 @@ void main() {
   });
 
   Future<void> pumpForm(WidgetTester tester) async {
+    // The store PC's screen (ADR-0038): the two-column form is laid out for
+    // it, and an overflow at that size fails the test.
+    tester.view
+      ..physicalSize = const Size(1366, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final bloc = ProductFormBloc(repository, saveProduct)
       ..add(const ProductFormEvent.opened('prod-crate'));
     addTearDown(bloc.close);

@@ -8,6 +8,7 @@
 /// between folders does not break its consumers.
 library;
 
+export 'atoms/choice_button.dart';
 export 'atoms/filter_pill.dart';
 export 'atoms/info_chip.dart';
 export 'atoms/stat_tile.dart';

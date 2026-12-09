@@ -92,6 +92,11 @@ abstract final class AppSpacing {
   static const EdgeInsets listRowPadding =
       EdgeInsets.symmetric(horizontal: lg, vertical: md);
 
+  /// A button inside a table row: the row sets its height, so the button
+  /// keeps only enough padding to read as a button.
+  static const EdgeInsets compactButtonPadding =
+      EdgeInsets.symmetric(horizontal: md, vertical: xs);
+
   /// The gutter around a page's content.
   static const EdgeInsets pagePadding = EdgeInsets.all(xl);
 
@@ -129,6 +134,23 @@ abstract final class AppSpacing {
 
   /// The status column: wide enough for "Stock negativo" as a pill.
   static const double statusColumnWidth = 132;
+
+  /// A short figure: a packaging's factor.
+  static const double compactColumnWidth = 80;
+
+  /// An EAN-13 at body size, with its cell padding.
+  static const double barcodeColumnWidth = 140;
+
+  /// A row's actions: one compact labelled button and one icon button.
+  static const double actionsColumnWidth = 132;
+
+  /// A row of a short list she edits in place, such as the categories: room
+  /// for a drag handle and a button, or for the inline rename field.
+  static const double listItemHeight = 60;
+
+  /// A table row that holds buttons, such as the product form's packagings:
+  /// taller than [tableRowHeight] so a button fits with room around it.
+  static const double formRowHeight = 48;
 
   // ------------------------------------------------------------------ Radii
 

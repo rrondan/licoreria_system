@@ -127,6 +127,12 @@ void main() {
             .having((s) => s.isSaving, 'isSaving', isFalse)
             .having((s) => s.sessionCount, 'sessionCount', 1)
             .having((s) => s.saveToken, 'saveToken', 1)
+            // The side list shows it, newest first.
+            .having(
+              (s) => [for (final e in s.sessionAdded) e.product.id],
+              'sessionAdded',
+              ['prod-new'],
+            )
             // Chained: reset to a blank entry for the next scan.
             .having((s) => s.name, 'name', '')
             .having((s) => s.barcode, 'barcode', isNull),
@@ -227,18 +233,22 @@ void main() {
     blocTest<QuickAddBloc, QuickAddState>(
       'should deactivate the last added product and decrement sessionCount',
       build: build,
-      seed: () => const QuickAddState.ready(
+      seed: () => QuickAddState.ready(
         chained: true,
-        categories: [],
+        categories: const [],
         barcode: null,
         name: '',
         categoryId: 'cat-1',
         priceInput: '',
         isChillable: false,
         surchargeInput: '',
-        sessionCount: 1,
+        sessionCount: 2,
         lastAddedProductId: 'prod-new',
         lastAddedName: 'Gaseosa Inca Kola 500ml',
+        sessionAdded: [
+          buildEntry(product: buildProduct(id: 'prod-new')),
+          buildEntry(product: buildProduct(id: 'prod-old')),
+        ],
       ),
       setUp: () {
         when(
@@ -248,7 +258,13 @@ void main() {
       act: (bloc) => bloc.add(const QuickAddEvent.undoRequested()),
       expect: () => [
         isA<QuickAddReady>()
-            .having((s) => s.sessionCount, 'sessionCount', 0)
+            .having((s) => s.sessionCount, 'sessionCount', 1)
+            // The undone product leaves the side list; the rest stay.
+            .having(
+              (s) => [for (final e in s.sessionAdded) e.product.id],
+              'sessionAdded',
+              ['prod-old'],
+            )
             .having((s) => s.lastAddedProductId, 'lastAddedProductId', isNull)
             .having((s) => s.undoToken, 'undoToken', 1),
       ],

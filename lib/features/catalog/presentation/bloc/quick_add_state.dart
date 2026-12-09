@@ -43,6 +43,11 @@ sealed class QuickAddState with _$QuickAddState {
     String? lastAddedProductId,
     String? lastAddedName,
 
+    /// What this session has added, newest first — bulk load's side list
+    /// (ADR-0038). The first entry is the one undo would remove; an undone
+    /// product leaves the list, so it only ever shows what is still there.
+    @Default([]) List<ProductWithPackagings> sessionAdded,
+
     /// Bumped on every successful save. `QuickAddPage` compares it between
     /// consecutive states (`listenWhen`) to detect "a save just happened"
     /// without a transient state variant that would immediately need to

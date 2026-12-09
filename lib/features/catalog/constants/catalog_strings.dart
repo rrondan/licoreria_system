@@ -144,6 +144,18 @@ abstract final class CatalogStrings {
 
   static const String reorderLevelLabel = 'Stock mínimo';
 
+  /// The form's field, which says the unit because the jabas beside it on
+  /// the same screen could suggest otherwise (BR-01).
+  static const String reorderLevelFieldLabel = 'Stock mínimo (en unidades)';
+
+  /// Under the product's fields, where the packagings table starts beside it.
+  static const String stockInUnitsHelp =
+      'El stock se lleva siempre en unidades. Las jabas y cajas son formas de '
+      'vender o comprar esas unidades.';
+
+  /// An empty price or surcharge cell — "nothing here", as opposed to S/ 0.00.
+  static const String noValue = '—';
+
   static const String isReturnableLabel = 'Es un envase';
 
   static const String isChillableLabel = 'Permite frío';
@@ -221,6 +233,26 @@ abstract final class CatalogStrings {
 
   static const String returnableQuantityLabel = 'Cantidad';
 
+  /// One link, as a chip: `{name}` is the envase, `{quantity}` how many of it
+  /// the packaging carries — "Botella 650ml retornable × 12".
+  static const String returnableLinkChip = '{name} × {quantity}';
+
+  // ------------------------------------------------------- Packagings table
+
+  static const String columnName = 'NOMBRE';
+
+  static const String columnFactor = 'FACTOR';
+
+  static const String columnBarcode = 'CÓDIGO DE BARRAS';
+
+  static const String columnPrice = 'PRECIO';
+
+  static const String columnChilledSurcharge = 'RECARGO FRÍO';
+
+  static const String columnType = 'TIPO';
+
+  static const String columnDefault = 'POR DEFECTO';
+
   static const String validationPackagingFieldsInvalid =
       'Revisa el nombre y el factor de la presentación.';
 
@@ -279,6 +311,18 @@ abstract final class CatalogStrings {
 
   static const String emptyCategories = 'Todavía no hay categorías.';
 
+  static const String newCategoryHint = 'Ejemplo: Pisco';
+
+  static const String categoryCountOne = '1 categoría';
+
+  /// `{count}` is how many categories there are (≠ 1).
+  static const String categoryCountMany = '{count} categorías';
+
+  static const String productCountOne = '1 producto';
+
+  /// `{count}` is how many products the category holds (≠ 1).
+  static const String productCountMany = '{count} productos';
+
   // ------------------------------------------------------------- Quick add
 
   static const String quickAddTitle = 'Alta rápida';
@@ -292,6 +336,11 @@ abstract final class CatalogStrings {
   static const String quickAddPriceLabel = 'Precio';
 
   static const String quickAddSaved = 'Producto agregado.';
+
+  /// Beside the quick-add form: why it asks so little.
+  static const String quickAddHelp =
+      'Solo se pide lo mínimo para vender. Las presentaciones, el stock mínimo '
+      'y los envases se completan después en el catálogo.';
 
   static const String quickAddValidationNameRequired = 'Escribe un nombre.';
 
@@ -324,6 +373,26 @@ abstract final class CatalogStrings {
   /// rather than typed for this one — 2026-08-16 decision: an inherited
   /// default must look different from one she entered herself.
   static const String bulkLoadInheritedBadge = 'Heredado';
+
+  /// After the "Heredado" pill, under the form, whenever a value is inherited.
+  static const String bulkLoadInheritedHelp =
+      'viene del producto anterior. Revísalo; lo que escribas tú se ve normal.';
+
+  /// `{number}` is the entry's position in this session: "Producto 13".
+  static const String bulkLoadEntryTitle = 'Producto {number}';
+
+  static const String bulkLoadEntryHint =
+      'Escanea o escribe el código del siguiente';
+
+  static const String bulkLoadSubmit = 'Guardar y seguir';
+
+  static const String bulkLoadSessionTitle = 'Agregados en esta sesión';
+
+  /// On the newest row of the session list — the one "Deshacer último" undoes.
+  static const String bulkLoadLatest = 'Último';
+
+  static const String bulkLoadSessionEmpty =
+      'Lo que guardes aparecerá aquí, el más reciente arriba.';
 
   static const String bulkLoadUndo = 'Deshacer último';
 

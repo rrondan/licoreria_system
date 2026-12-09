@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 
@@ -174,6 +175,7 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
           sessionCount: current.sessionCount + 1,
           lastAddedProductId: data.product.id,
           lastAddedName: data.product.name,
+          sessionAdded: [data, ...current.sessionAdded],
         );
         emit(
           current.chained
@@ -215,6 +217,10 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
             sessionCount: current.sessionCount - 1,
             lastAddedProductId: null,
             lastAddedName: null,
+            sessionAdded: [
+              for (final entry in current.sessionAdded)
+                if (entry.product.id != undoId) entry,
+            ],
             undoToken: current.undoToken + 1,
           ),
         );
