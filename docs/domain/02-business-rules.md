@@ -106,6 +106,13 @@ A voided sale keeps its number. Gaps are normal and auditable.
 `store.discount_enabled` defaults to `false`. The store does not haggle today. If it ever does, it
 is switched on without a migration.
 
+**BR-27 — Payments are in soles only.**
+Decided by the shopkeeper on 2026-12-09. Every amount the store charges, receives or refunds is in
+soles (PEN): cash, Yape, Plin, card and tab alike. Accepting US dollars is **out of scope**: no
+currency field, no exchange rate, no change computed across currencies. This was never listed as an
+open question. It is written down so that the absence of a currency column reads as a decision, not
+an oversight.
+
 ---
 
 ## 5. Returnables

@@ -2,8 +2,10 @@
 
 Last updated: 2026-12-09
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
-`catalog/returnable-unflag-and-retry`, closes D6.1 and the PR #1 follow-up review's retry
-suggestion. Phase 0 completed 2026-08-15.
+`catalog/returnable-unflag-and-retry` (PR #2), closes D6.1 and the PR #1 follow-up review's retry
+suggestion. Stacked on it, `design/cusco-visual-identity` applies the Cusco visual identity
+(ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, with no layout changes.
+Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -13,8 +15,13 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **389 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, after
-  D6.1 and the product form's retry; it was 368 across 31 at the PR #1 merge)
+- `flutter test`: **396 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, on
+  `design/cusco-visual-identity`; it was 389 after D6.1 and the product form's retry, and 368
+  across 31 at the PR #1 merge)
+- Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **partial.** The
+  catalog and the product form were checked on screen; quick add, categories and bulk load were not
+  (see that PR's description). The switch and "Guardar" fixes came out of that check and have tests,
+  but were not seen on screen after the fix.
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -316,7 +323,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `catalog/returnable-unflag-and-retry` once its CI is green.** The step the 2026-12-08
+**Merge `catalog/returnable-unflag-and-retry` (PR #2) once its CI is green, then review
+`design/cusco-visual-identity`**, which is stacked on it: answer its open questions and mark
+ADR-0037 `Accepted` on approval. The step the 2026-12-08
 version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
 2026-12-09 (PR #1), with both workflows green.
 
@@ -376,10 +385,42 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. All 36 are `Accepted` except two that are
-superseded: ADR-0008 by ADR-0023, and ADR-0032 by ADR-0035. The count was updated 2026-12-09; it
-had said 33. Modelling decisions worth revisiting before coding are listed at the end of
-`docs/domain/01-data-model.md`.
+All design-phase decisions are recorded as ADRs. Of the 37, ADR-0037 is `Proposed` until its pull
+request is approved, two are superseded (ADR-0008 by ADR-0023, ADR-0032 by ADR-0035), and the rest
+are `Accepted`; ADR-0010 stays accepted with its palette and typography values amended by ADR-0037.
+The count was updated 2026-12-09; it had said 33, then 36. Modelling decisions worth revisiting
+before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — The Cusco visual identity (ADR-0037, proposed)
+
+A redesign was drawn as a design canvas and applied as **values only**: ADR-0010's token names, API
+and bans are unchanged, so ADR-0010 is amended rather than superseded. Concept: Cusco's materials
+(cal, teja, andesita, San Blas blue, corn), with one decorative element, a tocapu stripe under the
+app bar. Font: Archivo, bundled with its OFL licence, tabular figures on every money and quantity
+style. Every text pair is measured by `tool/measure_contrast.dart` and passes 4.5:1; three non-text
+boundaries fail 1.4.11 and are open questions in the PR, not silent picks.
+
+What it changed besides values, and why:
+
+- **`inactive` was failing contrast** (2.57:1 as text on white) and `warning` as text was 4.24:1.
+  Both now pass. Neither was noticed before because nothing measured them.
+- **Seven places picked a token by its colour, not its meaning**: the product card (chilled,
+  returnable, highlight), the packaging row ("Por defecto", chilled), quick add ("Heredado"), the
+  stock badge, the product form's "Guardar" (a `TextButton`, so link blue), and two Material
+  defaults that follow `colorScheme.primary`: the switch and the text caret, both teja. They passed
+  the grep of ADR-0010 rule 5, because each used a token, but the new palette could not give them
+  the right colour. The full list is in ADR-0037 §9. The last three were found only by running the
+  app, which is the case for keeping the manual walkthrough.
+- **The night set is specified, not built.** CLAUDE.md still says "light theme only". Building it
+  means moving widgets off `AppColors` statics onto a `ThemeExtension`, a separate ADR and PR.
+- **The dark top bar with tabs is not built.** It is Phase 2's shell (ADR-0013 rule 2).
+
+Two decisions from the same request, recorded with it:
+
+- **BR-27: payments are in soles only.** USD is out of scope: no currency field, no exchange rate.
+  Written down so that the missing column reads as a decision.
+- **The seed's fictional address is `Av. Ficticia 123, Cusco`**, so the demo store sits in the same
+  city as the design. Still fictional (public repository rule).
 
 ### 2026-12-09 — Three Phase 2 business questions answered
 

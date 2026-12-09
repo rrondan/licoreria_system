@@ -1,6 +1,6 @@
 # ADR-0010: Centralize design tokens and expose them as preconstructed const widgets
 
-Status: Accepted
+Status: Accepted; palette and typography values amended by ADR-0037
 Date: 2026-08-12
 
 ## Context
