@@ -11,6 +11,7 @@ import 'package:licoreria_system/features/catalog/domain/repositories/catalog_re
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
@@ -63,18 +64,14 @@ void main() {
   setUp(() {
     repository = _MockCatalogRepository();
     saveProduct = _MockSaveProductUseCase();
-    when(
-      () => repository.watchCatalog(),
-    ).thenAnswer((_) => Stream.value([crate]));
-    when(
-      () => repository.watchCategories(),
-    ).thenAnswer((_) => Stream.value([buildCategory()]));
-    when(
-      () => repository.findReturnableLinks(any()),
-    ).thenAnswer((_) async => const Success({}));
-    when(
-      () => repository.findPackagingsLinkingTo('prod-crate'),
-    ).thenAnswer((_) async => Success(linking));
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([crate]));
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    when(() => repository.findReturnableLinks(any()))
+        .thenAnswer((_) async => const Success({}));
+    when(() => repository.findPackagingsLinkingTo('prod-crate'))
+        .thenAnswer((_) async => Success(linking));
   });
 
   Future<void> pumpForm(WidgetTester tester) async {
@@ -188,9 +185,8 @@ void main() {
       tester,
     ) async {
       // Arrange
-      when(
-        () => repository.findPackagingsLinkingTo('prod-crate'),
-      ).thenAnswer((_) async => Success([linking.first]));
+      when(() => repository.findPackagingsLinkingTo('prod-crate'))
+          .thenAnswer((_) async => Success([linking.first]));
       await pumpForm(tester);
 
       // Act
@@ -253,20 +249,19 @@ void main() {
       'when it works', (tester) async {
     // Arrange — a backup holding the database, then released.
     var calls = 0;
-    when(() => repository.findReturnableLinks('prod-crate')).thenAnswer((
-      _,
-    ) async {
-      calls++;
-      return calls == 1
-          ? const Error(
-              AppError.persistence(
-                message: 'La base de datos está ocupada.',
-                code: '5',
-                context: 'findReturnableLinks',
-              ),
-            )
-          : const Success({});
-    });
+    when(() => repository.findReturnableLinks('prod-crate'))
+        .thenAnswer((_) async {
+          calls++;
+          return calls == 1
+              ? const Error(
+                  AppError.persistence(
+                    message: 'La base de datos está ocupada.',
+                    code: '5',
+                    context: 'findReturnableLinks',
+                  ),
+                )
+              : const Success({});
+        });
     await pumpForm(tester);
     expect(find.text('La base de datos está ocupada.'), findsOneWidget);
 
@@ -277,5 +272,116 @@ void main() {
     // Assert
     expect(find.text('La base de datos está ocupada.'), findsNothing);
     expect(find.text(CatalogStrings.isReturnableLabel), findsOneWidget);
+  });
+
+  testWidgets('should explain under the switch what counts as an envase', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+
+    expect(find.text(CatalogStrings.isReturnableHelp), findsOneWidget);
+  });
+
+  group('packaging rows — the whole row edits, ADR-0038', () {
+    final sixPack = buildPackaging(
+      id: 'p-crate-6',
+      productId: 'prod-crate',
+      name: 'Pack x6',
+      factor: 6,
+      isDefault: false,
+    );
+
+    setUp(() {
+      when(() => repository.watchCatalog()).thenAnswer(
+        (_) => Stream.value([
+          crate.copyWith(packagings: [...crate.packagings, sixPack]),
+        ]),
+      );
+      when(
+        () => repository.setPackagingActive(
+          any(),
+          isActive: any(named: 'isActive'),
+        ),
+      ).thenAnswer((_) async => const Success(null));
+    });
+
+    final activeToggle = find.widgetWithText(
+      SwitchListTile,
+      CatalogStrings.isActivePackagingLabel,
+    );
+
+    Future<void> openRow(WidgetTester tester, String name) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PackagingsTable),
+          matching: find.text(name),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(activeToggle);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should open the dialog from anywhere on the row', (
+      tester,
+    ) async {
+      await pumpForm(tester);
+
+      await openRow(tester, 'Pack x6');
+
+      final toggle = tester.widget<SwitchListTile>(activeToggle);
+      expect(find.text(CatalogStrings.editPackagingTitle), findsOneWidget);
+      expect(toggle.value, isTrue);
+      expect(toggle.onChanged, isNotNull);
+    });
+
+    testWidgets('should lock the base packaging active and say why', (
+      tester,
+    ) async {
+      await pumpForm(tester);
+
+      await openRow(tester, 'Unidad');
+
+      expect(tester.widget<SwitchListTile>(activeToggle).onChanged, isNull);
+      expect(
+        find.text(CatalogStrings.basePackagingAlwaysActive),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'should deactivate through the repository at once, not on Guardar',
+      (tester) async {
+        await pumpForm(tester);
+        await openRow(tester, 'Pack x6');
+
+        await tester.tap(activeToggle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CatalogStrings.savePackaging));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => repository.setPackagingActive('p-crate-6', isActive: false),
+        ).called(1);
+        verifyNever(() => saveProduct(any()));
+      },
+    );
+
+    testWidgets('should not touch the repository when the flag is unchanged', (
+      tester,
+    ) async {
+      await pumpForm(tester);
+      await openRow(tester, 'Pack x6');
+
+      await tester.tap(find.text(CatalogStrings.savePackaging));
+      await tester.pumpAndSettle();
+
+      verifyNever(
+        () => repository.setPackagingActive(
+          any(),
+          isActive: any(named: 'isActive'),
+        ),
+      );
+    });
   });
 }

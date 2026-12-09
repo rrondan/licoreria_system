@@ -15,23 +15,24 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dar
 ///
 /// The price and the chilled surcharge get separate columns because they are
 /// separate figures: the surcharge does not scale with the factor (BR-16).
-/// The base packaging carries a "Base" pill and no deactivate action — INV-02
-/// forbids removing it.
+/// Every row opens the packaging dialog; the base packaging carries a "Base"
+/// pill, and INV-02 forbids removing it, so its dialog offers no deactivation.
 class PackagingsTable extends StatelessWidget {
   const PackagingsTable({
     required this.packagings,
     required this.basePackagingId,
     required this.onAdd,
     required this.onEdit,
-    required this.onToggleActive,
     super.key,
   });
 
   final List<Packaging> packagings;
   final String? basePackagingId;
   final VoidCallback onAdd;
+
+  /// Tapping anywhere on a row. Activating and deactivating live in the
+  /// dialog it opens.
   final ValueChanged<Packaging> onEdit;
-  final ValueChanged<Packaging> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +94,7 @@ class PackagingsTable extends StatelessWidget {
                 CatalogStrings.columnDefault,
                 style: AppTextStyles.columnHeader,
               ),
-              actions: SizedBox.shrink(),
+              trailing: SizedBox.shrink(),
             ),
           ),
           for (final packaging in packagings) ...[
@@ -103,7 +104,6 @@ class PackagingsTable extends StatelessWidget {
               packaging: packaging,
               isBase: packaging.id == basePackagingId,
               onEdit: () => onEdit(packaging),
-              onToggleActive: () => onToggleActive(packaging),
             ),
           ],
           const Divider(),
@@ -130,7 +130,7 @@ class _Columns extends StatelessWidget {
     required this.surcharge,
     required this.type,
     required this.isDefault,
-    required this.actions,
+    required this.trailing,
   });
 
   final Widget name;
@@ -140,7 +140,9 @@ class _Columns extends StatelessWidget {
   final Widget surcharge;
   final Widget type;
   final Widget isDefault;
-  final Widget actions;
+
+  /// The row's chevron: it says the row opens something.
+  final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -180,8 +182,8 @@ class _Columns extends StatelessWidget {
           align: Alignment.center,
         ),
         cell(
-          actions,
-          width: AppSpacing.actionsColumnWidth,
+          trailing,
+          width: AppSpacing.chevronColumnWidth,
           align: Alignment.centerRight,
         ),
       ],
@@ -190,126 +192,115 @@ class _Columns extends StatelessWidget {
 }
 
 class _PackagingRow extends StatelessWidget {
-  /// A row button sized to the row, not to a form: the theme's 44 px
-  /// minimum is for buttons standing on their own.
-  static final ButtonStyle _compact = OutlinedButton.styleFrom(
-    visualDensity: VisualDensity.compact,
-    minimumSize: Size.zero,
-    padding: AppSpacing.compactButtonPadding,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  );
-
   const _PackagingRow({
     required this.packaging,
     required this.isBase,
     required this.onEdit,
-    required this.onToggleActive,
     super.key,
   });
 
   final Packaging packaging;
   final bool isBase;
   final VoidCallback onEdit;
-  final VoidCallback onToggleActive;
 
   @override
   Widget build(BuildContext context) {
     final price = packaging.price;
     final surcharge = packaging.chilledSurcharge;
     final barcode = packaging.barcode;
+    // An inactive packaging stays in the table, since it keeps its history,
+    // but reads as set aside: its figures in muted text, the pill says why.
+    final muted = !packaging.isActive;
+    TextStyle tone(TextStyle style) =>
+        muted ? style.copyWith(color: AppColors.textMuted) : style;
 
-    return SizedBox(
-      height: AppSpacing.formRowHeight,
-      child: _Columns(
-        name: Row(
-          children: [
-            Flexible(
-              child: Text(
-                packaging.name,
-                style: AppTextStyles.bodyStrong,
-                overflow: TextOverflow.ellipsis,
+    // The whole row is the edit target (ADR-0038). A button per row was a
+    // small target that jumped sideways whenever a second action sat next to
+    // it, and the action is the same on every row anyway.
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onEdit,
+        hoverColor: AppColors.hoverOverlay,
+        child: Semantics(
+          button: true,
+          label: '${CatalogStrings.editPackagingTitle} ${packaging.name}',
+          child: SizedBox(
+            height: AppSpacing.formRowHeight,
+            child: _Columns(
+              name: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      packaging.name,
+                      style: tone(AppTextStyles.bodyStrong),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  AppSpacing.horizontalXs,
+                  if (isBase)
+                    const InfoChip(
+                      label: CatalogStrings.basePackagingBadge,
+                      color: AppColors.onDefaultBadge,
+                      background: AppColors.defaultBadge,
+                    ),
+                  if (muted)
+                    const InfoChip(
+                      label: CatalogStrings.inactivePackaging,
+                      color: AppColors.inactive,
+                    ),
+                ],
+              ),
+              factor: Text(
+                Money.formatQuantity(packaging.factor),
+                style: tone(AppTextStyles.quantity),
+              ),
+              barcode: Text(
+                barcode ?? CatalogStrings.noBarcode,
+                style: barcode == null
+                    ? AppTextStyles.bodySecondary
+                    : tone(AppTextStyles.body),
+              ),
+              price: Text(
+                price == null ? CatalogStrings.noValue : Money.format(price),
+                style: price == null
+                    ? AppTextStyles.bodySecondary
+                    : tone(AppTextStyles.price),
+              ),
+              surcharge: Text(
+                surcharge == null
+                    ? CatalogStrings.noValue
+                    : Money.format(surcharge),
+                style: surcharge == null
+                    ? AppTextStyles.bodySecondary
+                    : tone(AppTextStyles.quantity),
+              ),
+              type: Text(switch (packaging.type) {
+                PackagingType.purchase => CatalogStrings.typePurchase,
+                PackagingType.sale => CatalogStrings.typeSale,
+                PackagingType.both => CatalogStrings.typeBoth,
+              }, style: tone(AppTextStyles.body)),
+              // A radio-style dot: exactly one packaging is the default
+              // (INV-01), and the dot reads as "one of these" where a
+              // checkmark would not.
+              isDefault: Semantics(
+                label: packaging.isDefault
+                    ? CatalogStrings.defaultPackaging
+                    : null,
+                child: Icon(
+                  packaging.isDefault
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: packaging.isDefault
+                      ? AppColors.focus
+                      : AppColors.borderStrong,
+                ),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: AppColors.textMuted,
               ),
             ),
-            AppSpacing.horizontalXs,
-            if (isBase)
-              const InfoChip(
-                label: CatalogStrings.basePackagingBadge,
-                color: AppColors.onDefaultBadge,
-                background: AppColors.defaultBadge,
-              ),
-            if (!packaging.isActive)
-              const InfoChip(
-                label: CatalogStrings.inactive,
-                color: AppColors.inactive,
-              ),
-          ],
-        ),
-        factor: Text(
-          Money.formatQuantity(packaging.factor),
-          style: AppTextStyles.quantity,
-        ),
-        barcode: Text(
-          barcode ?? CatalogStrings.noBarcode,
-          style: barcode == null
-              ? AppTextStyles.bodySecondary
-              : AppTextStyles.body,
-        ),
-        price: Text(
-          price == null ? CatalogStrings.noValue : Money.format(price),
-          style: price == null
-              ? AppTextStyles.bodySecondary
-              : AppTextStyles.price,
-        ),
-        surcharge: Text(
-          surcharge == null ? CatalogStrings.noValue : Money.format(surcharge),
-          style: surcharge == null
-              ? AppTextStyles.bodySecondary
-              : AppTextStyles.quantity,
-        ),
-        type: Text(switch (packaging.type) {
-          PackagingType.purchase => CatalogStrings.typePurchase,
-          PackagingType.sale => CatalogStrings.typeSale,
-          PackagingType.both => CatalogStrings.typeBoth,
-        }, style: AppTextStyles.body),
-        // A radio-style dot: exactly one packaging is the default (INV-01),
-        // and the dot reads as "one of these" where a checkmark would not.
-        isDefault: Semantics(
-          label: packaging.isDefault ? CatalogStrings.defaultPackaging : null,
-          child: Icon(
-            packaging.isDefault
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked,
-            color: packaging.isDefault
-                ? AppColors.focus
-                : AppColors.borderStrong,
-          ),
-        ),
-        // Scaled down rather than clipped if a font renders wider than
-        // Archivo: the buttons must stay whole.
-        actions: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OutlinedButton(
-                style: _compact,
-                onPressed: onEdit,
-                child: const Text(CatalogStrings.editProduct),
-              ),
-              if (!isBase)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: packaging.isActive
-                      ? CatalogStrings.deactivatePackaging
-                      : CatalogStrings.reactivatePackaging,
-                  icon: Icon(
-                    packaging.isActive
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                  ),
-                  onPressed: onToggleActive,
-                ),
-            ],
           ),
         ),
       ),

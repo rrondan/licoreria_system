@@ -47,9 +47,8 @@ The screens are laid out for **1366×768**. Every width that places a pane is a 
 | `statusColumnWidth` | 132 | stock state pill, packaging type |
 | `compactColumnWidth` | 80 | factor |
 | `barcodeColumnWidth` | 140 | barcode |
-| `actionsColumnWidth` | 132 | a row's labelled button and icon button |
+| `chevronColumnWidth` | 48 | a clickable row's trailing chevron |
 | `cellPadding` | 12 horizontal | every table cell |
-| `compactButtonPadding` | 12 × 6 | a button inside a table row |
 
 The layouts also needed four tokens outside `AppSpacing`, each with a consumer:
 
@@ -78,8 +77,9 @@ promised; the store has one PC.
   the search's. The search term always applies on top.
 - **Product form — two columns.** The product's own fields in a 360 px panel; on the right, the
   packagings as a table (name with a "Base" pill, factor, barcode, price, chilled surcharge, type,
-  a default dot, actions), and an "Envases que incluye" section showing each packaging's returnable
-  links as green chips, each with an "Agregar envase" button that opens that packaging's dialog.
+  a default dot, a chevron; the whole row opens the packaging's dialog), and an "Envases que
+  incluye" section showing each packaging's returnable links as green chips, each with an "Agregar
+  envase" button that opens that packaging's dialog.
 - **Quick add — panel and aside.** A 680 px panel and a 300 px help aside, centred. Categories are
   buttons (`ChoiceButton`), all in view, one click each. Price, "Permite frío" and the surcharge
   share one row because they are one decision. Cancelar sits beside Guardar.
@@ -105,8 +105,8 @@ the store's size fails a test, which is the cheapest guard a layout can have.
 
 ### 5. Where the screens deviate from the canvas
 
-Reported, not silently resolved. Items 1–3 were deferred by the owner's review of ADR-0037; the
-rest are this ADR's choices.
+Reported, not silently resolved. Items 1–3 were deferred by the owner's review of ADR-0037; items
+10 and 11 the owner decided on seeing the running screen; the rest are this ADR's choices.
 
 1. **Dark top bar and shortcut footer.** Phase 2's shell (ADR-0037 §7, review decision 4).
 2. **Radii and the 48 px scanner field.** Phase 2 (ADR-0037 review decision 3).
@@ -128,6 +128,16 @@ rest are this ADR's choices.
 9. **Long table headers wrap** ("CÓDIGO DE BARRAS", "RECARGO FRÍO") in the product form. The
    canvas fits them by letting the table size its own columns; fixed widths are what keep the name
    column usable at 1366.
+10. **Packaging rows have no buttons; the whole row opens the dialog.** Decided by the owner on
+    2026-12-09, after seeing the screen. The canvas's per-row "Editar" was a small target, and it
+    jumped sideways on every row that also had a deactivate icon. The row now has a hover state and a
+    chevron, an inactive packaging is muted with an "Inactiva" pill, and activating or deactivating
+    is a "Presentación activa" switch in the dialog, locked on for the base packaging (INV-02). That
+    switch is applied when the dialog is saved, not on the form's Guardar, as the row icon was:
+    the repository owns the INV-01 promotion it can trigger.
+11. **"Es un envase" carries a help line** — "Solo para botellas o jabas vacías que se cobran como
+    depósito." Decided by the owner on 2026-12-09: the switch alone reads as "comes in a returnable
+    bottle", which would flag the beer instead of the bottle (BR-30).
 
 ## Alternatives considered
 

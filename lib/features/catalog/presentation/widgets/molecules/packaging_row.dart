@@ -94,7 +94,7 @@ class PackagingRow extends StatelessWidget {
                   ),
                 if (!packaging.isActive)
                   const InfoChip(
-                    label: CatalogStrings.inactive,
+                    label: CatalogStrings.inactivePackaging,
                     color: AppColors.inactive,
                   ),
                 if (packaging.type == PackagingType.purchase)

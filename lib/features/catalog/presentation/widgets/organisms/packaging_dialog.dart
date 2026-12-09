@@ -15,6 +15,10 @@ import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 /// is not persisted until the product form itself is saved (2026-08-16
 /// decision).
 ///
+/// The one exception is the active switch: the caller applies a change to it
+/// at once, as the row action it replaces did, because the repository owns
+/// the INV-01 promotion that deactivating the default packaging triggers.
+///
 /// Returns `(Packaging, List<PackagingReturnable>)` via `Navigator.pop`, or
 /// `null` if cancelled.
 Future<(Packaging, List<PackagingReturnable>)?> showPackagingDialog(
@@ -68,6 +72,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
   late final TextEditingController _surcharge;
   late PackagingType _type;
   late bool _isDefault;
+  late bool _isActive;
   late List<PackagingReturnable> _links;
   String? _error;
 
@@ -88,6 +93,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
     );
     _type = existing?.type ?? PackagingType.both;
     _isDefault = existing?.isDefault ?? false;
+    _isActive = existing?.isActive ?? true;
     _links = [...widget.existingLinks];
   }
 
@@ -152,7 +158,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
       chilledSurcharge: surcharge,
       type: _type,
       isDefault: _isDefault,
-      isActive: widget.existing?.isActive ?? true,
+      isActive: _isActive,
       createdAt: widget.existing?.createdAt ?? now,
       updatedAt: now,
       deletedAt: null,
@@ -177,10 +183,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: AppTextStyles.error,
-              ),
+              Text(_error!, style: AppTextStyles.error),
               AppSpacing.verticalMd,
             ],
             if (widget.isBasePackaging) ...[
@@ -216,7 +219,9 @@ class _PackagingDialogState extends State<_PackagingDialog> {
             AppSpacing.verticalMd,
             DropdownButtonFormField<PackagingType>(
               initialValue: _type,
-              decoration: const InputDecoration(labelText: CatalogStrings.typeLabel),
+              decoration: const InputDecoration(
+                labelText: CatalogStrings.typeLabel,
+              ),
               items: const [
                 DropdownMenuItem(
                   value: PackagingType.purchase,
@@ -238,7 +243,9 @@ class _PackagingDialogState extends State<_PackagingDialog> {
             AppSpacing.verticalMd,
             TextField(
               controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: CatalogStrings.priceLabel,
                 prefixText: '${AppStrings.currencySymbol} ',
@@ -264,6 +271,24 @@ class _PackagingDialogState extends State<_PackagingDialog> {
               value: _isDefault,
               onChanged: (value) => setState(() => _isDefault = value ?? false),
             ),
+            // Only a packaging that exists can be set aside; a new one starts
+            // active. The base one never can be (INV-02), and the switch says
+            // so rather than disappearing.
+            if (widget.existing != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(CatalogStrings.isActivePackagingLabel),
+                subtitle: Text(
+                  widget.isBasePackaging
+                      ? CatalogStrings.basePackagingAlwaysActive
+                      : CatalogStrings.isActivePackagingHelp,
+                  style: AppTextStyles.caption,
+                ),
+                value: _isActive,
+                onChanged: widget.isBasePackaging
+                    ? null
+                    : (value) => setState(() => _isActive = value),
+              ),
             AppSpacing.verticalLg,
             Text(
               CatalogStrings.returnablesSectionTitle,

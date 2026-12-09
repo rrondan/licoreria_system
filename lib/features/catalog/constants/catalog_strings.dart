@@ -158,6 +158,11 @@ abstract final class CatalogStrings {
 
   static const String isReturnableLabel = 'Es un envase';
 
+  /// Under the switch: the empty container itself, charged as a deposit
+  /// (BR-30), never the drink that comes in it.
+  static const String isReturnableHelp =
+      'Solo para botellas o jabas vacías que se cobran como depósito.';
+
   static const String isChillableLabel = 'Permite frío';
 
   static const String saveProduct = 'Guardar';
@@ -219,9 +224,18 @@ abstract final class CatalogStrings {
 
   static const String savePackaging = 'Guardar presentación';
 
-  static const String deactivatePackaging = 'Desactivar';
+  static const String isActivePackagingLabel = 'Presentación activa';
 
-  static const String reactivatePackaging = 'Reactivar';
+  /// Under the switch: what switching it off does (`packagings.is_active`).
+  static const String isActivePackagingHelp =
+      'Si la desactivas, deja de ofrecerse al vender; su historial se conserva.';
+
+  /// Under the base packaging's disabled switch — INV-02.
+  static const String basePackagingAlwaysActive =
+      'La presentación base siempre está activa.';
+
+  /// A packaging's pill: "presentación" is feminine, unlike a product.
+  static const String inactivePackaging = 'Inactiva';
 
   // --------------------------------------------------- Returnable links
 
