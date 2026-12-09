@@ -1,7 +1,8 @@
 # ADR-0038: Lay out the Phase 1 screens for 1366×768, following the design canvas
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-09
+Accepted: 2026-12-09, when PR #3 was approved and merged into `main` (`2b91f0a`). Proposed until then.
 
 > **Scope.** Where things sit on the five Phase 1 screens (catalog, product form, quick add, bulk
 > load, categories) and the layout tokens that place them. Colours and type are ADR-0037's. The

@@ -54,8 +54,8 @@ Phase 1 screens, at the store PC's 1366×768.
 | 0034 | Unconsumed public declarations are a finding, except on algebraic types | Accepted |
 | 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted |
 | 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
-| 0037 | Adopt the Cusco visual identity | Proposed |
-| 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Proposed |
+| 0037 | Adopt the Cusco visual identity | Accepted |
+| 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -63,9 +63,10 @@ written in the ADR's own header.
 
 No ADR is left in `Proposed` without an exit condition. A proposed ADR with no explicit exit
 condition — what is missing and in which phase it gets decided — is a decision nobody is going to
-take. **0037** and **0038** are `Proposed` while their pull request (#3) is in review; they become
-`Accepted` when the shopkeeper's side approves that PR, and their open questions are answered or
-moved to `status.md`.
+take. **0037** and **0038** were `Proposed` while their pull request (#3) was in review, with that
+exit condition: `Accepted` once the shopkeeper's side approved the PR and their open questions were
+answered or moved to `status.md`. Both held on 2026-12-09, when PR #3 was approved and merged, and no
+ADR is `Proposed` today.
 
 ## How to add an ADR
 
