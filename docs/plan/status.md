@@ -1,7 +1,8 @@
 # Project status
 
-Last updated: 2026-08-16
-Current phase: **1 — Usable catalog, closed pending Windows CI.** Phase 0 completed 2026-08-15.
+Last updated: 2026-12-08
+Current phase: **1 — Usable catalog, walked through on Windows; merge to `main` pending this
+push's CI.** Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -11,15 +12,22 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **329 passing, 0 failing**, across 29 test files
+- `flutter test`: **347 passing, 0 failing**, across 31 test files (2026-12-08, on Windows; one
+  flaky test noted as W4 below)
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
   three times across the session, most recently after every fix in this closing round
-- Compiles on Windows: **pending.** The branch is being pushed at the end of this session
-  specifically to get a CI result before merging — see "Next concrete step."
+- Compiles on Windows: **PASS** in CI (run 31960605197, 2026-08-16) and, since 2026-12-08,
+  **runs on Windows** locally: `flutter build windows --debug` with Visual Studio 2022 17.14, launched
+  with `SEED=demo`, still alive after 5s, all five Phase 1 screens driven by hand.
+- Runs on macOS: **not re-verified since 2026-08-16** — the 2026-12-08 session ran on a Windows
+  machine with no Mac available. See open question 5.
 
 ### What this session's checks prove, and what they do not
+
+> Written 2026-08-16. **The gap it describes was closed on 2026-12-08** — the five screens were
+> driven by hand on Windows; see "Walkthrough findings" and Decisions made. Kept as written.
 
 `flutter analyze` and `flutter test` are clean, and the macOS canonical check passed — but that
 check is a **headless launch**, not a walkthrough. No interactive terminal with a foreground
@@ -48,19 +56,40 @@ Genuinely finished, not merely created:
 | **Outbox (ADR-0029)** | Starts filling from this phase, not Phase 6 — `products`, `packagings`, `packaging_returnables` and `categories` all write their row inside the same transaction as the business operation. Two dedicated atomicity tests force a mid-transaction failure and assert nothing survives, entity or outbox row. `sync_outbox_table.dart`'s comment, which said "empty until Phase 6," was corrected — it contradicted ADR-0029 rule 1. |
 | **`AppLogger` (ADR-0020, rules 1–4, 6, 8)** | Rotating file logger, size-based rotation with retention, uncaught-error capture wired into `main.dart` via `runZonedGuarded` + `FlutterError.onError`, level configurable via `AppConfig.logLevel` (`--dart-define=LOG_LEVEL`). **Tested** — level filtering, line format, rotation and retention math, and the write-failure path (caught, not propagated, reported through an injectable `onWriteFailure` rather than silently dropped). Rule 5 (business log) stays deferred to Phase 2 per the ADR's own text; rule 7 (persistent UI channel for hardware/business errors) has no producer yet either. |
 | **`AppConfig` (ADR-0014, minimal form)** | Just the log level, build-time, via `String.fromEnvironment`. The rest of ADR-0014 — `.env` files, `flutter_dotenv`, dev/prod database separation — deliberately deferred; see the decision below. |
-| **GoRouter (ADR-0013)** | The only navigation mechanism from this phase on. Five flat routes, no `StatefulShellRoute` yet (that is Phase 2's persistent shell, per the ADR's own note). Packaging edits are a `showDialog`, not a route (rule 4). |
+| **GoRouter (ADR-0013)** | The only navigation mechanism from this phase on. Five routes — the catalog at `/` and four sub-screens nested under it (flat until W1, 2026-12-08), no `StatefulShellRoute` yet (that is Phase 2's persistent shell, per the ADR's own note). Packaging edits are a `showDialog`, not a route (rule 4). |
 | **Quality gates** | Same `analysis_options.yaml` as Phase 0. `/review-architecture` ran twice this session — once mid-session, found 7 real violations in the code just written, all fixed and re-verified clean. |
 
 ---
 
 ## What is half-finished
 
-- **No manual UI walkthrough of the five new screens.** See "What this session's checks prove, and
-  what they do not," above. Not a code gap — a verification gap, and the only one left: `AppLogger`
-  had the same shape of gap (real code, no test) and it was closed this session — see Decisions
-  made.
+- ~~**No manual UI walkthrough of the five new screens.**~~ **Closed 2026-12-08** — moved to
+  Decisions made. Original text: "See 'What this session's checks prove, and what they do not,'
+  above. Not a code gap — a verification gap, and the only one left: `AppLogger` had the same shape
+  of gap (real code, no test) and it was closed this session — see Decisions made."
+- **W4, a flaky logger test** — see the table below. Not a code gap in the app; a test that sleeps
+  instead of awaiting.
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
+
+### Walkthrough findings — first run on Windows, 2026-12-08
+
+The manual walkthrough above happened on 2026-12-08, on Windows — the first time the app ran on
+the deployment target at all (built locally with Visual Studio 2022, launched with `SEED=demo`,
+stayed up). Findings in the order the shopkeeper's stand-in hit them:
+
+| # | Finding | State |
+|---|---|---|
+| W1 | **No way back from any sub-screen.** Quick add, category management, bulk load and the product form had no back button: every route was a *sibling* of `/`, so `context.go` built a one-page stack with nothing to pop. Quick add could only be left by saving; categories could not be left at all. | **Fixed 2026-12-08.** The four routes are now children of `/` (URLs unchanged); `test/core/navigation/app_router_test.dart` asserts the route tree and fails against the old router (5 of 6). |
+| W2 | **Typing an unknown code in the catalog search did not offer to create the product** — it showed the name-filter message `Ningún producto coincide con "…"`, not the BR-93 notice. That message only appears when Enter was **not** processed, so the code path behind Enter is not yet implicated. | **Closed 2026-12-08 — not a defect.** Enter had not been pressed; with Enter, the BR-93 notice and its "Nuevo producto" action appeared as designed. The scanner sends Enter on its own, so the gap is only for a code typed by hand. Follow-up **implemented the same day**, at the user's request: a typed term of 8+ digits that matches nothing now shows a notice with the same "Nuevo producto" action, no Enter needed (`CatalogState.creatableBarcode`; 6 state tests, 2 widget tests). |
+| W3 | **Bulk load: the second product failed with "name required" although the name field looked full.** `QuickAddForm`'s text fields use `initialValue`, which a `TextFormField` reads only at creation. A chained save reset the BLoC to a blank entry, but the screen kept the previous product's barcode, name and price — what she saw and what would be submitted disagreed. Worse than the visible error: an untouched barcode field would have saved the next product **without** the barcode on screen. Also, the page's doc promised focus back on the barcode after each save; it stayed wherever it was. | **Fixed 2026-12-08.** The form keys its subtree on `saveToken`, so fields are recreated on each successful save and never mid-typing; in chained mode the barcode field takes autofocus. `quick_add_form_test.dart` (new, 4 tests) drives the form with the BLoC's real state sequence; the two reset tests failed before the fix. |
+| W4 | **`app_logger_test.dart` "line format" failed once in a full-suite run on Windows**, then passed 3 times alone and in the next full run. The test waits a fixed 50 ms for an async file write (`settle()`); under full-suite load that is not always enough. Not caused by this session's changes. | **Open** — flaky test. The fix is to await the write deterministically instead of sleeping. |
+
+**What passed with no finding**, re-tested after the fixes above: quick add from the "Nuevo
+producto" button and from an unknown barcode with Enter (returns to the catalog); bulk load across
+several products in a row, including category/chilled inheritance and **undo**; editing a product,
+adding a packaging, and opening a packaging's returnable links; category create, rename and
+drag-and-drop reorder.
 
 ---
 
@@ -151,6 +180,16 @@ Phase 1 scope is create, rename, reorder. No delete, and deliberately no migrati
 Phase 3's real catalog load produces a genuinely surplus category, that is the evidence to decide
 this with, and it is a `/drift-migration` when it happens.
 
+### 5. Development now happens on Windows too — does ADR-0032 still hold as written? — opened 2026-12-08
+
+ADR-0032 names macOS the development target and requires the app to run there **at all times**.
+From 2026-12-08 work is happening on a Windows machine with no Mac at hand, so that rule cannot be
+checked from where development actually is — the exact situation the ADR was written to prevent,
+mirrored. Not decided here: whether macOS stays a required target (and how it gets verified — a
+macOS CI job is the obvious candidate), or the ADR is superseded by one naming Windows as both.
+Until then, nothing in the code has been made Windows-only, and the domain-contract-with-a-fake
+rule for win32 code (ADR-0028) still applies unchanged.
+
 ---
 
 ## Debt taken on purpose
@@ -169,7 +208,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. |
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -180,18 +219,16 @@ governs it directly.
 
 ## Next concrete step
 
-**Check whether this session's push produced a green Windows CI run**, and merge if so — the branch
-was pushed and tagged specifically to close Phase 1 on that result. If it is red, the fix is scoped
-to whatever CI reports; nothing in this session's work is Windows-specific enough to expect a
-platform-only failure, but it has not been proven the way macOS has.
+**Merge `phase-1/catalog-crud` into `main` once the CI run for the 2026-12-08 push is green.** Both
+steps the 2026-08-16 version of this section asked for are done — the CI run was green and the five
+screens were walked through on Windows (see Decisions made, 2026-12-08); this push only adds the
+walkthrough's fixes.
 
-After that: **get an interactive session and manually drive the five new screens once.** Quick add
-from the "Nuevo producto" button, quick add from an unknown barcode (does it return to the catalog
-with the right notice?), bulk load for three or four products in a row (does the category/chilled
-inheritance and its badge actually look right?), editing a product's packagings including adding a
-returnable link, and category reorder via drag-and-drop. This is the one gap this file's Health
-section could not close by itself, and it is more urgent than starting Phase 2, whose only blocker
-(the printer) does not need code at all — it needs the photo from open question 1.
+Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
+it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
+(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`), 2 (the assistant,
+which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). Fixing W4 is a
+ten-minute side task whenever the suite is next touched.
 
 ---
 
@@ -220,6 +257,17 @@ All of the above run today. `-d windows` verifies the deployment target and is *
 this machine**; that is what the CI workflow covers, and it was not exercised this session (nothing
 was pushed).
 
+**On Windows (2026-12-08):** the same commands with `-d windows`. Needs Visual Studio 2022 with the
+"Desktop development with C++" workload, and FVM's `fvm.bat` on `PATH`
+(`%LOCALAPPDATA%\Pub\Cache\bin`). Without an attached terminal, build and launch directly:
+
+```powershell
+fvm flutter build windows --debug --dart-define=SEED=demo
+.\build\windows\x64\runner\Debug\licoreria_system.exe
+```
+
+The database lands in `Documents\LicoreriaSystem\` exactly as ADR-0031 says.
+
 ---
 
 # Archive
@@ -235,6 +283,26 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-08 — Phase 1 walked through on Windows
+
+**The manual walkthrough of the five Phase 1 screens is done** (2026-12-08), closing the
+verification gap the 2026-08-16 session flagged in Health and in "What is half-finished." It ran on
+Windows — the first launch on the deployment target — after the 2026-08-16 push's CI came back
+green (run 31960605197). It found three things, W1–W3 in "Walkthrough findings," two of them real
+widget-level defects that every BLoC test had passed over; all three closed the same day with
+regression tests. A fourth, W4, is a flaky test and stays open.
+
+**Sub-screens are nested routes, not siblings** (2026-12-08, W1). Not a new ADR: ADR-0013 already
+chose declarative GoRouter and its rule 1 is unchanged. The Phase 1 router declared five flat routes,
+which under `context.go` cannot pop; nesting is how declarative GoRouter expresses "this screen sits
+on top of that one." Any future section that needs a back button follows the same shape.
+
+**Quick add shows a "create this code" offer without Enter** (2026-12-08, W2 follow-up). Asked for
+by the user after confirming Enter worked: a typed digits-only term of 8+ characters with no match
+gets the same "Nuevo producto" action BR-93 gives a scan. The 8-digit floor is EAN-8, the same
+threshold BR-92 uses. It is an offer, not a lookup — `QuickAddProductUseCase` still decides
+duplicates and revivals (BR-04), exactly as on the Enter path.
 
 ### 2026-08-16 — Phase 1, catalog write path
 
