@@ -95,6 +95,58 @@ abstract final class AppSpacing {
   /// The gutter around a page's content.
   static const EdgeInsets pagePadding = EdgeInsets.all(xl);
 
+  /// A table cell: the design's 14 px gutter rounds to [md].
+  static const EdgeInsets cellPadding = EdgeInsets.symmetric(horizontal: md);
+
+  // ----------------------------------------------------------------- Layout
+  //
+  // The store's PC runs at **1366×768** (owner, 2026-12-09), and these widths
+  // are the design canvas's at that size (ADR-0038). They are maxima and fixed
+  // panes, never percentages: on a larger monitor the content keeps its shape
+  // and the extra room stays empty, rather than stretching a name field across
+  // 2,500 px.
+
+  /// The detail pane beside a list: the catalog's selected product, bulk
+  /// load's session list.
+  static const double detailPaneWidth = 400;
+
+  /// The product form's left column (name, category, switches).
+  static const double formColumnWidth = 360;
+
+  /// The quick-add panel, and the help aside next to it.
+  static const double quickAddPanelWidth = 680;
+  static const double quickAddAsideWidth = 300;
+
+  /// A single-column page that edits a short list: categories.
+  static const double narrowPageWidth = 760;
+
+  /// One row of a dense table. Twelve fit on a 768 px screen under the bar.
+  static const double tableRowHeight = 40;
+
+  /// The fixed numeric columns of a table: stock, price, factor. Wide enough
+  /// for "PRECIO UND" on one line and "S/ 1,250.00" in the cell.
+  static const double numericColumnWidth = 112;
+
+  /// The status column: wide enough for "Stock negativo" as a pill.
+  static const double statusColumnWidth = 132;
+
+  /// A short figure: a packaging's factor.
+  static const double compactColumnWidth = 80;
+
+  /// An EAN-13 at body size, with its cell padding.
+  static const double barcodeColumnWidth = 140;
+
+  /// A clickable row's trailing chevron, with its cell padding.
+  static const double chevronColumnWidth = 48;
+
+  /// A row of a short list she edits in place, such as the categories: room
+  /// for a drag handle and a button, or for the inline rename field.
+  static const double listItemHeight = 60;
+
+  /// A table row that holds buttons, such as the product form's packagings:
+  /// taller than [tableRowHeight] so a button fits with room around it.
+  static const double formRowHeight = 48;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;

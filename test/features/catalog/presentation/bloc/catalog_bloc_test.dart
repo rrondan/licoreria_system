@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -27,12 +28,258 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
-    when(
-      () => repository.watchCatalog(),
-    ).thenAnswer((_) => Stream.value([pilsen, cusquena]));
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([pilsen, cusquena]));
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value(const <Category>[]));
   });
 
   CatalogBloc build() => CatalogBloc(repository);
+
+  /// Opens the BLoC and waits for the catalog to arrive, so each case below
+  /// starts from a ready screen.
+  Future<void> open(CatalogBloc bloc) async {
+    bloc.add(const CatalogEvent.opened());
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  group('categoriesUpdated', () {
+    final beer = buildCategory(id: 'cat-1', name: 'Cerveza');
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should carry the categories into ready, whichever stream arrives first',
+      build: () {
+        when(() => repository.watchCategories())
+            .thenAnswer((_) => Stream.value([beer]));
+        return build();
+      },
+      act: open,
+      verify: (bloc) {
+        // The two streams race on open. Categories arriving before the
+        // products must not be lost when the products land.
+        expect(bloc.state.allCategories, [beer]);
+        expect(bloc.state.categoryNameOf('cat-1'), 'Cerveza');
+      },
+    );
+
+    test('should name an unknown category with an empty cell, not a guess', () {
+      // Act & Assert
+      expect(
+        CatalogState.ready(products: [pilsen]).categoryNameOf('cat-x'),
+        '',
+      );
+    });
+  });
+
+  group('filterSelected', () {
+    final lowStock = buildEntry(
+      product: buildProduct(
+        id: 'p-low',
+        name: 'Pisco Quebranta',
+        categoryId: 'cat-2',
+        currentStock: 2,
+        reorderLevel: 6,
+      ),
+    );
+    final inactive = buildEntry(
+      product: buildProduct(id: 'p-off', name: 'Ron Cartavio', isActive: false),
+    );
+
+    CatalogState withAll(CatalogFilter filter) => CatalogState.ready(
+      products: [pilsen, lowStock, inactive],
+      filter: filter,
+    );
+
+    test('should show one category', () {
+      // Act & Assert
+      expect(withAll(const CatalogFilter.category('cat-2')).visibleProducts, [
+        lowStock,
+      ]);
+    });
+
+    test('BR-64: should show what needs restocking, inactive excluded', () {
+      // Act & Assert — an inactive product is not on the shelf to restock.
+      expect(withAll(const CatalogFilter.restock()).visibleProducts, [
+        lowStock,
+      ]);
+    });
+
+    test('should show the inactive products', () {
+      // Act & Assert
+      expect(withAll(const CatalogFilter.inactive()).visibleProducts, [
+        inactive,
+      ]);
+    });
+
+    test('should count the catalog, not the search', () {
+      // Arrange
+      final state = CatalogState.ready(
+        products: [pilsen, lowStock, inactive],
+        searchTerm: 'pisco',
+      );
+
+      // Act & Assert — "Cerveza · 2" is how many the store carries.
+      expect(state.countFor(const CatalogFilter.category('cat-1')), 2);
+      expect(state.visibleProducts, [lowStock]);
+    });
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should apply the chip on top of the search term',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.searchTermEntered('cerveza'))
+          ..add(const CatalogEvent.filterSelected(CatalogFilter.restock()));
+      },
+      skip: 2,
+      expect: () => [
+        isA<CatalogReady>()
+            .having(
+              (state) => state.filter,
+              'filter',
+              const CatalogFilter.restock(),
+            )
+            .having((state) => state.currentSearchTerm, 'term', 'cerveza')
+            .having((state) => state.visibleProducts, 'visible', isEmpty),
+      ],
+    );
+  });
+
+  group('selection', () {
+    test('should show the first visible row when nothing is selected', () {
+      // Act & Assert — the pane is never empty while the table is not.
+      expect(
+        CatalogState.ready(products: [pilsen, cusquena]).selectedEntry,
+        pilsen,
+      );
+    });
+
+    test(
+      'should fall back to the first row when the selection is filtered out',
+      () {
+        // Arrange
+        final state = CatalogState.ready(
+          products: [pilsen, cusquena],
+          searchTerm: 'cusquena',
+          selectedProductId: 'p-pilsen',
+        );
+
+        // Act & Assert
+        expect(state.selectedEntry, cusquena);
+      },
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should select the row she clicked',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(const CatalogEvent.productSelected('p-cusquena'));
+      },
+      skip: 1,
+      expect: () => [
+        isA<CatalogReady>().having(
+          (state) => state.selectedEntry,
+          'selected',
+          cusquena,
+        ),
+      ],
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should move down with ↓ and stop at the last row',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.selectionMoved(1))
+          ..add(const CatalogEvent.selectionMoved(1));
+      },
+      skip: 1,
+      // The second ↓ finds the selection already at the bottom and changes
+      // nothing, so it emits nothing.
+      expect: () => [
+        isA<CatalogReady>().having(
+          (state) => state.selectedProductId,
+          'selected',
+          'p-cusquena',
+        ),
+      ],
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should move up with ↑ and stop at the first row',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-cusquena'))
+          ..add(const CatalogEvent.selectionMoved(-1))
+          ..add(const CatalogEvent.selectionMoved(-1));
+      },
+      skip: 2,
+      expect: () => [
+        isA<CatalogReady>().having(
+          (state) => state.selectedProductId,
+          'selected',
+          'p-pilsen',
+        ),
+      ],
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should keep the selection when the stream re-emits',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-cusquena'))
+          ..add(CatalogEvent.catalogUpdated([pilsen, cusquena, pilsen]));
+      },
+      skip: 2,
+      expect: () => [
+        isA<CatalogReady>().having(
+          (state) => state.selectedProductId,
+          'selected',
+          'p-cusquena',
+        ),
+      ],
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should follow the row the pane shows when a term hides the selection, '
+      'so clearing it does not jump back — PR #3 review S4',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-pilsen'))
+          ..add(const CatalogEvent.searchTermEntered('cusquena'))
+          ..add(const CatalogEvent.searchTermEntered(''));
+      },
+      verify: (bloc) {
+        expect(bloc.state.currentSelectedProductId, 'p-cusquena');
+        expect(bloc.state.selectedEntry, cusquena);
+      },
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should keep the selection while a chip shows nothing at all',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-cusquena'))
+          // Neither product is inactive: an empty table, nothing to follow.
+          ..add(const CatalogEvent.filterSelected(CatalogFilter.inactive()))
+          ..add(const CatalogEvent.filterSelected(CatalogFilter.all()));
+      },
+      verify: (bloc) {
+        expect(bloc.state.currentSelectedProductId, 'p-cusquena');
+      },
+    );
+  });
 
   group('opened', () {
     blocTest<CatalogBloc, CatalogState>(
@@ -40,11 +287,10 @@ void main() {
       build: build,
       act: (bloc) => bloc.add(const CatalogEvent.opened()),
       expect: () => [
-        isA<CatalogReady>().having(
-          (state) => state.products,
-          'products',
-          [pilsen, cusquena],
-        ),
+        isA<CatalogReady>().having((state) => state.products, 'products', [
+          pilsen,
+          cusquena,
+        ]),
       ],
       verify: (_) {
         // Subscribed once. There is no reload event anywhere in this BLoC and
@@ -127,11 +373,38 @@ void main() {
 
   group('barcodeSubmitted', () {
     blocTest<CatalogBloc, CatalogState>(
-      'BR-04: should highlight the product the barcode identifies',
+      'should drop a lookup she typed over while it ran — PR #3 review S5',
       build: () {
-        when(
-          () => repository.findByBarcode('7750182003013'),
-        ).thenAnswer((_) async => Success(cusquena));
+        final lookup = Completer<Result<ProductWithPackagings?, AppError>>();
+        when(() => repository.findByBarcode('7750182003013')).thenAnswer((_) {
+          Future<void>.delayed(
+            const Duration(milliseconds: 5),
+            () => lookup.complete(Success(cusquena)),
+          );
+          return lookup.future;
+        });
+        return build();
+      },
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(const CatalogEvent.barcodeSubmitted('7750182003013'));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const CatalogEvent.searchTermEntered('pil'));
+      },
+      wait: const Duration(milliseconds: 20),
+      verify: (bloc) {
+        final state = bloc.state as CatalogReady;
+        expect(state.searchTerm, 'pil');
+        expect(state.notice, isNull);
+        expect(state.visibleProducts, [pilsen]);
+      },
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'BR-04: should select the product the barcode identifies',
+      build: () {
+        when(() => repository.findByBarcode('7750182003013'))
+            .thenAnswer((_) async => Success(cusquena));
         return build();
       },
       act: (bloc) async {
@@ -143,12 +416,12 @@ void main() {
       expect: () => [
         isA<CatalogReady>()
             .having(
-              (state) => state.highlightedProductId,
-              'highlighted',
+              (state) => state.selectedProductId,
+              'selected',
               'p-cusquena',
             )
             // The list is not filtered down to one row: she scanned a code, so
-            // the catalog stays visible with that product marked rather than
+            // the catalog stays visible with that product selected rather than
             // filtered by a number she never typed.
             .having((state) => state.visibleProducts, 'visible', [
               pilsen,
@@ -160,9 +433,8 @@ void main() {
     blocTest<CatalogBloc, CatalogState>(
       'should say which code was not found rather than show an empty list',
       build: () {
-        when(
-          () => repository.findByBarcode(any()),
-        ).thenAnswer((_) async => const Success(null));
+        when(() => repository.findByBarcode(any()))
+            .thenAnswer((_) async => const Success(null));
         return build();
       },
       act: (bloc) async {
@@ -178,7 +450,7 @@ void main() {
               'notice',
               contains('0000000000000'),
             )
-            .having((state) => state.highlightedProductId, 'highlighted', isNull)
+            .having((state) => state.selectedProductId, 'selected', isNull)
             // "No product has this code" and "nothing matches what you typed"
             // are different sentences and she gets the right one.
             .having((state) => state.visibleProducts, 'visible', isNotEmpty),
@@ -268,9 +540,8 @@ void main() {
       'should keep the search term when the stream re-emits',
       build: () {
         final controller = StreamController<List<ProductWithPackagings>>();
-        when(
-          () => repository.watchCatalog(),
-        ).thenAnswer((_) => controller.stream);
+        when(() => repository.watchCatalog())
+            .thenAnswer((_) => controller.stream);
         addTearDown(controller.close);
         _controller = controller;
         return build();
@@ -301,7 +572,11 @@ void main() {
         // A stock change elsewhere must not wipe what she is in the middle of
         // typing.
         isA<CatalogReady>()
-            .having((state) => state.currentSearchTerm, 'searchTerm', 'cusquena')
+            .having(
+              (state) => state.currentSearchTerm,
+              'searchTerm',
+              'cusquena',
+            )
             .having((state) => state.visibleProducts, 'visible', [cusquena]),
       ],
     );
@@ -352,23 +627,26 @@ void main() {
   });
 
   group('close', () {
-    test('should cancel the subscription so the stream stops feeding it',
-        () async {
-      // Arrange
-      final controller = StreamController<List<ProductWithPackagings>>();
-      when(() => repository.watchCatalog()).thenAnswer((_) => controller.stream);
-      final bloc = build()..add(const CatalogEvent.opened());
-      await Future<void>.delayed(Duration.zero);
+    test(
+      'should cancel the subscription so the stream stops feeding it',
+      () async {
+        // Arrange
+        final controller = StreamController<List<ProductWithPackagings>>();
+        when(() => repository.watchCatalog())
+            .thenAnswer((_) => controller.stream);
+        final bloc = build()..add(const CatalogEvent.opened());
+        await Future<void>.delayed(Duration.zero);
 
-      // Act
-      await bloc.close();
+        // Act
+        await bloc.close();
 
-      // Assert
-      // BLoCs are factories (ADR-0005 rule 3), so a screen is built and torn down
-      // repeatedly. A subscription that outlived its BLoC would leak one per visit.
-      expect(controller.hasListener, isFalse);
-      await controller.close();
-    });
+        // Assert
+        // BLoCs are factories (ADR-0005 rule 3), so a screen is built and torn down
+        // repeatedly. A subscription that outlived its BLoC would leak one per visit.
+        expect(controller.hasListener, isFalse);
+        await controller.close();
+      },
+    );
   });
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms/quick_add_form.dart';
 
@@ -18,7 +19,7 @@ void main() {
   QuickAddReady blankEntry({
     bool chained = true,
     int saveToken = 0,
-    int sessionCount = 0,
+    List<ProductWithPackagings> sessionAdded = const [],
   }) => QuickAddReady(
     chained: chained,
     categories: [buildCategory()],
@@ -29,7 +30,7 @@ void main() {
     isChillable: false,
     surchargeInput: '',
     saveToken: saveToken,
-    sessionCount: sessionCount,
+    sessionAdded: sessionAdded,
   );
 
   /// Hosts the form the way a page does: rebuilt from the outside with
@@ -93,7 +94,7 @@ void main() {
       );
 
       // Act — exactly what QuickAddBloc emits after a successful chained save.
-      state.value = blankEntry(saveToken: 1, sessionCount: 1);
+      state.value = blankEntry(saveToken: 1, sessionAdded: [buildEntry()]);
       await tester.pumpAndSettle();
 
       // Assert
@@ -109,7 +110,7 @@ void main() {
       final state = await pumpForm(tester, blankEntry());
 
       // Act
-      state.value = blankEntry(saveToken: 1, sessionCount: 1);
+      state.value = blankEntry(saveToken: 1, sessionAdded: [buildEntry()]);
       await tester.pumpAndSettle();
 
       // Assert — bulk load is "walk the shop with the scanner": the next thing

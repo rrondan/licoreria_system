@@ -37,11 +37,13 @@ sealed class QuickAddState with _$QuickAddState {
     /// warning on it.
     String? errorMessage,
 
-    /// How many products this **session** has added — bulk load's own
-    /// counter, not the catalog total (2026-08-16 decision).
-    @Default(0) int sessionCount,
     String? lastAddedProductId,
     String? lastAddedName,
+
+    /// What this session has added, newest first — bulk load's side list
+    /// (ADR-0038). The first entry is the one undo would remove; an undone
+    /// product leaves the list, so it only ever shows what is still there.
+    @Default([]) List<ProductWithPackagings> sessionAdded,
 
     /// Bumped on every successful save. `QuickAddPage` compares it between
     /// consecutive states (`listenWhen`) to detect "a save just happened"
@@ -56,9 +58,20 @@ sealed class QuickAddState with _$QuickAddState {
 
   const QuickAddState._();
 
-  /// Whether the chained/undo affordance has something to act on.
+  /// How many products this **session** has added — bulk load's own counter,
+  /// not the catalog total (2026-08-16 decision). Derived from
+  /// [QuickAddReady.sessionAdded] so the two cannot disagree (PR #3 review
+  /// S6); an undone product leaves the list, so it leaves the count.
+  int get sessionCount => switch (this) {
+    QuickAddLoading() => 0,
+    QuickAddReady(:final sessionAdded) => sessionAdded.length,
+  };
+
+  /// Whether the chained/undo affordance has something to act on. Not while
+  /// a save is in flight: it is about to change what "last" means (S3).
   bool get canUndo => switch (this) {
     QuickAddLoading() => false,
-    QuickAddReady(:final lastAddedProductId) => lastAddedProductId != null,
+    QuickAddReady(:final lastAddedProductId, :final isSaving) =>
+      lastAddedProductId != null && !isSaving,
   };
 }

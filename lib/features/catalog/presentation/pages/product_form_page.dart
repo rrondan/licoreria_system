@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
-import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
@@ -31,8 +31,7 @@ class ProductFormPage extends StatelessWidget {
       );
     }
     return BlocProvider(
-      create: (_) =>
-          getIt<ProductFormBloc>()..add(ProductFormEvent.opened(id)),
+      create: (_) => getIt<ProductFormBloc>()..add(ProductFormEvent.opened(id)),
       child: const ProductFormPageBody(),
     );
   }
@@ -61,9 +60,10 @@ class ProductFormPageBody extends StatelessWidget {
           ? const []
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
     );
-    if (result != null) {
-      bloc.add(ProductFormEvent.packagingSaved(result.$1, result.$2));
-    }
+    if (result == null) return;
+    // The BLoC decides what is drafted and what goes to the repository now
+    // (PR #3 review S2); the page only forwards the result.
+    bloc.add(ProductFormEvent.packagingSaved(result.$1, result.$2));
   }
 
   /// D6.1, decided 2026-12-09: she is told which packagings will stop
@@ -134,30 +134,32 @@ class ProductFormPageBody extends StatelessWidget {
           _confirmUnlink(context, packagingsToUnlink);
           return;
         }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text(CatalogStrings.productSaved)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(CatalogStrings.productSaved)),
+        );
         context.go('/');
       },
       builder: (context, state) {
         final bloc = context.read<ProductFormBloc>();
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              state is ProductFormReady
-                  ? state.product.name
-                  : CatalogStrings.editProductTitle,
-            ),
+            leading: BackButton(onPressed: () => context.go('/')),
+            title: const Text(CatalogStrings.editProductTitle),
             actions: [
+              // Saving commits, so it is the teja filled button, never a
+              // blue link (ADR-0037 semantic rule 3).
               if (state is ProductFormReady)
-                TextButton(
-                  onPressed: state.isSaving
-                      ? null
-                      : () => bloc.add(const ProductFormEvent.submitted()),
-                  child: Text(
-                    state.isSaving
-                        ? CatalogStrings.loading
-                        : CatalogStrings.saveProduct,
+                Padding(
+                  padding: AppSpacing.horizontalPaddingLg,
+                  child: FilledButton(
+                    onPressed: state.isSaving
+                        ? null
+                        : () => bloc.add(const ProductFormEvent.submitted()),
+                    child: Text(
+                      state.isSaving
+                          ? CatalogStrings.loading
+                          : CatalogStrings.saveProduct,
+                    ),
                   ),
                 ),
             ],
@@ -183,103 +185,59 @@ class ProductFormPageBody extends StatelessWidget {
                 ),
               ),
             ),
-            ProductFormReady() => SingleChildScrollView(
+            // Two columns at 1366×768 (ADR-0038): what the product is on the
+            // left, in a fixed 360 px panel; what it is sold in on the right,
+            // where the table has the width its seven columns need.
+            ProductFormReady() => Padding(
               padding: AppSpacing.pagePadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (state.errorMessage != null) ...[
-                    Text(
-                      state.errorMessage!,
-                      style: AppTextStyles.error,
-                    ),
+                    CatalogNotice(message: state.errorMessage!, isError: true),
                     AppSpacing.verticalMd,
                   ],
-                  TextFormField(
-                    initialValue: state.product.name,
-                    decoration: const InputDecoration(
-                      labelText: CatalogStrings.nameLabel,
-                    ),
-                    onChanged: (value) =>
-                        bloc.add(ProductFormEvent.nameChanged(value)),
-                  ),
-                  AppSpacing.verticalMd,
-                  DropdownButtonFormField<String>(
-                    initialValue: state.product.categoryId,
-                    decoration: const InputDecoration(
-                      labelText: CatalogStrings.categoryLabel,
-                    ),
-                    items: [
-                      for (final category in state.categories)
-                        DropdownMenuItem(
-                          value: category.id,
-                          child: Text(category.name),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: AppSpacing.formColumnWidth,
+                          child: _ProductFields(state: state),
                         ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        bloc.add(ProductFormEvent.categorySelected(value));
-                      }
-                    },
-                  ),
-                  AppSpacing.verticalMd,
-                  TextFormField(
-                    initialValue: '${state.product.reorderLevel}',
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: CatalogStrings.reorderLevelLabel,
-                    ),
-                    onChanged: (value) => bloc.add(
-                      ProductFormEvent.reorderLevelChanged(
-                        int.tryParse(value) ?? state.product.reorderLevel,
-                      ),
-                    ),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(CatalogStrings.isReturnableLabel),
-                    value: state.product.isReturnable,
-                    onChanged: (value) =>
-                        bloc.add(ProductFormEvent.returnableToggled(value)),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(CatalogStrings.isChillableLabel),
-                    value: state.product.isChillable,
-                    onChanged: (value) =>
-                        bloc.add(ProductFormEvent.chillableToggled(value)),
-                  ),
-                  AppSpacing.verticalLg,
-                  Row(
-                    children: [
-                      Text(
-                        CatalogStrings.packagingsLabel,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () => _openPackagingDialog(context, state),
-                        icon: const Icon(Icons.add),
-                        label: const Text(CatalogStrings.addPackaging),
-                      ),
-                    ],
-                  ),
-                  for (final packaging in state.packagings)
-                    _PackagingTile(
-                      packaging: packaging,
-                      isBase: packaging.id == state.basePackaging?.id,
-                      onEdit: () => _openPackagingDialog(
-                        context,
-                        state,
-                        existing: packaging,
-                      ),
-                      onToggleActive: () => bloc.add(
-                        ProductFormEvent.packagingActiveToggled(
-                          packaging.id,
-                          !packaging.isActive,
+                        AppSpacing.horizontalLg,
+                        Expanded(
+                          child: ListView(
+                            children: [
+                              PackagingsTable(
+                                packagings: state.packagings,
+                                basePackagingId: state.basePackaging?.id,
+                                onAdd: () =>
+                                    _openPackagingDialog(context, state),
+                                onEdit: (packaging) => _openPackagingDialog(
+                                  context,
+                                  state,
+                                  existing: packaging,
+                                ),
+                              ),
+                              AppSpacing.verticalLg,
+                              ReturnableLinksPanel(
+                                packagings: state.packagings,
+                                linksByPackagingId:
+                                    state.returnableLinksByPackagingId,
+                                returnableProducts: state.returnableProducts,
+                                onAdd: (packaging) => _openPackagingDialog(
+                                  context,
+                                  state,
+                                  existing: packaging,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -290,56 +248,96 @@ class ProductFormPageBody extends StatelessWidget {
   }
 }
 
-class _PackagingTile extends StatelessWidget {
-  const _PackagingTile({
-    required this.packaging,
-    required this.isBase,
-    required this.onEdit,
-    required this.onToggleActive,
-  });
+/// The product's own fields, as the form's left panel.
+class _ProductFields extends StatelessWidget {
+  const _ProductFields({required this.state});
 
-  final Packaging packaging;
-  final bool isBase;
-  final VoidCallback onEdit;
-  final VoidCallback onToggleActive;
+  final ProductFormReady state;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(packaging.name),
-      subtitle: Text(
-        [
-          AppStrings.replace(CatalogStrings.factorSuffix, {
-            'factor': '${packaging.factor}',
-          }),
-          if (packaging.price != null) Money.format(packaging.price!),
-          if (!packaging.isActive) CatalogStrings.inactive,
-          if (isBase) CatalogStrings.basePackagingBadge,
-          if (packaging.isDefault) CatalogStrings.defaultPackaging,
-        ].join(CatalogStrings.detailSeparator),
+    final bloc = context.read<ProductFormBloc>();
+    // A Material, not a DecoratedBox: the switch tiles paint their ink on the
+    // nearest Material, and a coloured box in between would hide it.
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppSpacing.borderRadiusLg,
+        side: BorderSide(color: AppColors.border),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: CatalogStrings.editPackagingTitle,
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: onEdit,
-          ),
-          if (!isBase)
-            IconButton(
-              tooltip: packaging.isActive
-                  ? CatalogStrings.deactivatePackaging
-                  : CatalogStrings.reactivatePackaging,
-              icon: Icon(
-                packaging.isActive
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
+      child: Padding(
+        padding: AppSpacing.paddingLg,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              initialValue: state.product.name,
+              decoration: const InputDecoration(
+                labelText: CatalogStrings.nameLabel,
               ),
-              onPressed: onToggleActive,
+              onChanged: (value) =>
+                  bloc.add(ProductFormEvent.nameChanged(value)),
             ),
-        ],
+            AppSpacing.verticalMd,
+            DropdownButtonFormField<String>(
+              initialValue: state.product.categoryId,
+              decoration: const InputDecoration(
+                labelText: CatalogStrings.categoryLabel,
+              ),
+              items: [
+                for (final category in state.categories)
+                  DropdownMenuItem(
+                    value: category.id,
+                    child: Text(category.name),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  bloc.add(ProductFormEvent.categorySelected(value));
+                }
+              },
+            ),
+            AppSpacing.verticalMd,
+            TextFormField(
+              initialValue: '${state.product.reorderLevel}',
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: CatalogStrings.reorderLevelFieldLabel,
+              ),
+              onChanged: (value) => bloc.add(
+                ProductFormEvent.reorderLevelChanged(
+                  int.tryParse(value) ?? state.product.reorderLevel,
+                ),
+              ),
+            ),
+            AppSpacing.verticalSm,
+            const Divider(),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(CatalogStrings.isReturnableLabel),
+              subtitle: const Text(
+                CatalogStrings.isReturnableHelp,
+                style: AppTextStyles.caption,
+              ),
+              value: state.product.isReturnable,
+              onChanged: (value) =>
+                  bloc.add(ProductFormEvent.returnableToggled(value)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(CatalogStrings.isChillableLabel),
+              value: state.product.isChillable,
+              onChanged: (value) =>
+                  bloc.add(ProductFormEvent.chillableToggled(value)),
+            ),
+            AppSpacing.verticalMd,
+            const Text(
+              CatalogStrings.stockInUnitsHelp,
+              style: AppTextStyles.caption,
+            ),
+          ],
+        ),
       ),
     );
   }

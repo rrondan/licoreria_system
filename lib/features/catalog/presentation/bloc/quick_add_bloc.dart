@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 
@@ -26,8 +27,8 @@ part 'quick_add_state.dart';
 /// [QuickAddReady.chained] is the only thing that changes between the two
 /// screens: not chained, a successful save leaves the form ready to navigate
 /// away; chained, it resets to a blank entry — keeping the category and the
-/// chilled toggle, which is what "walking the shop by shelf" means — bumps
-/// [QuickAddReady.sessionCount], and remembers what it just created so
+/// chilled toggle, which is what "walking the shop by shelf" means — adds it
+/// to [QuickAddReady.sessionAdded], and remembers what it just created so
 /// [QuickAddUndoRequested] has something to act on.
 ///
 /// **Undo deactivates, it does not delete.** A hard delete would need its own
@@ -56,7 +57,10 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
 
   StreamSubscription<List<Category>>? _categoriesSubscription;
 
-  Future<void> _onOpened(QuickAddOpened event, Emitter<QuickAddState> emit) async {
+  Future<void> _onOpened(
+    QuickAddOpened event,
+    Emitter<QuickAddState> emit,
+  ) async {
     await _categoriesSubscription?.cancel();
     _categoriesSubscription = _repository.watchCategories().listen(
       (categories) => add(QuickAddEvent.categoriesUpdated(categories)),
@@ -110,8 +114,10 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
     ),
   );
 
-  void _onPriceChanged(QuickAddPriceChanged event, Emitter<QuickAddState> emit) =>
-      _update(emit, (ready) => ready.copyWith(priceInput: event.priceInput));
+  void _onPriceChanged(
+    QuickAddPriceChanged event,
+    Emitter<QuickAddState> emit,
+  ) => _update(emit, (ready) => ready.copyWith(priceInput: event.priceInput));
 
   void _onChillableToggled(
     QuickAddChillableToggled event,
@@ -166,17 +172,23 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
       ),
     );
 
+    // Read again: an undo may have finished during the await, and emitting
+    // from the snapshot taken before it would bring its product back into the
+    // session list (PR #3 review S3).
+    final latest = state;
+    if (latest is! QuickAddReady) return;
+
     switch (result) {
       case Success(:final data):
-        final base = current.copyWith(
+        final base = latest.copyWith(
           isSaving: false,
-          saveToken: current.saveToken + 1,
-          sessionCount: current.sessionCount + 1,
+          saveToken: latest.saveToken + 1,
           lastAddedProductId: data.product.id,
           lastAddedName: data.product.name,
+          sessionAdded: [data, ...latest.sessionAdded],
         );
         emit(
-          current.chained
+          latest.chained
               ? base.copyWith(
                   // Chained: reset to a blank entry, keeping category and
                   // chilled toggle — walking the shop by shelf means the next
@@ -194,32 +206,45 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
               : base,
         );
       case Error(:final error):
-        emit(current.copyWith(isSaving: false, errorMessage: error.message));
+        emit(latest.copyWith(isSaving: false, errorMessage: error.message));
     }
   }
 
+  /// Undoes the last product, and only that one. Refused while a save is in
+  /// flight ([QuickAddState.canUndo]): which product is "last" is exactly what
+  /// that save is about to change.
   Future<void> _onUndoRequested(
     QuickAddUndoRequested event,
     Emitter<QuickAddState> emit,
   ) async {
     final current = state;
-    if (current is! QuickAddReady) return;
-    final undoId = current.lastAddedProductId;
-    if (undoId == null) return;
+    if (current is! QuickAddReady || !current.canUndo) return;
+    final undoId = current.lastAddedProductId!;
 
     final result = await _repository.setProductActive(undoId, isActive: false);
+
+    // Read again, for the same reason as in `_onSubmitted`: a save that
+    // finished during the await must not be overwritten. Only the undone
+    // product leaves; a newer "last added" stays undoable (PR #3 review S3).
+    final latest = state;
+    if (latest is! QuickAddReady) return;
+    final stillLast = latest.lastAddedProductId == undoId;
+
     switch (result) {
       case Success():
         emit(
-          current.copyWith(
-            sessionCount: current.sessionCount - 1,
-            lastAddedProductId: null,
-            lastAddedName: null,
-            undoToken: current.undoToken + 1,
+          latest.copyWith(
+            lastAddedProductId: stillLast ? null : latest.lastAddedProductId,
+            lastAddedName: stillLast ? null : latest.lastAddedName,
+            sessionAdded: [
+              for (final entry in latest.sessionAdded)
+                if (entry.product.id != undoId) entry,
+            ],
+            undoToken: latest.undoToken + 1,
           ),
         );
       case Error(:final error):
-        emit(current.copyWith(errorMessage: error.message));
+        emit(latest.copyWith(errorMessage: error.message));
     }
   }
 

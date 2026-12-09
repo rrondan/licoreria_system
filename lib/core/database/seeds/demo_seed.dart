@@ -94,7 +94,7 @@ abstract final class DemoSeed {
             // Mandatory fictional values — 03-test-data.md.
             tradeName: 'Licorería Demo',
             ruc: '00000000000',
-            address: 'Av. Ficticia 123, Lima',
+            address: 'Av. Ficticia 123, Cusco',
             phone: const Value('999999999'),
             nrusCategory: '2',
             cutoffHour: const Value(300),

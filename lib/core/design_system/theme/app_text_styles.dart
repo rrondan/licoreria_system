@@ -12,26 +12,32 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 /// Rule 2's obligation follows from that: a style that is missing gets **added
 /// here**, never written inline. The moment one `TextStyle(` appears in a widget,
 /// this file has stopped being the authority and the count starts climbing.
+///
+/// **Archivo**, bundled as assets (ADR-0037): the app is offline-first and never
+/// fetches a font. Sizes and weights follow the Cusco design; ADR-0037 maps each
+/// size it uses onto these roles. The sale screen's totals (`totalDisplay`, 44;
+/// `changeDisplay`, 64) are specified there and are added with that screen, not
+/// before it (ADR-0034: a token with no consumer is a finding).
 abstract final class AppTextStyles {
-  static const String _fontFamily = 'Roboto';
+  static const String _fontFamily = 'Archivo';
 
   // --------------------------------------------------------------- Structure
 
   /// A page's title. One per screen.
   static const TextStyle pageTitle = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 24,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
+    fontSize: 26,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
     color: AppColors.textPrimary,
   );
 
   /// A section heading inside a page.
   static const TextStyle sectionTitle = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
-    height: 1.35,
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    height: 1.25,
     color: AppColors.textPrimary,
   );
 
@@ -39,7 +45,7 @@ abstract final class AppTextStyles {
   static const TextStyle cardTitle = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 15,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     height: 1.4,
     color: AppColors.textPrimary,
   );
@@ -97,10 +103,9 @@ abstract final class AppTextStyles {
   /// A field label above its control.
   static const TextStyle label = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.35,
-    letterSpacing: 0.2,
     color: AppColors.textSecondary,
   );
 
@@ -117,9 +122,20 @@ abstract final class AppTextStyles {
   static const TextStyle badge = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 11,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     height: 1.2,
-    letterSpacing: 0.3,
+    color: AppColors.textSecondary,
+  );
+
+  /// A table's column header. Written in capitals by the caller's string, not
+  /// by a text transform, so a screen reader reads the word rather than the
+  /// letters; the tracking is what tells it apart from a badge (ADR-0038).
+  static const TextStyle columnHeader = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    letterSpacing: 0.55,
     color: AppColors.textSecondary,
   );
 
@@ -143,11 +159,12 @@ abstract final class AppTextStyles {
     fontFeatures: _tabularFigures,
   );
 
-  /// A total, or a price that has to be readable across the counter.
+  /// A packaging's price in the catalog's detail pane: the figure she came to
+  /// check, so it outweighs the name beside it (17/800 in the design).
   static const TextStyle priceLarge = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 20,
-    fontWeight: FontWeight.w700,
+    fontSize: 17,
+    fontWeight: FontWeight.w800,
     height: 1.25,
     color: AppColors.textPrimary,
     fontFeatures: _tabularFigures,
@@ -163,28 +180,38 @@ abstract final class AppTextStyles {
     fontFeatures: _tabularFigures,
   );
 
+  /// The one figure a stat tile exists to show: stock, stock minimum
+  /// (24/800 in the design).
+  static const TextStyle statFigure = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
   // ----------------------------------------------------------------- Controls
 
   static const TextStyle button = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.2,
-    letterSpacing: 0.2,
   );
 
   static const TextStyle input = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 14,
-    fontWeight: FontWeight.w400,
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
     height: 1.4,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle inputHint = TextStyle(
     fontFamily: _fontFamily,
-    fontSize: 14,
-    fontWeight: FontWeight.w400,
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
     height: 1.4,
     color: AppColors.textMuted,
   );

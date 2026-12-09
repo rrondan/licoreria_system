@@ -9,9 +9,7 @@ abstract final class CatalogStrings {
 
   static const String searchHint = 'Buscar por nombre o escanear código';
 
-  static const String searchLabel = 'Buscar producto';
-
-  /// Shown under the field, so the shopkeeper knows Enter does something
+  /// Shown inside the field, so the shopkeeper knows Enter does something
   /// different from typing. It is also how the scanner behaves: it types the code
   /// and presses Enter (BR-92).
   static const String barcodeHint = 'Enter busca por código de barras exacto';
@@ -23,6 +21,10 @@ abstract final class CatalogStrings {
 
   /// `{term}` is replaced with what she typed.
   static const String emptySearch = 'Ningún producto coincide con "{term}".';
+
+  /// A chip whose slice is empty, with nothing typed: "Por reponer" when
+  /// nothing needs restocking is good news, not a failed search.
+  static const String emptyFilter = 'No hay productos en este filtro.';
 
   /// `{barcode}` is replaced with the code that was scanned.
   static const String barcodeNotFound =
@@ -62,6 +64,43 @@ abstract final class CatalogStrings {
   static const String returnable = 'Envase';
 
   static const String chillable = 'Permite frío';
+
+  // ------------------------------------------------------------- Table
+  //
+  // Column headers are written in capitals here rather than transformed by
+  // the style, so a screen reader reads the word (ADR-0038).
+
+  static const String columnProduct = 'PRODUCTO';
+
+  static const String columnCategory = 'CATEGORÍA';
+
+  static const String columnStock = 'STOCK';
+
+  static const String columnStatus = 'ESTADO';
+
+  static const String columnUnitPrice = 'PRECIO UND';
+
+  static const String columnAttributes = 'ATRIBUTOS';
+
+  // ---------------------------------------------------------- Filter chips
+
+  static const String filterAll = 'Todas';
+
+  static const String filterRestock = 'Por reponer';
+
+  static const String filterInactive = 'Inactivos';
+
+  /// `{label}` is the chip's name and `{count}` how many products it holds.
+  static const String filterWithCount = '{label} · {count}';
+
+  // ---------------------------------------------------------- Detail pane
+
+  /// Shown in the side pane when the table is empty.
+  static const String noProductSelected =
+      'Elige un producto para ver su detalle.';
+
+  /// `{barcode}` is the packaging's code, in the detail pane's packaging card.
+  static const String barcodeValue = 'Código {barcode}';
 
   // --------------------------------------------------------- Packaging lines
 
@@ -105,7 +144,24 @@ abstract final class CatalogStrings {
 
   static const String reorderLevelLabel = 'Stock mínimo';
 
+  /// The form's field, which says the unit because the jabas beside it on
+  /// the same screen could suggest otherwise (BR-01).
+  static const String reorderLevelFieldLabel = 'Stock mínimo (en unidades)';
+
+  /// Under the product's fields, where the packagings table starts beside it.
+  static const String stockInUnitsHelp =
+      'El stock se lleva siempre en unidades. Las jabas y cajas son formas de '
+      'vender o comprar esas unidades.';
+
+  /// An empty price or surcharge cell — "nothing here", as opposed to S/ 0.00.
+  static const String noValue = '—';
+
   static const String isReturnableLabel = 'Es un envase';
+
+  /// Under the switch: the empty container itself, charged as a deposit
+  /// (BR-30), never the drink that comes in it.
+  static const String isReturnableHelp =
+      'Solo para botellas o jabas vacías que se cobran como depósito.';
 
   static const String isChillableLabel = 'Permite frío';
 
@@ -168,9 +224,18 @@ abstract final class CatalogStrings {
 
   static const String savePackaging = 'Guardar presentación';
 
-  static const String deactivatePackaging = 'Desactivar';
+  static const String isActivePackagingLabel = 'Presentación activa';
 
-  static const String reactivatePackaging = 'Reactivar';
+  /// Under the switch: what switching it off does (`packagings.is_active`).
+  static const String isActivePackagingHelp =
+      'Si la desactivas, deja de ofrecerse al vender; su historial se conserva.';
+
+  /// Under the base packaging's disabled switch — INV-02.
+  static const String basePackagingAlwaysActive =
+      'La presentación base siempre está activa.';
+
+  /// A packaging's pill: "presentación" is feminine, unlike a product.
+  static const String inactivePackaging = 'Inactiva';
 
   // --------------------------------------------------- Returnable links
 
@@ -181,6 +246,26 @@ abstract final class CatalogStrings {
   static const String returnableProductLabel = 'Envase';
 
   static const String returnableQuantityLabel = 'Cantidad';
+
+  /// One link, as a chip: `{name}` is the envase, `{quantity}` how many of it
+  /// the packaging carries — "Botella 650ml retornable × 12".
+  static const String returnableLinkChip = '{name} × {quantity}';
+
+  // ------------------------------------------------------- Packagings table
+
+  static const String columnName = 'NOMBRE';
+
+  static const String columnFactor = 'FACTOR';
+
+  static const String columnBarcode = 'CÓDIGO DE BARRAS';
+
+  static const String columnPrice = 'PRECIO';
+
+  static const String columnChilledSurcharge = 'RECARGO FRÍO';
+
+  static const String columnType = 'TIPO';
+
+  static const String columnDefault = 'POR DEFECTO';
 
   static const String validationPackagingFieldsInvalid =
       'Revisa el nombre y el factor de la presentación.';
@@ -240,6 +325,18 @@ abstract final class CatalogStrings {
 
   static const String emptyCategories = 'Todavía no hay categorías.';
 
+  static const String newCategoryHint = 'Ejemplo: Pisco';
+
+  static const String categoryCountOne = '1 categoría';
+
+  /// `{count}` is how many categories there are (≠ 1).
+  static const String categoryCountMany = '{count} categorías';
+
+  static const String productCountOne = '1 producto';
+
+  /// `{count}` is how many products the category holds (≠ 1).
+  static const String productCountMany = '{count} productos';
+
   // ------------------------------------------------------------- Quick add
 
   static const String quickAddTitle = 'Alta rápida';
@@ -253,6 +350,11 @@ abstract final class CatalogStrings {
   static const String quickAddPriceLabel = 'Precio';
 
   static const String quickAddSaved = 'Producto agregado.';
+
+  /// Beside the quick-add form: why it asks so little.
+  static const String quickAddHelp =
+      'Solo se pide lo mínimo para vender. Las presentaciones, el stock mínimo '
+      'y los envases se completan después en el catálogo.';
 
   static const String quickAddValidationNameRequired = 'Escribe un nombre.';
 
@@ -285,6 +387,26 @@ abstract final class CatalogStrings {
   /// rather than typed for this one — 2026-08-16 decision: an inherited
   /// default must look different from one she entered herself.
   static const String bulkLoadInheritedBadge = 'Heredado';
+
+  /// After the "Heredado" pill, under the form, whenever a value is inherited.
+  static const String bulkLoadInheritedHelp =
+      'viene del producto anterior. Revísalo; lo que escribas tú se ve normal.';
+
+  /// `{number}` is the entry's position in this session: "Producto 13".
+  static const String bulkLoadEntryTitle = 'Producto {number}';
+
+  static const String bulkLoadEntryHint =
+      'Escanea o escribe el código del siguiente';
+
+  static const String bulkLoadSubmit = 'Guardar y seguir';
+
+  static const String bulkLoadSessionTitle = 'Agregados en esta sesión';
+
+  /// On the newest row of the session list — the one "Deshacer último" undoes.
+  static const String bulkLoadLatest = 'Último';
+
+  static const String bulkLoadSessionEmpty =
+      'Lo que guardes aparecerá aquí, el más reciente arriba.';
 
   static const String bulkLoadUndo = 'Deshacer último';
 

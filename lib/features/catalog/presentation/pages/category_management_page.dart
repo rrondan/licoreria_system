@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
 /// Category management — create, rename, reorder. No delete (2026-08-16
 /// decision, `docs/plan/status.md`): categories are catalog structure, not
@@ -19,78 +21,24 @@ class CategoryManagementPage extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<CategoryManagementBloc>()
         ..add(const CategoryManagementEvent.opened()),
-      child: const _CategoryManagementPageBody(),
+      child: const CategoryManagementPageBody(),
     );
   }
 }
 
-class _CategoryManagementPageBody extends StatelessWidget {
-  const _CategoryManagementPageBody();
-
-  Future<void> _promptNewCategory(BuildContext context) async {
-    final bloc = context.read<CategoryManagementBloc>();
-    final name = await _promptName(context, title: CatalogStrings.newCategory);
-    if (name != null && name.trim().isNotEmpty) {
-      bloc.add(CategoryManagementEvent.createRequested(name.trim()));
-    }
-  }
-
-  Future<void> _promptRename(BuildContext context, Category category) async {
-    final bloc = context.read<CategoryManagementBloc>();
-    final name = await _promptName(
-      context,
-      title: CatalogStrings.renameCategory,
-      initialValue: category.name,
-    );
-    if (name != null && name.trim().isNotEmpty && name.trim() != category.name) {
-      bloc.add(CategoryManagementEvent.renameRequested(category.id, name.trim()));
-    }
-  }
-
-  Future<String?> _promptName(
-    BuildContext context, {
-    required String title,
-    String initialValue = '',
-  }) {
-    final controller = TextEditingController(text: initialValue);
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: CatalogStrings.categoryNameLabel,
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(AppStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text(CatalogStrings.saveCategory),
-          ),
-        ],
-      ),
-    );
-  }
+/// One 760 px column (ADR-0038): a short list edited in place. Creating is a
+/// field at the top and renaming turns the row into a field — no dialogs
+/// over the list she is editing.
+class CategoryManagementPageBody extends StatelessWidget {
+  const CategoryManagementPageBody({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final bloc = context.read<CategoryManagementBloc>();
     return Scaffold(
       appBar: AppBar(
+        leading: BackButton(onPressed: () => context.go('/')),
         title: const Text(CatalogStrings.categoriesTitle),
-        actions: [
-          IconButton(
-            tooltip: CatalogStrings.newCategory,
-            icon: const Icon(Icons.add),
-            onPressed: () => _promptNewCategory(context),
-          ),
-        ],
       ),
       body: BlocConsumer<CategoryManagementBloc, CategoryManagementState>(
         listenWhen: (previous, current) =>
@@ -103,70 +51,125 @@ class _CategoryManagementPageBody extends StatelessWidget {
           );
         },
         builder: (context, state) {
-          return switch (state) {
-            CategoryManagementLoading() => const Center(
-              child: Text(CatalogStrings.loading),
-            ),
-            CategoryManagementReady(:final categories, :final errorMessage) =>
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (errorMessage != null)
-                    Padding(
-                      padding: AppSpacing.pagePadding,
-                      child: Text(
-                        errorMessage,
-                        style: AppTextStyles.error,
-                      ),
-                    ),
-                  Padding(
-                    padding: AppSpacing.pagePadding,
-                    child: Text(
-                      CatalogStrings.reorderCategoriesHint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: AppSpacing.narrowPageWidth,
+              child: Padding(
+                padding: AppSpacing.pagePadding,
+                child: switch (state) {
+                  CategoryManagementLoading() => const Center(
+                    child: Text(CatalogStrings.loading),
                   ),
-                  Expanded(
-                    child: categories.isEmpty
-                        ? const Center(
-                            child: Text(CatalogStrings.emptyCategories),
-                          )
-                        : ReorderableListView.builder(
-                            padding: AppSpacing.pagePadding,
-                            itemCount: categories.length,
-                            // onReorderItem, not the deprecated onReorder:
-                            // newIndex already accounts for the removed item,
-                            // so a plain insert is correct with no off-by-one
-                            // correction.
-                            onReorderItem: (oldIndex, newIndex) {
-                              final reordered = [...categories];
-                              final moved = reordered.removeAt(oldIndex);
-                              reordered.insert(newIndex, moved);
-                              context.read<CategoryManagementBloc>().add(
-                                CategoryManagementEvent.reordered(
-                                  [for (final c in reordered) c.id],
-                                ),
-                              );
-                            },
-                            itemBuilder: (context, index) {
-                              final category = categories[index];
-                              return ListTile(
-                                key: ValueKey(category.id),
-                                leading: const Icon(Icons.drag_handle),
-                                title: Text(category.name),
-                                trailing: IconButton(
-                                  tooltip: CatalogStrings.renameCategory,
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () =>
-                                      _promptRename(context, category),
-                                ),
-                              );
-                            },
+                  CategoryManagementReady(
+                    :final categories,
+                    :final productCounts,
+                    :final errorMessage,
+                  ) =>
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        CategoryCreateField(
+                          onSubmitted: (name) => bloc.add(
+                            CategoryManagementEvent.createRequested(name),
                           ),
-                  ),
-                ],
+                        ),
+                        if (errorMessage != null) ...[
+                          AppSpacing.verticalMd,
+                          CatalogNotice(message: errorMessage, isError: true),
+                        ],
+                        AppSpacing.verticalXl,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                categories.length == 1
+                                    ? CatalogStrings.categoryCountOne
+                                    : AppStrings.replace(
+                                        CatalogStrings.categoryCountMany,
+                                        {'count': '${categories.length}'},
+                                      ),
+                                style: AppTextStyles.cardTitle,
+                              ),
+                            ),
+                            const Text(
+                              CatalogStrings.reorderCategoriesHint,
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ),
+                        AppSpacing.verticalSm,
+                        Flexible(
+                          child: categories.isEmpty
+                              ? const Padding(
+                                  padding: AppSpacing.paddingXl,
+                                  child: Text(
+                                    CatalogStrings.emptyCategories,
+                                    style: AppTextStyles.bodySecondary,
+                                  ),
+                                )
+                              : Material(
+                                  color: AppColors.surface,
+                                  clipBehavior: Clip.antiAlias,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: AppSpacing.borderRadiusLg,
+                                    side: BorderSide(color: AppColors.border),
+                                  ),
+                                  child: ReorderableListView.builder(
+                                    shrinkWrap: true,
+                                    buildDefaultDragHandles: false,
+                                    itemCount: categories.length,
+                                    // onReorderItem, not the deprecated
+                                    // onReorder: newIndex already accounts for
+                                    // the removed item, so a plain insert is
+                                    // correct with no off-by-one correction.
+                                    onReorderItem: (oldIndex, newIndex) {
+                                      final reordered = [...categories];
+                                      final moved = reordered.removeAt(
+                                        oldIndex,
+                                      );
+                                      reordered.insert(newIndex, moved);
+                                      bloc.add(
+                                        CategoryManagementEvent.reordered([
+                                          for (final c in reordered) c.id,
+                                        ]),
+                                      );
+                                    },
+                                    itemBuilder: (context, index) {
+                                      final category = categories[index];
+                                      return Column(
+                                        key: ValueKey(category.id),
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (index > 0) const Divider(),
+                                          CategoryRow(
+                                            category: category,
+                                            index: index,
+                                            productCount:
+                                                productCounts[category.id] ??
+                                                0,
+                                            onRenamed: (name) => bloc.add(
+                                              CategoryManagementEvent
+                                                  .renameRequested(
+                                                    category.id,
+                                                    name,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                },
               ),
-          };
+            ),
+          );
         },
       ),
     );

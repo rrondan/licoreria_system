@@ -1,9 +1,12 @@
 # Project status
 
 Last updated: 2026-12-09
-Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
-`catalog/returnable-unflag-and-retry`, closes D6.1 and the PR #1 follow-up review's retry
-suggestion. Phase 0 completed 2026-08-15.
+Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
+`catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
+same day. On top of `main`, `design/cusco-visual-identity` (PR #3) applies the Cusco visual identity
+(ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, and the design canvas's layouts
+for the five Phase 1 screens at 1366×768 (ADR-0038, proposed).
+Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -13,8 +16,16 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **389 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, after
-  D6.1 and the product form's retry; it was 368 across 31 at the PR #1 merge)
+- `flutter test`: **497 passing, 0 failing**, across 50 test files (2026-12-09, on Windows, on
+  `design/cusco-visual-identity` after answering the PR #3 review; 433 before it, 418 before the
+  rebase onto `main` after PR #2 merged, 396
+  before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
+  the PR #1 merge)
+- Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **done.** The owner
+  used all five ADR-0038 screens in the running app with the demo seed, at 1366×768, and accepted
+  them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
+  harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
+  which needs a list past about forty rows.
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -272,7 +283,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
 
@@ -316,7 +327,11 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `catalog/returnable-unflag-and-retry` once its CI is green.** The step the 2026-12-08
+**Approve PR #3 (`design/cusco-visual-identity`) and mark ADR-0037 and ADR-0038 `Accepted`.**
+PR #2 was merged into `main` on 2026-12-09 and PR #3 was rebased onto it. The owner walked the
+five screens in the running app the same day, and every finding of the council audit posted on
+PR #3 (B1, B2, S1 to S12) was answered on the branch; see Decisions made. What is left is the
+owner's approval. The step the 2026-12-08
 version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
 2026-12-09 (PR #1), with both workflows green.
 
@@ -376,10 +391,148 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. All 36 are `Accepted` except two that are
-superseded: ADR-0008 by ADR-0023, and ADR-0032 by ADR-0035. The count was updated 2026-12-09; it
-had said 33. Modelling decisions worth revisiting before coding are listed at the end of
-`docs/domain/01-data-model.md`.
+All design-phase decisions are recorded as ADRs. Of the 38, ADR-0037 and ADR-0038 are `Proposed`
+until their pull request (#3) is approved, two are superseded (ADR-0008 by ADR-0023, ADR-0032 by ADR-0035), and the rest
+are `Accepted`; ADR-0010 stays accepted with its palette and typography values amended by ADR-0037.
+The count was updated 2026-12-09; it had said 33, then 36, then 37. Modelling decisions worth revisiting
+before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — PR #3 review answered: two blockers fixed, twelve suggestions taken
+
+**Decided:** the owner asked for every finding of the council audit on PR #3 to be fixed in the
+PR, suggestions included.
+
+**Blockers:**
+
+- **B1.** ↑ ↓ in the catalog could leave the selected row off screen past about row 40. Each row
+  was 1 px taller than the scroll arithmetic assumed, because of the divider between rows. The
+  list now enforces the row height with `itemExtent`, and each row draws its own bottom rule.
+  `catalog_table_test.dart` selects rows 20 to 79 of 80; it failed on the old table at row 20.
+- **B2.** Reactivating a packaging and ticking "Por defecto" in the same dialog lost the default.
+  The stream reconcile copied the stored default onto every draft packaging. It now takes the
+  server's default only when the server moved it and she has not picked her own. That also stops
+  an unrelated catalog write from undoing an unsaved default. The default is a radio in the draft,
+  and the dialog will not tick it on an inactive packaging.
+
+**Suggestions:**
+
+- **S2.** The decision about the dialog result moved from the page into `ProductFormBloc`, and
+  `packagingActiveToggled` is gone. A packaging that exists only in the draft has its flag
+  drafted, not sent to the repository.
+- **S1.** `StockBadge` follows `Product.needsRestock`; negative stock still shows on any product.
+- **S3.** Undo and save in bulk load re-read the state after awaiting, and undo is refused while a
+  save is in flight.
+- **S4.** A hidden selection follows the row the pane shows.
+- **S5.** A barcode lookup she typed over is dropped.
+- **S6.** `sessionCount` is derived from `sessionAdded`.
+- **S7.** `ProductChips` and `PackagingChips` are the one place each set of pills is drawn.
+  `PackagingRow` became the `PackagingCard` organism because it now composes a molecule.
+- **S8.** "Por reponer" is in the glossary and the lexicon, and "below" became "at or below".
+- **S9.** Fixed in `73724a7`.
+- **S10.** Seventeen new test files; see D4.
+- **S11.** `tool/contrast_palette.dart` holds the palette the tool measures, and
+  `test/tool/contrast_palette_test.dart` checks it against `AppColors`. The tool's output is
+  byte-identical.
+
+**S12, answered by the owner:**
+
+- The store is in Cusco, and "Licorería Cusco" is the canvas's working title, not a trade name.
+  None has been chosen.
+- The canvas holds seed data only.
+- Both answers are recorded beside the link in ADR-0037.
+
+**Why:** B1 only shows in a catalog past about forty products, which the twelve-product demo seed
+never reaches, so the walk in the running app could not have found it.
+
+### 2026-12-09 — PR #3 screens walked in the running app
+
+**Decided:** the owner ran the app on Windows with the demo seed, at 1366×768, used the five
+ADR-0038 screens, and accepted them. This closes the "walk the five screens in the running app"
+step that the Next concrete step section had asked for since the layouts were written.
+
+**Why it matters:** until then the layouts had been seen only as screenshots from an off-repo
+widget harness. **Two changes came out of the walk**, both recorded in ADR-0038 §5 as items 10
+and 11 and committed in `22f01cf`:
+
+- **Packaging rows have no buttons.** The whole row opens the packaging dialog. Activating and
+  deactivating a packaging became a "Presentación activa" switch in that dialog, locked on for the
+  base packaging.
+- **"Es un envase" got a help line.** It says only empty bottles or crates charged as a deposit
+  qualify.
+
+**Limit:** the demo seed has twelve products, too few to show the PR #3 review's finding B1.
+
+### 2026-12-09 — Phase 1 layouts for 1366×768 (ADR-0038, proposed)
+
+The owner judged the ADR-0037 screens too large and full of gaps next to the design canvas, set the
+target at the store PC's **1366×768**, and asked for the canvas's layouts in PR #3. The catalog
+became a 40 px table with filter chips and a 400 px detail pane (twelve products on screen instead
+of three or four); the product form two columns with a packagings table and an "Envases que
+incluye" section; quick add a 680 px panel with category buttons; bulk load an entry beside a list
+of what the session added; categories one 760 px column with inline create, rename and product
+counts. Widths are `AppSpacing` tokens; the catalog page and product form tests render at
+1366×768, so an overflow fails them.
+
+What changed underneath, and why:
+
+- **`Product.needsRestock`** carries BR-64 into the domain, for the "Por reponer" chip.
+- **`CatalogBloc` watches the categories** (chip names and counts) and holds the chip and the
+  selected row. The search field drives the table: ↑ ↓ select, Enter on an empty field opens.
+- **`QuickAddReady.sessionAdded`** lists what bulk load added, newest first; undo removes the entry.
+- **`CategoryManagementBloc` watches the catalog** to count products per category.
+- **`stockHealthy` deleted**: healthy stock no longer shows a pill, so it lost its consumer.
+
+Eleven deviations from the canvas are listed in ADR-0038 §5, each with its reason (nine when
+first written; 10 and 11 were added on the same day, below). The two that
+lose information are the catalog pane's "Incluye envases…" line and the table's "Lleva envase"
+attribute: the catalog stream does not carry returnable links. The links are visible in the
+product form.
+
+### 2026-12-09 — The Cusco visual identity (ADR-0037, proposed)
+
+A redesign was drawn as a design canvas and applied as **values only**: ADR-0010's token names, API
+and bans are unchanged, so ADR-0010 is amended rather than superseded. Concept: Cusco's materials
+(cal, teja, andesita, San Blas blue, corn), with one decorative element, a tocapu stripe under the
+app bar. Font: Archivo, bundled with its OFL licence, tabular figures on every money and quantity
+style. Every text pair is measured by `tool/measure_contrast.dart` and passes 4.5:1; three non-text
+boundaries fail 1.4.11 and are open questions in the PR, not silent picks.
+
+What it changed besides values, and why:
+
+- **`inactive` was failing contrast** (2.57:1 as text on white) and `warning` as text was 4.24:1.
+  Both now pass. Neither was noticed before because nothing measured them.
+- **Seven places picked a token by its colour, not its meaning**: the product card (chilled,
+  returnable, highlight), the packaging row ("Por defecto", chilled), quick add ("Heredado"), the
+  stock badge, the product form's "Guardar" (a `TextButton`, so link blue), and two Material
+  defaults that follow `colorScheme.primary`: the switch and the text caret, both teja. They passed
+  the grep of ADR-0010 rule 5, because each used a token, but the new palette could not give them
+  the right colour. The full list is in ADR-0037 §9. The last three were found only by running the
+  app, which is the case for keeping the manual walkthrough.
+- **The night set is specified, not built.** CLAUDE.md still says "light theme only". Building it
+  means moving widgets off `AppColors` statics onto a `ThemeExtension`, a separate ADR and PR.
+- **The dark top bar with tabs is not built.** It is Phase 2's shell (ADR-0013 rule 2).
+
+The owner answered the PR's five open questions the same day:
+
+1. **Input borders darkened** from the design's `#D3CABA` (1.62:1) to `#948B7A` (3.37:1 on white,
+   3.02:1 on cal), so every control edge passes WCAG 1.4.11. `#9D9483` was rejected because it fails
+   on cal.
+2. **Selected rows stay `#E3EEF8`**, not the design's `#F3F7FC`.
+3. **Radii and the 48 px scanner field wait for Phase 2.**
+4. **The dark top bar waits for the Phase 2 shell.**
+5. **Unconsumed tokens deleted** in that PR: `n300`, `n700`, `focusOverlay`, `pressedOverlay`,
+   `priceLarge` (ADR-0034).
+
+The owner also judged that the screens look large and full of gaps next to the canvas, and that the
+canvas's **layouts** are the way forward. ADR-0037 changed values only, so that is a separate piece
+of work. The owner set the target at **1366×768** and asked for it in the same PR: ADR-0038, in the entry above.
+
+Two decisions from the same request, recorded with it:
+
+- **BR-27: payments are in soles only.** USD is out of scope: no currency field, no exchange rate.
+  Written down so that the missing column reads as a decision.
+- **The seed's fictional address is `Av. Ficticia 123, Cusco`**, so the demo store sits in the same
+  city as the design. Still fictional (public repository rule).
 
 ### 2026-12-09 — Three Phase 2 business questions answered
 

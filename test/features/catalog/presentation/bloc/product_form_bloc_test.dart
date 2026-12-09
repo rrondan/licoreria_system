@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
@@ -42,18 +43,14 @@ void main() {
   setUp(() {
     repository = _MockCatalogRepository();
     saveProduct = _MockSaveProductUseCase();
-    when(
-      () => repository.watchCatalog(),
-    ).thenAnswer((_) => Stream.value([entry]));
-    when(
-      () => repository.watchCategories(),
-    ).thenAnswer((_) => Stream.value([buildCategory()]));
-    when(
-      () => repository.findReturnableLinks(any()),
-    ).thenAnswer((_) async => const Success({}));
-    when(
-      () => repository.findPackagingsLinkingTo(any()),
-    ).thenAnswer((_) async => const Success([]));
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([entry]));
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    when(() => repository.findReturnableLinks(any()))
+        .thenAnswer((_) async => const Success({}));
+    when(() => repository.findPackagingsLinkingTo(any()))
+        .thenAnswer((_) async => const Success([]));
   });
 
   ProductFormBloc build() => ProductFormBloc(repository, saveProduct);
@@ -69,11 +66,9 @@ void main() {
             .having((s) => s.packagings, 'packagings', hasLength(2)),
         // The categories stream lands right after and patches the draft
         // in place, the same two-subscription pattern QuickAddBloc uses.
-        isA<ProductFormReady>().having(
-          (s) => s.categories,
-          'categories',
-          [buildCategory()],
-        ),
+        isA<ProductFormReady>().having((s) => s.categories, 'categories', [
+          buildCategory(),
+        ]),
       ],
     );
 
@@ -81,9 +76,9 @@ void main() {
       'should stay loading if the catalog stream never contains this id',
       build: build,
       setUp: () {
-        when(
-          () => repository.watchCatalog(),
-        ).thenAnswer((_) => Stream.value([buildEntry(product: buildProduct(id: 'other'))]));
+        when(() => repository.watchCatalog()).thenAnswer(
+          (_) => Stream.value([buildEntry(product: buildProduct(id: 'other'))]),
+        );
       },
       act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
       expect: () => <Object>[],
@@ -109,9 +104,8 @@ void main() {
       'should seed the draft with the links already stored',
       build: build,
       setUp: () {
-        when(
-          () => repository.findReturnableLinks('prod-1'),
-        ).thenAnswer((_) async => Success(crateLinks));
+        when(() => repository.findReturnableLinks('prod-1'))
+            .thenAnswer((_) async => Success(crateLinks));
       },
       act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
       skip: 1, // the categories patch is covered above
@@ -128,18 +122,15 @@ void main() {
       'should save the stored links back when only the price was edited',
       build: build,
       setUp: () {
-        when(
-          () => repository.findReturnableLinks('prod-1'),
-        ).thenAnswer((_) async => Success(crateLinks));
-        when(
-          () => saveProduct(any()),
-        ).thenAnswer((_) async => Success(entry));
+        when(() => repository.findReturnableLinks('prod-1'))
+            .thenAnswer((_) async => Success(crateLinks));
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
       },
       act: (bloc) async {
         bloc.add(const ProductFormEvent.opened('prod-1'));
-        final ready =
-            await bloc.stream.firstWhere((s) => s is ProductFormReady)
-                as ProductFormReady;
+        final ready = await bloc.stream.firstWhere(
+          (s) => s is ProductFormReady,
+        ) as ProductFormReady;
         // What the page does: open the dialog on the crate with the links
         // the draft holds for it, and get them back untouched — she only
         // changed the price. Before the fix the draft held none, so this
@@ -268,129 +259,227 @@ void main() {
     );
   });
 
-  group('packagingActiveToggled', () {
-    blocTest<ProductFormBloc, ProductFormState>(
-      'should call the repository immediately, not wait for submitted',
-      build: build,
-      seed: () => ProductFormState.ready(
-        product: entry.product,
-        packagings: entry.packagings,
-        returnableLinksByPackagingId: const {},
-        returnableProducts: const [],
-        categories: const [],
-      ),
-      setUp: () {
-        when(
-          () => repository.setPackagingActive('p1', isActive: false),
-        ).thenAnswer((_) async => const Success(null));
-      },
-      act: (bloc) => bloc.add(
-        const ProductFormEvent.packagingActiveToggled('p1', false),
-      ),
-      verify: (_) {
-        verify(
-          () => repository.setPackagingActive('p1', isActive: false),
-        ).called(1);
-      },
-    );
+  group(
+    'packagingSaved — the active flag and the default, PR #3 review B2',
+    () {
+      late StreamController<List<ProductWithPackagings>> catalog;
 
-    blocTest<ProductFormBloc, ProductFormState>(
-      'should not patch the draft locally on success — INV-01\'s promotion '
-      'rule lives only in the datasource (2026-08-16 correction)',
-      build: build,
-      seed: () => ProductFormState.ready(
+      // p2 starts inactive, so the dialog can bring it back.
+      final stored = buildEntry(
         product: entry.product,
-        packagings: entry.packagings,
-        returnableLinksByPackagingId: const {},
-        returnableProducts: const [],
-        categories: const [],
-      ),
-      setUp: () {
-        when(
-          () => repository.setPackagingActive('p1', isActive: false),
-        ).thenAnswer((_) async => const Success(null));
-      },
-      act: (bloc) => bloc.add(
-        const ProductFormEvent.packagingActiveToggled('p1', false),
-      ),
-      // No state at all: a successful toggle emits nothing of its own. An
-      // earlier version emitted a locally re-derived promotion here, which
-      // is exactly the duplication this test now guards against.
-      expect: () => <Object>[],
-    );
+        packagings: [
+          entry.packagings[0],
+          entry.packagings[1].copyWith(isActive: false),
+        ],
+      );
 
-    blocTest<ProductFormBloc, ProductFormState>(
-      'should adopt a promoted default from the next catalog emission — '
-      'derived from the datasource\'s state, not re-derived locally',
-      build: build,
-      setUp: () {
-        final promoted = buildEntry(
-          product: entry.product,
-          packagings: [
-            entry.packagings[0].copyWith(isActive: false, isDefault: false),
-            entry.packagings[1].copyWith(isDefault: true),
-          ],
-        );
-        when(() => repository.watchCatalog()).thenAnswer(
-          (_) => Stream.fromIterable([
-            [entry],
-            [promoted],
-          ]),
-        );
-      },
-      act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
-      wait: const Duration(milliseconds: 10),
-      verify: (bloc) {
-        final state = bloc.state as ProductFormReady;
-        final p1 = state.packagings.firstWhere((p) => p.id == 'p1');
-        final p2 = state.packagings.firstWhere((p) => p.id == 'p2');
-        expect(p1.isActive, isFalse);
-        expect(p1.isDefault, isFalse);
-        expect(p2.isDefault, isTrue);
-      },
-    );
-
-    blocTest<ProductFormBloc, ProductFormState>(
-      'should surface the error and leave the draft unchanged on failure',
-      build: build,
-      seed: () => ProductFormState.ready(
-        product: entry.product,
-        packagings: entry.packagings,
-        returnableLinksByPackagingId: const {},
-        returnableProducts: const [],
-        categories: const [],
-      ),
-      setUp: () {
+      setUp(() {
+        catalog = StreamController<List<ProductWithPackagings>>();
+        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
         when(
-          () => repository.setPackagingActive('p1', isActive: false),
-        ).thenAnswer(
-          (_) async => const Error(
-            AppError.business(
-              message: 'no se puede desactivar la única presentación activa',
-              code: 'INV-02',
-              context: 'setPackagingActive',
-            ),
+          () => repository.setPackagingActive(
+            any(),
+            isActive: any(named: 'isActive'),
           ),
-        );
-      },
-      act: (bloc) => bloc.add(
-        const ProductFormEvent.packagingActiveToggled('p1', false),
-      ),
-      expect: () => [
-        isA<ProductFormReady>()
-            .having(
-              (s) => s.errorMessage,
-              'errorMessage',
-              'no se puede desactivar la única presentación activa',
-            )
-            .having(
-              (s) => s.packagings.firstWhere((p) => p.id == 'p1').isActive,
-              'p1.isActive',
-              isTrue,
+        ).thenAnswer((_) async => const Success(null));
+      });
+
+      tearDown(() => catalog.close());
+
+      Future<void> open(ProductFormBloc bloc) async {
+        bloc.add(const ProductFormEvent.opened('prod-1'));
+        await Future<void>.delayed(Duration.zero);
+        catalog.add([stored]);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      Packaging p(ProductFormBloc bloc, String id) =>
+          (bloc.state as ProductFormReady).packagings.firstWhere(
+            (packaging) => packaging.id == id,
+          );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should send a stored packaging\'s new flag to the repository now, '
+        'and draft the rest',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          bloc.add(
+            ProductFormEvent.packagingSaved(
+              stored.packagings[1].copyWith(isActive: true, price: 999),
+              const [],
             ),
-      ],
-    );
-  });
+          );
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          verify(() => repository.setPackagingActive('p2', isActive: true))
+              .called(1);
+          // The price is drafted; the flag waits for the stream to report it,
+          // so a rejected change never shows as applied.
+          expect(p(bloc, 'p2').price, 999);
+          expect(p(bloc, 'p2').isActive, isFalse);
+        },
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should keep the default she picked in the same dialog that '
+        'reactivates the packaging',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          bloc.add(
+            ProductFormEvent.packagingSaved(
+              stored.packagings[1].copyWith(isActive: true, isDefault: true),
+              const [],
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+          // The repository reactivated p2 and left the stored default on p1.
+          catalog.add([entry]);
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          expect(p(bloc, 'p2').isActive, isTrue);
+          expect(p(bloc, 'p2').isDefault, isTrue);
+          expect(p(bloc, 'p1').isDefault, isFalse);
+        },
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should keep her default through a catalog emission that moved nothing',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          bloc.add(
+            ProductFormEvent.packagingSaved(
+              buildPackaging(id: 'p3', factor: 6, barcode: null),
+              const [],
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+          catalog.add([stored]);
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          // A radio: picking p3 un-picked p1, and the re-emission kept it so.
+          expect(p(bloc, 'p3').isDefault, isTrue);
+          expect(p(bloc, 'p1').isDefault, isFalse);
+        },
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should adopt a default the repository promoted',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          catalog.add([
+            buildEntry(
+              product: entry.product,
+              packagings: [
+                entry.packagings[0].copyWith(isActive: false, isDefault: false),
+                entry.packagings[1].copyWith(isDefault: true),
+              ],
+            ),
+          ]);
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          expect(p(bloc, 'p1').isActive, isFalse);
+          expect(p(bloc, 'p1').isDefault, isFalse);
+          expect(p(bloc, 'p2').isDefault, isTrue);
+        },
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should draft the flag of a packaging the database does not have',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          final draftOnly = buildPackaging(
+            id: 'p3',
+            factor: 6,
+            isDefault: false,
+            barcode: null,
+          );
+          bloc
+            ..add(ProductFormEvent.packagingSaved(draftOnly, const []))
+            ..add(
+              ProductFormEvent.packagingSaved(
+                draftOnly.copyWith(isActive: false),
+                const [],
+              ),
+            );
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          verifyNever(
+            () => repository.setPackagingActive(
+              any(),
+              isActive: any(named: 'isActive'),
+            ),
+          );
+          expect(p(bloc, 'p3').isActive, isFalse);
+        },
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should leave the repository alone when the flag is unchanged',
+        build: build,
+        act: (bloc) async {
+          await open(bloc);
+          bloc.add(
+            ProductFormEvent.packagingSaved(
+              entry.packagings[0].copyWith(price: 450),
+              const [],
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (_) => verifyNever(
+          () => repository.setPackagingActive(
+            any(),
+            isActive: any(named: 'isActive'),
+          ),
+        ),
+      );
+
+      blocTest<ProductFormBloc, ProductFormState>(
+        'should surface a rejection and give back the stored default',
+        build: build,
+        setUp: () {
+          when(() => repository.setPackagingActive('p2', isActive: true))
+              .thenAnswer(
+                (_) async => const Error(
+                  AppError.persistence(
+                    message: 'La base de datos está ocupada.',
+                    code: '5',
+                    context: 'setPackagingActive',
+                  ),
+                ),
+              );
+        },
+        act: (bloc) async {
+          await open(bloc);
+          bloc.add(
+            ProductFormEvent.packagingSaved(
+              stored.packagings[1].copyWith(isActive: true, isDefault: true),
+              const [],
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+        },
+        verify: (bloc) {
+          final state = bloc.state as ProductFormReady;
+          expect(state.errorMessage, 'La base de datos está ocupada.');
+          // p2 stayed inactive, so it cannot be the default: p1 is again.
+          expect(p(bloc, 'p2').isActive, isFalse);
+          expect(p(bloc, 'p2').isDefault, isFalse);
+          expect(p(bloc, 'p1').isDefault, isTrue);
+        },
+      );
+    },
+  );
 
   group('submitted', () {
     blocTest<ProductFormBloc, ProductFormState>(
@@ -405,9 +494,7 @@ void main() {
         categories: const [],
       ),
       setUp: () {
-        when(
-          () => saveProduct(any()),
-        ).thenAnswer((_) async => Success(entry));
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
       },
       act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
       expect: () => [
@@ -488,9 +575,8 @@ void main() {
       build: build,
       seed: () => readyWith(isReturnable: false),
       setUp: () {
-        when(
-          () => repository.findPackagingsLinkingTo('prod-crate'),
-        ).thenAnswer((_) async => Success(linking));
+        when(() => repository.findPackagingsLinkingTo('prod-crate'))
+            .thenAnswer((_) async => Success(linking));
       },
       act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
       expect: () => [
@@ -508,12 +594,9 @@ void main() {
       build: build,
       seed: () => readyWith(isReturnable: false),
       setUp: () {
-        when(
-          () => repository.findPackagingsLinkingTo('prod-crate'),
-        ).thenAnswer((_) async => Success(linking));
-        when(
-          () => saveProduct(any()),
-        ).thenAnswer((_) async => Success(entry));
+        when(() => repository.findPackagingsLinkingTo('prod-crate'))
+            .thenAnswer((_) async => Success(linking));
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
       },
       act: (bloc) async {
         bloc.add(const ProductFormEvent.submitted());
@@ -544,9 +627,8 @@ void main() {
       build: build,
       seed: () => readyWith(isReturnable: false),
       setUp: () {
-        when(
-          () => repository.findPackagingsLinkingTo('prod-crate'),
-        ).thenAnswer((_) async => Success(linking));
+        when(() => repository.findPackagingsLinkingTo('prod-crate'))
+            .thenAnswer((_) async => Success(linking));
       },
       act: (bloc) async {
         bloc.add(const ProductFormEvent.submitted());
@@ -570,9 +652,7 @@ void main() {
       build: build,
       seed: () => readyWith(isReturnable: false),
       setUp: () {
-        when(
-          () => saveProduct(any()),
-        ).thenAnswer((_) async => Success(entry));
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
       },
       act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
       expect: () => [
@@ -590,9 +670,7 @@ void main() {
       build: build,
       seed: () => readyWith(isReturnable: true),
       setUp: () {
-        when(
-          () => saveProduct(any()),
-        ).thenAnswer((_) async => Success(entry));
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
       },
       act: (bloc) => bloc.add(const ProductFormEvent.submitted()),
       verify: (_) {
@@ -607,9 +685,8 @@ void main() {
       seed: () => readyWith(isReturnable: false),
       setUp: () {
         lookup = Completer<Result<List<ProductWithPackagings>, AppError>>();
-        when(
-          () => repository.findPackagingsLinkingTo('prod-crate'),
-        ).thenAnswer((_) => lookup.future);
+        when(() => repository.findPackagingsLinkingTo('prod-crate'))
+            .thenAnswer((_) => lookup.future);
       },
       act: (bloc) async {
         bloc.add(const ProductFormEvent.submitted());
@@ -667,20 +744,19 @@ void main() {
       build: build,
       setUp: () {
         var calls = 0;
-        when(() => repository.findReturnableLinks('prod-1')).thenAnswer((
-          _,
-        ) async {
-          calls++;
-          return calls == 1
-              ? const Error(
-                  AppError.persistence(
-                    message: 'La base de datos está ocupada.',
-                    code: '5',
-                    context: 'findReturnableLinks',
-                  ),
-                )
-              : const Success({});
-        });
+        when(() => repository.findReturnableLinks('prod-1'))
+            .thenAnswer((_) async {
+              calls++;
+              return calls == 1
+                  ? const Error(
+                      AppError.persistence(
+                        message: 'La base de datos está ocupada.',
+                        code: '5',
+                        context: 'findReturnableLinks',
+                      ),
+                    )
+                  : const Success({});
+            });
       },
       act: (bloc) async {
         bloc.add(const ProductFormEvent.opened('prod-1'));

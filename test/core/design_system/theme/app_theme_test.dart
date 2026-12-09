@@ -86,8 +86,91 @@ void main() {
       // Assert
       // The shopkeeper operates without a mouse. If focus is not obvious she does
       // not know where her typing is going.
-      expect(focused.borderSide.color, AppColors.primary);
+      expect(focused.borderSide.color, AppColors.focus);
       expect(focused.borderSide.width, greaterThan(enabled.borderSide.width));
+      // ADR-0037: focus is San Blas blue, never teja. Where the keyboard is
+      // must not look like the call to action.
+      expect(AppColors.focus, isNot(AppColors.primary));
+    });
+
+    test('ADR-0037: a switch that is on is San Blas blue, never teja', () {
+      // Arrange
+      final track = AppTheme.lightTheme.switchTheme.trackColor!;
+
+      // Act
+      final on = track.resolve({WidgetState.selected});
+      final off = track.resolve(<WidgetState>{});
+
+      // Assert
+      expect(on, AppColors.focus);
+      expect(off, AppColors.borderStrong);
+    });
+
+    test('ADR-0037: the text caret is focus blue, not the call-to-action teja',
+        () {
+      // Arrange
+      final selection = AppTheme.lightTheme.textSelectionTheme;
+
+      // Assert
+      expect(selection.cursorColor, AppColors.focus);
+      expect(selection.selectionColor, AppColors.selectedSurface);
+    });
+
+    test('ADR-0037: should paint the tocapu stripe under the top bar', () {
+      // Arrange
+      final shape = AppTheme.lightTheme.appBarTheme.shape!;
+
+      // Act
+      final dimensions = shape.dimensions.resolve(TextDirection.ltr);
+
+      // Assert — the stripe takes the bar's bottom edge, the height the design
+      // draws it at, and is the only decoration in the theme.
+      expect(dimensions.bottom, AppSpacing.xs);
+      expect(dimensions.top, 0);
+      expect(AppColors.tocapuStripe, [
+        AppColors.primary,
+        AppColors.corn,
+        AppColors.info,
+        AppColors.background,
+      ]);
+    });
+  });
+
+  group('AppColors — ADR-0037 semantic rules', () {
+    test('chilled is always San Blas blue and returnables always green', () {
+      expect(AppColors.chilled, AppColors.info);
+      expect(AppColors.chilledSurface, AppColors.infoSurface);
+      expect(AppColors.returnable, AppColors.success);
+      expect(AppColors.returnableSurface, AppColors.successSurface);
+    });
+
+    test('stock states map to warning and danger', () {
+      expect(AppColors.stockLow, AppColors.warning);
+      expect(AppColors.stockEmpty, AppColors.danger);
+    });
+  });
+
+  group('AppTextStyles — ADR-0037 typography', () {
+    test('every role uses the bundled Archivo family', () {
+      for (final style in [
+        AppTextStyles.pageTitle,
+        AppTextStyles.body,
+        AppTextStyles.price,
+        AppTextStyles.button,
+        AppTextStyles.input,
+      ]) {
+        expect(style.fontFamily, 'Archivo');
+      }
+    });
+
+    test('every money and quantity style uses tabular figures, so amounts '
+        'align on the decimal point', () {
+      for (final style in [
+        AppTextStyles.price,
+        AppTextStyles.quantity,
+      ]) {
+        expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+      }
     });
   });
 

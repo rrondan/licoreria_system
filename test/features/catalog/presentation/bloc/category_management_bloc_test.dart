@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,6 +24,9 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
+    when(
+      () => repository.watchCatalog(),
+    ).thenAnswer((_) => const Stream<List<ProductWithPackagings>>.empty());
   });
 
   CategoryManagementBloc build() => CategoryManagementBloc(repository);
@@ -43,7 +49,64 @@ void main() {
         ),
       ],
     );
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should count the products in each category, inactive ones included',
+      build: build,
+      setUp: () {
+        when(
+          () => repository.watchCategories(),
+        ).thenAnswer((_) => Stream.value([buildCategory()]));
+        when(() => repository.watchCatalog()).thenAnswer(
+          (_) => Stream.value([
+            buildEntry(product: buildProduct(id: 'a')),
+            buildEntry(product: buildProduct(id: 'b', isActive: false)),
+            buildEntry(product: buildProduct(id: 'c', categoryId: 'cat-2')),
+          ]),
+        );
+      },
+      act: (bloc) => bloc.add(const CategoryManagementEvent.opened()),
+      // An inactive product is still filed under its category, so a rename
+      // touches it too.
+      verify: (bloc) {
+        final state = bloc.state as CategoryManagementReady;
+        expect(state.productCounts, {'cat-1': 2, 'cat-2': 1});
+      },
+    );
   });
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should count the products when the catalog arrives before the '
+      'categories — PR #3 review S10',
+      build: build,
+      setUp: () {
+        final categories = StreamController<List<Category>>();
+        final catalog = StreamController<List<ProductWithPackagings>>();
+        addTearDown(categories.close);
+        addTearDown(catalog.close);
+        when(
+          () => repository.watchCategories(),
+        ).thenAnswer((_) => categories.stream);
+        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+        // The catalog lands first, while the screen is still loading.
+        Future<void>.delayed(Duration.zero, () {
+          catalog.add([
+            buildEntry(product: buildProduct(id: 'a')),
+            buildEntry(product: buildProduct(id: 'c', categoryId: 'cat-2')),
+          ]);
+          Future<void>.delayed(
+            Duration.zero,
+            () => categories.add([buildCategory()]),
+          );
+        });
+      },
+      act: (bloc) => bloc.add(const CategoryManagementEvent.opened()),
+      wait: const Duration(milliseconds: 10),
+      verify: (bloc) {
+        final state = bloc.state as CategoryManagementReady;
+        expect(state.productCounts, {'cat-1': 1, 'cat-2': 1});
+      },
+    );
 
   group('createRequested', () {
     blocTest<CategoryManagementBloc, CategoryManagementState>(

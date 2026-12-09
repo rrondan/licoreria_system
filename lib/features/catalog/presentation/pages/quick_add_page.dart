@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
@@ -23,18 +25,21 @@ class QuickAddPage extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<QuickAddBloc>()
         ..add(QuickAddEvent.opened(barcode: initialBarcode, chained: false)),
-      child: const _QuickAddPageBody(),
+      child: const QuickAddPageBody(),
     );
   }
 }
 
-class _QuickAddPageBody extends StatelessWidget {
-  const _QuickAddPageBody();
+class QuickAddPageBody extends StatelessWidget {
+  const QuickAddPageBody({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(CatalogStrings.quickAddTitle)),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => context.go('/')),
+        title: const Text(CatalogStrings.quickAddTitle),
+      ),
       body: BlocConsumer<QuickAddBloc, QuickAddState>(
         listenWhen: (previous, current) =>
             current is QuickAddReady &&
@@ -42,9 +47,9 @@ class _QuickAddPageBody extends StatelessWidget {
                 current.saveToken != previous.saveToken),
         listener: (context, state) {
           if (state is QuickAddReady && state.saveToken > 0) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text(CatalogStrings.quickAddSaved)));
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text(CatalogStrings.quickAddSaved)),
+            );
             context.go('/');
           }
         },
@@ -54,26 +59,58 @@ class _QuickAddPageBody extends StatelessWidget {
             QuickAddLoading() => const Center(
               child: Text(CatalogStrings.loading),
             ),
+            // A 680 px panel and a 300 px aside, centred (ADR-0038). The
+            // design's "Venta en espera" card above the help waits for the
+            // sale screen of Phase 2, which is what it describes.
             QuickAddReady() => SingleChildScrollView(
               padding: AppSpacing.pagePadding,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: QuickAddForm(
-                  state: state,
-                  onBarcodeChanged: (value) =>
-                      bloc.add(QuickAddEvent.barcodeChanged(value)),
-                  onNameChanged: (value) =>
-                      bloc.add(QuickAddEvent.nameChanged(value)),
-                  onCategorySelected: (value) =>
-                      bloc.add(QuickAddEvent.categorySelected(value)),
-                  onPriceChanged: (value) =>
-                      bloc.add(QuickAddEvent.priceChanged(value)),
-                  onChillableToggled: (value) =>
-                      bloc.add(QuickAddEvent.chillableToggled(value)),
-                  onSurchargeChanged: (value) =>
-                      bloc.add(QuickAddEvent.surchargeChanged(value)),
-                  onSubmitted: () => bloc.add(const QuickAddEvent.submitted()),
-                ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: AppSpacing.quickAddPanelWidth,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppSpacing.borderRadiusLg,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Padding(
+                        padding: AppSpacing.paddingXl,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: QuickAddForm(
+                            state: state,
+                            onBarcodeChanged: (value) =>
+                                bloc.add(QuickAddEvent.barcodeChanged(value)),
+                            onNameChanged: (value) =>
+                                bloc.add(QuickAddEvent.nameChanged(value)),
+                            onCategorySelected: (value) =>
+                                bloc.add(QuickAddEvent.categorySelected(value)),
+                            onPriceChanged: (value) =>
+                                bloc.add(QuickAddEvent.priceChanged(value)),
+                            onChillableToggled: (value) =>
+                                bloc.add(QuickAddEvent.chillableToggled(value)),
+                            onSurchargeChanged: (value) =>
+                                bloc.add(QuickAddEvent.surchargeChanged(value)),
+                            onSubmitted: () =>
+                                bloc.add(const QuickAddEvent.submitted()),
+                            onCancelled: () => context.go('/'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  AppSpacing.horizontalXl,
+                  const SizedBox(
+                    width: AppSpacing.quickAddAsideWidth,
+                    child: Text(
+                      CatalogStrings.quickAddHelp,
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ),
+                ],
               ),
             ),
           };

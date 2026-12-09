@@ -27,20 +27,13 @@ sealed class ProductFormEvent with _$ProductFormEvent {
       ProductFormChillableToggled;
 
   /// The packaging dialog's result — a new packaging or an edited existing
-  /// one, plus the complete returnable-link set it should have. Not
-  /// persisted yet; see the class doc.
+  /// one, plus the complete returnable-link set it should have. Drafted,
+  /// except a stored packaging's changed active flag, which goes to the
+  /// repository at once; see the class doc.
   const factory ProductFormEvent.packagingSaved(
     Packaging packaging,
     List<PackagingReturnable> returnableLinks,
   ) = ProductFormPackagingSaved;
-
-  /// Immediate — calls the repository directly. See the class doc for why
-  /// this is the one draft mutation that does not wait for
-  /// [ProductFormSubmitted].
-  const factory ProductFormEvent.packagingActiveToggled(
-    String packagingId,
-    bool isActive,
-  ) = ProductFormPackagingActiveToggled;
 
   const factory ProductFormEvent.submitted() = ProductFormSubmitted;
 

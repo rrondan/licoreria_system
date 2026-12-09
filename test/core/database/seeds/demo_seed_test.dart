@@ -85,7 +85,7 @@ void main() {
       // every value is invented and obviously fake.
       expect(store.tradeName, 'Licorería Demo');
       expect(store.ruc, '00000000000');
-      expect(store.address, 'Av. Ficticia 123, Lima');
+      expect(store.address, 'Av. Ficticia 123, Cusco');
       expect(store.nrusCategory, '2');
       expect(store.cutoffHour, 300);
       expect(store.discountEnabled, isFalse);

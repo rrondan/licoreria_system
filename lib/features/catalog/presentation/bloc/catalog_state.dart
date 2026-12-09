@@ -1,5 +1,36 @@
 part of 'catalog_bloc.dart';
 
+/// Which slice of the catalog the table shows — the chips above it (ADR-0038).
+///
+/// **One at a time**, like the design draws them: a chip row reads as "show
+/// me this", and two of them lit at once would need a second sentence to say
+/// whether they combine. The search term is separate and always applies on
+/// top.
+@freezed
+sealed class CatalogFilter with _$CatalogFilter {
+  const factory CatalogFilter.all() = CatalogFilterAll;
+
+  const factory CatalogFilter.category(String categoryId) =
+      CatalogFilterCategory;
+
+  /// BR-64: active products at or below their reorder level.
+  const factory CatalogFilter.restock() = CatalogFilterRestock;
+
+  /// Products she deactivated. They stay listed under "Todas" too, because
+  /// reactivating one happens from this same screen.
+  const factory CatalogFilter.inactive() = CatalogFilterInactive;
+
+  const CatalogFilter._();
+
+  bool admits(ProductWithPackagings entry) => switch (this) {
+    CatalogFilterAll() => true,
+    CatalogFilterCategory(:final categoryId) =>
+      entry.product.categoryId == categoryId,
+    CatalogFilterRestock() => entry.product.needsRestock,
+    CatalogFilterInactive() => !entry.product.isActive,
+  };
+}
+
 /// What the screen is — ADR-0002, rule 1.
 ///
 /// A **sealed union**, never a bag of booleans. `isLoading` + `hasError` + `data`
@@ -19,11 +50,15 @@ sealed class CatalogState with _$CatalogState {
   /// The catalog is on screen.
   const factory CatalogState.ready({
     required List<ProductWithPackagings> products,
+    @Default([]) List<Category> categories,
     @Default('') String searchTerm,
+    @Default(CatalogFilter.all()) CatalogFilter filter,
 
-    /// Set when a barcode lookup found something, so the row can be highlighted.
-    /// Cleared by any subsequent search.
-    @Default(null) String? highlightedProductId,
+    /// The row whose detail the side pane shows. A barcode lookup that finds a
+    /// product selects it, so she does not have to find the row herself — which
+    /// is the opposite of what scanning is for. `null` means "the first visible
+    /// row" (see [selectedEntry]).
+    @Default(null) String? selectedProductId,
 
     /// Set when a barcode lookup found nothing. Distinct from an empty filter
     /// result: "no product has this code" and "nothing matches what you typed" are
@@ -47,23 +82,73 @@ sealed class CatalogState with _$CatalogState {
   const factory CatalogState.failure({
     required String message,
     required List<ProductWithPackagings> products,
+    @Default([]) List<Category> categories,
     @Default('') String searchTerm,
+    @Default(CatalogFilter.all()) CatalogFilter filter,
+    @Default(null) String? selectedProductId,
   }) = CatalogFailure;
 
   const CatalogState._();
 
-  /// The products the list should show, filtered by the current search term.
+  /// Every product loaded, before any filter.
+  List<ProductWithPackagings> get allProducts => switch (this) {
+    CatalogLoading() => const [],
+    CatalogReady(:final products) => products,
+    CatalogFailure(:final products) => products,
+  };
+
+  List<Category> get allCategories => switch (this) {
+    CatalogLoading() => const [],
+    CatalogReady(:final categories) => categories,
+    CatalogFailure(:final categories) => categories,
+  };
+
+  CatalogFilter get currentFilter => switch (this) {
+    CatalogLoading() => const CatalogFilter.all(),
+    CatalogReady(:final filter) => filter,
+    CatalogFailure(:final filter) => filter,
+  };
+
+  String? get currentSelectedProductId => switch (this) {
+    CatalogLoading() => null,
+    CatalogReady(:final selectedProductId) => selectedProductId,
+    CatalogFailure(:final selectedProductId) => selectedProductId,
+  };
+
+  /// The products the table should show: the chip's slice, then the search term.
   ///
   /// Derived rather than stored, so the filter and the catalog can never disagree.
-  /// The filter itself is in the domain (`ProductWithPackagings.matches`), because
+  /// The term match is in the domain (`ProductWithPackagings.matches`), because
   /// "what counts as a match" is a business question (BR-08) and not a widget's.
-  List<ProductWithPackagings> get visibleProducts => switch (this) {
-    CatalogLoading() => const [],
-    CatalogReady(:final products, :final searchTerm) =>
-      products.where((product) => product.matches(searchTerm)).toList(),
-    CatalogFailure(:final products, :final searchTerm) =>
-      products.where((product) => product.matches(searchTerm)).toList(),
-  };
+  List<ProductWithPackagings> get visibleProducts => [
+    for (final entry in allProducts)
+      if (currentFilter.admits(entry) && entry.matches(currentSearchTerm)) entry,
+  ];
+
+  /// The product the detail pane shows: the selected one while it is visible,
+  /// otherwise the first visible row, so the pane is never empty while the
+  /// table is not.
+  ProductWithPackagings? get selectedEntry {
+    final visible = visibleProducts;
+    final id = currentSelectedProductId;
+    return visible.where((entry) => entry.product.id == id).firstOrNull ??
+        visible.firstOrNull;
+  }
+
+  /// How many products each chip would show, before the search term — the
+  /// "· 4" on the chip is about the catalog, not about what she typed.
+  int countFor(CatalogFilter filter) =>
+      allProducts.where(filter.admits).length;
+
+  /// The category's name for the table's column. Empty when the category
+  /// list has not arrived yet; the stream that delivers it is seconds behind
+  /// at most, and a blank cell is truer than a guess.
+  String categoryNameOf(String categoryId) =>
+      allCategories
+          .where((category) => category.id == categoryId)
+          .firstOrNull
+          ?.name ??
+      '';
 
   /// What the user typed, so the field can be repopulated after a rebuild.
   String get currentSearchTerm => switch (this) {
@@ -91,7 +176,8 @@ sealed class CatalogState with _$CatalogState {
     if (this is! CatalogReady) return null;
     final term = currentSearchTerm.trim();
     if (!_barcodeShape.hasMatch(term)) return null;
-    return visibleProducts.isEmpty ? term : null;
+    final anyMatch = allProducts.any((entry) => entry.matches(term));
+    return anyMatch ? null : term;
   }
 
   static final RegExp _barcodeShape = RegExp(r'^\d{8,}$');

@@ -217,7 +217,7 @@ void main() {
         id: 'store',
         tradeName: 'Licorería Demo',
         ruc: '00000000000',
-        address: 'Av. Ficticia 123, Lima',
+        address: 'Av. Ficticia 123, Cusco',
         phone: '999999999',
         nrusCategory: '2',
         cutoffHour: 300,
