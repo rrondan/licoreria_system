@@ -25,6 +25,25 @@ sealed class CatalogEvent with _$CatalogEvent {
     List<ProductWithPackagings> products,
   ) = CatalogUpdated;
 
+  /// The repository emitted the category list — for the table's column and
+  /// the filter chips. Internal, like [CatalogEvent.catalogUpdated].
+  const factory CatalogEvent.categoriesUpdated(List<Category> categories) =
+      CatalogCategoriesUpdated;
+
+  /// She picked a chip above the table.
+  const factory CatalogEvent.filterSelected(CatalogFilter filter) =
+      CatalogFilterSelected;
+
+  /// She clicked a row: its detail goes to the side pane.
+  const factory CatalogEvent.productSelected(String productId) =
+      CatalogProductSelected;
+
+  /// ↑ or ↓ from the search field: the selection moves [offset] rows within
+  /// what the table shows, and stops at either end rather than wrapping — a
+  /// wrap at a counter reads as the list having jumped.
+  const factory CatalogEvent.selectionMoved(int offset) =
+      CatalogSelectionMoved;
+
   /// She typed in the search field.
   ///
   /// Filtering happens in memory over the already-loaded catalog (BR-08), so this

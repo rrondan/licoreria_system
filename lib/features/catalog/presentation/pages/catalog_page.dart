@@ -35,8 +35,16 @@ class CatalogPage extends StatelessWidget {
 /// Public so that widget tests can mount it with a BLoC they built, instead of
 /// resetting the global container between cases — mutable global state in tests is
 /// the cost ADR-0005 accepts openly, and this is how it stays contained.
+///
+/// **Master–detail at 1366×768** (ADR-0038): search, chips and a dense table on
+/// the left; the selected product's detail in a fixed 400 px pane on the
+/// right. The three ways out of the screen are labelled buttons in the bar,
+/// not icons she has to hover to decode.
 class CatalogPageBody extends StatelessWidget {
   const CatalogPageBody({super.key});
+
+  void _open(BuildContext context, String productId) =>
+      context.go('/products/$productId/edit');
 
   @override
   Widget build(BuildContext context) {
@@ -44,30 +52,32 @@ class CatalogPageBody extends StatelessWidget {
       appBar: AppBar(
         title: const Text(CatalogStrings.pageTitle),
         actions: [
-          IconButton(
-            tooltip: CatalogStrings.manageCategories,
-            icon: const Icon(Icons.category_outlined),
-            onPressed: () => context.go('/categories'),
-          ),
-          IconButton(
-            tooltip: CatalogStrings.bulkLoad,
-            icon: const Icon(Icons.qr_code_scanner),
+          OutlinedButton(
             onPressed: () => context.go('/bulk-load'),
+            child: const Text(CatalogStrings.bulkLoad),
           ),
-          IconButton(
-            tooltip: CatalogStrings.newProduct,
-            icon: const Icon(Icons.add),
+          AppSpacing.horizontalSm,
+          OutlinedButton(
+            onPressed: () => context.go('/categories'),
+            child: const Text(CatalogStrings.manageCategories),
+          ),
+          AppSpacing.horizontalSm,
+          FilledButton.icon(
             onPressed: () => context.go('/products/new'),
+            icon: const Icon(Icons.add),
+            label: const Text(CatalogStrings.newProduct),
           ),
+          AppSpacing.horizontalXl,
         ],
       ),
-      body: Padding(
-        padding: AppSpacing.pagePadding,
-        child: BlocBuilder<CatalogBloc, CatalogState>(
-          builder: (context, state) {
-            final bloc = context.read<CatalogBloc>();
+      body: BlocBuilder<CatalogBloc, CatalogState>(
+        builder: (context, state) {
+          final bloc = context.read<CatalogBloc>();
+          final selected = state.selectedEntry;
 
-            return Column(
+          final main = Padding(
+            padding: AppSpacing.pagePadding,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 CatalogSearchField(
@@ -76,105 +86,126 @@ class CatalogPageBody extends StatelessWidget {
                   onBarcodeSubmitted: (barcode) =>
                       bloc.add(CatalogEvent.barcodeSubmitted(barcode)),
                   onCleared: () => bloc.add(const CatalogEvent.searchCleared()),
-                ),
-                AppSpacing.verticalLg,
-                // Exhaustive switch — ADR-0002 rule 2. `.when(...)` is forbidden
-                // here precisely because it would keep compiling when a variant is
-                // added, which is the one moment the compiler should object.
-                Expanded(
-                  child: switch (state) {
-                    CatalogLoading() => const Center(
-                      child: Text(CatalogStrings.loading),
-                    ),
-                    CatalogReady(
-                      :final highlightedProductId,
-                      :final notice,
-                      :final notFoundBarcode,
-                    ) =>
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (notice != null) ...[
-                            CatalogNotice(
-                              message: notice,
-                              // BR-93: an unknown barcode offers to create the
-                              // product, with the code already loaded.
-                              actionLabel: notFoundBarcode == null
-                                  ? null
-                                  : CatalogStrings.newProduct,
-                              onAction: notFoundBarcode == null
-                                  ? null
-                                  : () => context.go(
-                                      '/products/new?barcode=$notFoundBarcode',
-                                    ),
-                            ),
-                            AppSpacing.verticalMd,
-                          ] else if (state.creatableBarcode
-                              case final typedBarcode?) ...[
-                            // BR-93 without Enter: a code typed by hand is
-                            // offered the same way a scanned one is.
-                            CatalogNotice(
-                              message: AppStrings.replace(
-                                CatalogStrings.typedBarcodeCreatable,
-                                {'barcode': typedBarcode},
-                              ),
-                              actionLabel: CatalogStrings.newProduct,
-                              onAction: () => context.go(
-                                '/products/new?barcode=$typedBarcode',
-                              ),
-                            ),
-                            AppSpacing.verticalMd,
-                          ],
-                          Expanded(
-                            child: CatalogList(
-                              entries: state.visibleProducts,
-                              highlightedProductId: highlightedProductId,
-                              emptyMessage: _emptyMessage(state),
-                              onEdit: (id) => context.go('/products/$id/edit'),
-                              onToggleActive: (id, isActive) => bloc.add(
-                                CatalogEvent.productActiveToggled(
-                                  id,
-                                  isActive,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    CatalogFailure(:final message) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The failure keeps the list underneath it. A screen that
-                        // blanks over a transient failure is worse at a counter
-                        // than a screen carrying a warning.
-                        CatalogNotice(message: message, isError: true),
-                        AppSpacing.verticalMd,
-                        Expanded(
-                          child: CatalogList(
-                            entries: state.visibleProducts,
-                            emptyMessage: _emptyMessage(state),
-                            onEdit: (id) => context.go('/products/$id/edit'),
-                            onToggleActive: (id, isActive) => bloc.add(
-                              CatalogEvent.productActiveToggled(id, isActive),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  onSelectionMoved: (offset) =>
+                      bloc.add(CatalogEvent.selectionMoved(offset)),
+                  onSelectedOpened: () {
+                    if (selected != null) _open(context, selected.product.id);
                   },
                 ),
+                AppSpacing.verticalMd,
+                // Exhaustive switch — ADR-0002 rule 2. `.when(...)` is forbidden
+                // here precisely because it would keep compiling when a variant
+                // is added, which is the one moment the compiler should object.
+                ...switch (state) {
+                  CatalogLoading() => const [
+                    Expanded(
+                      child: Center(child: Text(CatalogStrings.loading)),
+                    ),
+                  ],
+                  CatalogReady(:final notice, :final notFoundBarcode) => [
+                    if (notice != null) ...[
+                      CatalogNotice(
+                        message: notice,
+                        // BR-93: an unknown barcode offers to create the
+                        // product, with the code already loaded.
+                        actionLabel: notFoundBarcode == null
+                            ? null
+                            : CatalogStrings.newProduct,
+                        onAction: notFoundBarcode == null
+                            ? null
+                            : () => context.go(
+                                '/products/new?barcode=$notFoundBarcode',
+                              ),
+                      ),
+                      AppSpacing.verticalMd,
+                    ] else if (state.creatableBarcode
+                        case final typedBarcode?) ...[
+                      // BR-93 without Enter: a code typed by hand is offered
+                      // the same way a scanned one is.
+                      CatalogNotice(
+                        message: AppStrings.replace(
+                          CatalogStrings.typedBarcodeCreatable,
+                          {'barcode': typedBarcode},
+                        ),
+                        actionLabel: CatalogStrings.newProduct,
+                        onAction: () =>
+                            context.go('/products/new?barcode=$typedBarcode'),
+                      ),
+                      AppSpacing.verticalMd,
+                    ],
+                    ..._listing(context, state),
+                  ],
+                  // The failure keeps the table underneath it. A screen that
+                  // blanks over a transient failure is worse at a counter than
+                  // a screen carrying a warning.
+                  CatalogFailure(:final message) => [
+                    CatalogNotice(message: message, isError: true),
+                    AppSpacing.verticalMd,
+                    ..._listing(context, state),
+                  ],
+                },
               ],
-            );
-          },
-        ),
+            ),
+          );
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: main),
+              if (state is! CatalogLoading)
+                CatalogDetailPane(
+                  entry: selected,
+                  categoryName: selected == null
+                      ? ''
+                      : state.categoryNameOf(selected.product.categoryId),
+                  onEdit: () {
+                    if (selected != null) _open(context, selected.product.id);
+                  },
+                  onToggleActive: (isActive) {
+                    if (selected == null) return;
+                    bloc.add(
+                      CatalogEvent.productActiveToggled(
+                        selected.product.id,
+                        isActive,
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  /// Which of the two empty cases this is. They are different situations and get
+  /// The chips and the table: the same for a ready catalog and for one
+  /// showing a failure on top.
+  List<Widget> _listing(BuildContext context, CatalogState state) {
+    final bloc = context.read<CatalogBloc>();
+    return [
+      CatalogFilterBar(
+        state: state,
+        onSelected: (filter) => bloc.add(CatalogEvent.filterSelected(filter)),
+      ),
+      AppSpacing.verticalMd,
+      Expanded(
+        child: CatalogTable(
+          entries: state.visibleProducts,
+          selectedProductId: state.selectedEntry?.product.id,
+          categoryNameOf: state.categoryNameOf,
+          emptyMessage: _emptyMessage(state),
+          onSelected: (id) => bloc.add(CatalogEvent.productSelected(id)),
+          onOpened: (id) => _open(context, id),
+        ),
+      ),
+    ];
+  }
+
+  /// Which of the empty cases this is. They are different situations and get
   /// different sentences.
   String _emptyMessage(CatalogState state) {
     if (state.isCatalogEmpty) return CatalogStrings.emptyCatalog;
+    if (state.currentSearchTerm.isEmpty) return CatalogStrings.emptyFilter;
     return AppStrings.replace(CatalogStrings.emptySearch, {
       'term': state.currentSearchTerm,
     });

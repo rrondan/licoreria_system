@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
@@ -22,6 +24,9 @@ class _MockCatalogRepository extends Mock implements CatalogRepository {}
 /// the price: a screen that renders a negative stock as zero, or a crate's chilled
 /// surcharge multiplied by its factor, would be believed.
 ///
+/// Rendered at **1366×768**, the store PC's screen (ADR-0038). An overflow at
+/// that size fails the test, which is the cheapest guard the layout has.
+///
 /// Built without `getIt` — the page provides the BLoC through the container, so the
 /// tests mount the view with a `BlocProvider` of their own rather than resetting a
 /// global.
@@ -30,20 +35,32 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value(const <Category>[]));
   });
 
   Widget wrap(CatalogBloc bloc) => MaterialApp(
     theme: AppTheme.lightTheme,
-    home: BlocProvider.value(value: bloc, child: const _TestableCatalogView()),
+    home: BlocProvider.value(value: bloc, child: const CatalogPageBody()),
   );
 
   Future<CatalogBloc> pumpCatalog(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1366, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final bloc = CatalogBloc(repository)..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
     await tester.pumpWidget(wrap(bloc));
     await tester.pumpAndSettle();
     return bloc;
   }
+
+  Finder inTable(Finder finder) =>
+      find.descendant(of: find.byType(CatalogTable), matching: finder);
+
+  Finder inPane(Finder finder) =>
+      find.descendant(of: find.byType(CatalogDetailPane), matching: finder);
 
   testWidgets('should show the product with its packagings and prices', (
     tester,
@@ -72,18 +89,34 @@ void main() {
     // Act
     await pumpCatalog(tester);
 
-    // Assert
-    expect(find.text('Cerveza Pilsen 650ml retornable'), findsOneWidget);
-    expect(find.text('Unidad'), findsOneWidget);
-    expect(find.text('Jaba x12'), findsOneWidget);
+    // Assert — one row in the table, its detail in the pane.
+    expect(
+      inTable(find.text('Cerveza Pilsen 650ml retornable')),
+      findsOneWidget,
+    );
+    expect(
+      inPane(find.text('Cerveza Pilsen 650ml retornable')),
+      findsOneWidget,
+    );
+    // The table's price column is the unit price, whatever the default is.
+    expect(inTable(find.text('S/ 4.00')), findsOneWidget);
+    // The factor beside the name: price does not derive from it (BR-02).
+    expect(
+      inPane(find.textContaining('Unidad', findRichText: true)),
+      findsOneWidget,
+    );
+    expect(
+      inPane(find.textContaining('× 12', findRichText: true)),
+      findsOneWidget,
+    );
     // Céntimos rendered as soles, with the symbol leading as the receipt writes it.
-    expect(find.text('S/ 4.00'), findsOneWidget);
-    expect(find.text('S/ 45.00'), findsOneWidget);
+    expect(inPane(find.text('S/ 4.00')), findsOneWidget);
+    expect(inPane(find.text('S/ 45.00')), findsOneWidget);
     // BR-16: the crate's surcharge is its own S/5.00, not twelve bottle
     // surcharges. A screen that multiplied it would be believed.
-    expect(find.textContaining('S/ 5.00'), findsOneWidget);
+    expect(inPane(find.textContaining('S/ 5.00')), findsOneWidget);
     // BR-03: a pack with no barcode says so, rather than showing a blank.
-    expect(find.text(CatalogStrings.noBarcode), findsOneWidget);
+    expect(inPane(find.text(CatalogStrings.noBarcode)), findsOneWidget);
   });
 
   testWidgets('BR-23: should show negative stock rather than clamp it', (
@@ -101,9 +134,13 @@ void main() {
 
     // Assert
     // Negative stock means goods left the shelf without being recorded. Showing
-    // zero would erase the only signal there is.
-    expect(find.text('-3'), findsOneWidget);
-    expect(find.text(CatalogStrings.negativeStock), findsOneWidget);
+    // zero would erase the only signal there is — in the table and in the pane.
+    expect(inTable(find.text('-3')), findsOneWidget);
+    expect(inTable(find.text(CatalogStrings.negativeStock)), findsOneWidget);
+    expect(
+      inPane(find.text('-3 unidades', findRichText: true)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('BR-64: should mark a product at or below its reorder level', (
@@ -120,7 +157,10 @@ void main() {
     await pumpCatalog(tester);
 
     // Assert
-    expect(find.text(CatalogStrings.belowReorderLevel), findsOneWidget);
+    expect(
+      inTable(find.text(CatalogStrings.belowReorderLevel)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('BR-08: should filter as she types', (tester) async {
@@ -143,17 +183,118 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    expect(inTable(find.text('Ron Cartavio 750ml')), findsOneWidget);
     expect(find.text('Cerveza Pilsen 650ml'), findsNothing);
+  });
+
+  testWidgets('should filter by the chip she picks, with its count', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCategories()).thenAnswer(
+      (_) => Stream.value([
+        buildCategory(id: 'cat-1', name: 'Cerveza'),
+        buildCategory(id: 'cat-2', name: 'Pisco', sortOrder: 1),
+      ]),
+    );
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(
+          product: buildProduct(id: 'a', name: 'Cerveza Pilsen 650ml'),
+        ),
+        buildEntry(
+          product: buildProduct(
+            id: 'b',
+            name: 'Pisco Quebranta 700ml',
+            categoryId: 'cat-2',
+          ),
+        ),
+      ]),
+    );
+    await pumpCatalog(tester);
+
+    // Act
+    await tester.tap(find.text('Pisco · 1'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inTable(find.text('Pisco Quebranta 700ml')), findsOneWidget);
+    expect(find.text('Cerveza Pilsen 650ml'), findsNothing);
+    // The category column names the category, not its id.
+    expect(inTable(find.text('Pisco')), findsOneWidget);
+  });
+
+  testWidgets('should move the selection with ↓ without leaving the search', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(
+          product: buildProduct(id: 'a', name: 'Cerveza Pilsen 650ml'),
+        ),
+        buildEntry(
+          product: buildProduct(id: 'b', name: 'Ron Cartavio 750ml'),
+        ),
+      ]),
+    );
+    await pumpCatalog(tester);
+    expect(inPane(find.text('Cerveza Pilsen 650ml')), findsOneWidget);
+
+    // Act — focus is in the search field, where the scanner types.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inPane(find.text('Ron Cartavio 750ml')), findsOneWidget);
+    expect(inPane(find.text('Cerveza Pilsen 650ml')), findsNothing);
+  });
+
+  testWidgets('should show the clicked row in the pane', (tester) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(
+          product: buildProduct(id: 'a', name: 'Cerveza Pilsen 650ml'),
+        ),
+        buildEntry(
+          product: buildProduct(id: 'b', name: 'Ron Cartavio 750ml'),
+        ),
+      ]),
+    );
+    await pumpCatalog(tester);
+
+    // Act
+    await tester.tap(inTable(find.text('Ron Cartavio 750ml')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inPane(find.text('Ron Cartavio 750ml')), findsOneWidget);
+  });
+
+  testWidgets('should deactivate the product the pane shows', (tester) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([buildEntry(product: buildProduct(id: 'a'))]),
+    );
+    when(() => repository.setProductActive('a', isActive: false))
+        .thenAnswer((_) async => const Success(null));
+    await pumpCatalog(tester);
+
+    // Act
+    await tester.tap(inPane(find.text(CatalogStrings.deactivateProduct)));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(() => repository.setProductActive('a', isActive: false)).called(1);
   });
 
   testWidgets('should tell her nothing matched, quoting what she typed', (
     tester,
   ) async {
     // Arrange
-    when(() => repository.watchCatalog()).thenAnswer(
-      (_) => Stream.value([buildEntry()]),
-    );
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([buildEntry()]));
     await pumpCatalog(tester);
 
     // Act
@@ -165,15 +306,14 @@ void main() {
     // different sentence.
     expect(find.textContaining('zzzz'), findsWidgets);
     expect(find.text(CatalogStrings.emptyCatalog), findsNothing);
+    expect(find.text(CatalogStrings.noProductSelected), findsOneWidget);
   });
 
   testWidgets('should say the catalog is empty when there are no products', (
     tester,
   ) async {
     // Arrange
-    when(
-      () => repository.watchCatalog(),
-    ).thenAnswer((_) => Stream.value([]));
+    when(() => repository.watchCatalog()).thenAnswer((_) => Stream.value([]));
 
     // Act
     await pumpCatalog(tester);
@@ -189,12 +329,10 @@ void main() {
     final match = buildEntry(
       product: buildProduct(id: 'b', name: 'Ron Cartavio 750ml'),
     );
-    when(() => repository.watchCatalog()).thenAnswer(
-      (_) => Stream.value([buildEntry(), match]),
-    );
-    when(
-      () => repository.findByBarcode('7751271007011'),
-    ).thenAnswer((_) async => Success(match));
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([buildEntry(), match]));
+    when(() => repository.findByBarcode('7751271007011'))
+        .thenAnswer((_) async => Success(match));
     await pumpCatalog(tester);
 
     // Act
@@ -203,18 +341,18 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    // Assert
+    // Assert — found, and selected, so the pane shows it.
     verify(() => repository.findByBarcode('7751271007011')).called(1);
     expect(find.text(CatalogStrings.barcodeFound), findsOneWidget);
+    expect(inPane(find.text('Ron Cartavio 750ml')), findsOneWidget);
   });
 
   testWidgets(
     'BR-93: should offer to create a typed unknown barcode without Enter',
     (tester) async {
       // Arrange
-      when(
-        () => repository.watchCatalog(),
-      ).thenAnswer((_) => Stream.value([buildEntry()]));
+      when(() => repository.watchCatalog())
+          .thenAnswer((_) => Stream.value([buildEntry()]));
       await pumpCatalog(tester);
 
       // Act — typed by hand, no Enter: the scanner would have sent one.
@@ -245,9 +383,8 @@ void main() {
     tester,
   ) async {
     // Arrange
-    when(
-      () => repository.watchCatalog(),
-    ).thenAnswer((_) => Stream.value([buildEntry()]));
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([buildEntry()]));
     await pumpCatalog(tester);
 
     // Act
@@ -288,15 +425,6 @@ void main() {
     // customers waiting, a screen that blanks is worse than one with a warning.
     expect(find.text('La base de datos está ocupada.'), findsOneWidget);
     expect(find.byType(CatalogNotice), findsOneWidget);
-    expect(find.text('Cerveza Pilsen 650ml'), findsOneWidget);
+    expect(inTable(find.text('Cerveza Pilsen 650ml')), findsOneWidget);
   });
-}
-
-/// The page's body without its `BlocProvider`, so the tests can supply their own
-/// BLoC rather than resetting the global container.
-class _TestableCatalogView extends StatelessWidget {
-  const _TestableCatalogView();
-
-  @override
-  Widget build(BuildContext context) => const CatalogPageBody();
 }

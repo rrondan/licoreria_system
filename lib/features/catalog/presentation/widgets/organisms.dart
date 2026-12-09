@@ -6,9 +6,10 @@
 /// faster than its use, and the reference project reached ~90 components that way.
 library;
 
-export 'organisms/catalog_list.dart';
+export 'organisms/catalog_detail_pane.dart';
+export 'organisms/catalog_filter_bar.dart';
 export 'organisms/catalog_notice.dart';
-export 'organisms/catalog_product_card.dart';
 export 'organisms/catalog_search_field.dart';
+export 'organisms/catalog_table.dart';
 export 'organisms/packaging_dialog.dart';
 export 'organisms/quick_add_form.dart';

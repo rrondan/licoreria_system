@@ -127,6 +127,18 @@ abstract final class AppTextStyles {
     color: AppColors.textSecondary,
   );
 
+  /// A table's column header. Written in capitals by the caller's string, not
+  /// by a text transform, so a screen reader reads the word rather than the
+  /// letters; the tracking is what tells it apart from a badge (ADR-0038).
+  static const TextStyle columnHeader = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    letterSpacing: 0.55,
+    color: AppColors.textSecondary,
+  );
+
   // ------------------------------------------------------------------ Money
   //
   // Amounts get their own roles and are tabular on purpose: a column of prices
@@ -147,12 +159,34 @@ abstract final class AppTextStyles {
     fontFeatures: _tabularFigures,
   );
 
+  /// A packaging's price in the catalog's detail pane: the figure she came to
+  /// check, so it outweighs the name beside it (17/800 in the design).
+  static const TextStyle priceLarge = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 17,
+    fontWeight: FontWeight.w800,
+    height: 1.25,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
   /// A quantity or a stock figure.
   static const TextStyle quantity = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.3,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// The one figure a stat tile exists to show: stock, stock minimum
+  /// (24/800 in the design).
+  static const TextStyle statFigure = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
     color: AppColors.textPrimary,
     fontFeatures: _tabularFigures,
   );

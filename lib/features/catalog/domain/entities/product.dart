@@ -63,4 +63,12 @@ sealed class Product with _$Product {
     required int updatedAt,
     required int? deletedAt,
   }) = _Product;
+
+  const Product._();
+
+  /// BR-64: an **active** product at or below its reorder level goes in the
+  /// restocking panel, and in the catalog's "Por reponer" filter. Zero and
+  /// negative stock qualify; an inactive product never does, because nobody
+  /// restocks what the store has stopped selling.
+  bool get needsRestock => isActive && currentStock <= reorderLevel;
 }

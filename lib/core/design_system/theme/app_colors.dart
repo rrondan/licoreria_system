@@ -157,6 +157,11 @@ abstract final class AppColors {
   /// Text on [defaultBadge]: cal on ink, 14.83:1.
   static const Color onDefaultBadge = n50;
 
+  /// The lit filter chip above a table: the same ink fill as [defaultBadge],
+  /// because both say "this one" (ADR-0038). Text on it: [onFilterSelected].
+  static const Color filterSelected = n900;
+  static const Color onFilterSelected = n50;
+
   /// A value carried over from the previous product in bulk load rather than
   /// typed for this one (2026-08-16 decision). Dark text on corn: 10.2:1.
   static const Color inheritedBadge = corn;

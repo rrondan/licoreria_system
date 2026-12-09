@@ -9,9 +9,7 @@ abstract final class CatalogStrings {
 
   static const String searchHint = 'Buscar por nombre o escanear código';
 
-  static const String searchLabel = 'Buscar producto';
-
-  /// Shown under the field, so the shopkeeper knows Enter does something
+  /// Shown inside the field, so the shopkeeper knows Enter does something
   /// different from typing. It is also how the scanner behaves: it types the code
   /// and presses Enter (BR-92).
   static const String barcodeHint = 'Enter busca por código de barras exacto';
@@ -23,6 +21,10 @@ abstract final class CatalogStrings {
 
   /// `{term}` is replaced with what she typed.
   static const String emptySearch = 'Ningún producto coincide con "{term}".';
+
+  /// A chip whose slice is empty, with nothing typed: "Por reponer" when
+  /// nothing needs restocking is good news, not a failed search.
+  static const String emptyFilter = 'No hay productos en este filtro.';
 
   /// `{barcode}` is replaced with the code that was scanned.
   static const String barcodeNotFound =
@@ -62,6 +64,43 @@ abstract final class CatalogStrings {
   static const String returnable = 'Envase';
 
   static const String chillable = 'Permite frío';
+
+  // ------------------------------------------------------------- Table
+  //
+  // Column headers are written in capitals here rather than transformed by
+  // the style, so a screen reader reads the word (ADR-0038).
+
+  static const String columnProduct = 'PRODUCTO';
+
+  static const String columnCategory = 'CATEGORÍA';
+
+  static const String columnStock = 'STOCK';
+
+  static const String columnStatus = 'ESTADO';
+
+  static const String columnUnitPrice = 'PRECIO UND';
+
+  static const String columnAttributes = 'ATRIBUTOS';
+
+  // ---------------------------------------------------------- Filter chips
+
+  static const String filterAll = 'Todas';
+
+  static const String filterRestock = 'Por reponer';
+
+  static const String filterInactive = 'Inactivos';
+
+  /// `{label}` is the chip's name and `{count}` how many products it holds.
+  static const String filterWithCount = '{label} · {count}';
+
+  // ---------------------------------------------------------- Detail pane
+
+  /// Shown in the side pane when the table is empty.
+  static const String noProductSelected =
+      'Elige un producto para ver su detalle.';
+
+  /// `{barcode}` is the packaging's code, in the detail pane's packaging card.
+  static const String barcodeValue = 'Código {barcode}';
 
   // --------------------------------------------------------- Packaging lines
 

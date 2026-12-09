@@ -9,7 +9,9 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
 
-/// One packaging of a product: its name, factor, barcode and price.
+/// One packaging of a product, as a card in the catalog's detail pane: name and
+/// factor on the left, its price large on the right, and what qualifies it
+/// underneath (ADR-0038).
 ///
 /// A **molecule**: it composes atoms and holds no BLoC dependency.
 ///
@@ -31,73 +33,92 @@ class PackagingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final price = packaging.price;
+    final barcode = packaging.barcode;
 
-    return Padding(
-      padding: AppSpacing.verticalPaddingSm,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppSpacing.borderRadiusLg,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: AppSpacing.paddingMd,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        packaging.name,
-                        style: AppTextStyles.bodyStrong,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    AppSpacing.horizontalSm,
-                    Text(
-                      AppStrings.replace(CatalogStrings.factorSuffix, {
-                        'factor': '${packaging.factor}',
-                      }),
-                      style: AppTextStyles.caption,
-                    ),
-                  ],
-                ),
-                AppSpacing.verticalXxs,
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xxs,
-                  children: [
-                    Text(
-                      packaging.barcode ?? CatalogStrings.noBarcode,
-                      style: AppTextStyles.caption,
-                    ),
-                    if (packaging.isDefault)
-                      const InfoChip(
-                        label: CatalogStrings.defaultPackaging,
-                        color: AppColors.onDefaultBadge,
-                        background: AppColors.defaultBadge,
-                      ),
-                    if (packaging.type == PackagingType.purchase)
-                      const InfoChip(label: CatalogStrings.purchaseOnly),
-                    if (packaging.offersChilling)
-                      InfoChip(
-                        label: AppStrings.replace(
-                          CatalogStrings.chilledSurcharge,
-                          {'amount': Money.format(packaging.chilledSurcharge!)},
+                // One rich text rather than two widgets and a Spacer: a loose
+                // Flexible and a Spacer split the free room in half, which
+                // left the price in the middle of the card.
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: packaging.name,
+                      style: AppTextStyles.cardTitle,
+                      children: [
+                        const WidgetSpan(child: AppSpacing.horizontalXs),
+                        TextSpan(
+                          text: AppStrings.replace(
+                            CatalogStrings.factorSuffix,
+                            {'factor': '${packaging.factor}'},
+                          ),
+                          style: AppTextStyles.bodySecondary,
                         ),
-                        color: AppColors.chilled,
-                        background: AppColors.chilledSurface,
-                      ),
-                  ],
+                      ],
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                AppSpacing.horizontalMd,
+                Text(
+                  price == null ? CatalogStrings.noPrice : Money.format(price),
+                  style: price == null
+                      ? AppTextStyles.caption
+                      : AppTextStyles.priceLarge,
                 ),
               ],
             ),
-          ),
-          AppSpacing.horizontalMd,
-          Text(
-            price == null ? CatalogStrings.noPrice : Money.format(price),
-            style: price == null
-                ? AppTextStyles.caption
-                : AppTextStyles.price,
-          ),
-        ],
+            AppSpacing.verticalXs,
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (packaging.isDefault)
+                  const InfoChip(
+                    label: CatalogStrings.defaultPackaging,
+                    color: AppColors.onDefaultBadge,
+                    background: AppColors.defaultBadge,
+                  ),
+                if (!packaging.isActive)
+                  const InfoChip(
+                    label: CatalogStrings.inactive,
+                    color: AppColors.inactive,
+                  ),
+                if (packaging.type == PackagingType.purchase)
+                  const InfoChip(label: CatalogStrings.purchaseOnly),
+                if (packaging.offersChilling)
+                  InfoChip(
+                    label: AppStrings.replace(CatalogStrings.chilledSurcharge, {
+                      'amount': Money.format(packaging.chilledSurcharge!),
+                    }),
+                    color: AppColors.chilled,
+                    background: AppColors.chilledSurface,
+                  ),
+                Text(
+                  barcode == null
+                      ? CatalogStrings.noBarcode
+                      : AppStrings.replace(CatalogStrings.barcodeValue, {
+                          'barcode': barcode,
+                        }),
+                  style: AppTextStyles.caption,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

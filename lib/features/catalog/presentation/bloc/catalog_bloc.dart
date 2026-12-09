@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
@@ -32,6 +33,10 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     // that and the two styles coexisted from then on.
     on<CatalogOpened>(_onOpened);
     on<CatalogUpdated>(_onCatalogUpdated);
+    on<CatalogCategoriesUpdated>(_onCategoriesUpdated);
+    on<CatalogFilterSelected>(_onFilterSelected);
+    on<CatalogProductSelected>(_onProductSelected);
+    on<CatalogSelectionMoved>(_onSelectionMoved);
     on<CatalogSearchTermEntered>(_onSearchTermEntered);
     on<CatalogBarcodeSubmitted>(_onBarcodeSubmitted);
     on<CatalogSearchCleared>(_onSearchCleared);
@@ -41,24 +46,87 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   final CatalogRepository _repository;
 
   StreamSubscription<List<ProductWithPackagings>>? _subscription;
+  StreamSubscription<List<Category>>? _categoriesSubscription;
 
   Future<void> _onOpened(CatalogOpened event, Emitter<CatalogState> emit) async {
     // No reload event exists anywhere in this BLoC, and that is ADR-0022 working:
     // the repository's stream re-emits on its own when the data changes, so the UI
     // stays consistent without any screen knowing which operations invalidate it.
     await _subscription?.cancel();
+    await _categoriesSubscription?.cancel();
     _subscription = _repository.watchCatalog().listen(
       (products) => add(CatalogEvent.catalogUpdated(products)),
+    );
+    _categoriesSubscription = _repository.watchCategories().listen(
+      (categories) => add(CatalogEvent.categoriesUpdated(categories)),
     );
   }
 
   void _onCatalogUpdated(CatalogUpdated event, Emitter<CatalogState> emit) {
     emit(
-      CatalogState.ready(
-        products: event.products,
-        searchTerm: state.currentSearchTerm,
-      ),
+      switch (state) {
+        // The first emission, or a fresh one after a failure: the notice the
+        // failure carried has been answered by the data arriving.
+        CatalogLoading() || CatalogFailure() => CatalogState.ready(
+          products: event.products,
+          categories: _latestCategories,
+          searchTerm: state.currentSearchTerm,
+          filter: state.currentFilter,
+          selectedProductId: state.currentSelectedProductId,
+        ),
+        // A write re-emitted the catalog: the chip, the term and the selected
+        // row stay put. A lookup's notice does not — it described the catalog
+        // as it was before this emission, as it always has.
+        final CatalogReady ready => ready.copyWith(
+          products: event.products,
+          notice: null,
+          notFoundBarcode: null,
+        ),
+      },
     );
+  }
+
+  void _onCategoriesUpdated(
+    CatalogCategoriesUpdated event,
+    Emitter<CatalogState> emit,
+  ) {
+    _latestCategories = event.categories;
+    switch (state) {
+      // The products have not arrived: nothing to show yet. The list is kept
+      // in [_latestCategories] for when they do.
+      case CatalogLoading():
+        return;
+      case final CatalogReady ready:
+        emit(ready.copyWith(categories: event.categories));
+      case final CatalogFailure failure:
+        emit(failure.copyWith(categories: event.categories));
+    }
+  }
+
+  /// The last category list the stream delivered. The two streams race on
+  /// open, and whichever arrives second must not find the other's data gone.
+  List<Category> _latestCategories = const [];
+
+  void _onFilterSelected(
+    CatalogFilterSelected event,
+    Emitter<CatalogState> emit,
+  ) => _updateView(emit, filter: event.filter);
+
+  void _onProductSelected(
+    CatalogProductSelected event,
+    Emitter<CatalogState> emit,
+  ) => _updateView(emit, selectedProductId: event.productId);
+
+  void _onSelectionMoved(
+    CatalogSelectionMoved event,
+    Emitter<CatalogState> emit,
+  ) {
+    final visible = state.visibleProducts;
+    if (visible.isEmpty) return;
+    final current = state.selectedEntry;
+    final index = current == null ? 0 : visible.indexOf(current);
+    final next = (index + event.offset).clamp(0, visible.length - 1);
+    _updateView(emit, selectedProductId: visible[next].product.id);
   }
 
   void _onSearchTermEntered(
@@ -67,18 +135,17 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   ) {
     // In memory, over the catalog already loaded (BR-08). The filtering itself
     // lives on the entity, because what counts as a match is a domain question.
+    // A fresh term also drops the previous lookup's notice: it answered a
+    // question she is no longer asking.
     emit(
       switch (state) {
         CatalogLoading() => const CatalogState.loading(),
-        CatalogReady(:final products) => CatalogState.ready(
-          products: products,
+        final CatalogReady ready => ready.copyWith(
           searchTerm: event.term,
+          notice: null,
+          notFoundBarcode: null,
         ),
-        CatalogFailure(:final message, :final products) => CatalogState.failure(
-          message: message,
-          products: products,
-          searchTerm: event.term,
-        ),
+        final CatalogFailure failure => failure.copyWith(searchTerm: event.term),
       },
     );
   }
@@ -91,19 +158,21 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     if (barcode.isEmpty) return;
 
     final result = await _repository.findByBarcode(barcode);
-    final products = _allProducts;
 
-    // Every outcome below clears the name filter, and it is worth saying why once
-    // rather than three times. Enter means "look this code up", not "filter by
-    // these digits": leaving the term applied would hide the whole catalog behind
-    // a number she never meant as a search. The field keeps showing what was
-    // scanned; the list shows the answer.
+    // Every outcome below clears the name filter and the chip, and it is worth
+    // saying why once rather than three times. Enter means "look this code up",
+    // not "filter by these digits": leaving the term applied would hide the
+    // whole catalog behind a number she never meant as a search, and leaving a
+    // chip lit could hide the very product the code found. The field keeps
+    // showing what was scanned; the table shows the answer, selected.
     switch (result) {
       case Success(:final data):
         emit(
           CatalogState.ready(
-            products: products,
-            highlightedProductId: data?.product.id,
+            products: state.allProducts,
+            categories: _latestCategories,
+            selectedProductId:
+                data?.product.id ?? state.currentSelectedProductId,
             notice: data == null
                 ? AppStrings.replace(CatalogStrings.barcodeNotFound, {
                     'barcode': barcode,
@@ -119,7 +188,14 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         //
         // The UI receives an already-resolved String, never the AppError itself
         // (rule 6).
-        emit(CatalogState.failure(message: error.message, products: products));
+        emit(
+          CatalogState.failure(
+            message: error.message,
+            products: state.allProducts,
+            categories: _latestCategories,
+            selectedProductId: state.currentSelectedProductId,
+          ),
+        );
     }
   }
 
@@ -127,7 +203,14 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     CatalogSearchCleared event,
     Emitter<CatalogState> emit,
   ) {
-    emit(CatalogState.ready(products: _allProducts));
+    emit(
+      CatalogState.ready(
+        products: state.allProducts,
+        categories: _latestCategories,
+        filter: state.currentFilter,
+        selectedProductId: state.currentSelectedProductId,
+      ),
+    );
   }
 
   Future<void> _onProductActiveToggled(
@@ -142,19 +225,45 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     // updated row (ADR-0022) — the same reason this BLoC has no reload event
     // anywhere else. On failure, the notice is shown without losing the list.
     if (result case Error(:final error)) {
-      emit(CatalogState.failure(message: error.message, products: _allProducts));
+      emit(
+        CatalogState.failure(
+          message: error.message,
+          products: state.allProducts,
+          categories: _latestCategories,
+          searchTerm: state.currentSearchTerm,
+          filter: state.currentFilter,
+          selectedProductId: state.currentSelectedProductId,
+        ),
+      );
     }
   }
 
-  List<ProductWithPackagings> get _allProducts => switch (state) {
-    CatalogLoading() => const [],
-    CatalogReady(:final products) => products,
-    CatalogFailure(:final products) => products,
-  };
+  /// Changes what she is looking at — the chip or the selected row — without
+  /// touching the data, in whichever variant the screen is in.
+  void _updateView(
+    Emitter<CatalogState> emit, {
+    CatalogFilter? filter,
+    String? selectedProductId,
+  }) {
+    emit(
+      switch (state) {
+        CatalogLoading() => const CatalogState.loading(),
+        final CatalogReady ready => ready.copyWith(
+          filter: filter ?? ready.filter,
+          selectedProductId: selectedProductId ?? ready.selectedProductId,
+        ),
+        final CatalogFailure failure => failure.copyWith(
+          filter: filter ?? failure.filter,
+          selectedProductId: selectedProductId ?? failure.selectedProductId,
+        ),
+      },
+    );
+  }
 
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _categoriesSubscription?.cancel();
     return super.close();
   }
 }
