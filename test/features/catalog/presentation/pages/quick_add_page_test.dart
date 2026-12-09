@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/widget_host.dart';
+
+class _MockCatalogRepository extends Mock implements CatalogRepository {}
+
+class _MockQuickAddProductUseCase extends Mock
+    implements QuickAddProductUseCase {}
+
+/// Quick add at the store PC's size (ADR-0038): an overflow at 1366×768 fails
+/// the test (PR #3 review S10).
+void main() {
+  late _MockCatalogRepository repository;
+
+  testWidgets('should lay out the panel and its aside at 1366×768', (
+    tester,
+  ) async {
+    repository = _MockCatalogRepository();
+    when(() => repository.watchCategories()).thenAnswer(
+      (_) => Stream.value([
+        for (var i = 0; i < 8; i++)
+          buildCategory(id: 'cat-$i', name: 'Categoría $i', sortOrder: i),
+      ]),
+    );
+    final bloc = QuickAddBloc(repository, _MockQuickAddProductUseCase())
+      ..add(
+        const QuickAddEvent.opened(barcode: '7750000000999', chained: false),
+      );
+    addTearDown(bloc.close);
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: BlocProvider.value(value: bloc, child: const QuickAddPageBody()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(CatalogStrings.quickAddTitle), findsOneWidget);
+    expect(find.text('Categoría 7'), findsOneWidget);
+  });
+}

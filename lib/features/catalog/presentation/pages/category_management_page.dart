@@ -21,7 +21,7 @@ class CategoryManagementPage extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<CategoryManagementBloc>()
         ..add(const CategoryManagementEvent.opened()),
-      child: const _CategoryManagementPageBody(),
+      child: const CategoryManagementPageBody(),
     );
   }
 }
@@ -29,8 +29,8 @@ class CategoryManagementPage extends StatelessWidget {
 /// One 760 px column (ADR-0038): a short list edited in place. Creating is a
 /// field at the top and renaming turns the row into a field — no dialogs
 /// over the list she is editing.
-class _CategoryManagementPageBody extends StatelessWidget {
-  const _CategoryManagementPageBody();
+class CategoryManagementPageBody extends StatelessWidget {
+  const CategoryManagementPageBody({super.key});
 
   @override
   Widget build(BuildContext context) {

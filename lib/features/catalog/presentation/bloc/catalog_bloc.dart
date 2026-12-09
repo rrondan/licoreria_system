@@ -48,7 +48,10 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   StreamSubscription<List<ProductWithPackagings>>? _subscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
 
-  Future<void> _onOpened(CatalogOpened event, Emitter<CatalogState> emit) async {
+  Future<void> _onOpened(
+    CatalogOpened event,
+    Emitter<CatalogState> emit,
+  ) async {
     // No reload event exists anywhere in this BLoC, and that is ADR-0022 working:
     // the repository's stream re-emits on its own when the data changes, so the UI
     // stays consistent without any screen knowing which operations invalidate it.
@@ -63,27 +66,25 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   }
 
   void _onCatalogUpdated(CatalogUpdated event, Emitter<CatalogState> emit) {
-    emit(
-      switch (state) {
-        // The first emission, or a fresh one after a failure: the notice the
-        // failure carried has been answered by the data arriving.
-        CatalogLoading() || CatalogFailure() => CatalogState.ready(
-          products: event.products,
-          categories: _latestCategories,
-          searchTerm: state.currentSearchTerm,
-          filter: state.currentFilter,
-          selectedProductId: state.currentSelectedProductId,
-        ),
-        // A write re-emitted the catalog: the chip, the term and the selected
-        // row stay put. A lookup's notice does not — it described the catalog
-        // as it was before this emission, as it always has.
-        final CatalogReady ready => ready.copyWith(
-          products: event.products,
-          notice: null,
-          notFoundBarcode: null,
-        ),
-      },
-    );
+    emit(switch (state) {
+      // The first emission, or a fresh one after a failure: the notice the
+      // failure carried has been answered by the data arriving.
+      CatalogLoading() || CatalogFailure() => CatalogState.ready(
+        products: event.products,
+        categories: _latestCategories,
+        searchTerm: state.currentSearchTerm,
+        filter: state.currentFilter,
+        selectedProductId: state.currentSelectedProductId,
+      ),
+      // A write re-emitted the catalog: the chip, the term and the selected
+      // row stay put. A lookup's notice does not — it described the catalog
+      // as it was before this emission, as it always has.
+      final CatalogReady ready => ready.copyWith(
+        products: event.products,
+        notice: null,
+        notFoundBarcode: null,
+      ),
+    });
   }
 
   void _onCategoriesUpdated(
@@ -138,15 +139,17 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     // A fresh term also drops the previous lookup's notice: it answered a
     // question she is no longer asking.
     emit(
-      switch (state) {
+      _pinSelection(switch (state) {
         CatalogLoading() => const CatalogState.loading(),
         final CatalogReady ready => ready.copyWith(
           searchTerm: event.term,
           notice: null,
           notFoundBarcode: null,
         ),
-        final CatalogFailure failure => failure.copyWith(searchTerm: event.term),
-      },
+        final CatalogFailure failure => failure.copyWith(
+          searchTerm: event.term,
+        ),
+      }),
     );
   }
 
@@ -157,7 +160,13 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     final barcode = event.barcode.trim();
     if (barcode.isEmpty) return;
 
+    final termAtSubmit = state.currentSearchTerm;
     final result = await _repository.findByBarcode(barcode);
+
+    // She typed while the lookup ran: the answer is to a question she is no
+    // longer asking, and applying it would clear what she just typed (PR #3
+    // review S5). Her term stands; the lookup's outcome is dropped.
+    if (state.currentSearchTerm != termAtSubmit) return;
 
     // Every outcome below clears the name filter and the chip, and it is worth
     // saying why once rather than three times. Enter means "look this code up",
@@ -246,7 +255,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     String? selectedProductId,
   }) {
     emit(
-      switch (state) {
+      _pinSelection(switch (state) {
         CatalogLoading() => const CatalogState.loading(),
         final CatalogReady ready => ready.copyWith(
           filter: filter ?? ready.filter,
@@ -256,8 +265,26 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
           filter: filter ?? failure.filter,
           selectedProductId: selectedProductId ?? failure.selectedProductId,
         ),
-      },
+      }),
     );
+  }
+
+  /// Makes the selection what the pane shows. When a chip or a term hides
+  /// the selected product, the pane falls back to the first visible row; the
+  /// selection now follows it, so going back to "Todas" stays on the product
+  /// she was looking at instead of jumping to one she no longer sees (PR #3
+  /// review S4). With nothing visible, the old selection is kept: an empty
+  /// table shows no product to follow.
+  CatalogState _pinSelection(CatalogState next) {
+    final shown = next.selectedEntry?.product.id;
+    if (shown == null) return next;
+    return switch (next) {
+      CatalogLoading() => next,
+      final CatalogReady ready => ready.copyWith(selectedProductId: shown),
+      final CatalogFailure failure => failure.copyWith(
+        selectedProductId: shown,
+      ),
+    };
   }
 
   @override

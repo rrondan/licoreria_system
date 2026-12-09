@@ -6,7 +6,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/molecules.dart';
 
 /// A product's packagings as a table, in the product form (ADR-0038): every
 /// figure that tells two packagings apart in its own column, so "Unidad
@@ -209,7 +209,8 @@ class _PackagingRow extends StatelessWidget {
     final surcharge = packaging.chilledSurcharge;
     final barcode = packaging.barcode;
     // An inactive packaging stays in the table, since it keeps its history,
-    // but reads as set aside: its figures in muted text, the pill says why.
+    // but reads as set aside: its figures in muted text, the pill
+    // (`PackagingChips`) says why.
     final muted = !packaging.isActive;
     TextStyle tone(TextStyle style) =>
         muted ? style.copyWith(color: AppColors.textMuted) : style;
@@ -238,17 +239,7 @@ class _PackagingRow extends StatelessWidget {
                     ),
                   ),
                   AppSpacing.horizontalXs,
-                  if (isBase)
-                    const InfoChip(
-                      label: CatalogStrings.basePackagingBadge,
-                      color: AppColors.onDefaultBadge,
-                      background: AppColors.defaultBadge,
-                    ),
-                  if (muted)
-                    const InfoChip(
-                      label: CatalogStrings.inactivePackaging,
-                      color: AppColors.inactive,
-                    ),
+                  PackagingChips(packaging: packaging, isBase: isBase),
                 ],
               ),
               factor: Text(

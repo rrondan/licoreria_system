@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -72,6 +74,39 @@ void main() {
       },
     );
   });
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should count the products when the catalog arrives before the '
+      'categories — PR #3 review S10',
+      build: build,
+      setUp: () {
+        final categories = StreamController<List<Category>>();
+        final catalog = StreamController<List<ProductWithPackagings>>();
+        addTearDown(categories.close);
+        addTearDown(catalog.close);
+        when(
+          () => repository.watchCategories(),
+        ).thenAnswer((_) => categories.stream);
+        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+        // The catalog lands first, while the screen is still loading.
+        Future<void>.delayed(Duration.zero, () {
+          catalog.add([
+            buildEntry(product: buildProduct(id: 'a')),
+            buildEntry(product: buildProduct(id: 'c', categoryId: 'cat-2')),
+          ]);
+          Future<void>.delayed(
+            Duration.zero,
+            () => categories.add([buildCategory()]),
+          );
+        });
+      },
+      act: (bloc) => bloc.add(const CategoryManagementEvent.opened()),
+      wait: const Duration(milliseconds: 10),
+      verify: (bloc) {
+        final state = bloc.state as CategoryManagementReady;
+        expect(state.productCounts, {'cat-1': 1, 'cat-2': 1});
+      },
+    );
 
   group('createRequested', () {
     blocTest<CategoryManagementBloc, CategoryManagementState>(

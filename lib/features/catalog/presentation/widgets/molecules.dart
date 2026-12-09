@@ -7,4 +7,5 @@
 /// of the document.
 library;
 
-export 'molecules/packaging_row.dart';
+export 'molecules/packaging_chips.dart';
+export 'molecules/product_chips.dart';

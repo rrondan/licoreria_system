@@ -28,13 +28,13 @@ class BulkLoadPage extends StatelessWidget {
       create: (_) =>
           getIt<QuickAddBloc>()
             ..add(const QuickAddEvent.opened(barcode: null, chained: true)),
-      child: const _BulkLoadPageBody(),
+      child: const BulkLoadPageBody(),
     );
   }
 }
 
-class _BulkLoadPageBody extends StatelessWidget {
-  const _BulkLoadPageBody();
+class BulkLoadPageBody extends StatelessWidget {
+  const BulkLoadPageBody({super.key});
 
   Future<bool> _confirmExit(BuildContext context, QuickAddState state) async {
     final hasUnsavedInput =

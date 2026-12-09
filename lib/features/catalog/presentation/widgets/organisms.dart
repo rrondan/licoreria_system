@@ -14,6 +14,7 @@ export 'organisms/catalog_search_field.dart';
 export 'organisms/catalog_table.dart';
 export 'organisms/category_create_field.dart';
 export 'organisms/category_row.dart';
+export 'organisms/packaging_card.dart';
 export 'organisms/packaging_dialog.dart';
 export 'organisms/packagings_table.dart';
 export 'organisms/quick_add_form.dart';

@@ -6,11 +6,13 @@
 //
 //   fvm dart run tool/measure_contrast.dart
 //
-// The values are written out here rather than imported from AppColors on
-// purpose: AppColors imports Flutter, and this has to run with plain `dart`.
+// The day values come from contrast_palette.dart, which a test keeps equal to
+// AppColors (AppColors itself imports Flutter, and this runs with plain `dart`).
 // The night set has no AppColors counterpart yet (ADR-0037, "implemented later").
 import 'dart:io';
 import 'dart:math';
+
+import 'contrast_palette.dart';
 
 double _channel(int c) {
   final s = c / 255.0;
@@ -60,16 +62,23 @@ void _header(String title) {
 }
 
 void main() {
-  // Light — the values in AppColors.
-  const background = 0xF6F2EA, surface = 0xFFFFFF, surfaceMuted = 0xFBF9F5;
-  const ink = 0x1E1F1C, andesita = 0x55584F, muted = 0x6A6C63;
-  const borderStrong = 0x948B7A, disabled = borderStrong;
-  const teja = 0xA8471F, tejaDark = 0x8C3A18, primaryLight = 0xF7E7DF;
-  const blue = 0x1F4E8C, blueHover = 0x163A6A, infoSurface = 0xE3EEF8;
-  const corn = 0xF6C453, white = 0xFFFFFF;
-  const success = 0x2F6B3F, successSurface = 0xE5F0E6;
-  const warning = 0x7A4F00, warningSurface = 0xFDF1DF;
-  const danger = 0x8A1C2B, dangerSurface = 0xFBE9EA;
+  // Light — the values in AppColors, through DayPalette.
+  const background = DayPalette.background, surface = DayPalette.surface;
+  const surfaceMuted = DayPalette.surfaceMuted;
+  const ink = DayPalette.textPrimary, andesita = DayPalette.textSecondary;
+  const muted = DayPalette.textMuted;
+  const borderStrong = DayPalette.borderStrong;
+  const disabled = DayPalette.textDisabled;
+  const teja = DayPalette.primary, tejaDark = DayPalette.primaryDark;
+  const primaryLight = DayPalette.primaryLight;
+  const blue = DayPalette.info, blueHover = DayPalette.linkHover;
+  const infoSurface = DayPalette.infoSurface;
+  const corn = DayPalette.corn, white = DayPalette.textOnPrimary;
+  const success = DayPalette.success;
+  const successSurface = DayPalette.successSurface;
+  const warning = DayPalette.warning;
+  const warningSurface = DayPalette.warningSurface;
+  const danger = DayPalette.danger, dangerSurface = DayPalette.dangerSurface;
 
   // Light — in the design, not (yet) tokens.
   const bar = 0x1E1F1C, onBar = 0xF6F2EA, onBarMuted = 0xCFC8BA;

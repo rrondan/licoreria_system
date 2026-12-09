@@ -15,9 +15,10 @@ import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 /// is not persisted until the product form itself is saved (2026-08-16
 /// decision).
 ///
-/// The one exception is the active switch: the caller applies a change to it
-/// at once, as the row action it replaces did, because the repository owns
-/// the INV-01 promotion that deactivating the default packaging triggers.
+/// The one exception is the active switch of a stored packaging:
+/// `ProductFormBloc` applies a change to it at once, as the row action it
+/// replaced did, because the repository owns the INV-01 promotion that
+/// deactivating the default packaging triggers.
 ///
 /// Returns `(Packaging, List<PackagingReturnable>)` via `Navigator.pop`, or
 /// `null` if cancelled.
@@ -265,11 +266,15 @@ class _PackagingDialogState extends State<_PackagingDialog> {
               ),
             ],
             AppSpacing.verticalMd,
+            // INV-01: the default is an active packaging, so an inactive one
+            // cannot be ticked, and switching one off un-ticks it.
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(CatalogStrings.isDefaultPackagingLabel),
               value: _isDefault,
-              onChanged: (value) => setState(() => _isDefault = value ?? false),
+              onChanged: _isActive
+                  ? (value) => setState(() => _isDefault = value ?? false)
+                  : null,
             ),
             // Only a packaging that exists can be set aside; a new one starts
             // active. The base one never can be (INV-02), and the switch says
@@ -287,7 +292,10 @@ class _PackagingDialogState extends State<_PackagingDialog> {
                 value: _isActive,
                 onChanged: widget.isBasePackaging
                     ? null
-                    : (value) => setState(() => _isActive = value),
+                    : (value) => setState(() {
+                        _isActive = value;
+                        if (!value) _isDefault = false;
+                      }),
               ),
             AppSpacing.verticalLg,
             Text(

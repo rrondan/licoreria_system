@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/molecules.dart';
 
 /// The catalog as a dense table: one 40 px row per product, twelve on a
 /// 1366×768 screen (ADR-0038). The packagings, which made each product a tall
@@ -17,7 +18,10 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dar
 ///
 /// Rows are a fixed height, which lets the table scroll the selected row into
 /// view by arithmetic rather than by measuring — ↑ ↓ past the edge of the
-/// visible rows must not leave the selection off-screen.
+/// visible rows must not leave the selection off-screen. The list enforces
+/// that height with `itemExtent`, and each row draws its own bottom rule
+/// inside it: a separate divider between rows added a pixel per row that the
+/// arithmetic did not count, a whole row of error by row 40 (PR #3 review B1).
 class CatalogTable extends StatefulWidget {
   const CatalogTable({
     required this.entries,
@@ -104,10 +108,10 @@ class _CatalogTableState extends State<CatalogTable> {
                         ),
                       ),
                     )
-                  : ListView.separated(
+                  : ListView.builder(
                       controller: _scroll,
                       itemCount: widget.entries.length,
-                      separatorBuilder: (_, _) => const Divider(),
+                      itemExtent: AppSpacing.tableRowHeight,
                       itemBuilder: (context, index) {
                         final entry = widget.entries[index];
                         final id = entry.product.id;
@@ -279,6 +283,7 @@ class _ProductRow extends StatelessWidget {
                     color: isSelected ? AppColors.focus : Colors.transparent,
                     width: AppSpacing.xxxs,
                   ),
+                  bottom: const BorderSide(color: AppColors.divider),
                 ),
               ),
               child: _Columns(
@@ -296,10 +301,7 @@ class _ProductRow extends StatelessWidget {
                   Money.formatQuantity(product.currentStock),
                   style: AppTextStyles.quantity,
                 ),
-                status: StockBadge(
-                  currentStock: product.currentStock,
-                  reorderLevel: product.reorderLevel,
-                ),
+                status: StockBadge(product: product),
                 price: Text(
                   unitPrice == null
                       ? CatalogStrings.noPrice
@@ -308,47 +310,12 @@ class _ProductRow extends StatelessWidget {
                       ? AppTextStyles.caption
                       : AppTextStyles.price,
                 ),
-                attributes: _Attributes(entry: entry),
+                // Clipped: the column is a fixed width, and three pills can be wider.
+                attributes: ClipRect(child: ProductChips(product: product)),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Attributes extends StatelessWidget {
-  const _Attributes({required this.entry});
-
-  final ProductWithPackagings entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final product = entry.product;
-    return ClipRect(
-      child: Wrap(
-        spacing: AppSpacing.xs,
-        clipBehavior: Clip.hardEdge,
-        children: [
-          if (!product.isActive)
-            const InfoChip(
-              label: CatalogStrings.inactive,
-              color: AppColors.inactive,
-            ),
-          if (product.isChillable)
-            const InfoChip(
-              label: CatalogStrings.chillable,
-              color: AppColors.chilled,
-              background: AppColors.chilledSurface,
-            ),
-          if (product.isReturnable)
-            const InfoChip(
-              label: CatalogStrings.returnable,
-              color: AppColors.returnable,
-              background: AppColors.returnableSurface,
-            ),
-        ],
       ),
     );
   }

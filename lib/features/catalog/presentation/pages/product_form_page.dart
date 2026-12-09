@@ -61,28 +61,9 @@ class ProductFormPageBody extends StatelessWidget {
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
     );
     if (result == null) return;
-    final (packaging, links) = result;
-    if (existing == null || packaging.isActive == existing.isActive) {
-      bloc.add(ProductFormEvent.packagingSaved(packaging, links));
-      return;
-    }
-    // The other fields wait for Guardar like any draft edit; the active flag
-    // is applied now, by the repository, which owns the INV-01 promotion and
-    // the last-active check. The draft keeps the old flag until the stream
-    // reconciles it, so a rejected change never shows as applied.
-    bloc
-      ..add(
-        ProductFormEvent.packagingSaved(
-          packaging.copyWith(isActive: existing.isActive),
-          links,
-        ),
-      )
-      ..add(
-        ProductFormEvent.packagingActiveToggled(
-          packaging.id,
-          packaging.isActive,
-        ),
-      );
+    // The BLoC decides what is drafted and what goes to the repository now
+    // (PR #3 review S2); the page only forwards the result.
+    bloc.add(ProductFormEvent.packagingSaved(result.$1, result.$2));
   }
 
   /// D6.1, decided 2026-12-09: she is told which packagings will stop

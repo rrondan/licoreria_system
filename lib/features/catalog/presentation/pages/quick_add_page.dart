@@ -25,13 +25,13 @@ class QuickAddPage extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<QuickAddBloc>()
         ..add(QuickAddEvent.opened(barcode: initialBarcode, chained: false)),
-      child: const _QuickAddPageBody(),
+      child: const QuickAddPageBody(),
     );
   }
 }
 
-class _QuickAddPageBody extends StatelessWidget {
-  const _QuickAddPageBody();
+class QuickAddPageBody extends StatelessWidget {
+  const QuickAddPageBody({super.key});
 
   @override
   Widget build(BuildContext context) {

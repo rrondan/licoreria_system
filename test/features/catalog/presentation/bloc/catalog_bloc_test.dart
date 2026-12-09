@@ -246,6 +246,39 @@ void main() {
         ),
       ],
     );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should follow the row the pane shows when a term hides the selection, '
+      'so clearing it does not jump back — PR #3 review S4',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-pilsen'))
+          ..add(const CatalogEvent.searchTermEntered('cusquena'))
+          ..add(const CatalogEvent.searchTermEntered(''));
+      },
+      verify: (bloc) {
+        expect(bloc.state.currentSelectedProductId, 'p-cusquena');
+        expect(bloc.state.selectedEntry, cusquena);
+      },
+    );
+
+    blocTest<CatalogBloc, CatalogState>(
+      'should keep the selection while a chip shows nothing at all',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(const CatalogEvent.productSelected('p-cusquena'))
+          // Neither product is inactive: an empty table, nothing to follow.
+          ..add(const CatalogEvent.filterSelected(CatalogFilter.inactive()))
+          ..add(const CatalogEvent.filterSelected(CatalogFilter.all()));
+      },
+      verify: (bloc) {
+        expect(bloc.state.currentSelectedProductId, 'p-cusquena');
+      },
+    );
   });
 
   group('opened', () {
@@ -339,6 +372,34 @@ void main() {
   });
 
   group('barcodeSubmitted', () {
+    blocTest<CatalogBloc, CatalogState>(
+      'should drop a lookup she typed over while it ran — PR #3 review S5',
+      build: () {
+        final lookup = Completer<Result<ProductWithPackagings?, AppError>>();
+        when(() => repository.findByBarcode('7750182003013')).thenAnswer((_) {
+          Future<void>.delayed(
+            const Duration(milliseconds: 5),
+            () => lookup.complete(Success(cusquena)),
+          );
+          return lookup.future;
+        });
+        return build();
+      },
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(const CatalogEvent.barcodeSubmitted('7750182003013'));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const CatalogEvent.searchTermEntered('pil'));
+      },
+      wait: const Duration(milliseconds: 20),
+      verify: (bloc) {
+        final state = bloc.state as CatalogReady;
+        expect(state.searchTerm, 'pil');
+        expect(state.notice, isNull);
+        expect(state.visibleProducts, [pilsen]);
+      },
+    );
+
     blocTest<CatalogBloc, CatalogState>(
       'BR-04: should select the product the barcode identifies',
       build: () {

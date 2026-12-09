@@ -7,6 +7,7 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/molecules.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/organisms/packaging_card.dart';
 
 /// The selected product, beside the table: what it is, how much there is, and
 /// everything it is sold in (ADR-0038).
@@ -94,37 +95,7 @@ class _Detail extends StatelessWidget {
               AppSpacing.verticalXxs,
               Text(product.name, style: AppTextStyles.sectionTitle),
               AppSpacing.verticalSm,
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xxs,
-                children: [
-                  if (StockBadge.showsFor(
-                    currentStock: product.currentStock,
-                    reorderLevel: product.reorderLevel,
-                  ))
-                    StockBadge(
-                      currentStock: product.currentStock,
-                      reorderLevel: product.reorderLevel,
-                    ),
-                  if (!product.isActive)
-                    const InfoChip(
-                      label: CatalogStrings.inactive,
-                      color: AppColors.inactive,
-                    ),
-                  if (product.isChillable)
-                    const InfoChip(
-                      label: CatalogStrings.chillable,
-                      color: AppColors.chilled,
-                      background: AppColors.chilledSurface,
-                    ),
-                  if (product.isReturnable)
-                    const InfoChip(
-                      label: CatalogStrings.returnable,
-                      color: AppColors.returnable,
-                      background: AppColors.returnableSurface,
-                    ),
-                ],
-              ),
+              ProductChips(product: product, withStock: true),
               AppSpacing.verticalLg,
               Row(
                 children: [
@@ -152,7 +123,7 @@ class _Detail extends StatelessWidget {
               ),
               AppSpacing.verticalSm,
               for (final packaging in entry.packagings) ...[
-                PackagingRow(key: ValueKey(packaging.id), packaging: packaging),
+                PackagingCard(key: ValueKey(packaging.id), packaging: packaging),
                 AppSpacing.verticalSm,
               ],
             ],

@@ -6,14 +6,15 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/molecules.dart';
 
 /// One packaging of a product, as a card in the catalog's detail pane: name and
 /// factor on the left, its price large on the right, and what qualifies it
 /// underneath (ADR-0038).
 ///
-/// A **molecule**: it composes atoms and holds no BLoC dependency.
+/// An **organism**, though it holds no BLoC: it composes the [PackagingChips]
+/// molecule, which ADR-0011 rule 1 keeps out of molecules. It was the
+/// `PackagingRow` molecule until those pills were shared (PR #3 review S7).
 ///
 /// Three things are shown that the data model insists on and the screen must not
 /// blur:
@@ -25,8 +26,8 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dar
 ///   revenue from selling chilled alone (BR-18).
 /// - The **absence of a barcode**, which is normal rather than missing data: most
 ///   shrink-wrapped packs carry none (BR-03).
-class PackagingRow extends StatelessWidget {
-  const PackagingRow({required this.packaging, super.key});
+class PackagingCard extends StatelessWidget {
+  const PackagingCard({required this.packaging, super.key});
 
   final Packaging packaging;
 
@@ -81,32 +82,10 @@ class PackagingRow extends StatelessWidget {
               ],
             ),
             AppSpacing.verticalXs,
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xxs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (packaging.isDefault)
-                  const InfoChip(
-                    label: CatalogStrings.defaultPackaging,
-                    color: AppColors.onDefaultBadge,
-                    background: AppColors.defaultBadge,
-                  ),
-                if (!packaging.isActive)
-                  const InfoChip(
-                    label: CatalogStrings.inactivePackaging,
-                    color: AppColors.inactive,
-                  ),
-                if (packaging.type == PackagingType.purchase)
-                  const InfoChip(label: CatalogStrings.purchaseOnly),
-                if (packaging.offersChilling)
-                  InfoChip(
-                    label: AppStrings.replace(CatalogStrings.chilledSurcharge, {
-                      'amount': Money.format(packaging.chilledSurcharge!),
-                    }),
-                    color: AppColors.chilled,
-                    background: AppColors.chilledSurface,
-                  ),
+            PackagingChips(
+              packaging: packaging,
+              detailed: true,
+              trailing: [
                 Text(
                   barcode == null
                       ? CatalogStrings.noBarcode
