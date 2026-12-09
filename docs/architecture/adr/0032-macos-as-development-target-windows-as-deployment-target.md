@@ -1,6 +1,6 @@
 # ADR-0032: macOS as development target, Windows as deployment target
 
-Status: Accepted
+Status: Superseded by ADR-0035
 Date: 2026-08-15
 
 ## Context

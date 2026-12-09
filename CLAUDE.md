@@ -27,21 +27,24 @@ The *what* lives in `docs/product/` and `docs/domain/`.
 
 ## Platforms
 
-Two platforms are versioned, and they have different jobs (ADR-0032).
+Two platforms are versioned, and they have different jobs (ADR-0035, which superseded ADR-0032 on
+2026-12-08).
 
-- **Windows is the deployment target.** It is what gets installed on the store's PC, and the only
-  platform the release build and the installer care about.
-- **macOS is the development target.** The app **must run on macOS at all times**. If it stops
-  running there, that is a defect to fix, not an accepted limitation — the moment macOS breaks,
-  development stops being possible on the machine where it actually happens.
+- **Windows is the development and the deployment target.** Day-to-day work, manual walkthroughs and
+  the final acceptance tests happen on Windows, the OS installed on the store's PC. The release build
+  and the installer are Windows-only.
+- **macOS must keep compiling.** `.github/workflows/macos.yml` builds it on every push; a red build
+  there is a defect to fix, not an accepted limitation. Launch it by hand on the developer's Mac only
+  when a change could plausibly affect it — a new plugin, a native dependency, anything under
+  `macos/`.
 
-That constraint is what forces the architecture to stay honest:
+That second platform is what keeps the architecture honest:
 
 - Every Windows-specific component sits **behind a domain contract with a fake**, and the
   implementation is chosen in the DI container by `Platform.isWindows` (ADR-0028). Printing, the
   cash drawer and anything else touching win32 follow this rule without exception.
-- A feature that can only be exercised on Windows is a feature that will not be tested, because the
-  suite runs where the developer is.
+- A feature that can only be exercised against real hardware is a feature the test suite cannot
+  cover. The fakes are what let `flutter test` run the sale flow in CI with no printer attached.
 
 `ios/`, `android/`, `linux/` and `web/` are **not** versioned. They were removed before the first
 commit because this project targets neither. If a later phase needs one — the read-only phase 6

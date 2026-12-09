@@ -21,8 +21,9 @@ session, which will probably have no context at all.
 - Compiles on Windows: **PASS** in CI (run 31960605197, 2026-08-16) and, since 2026-12-08,
   **runs on Windows** locally: `flutter build windows --debug` with Visual Studio 2022 17.14, launched
   with `SEED=demo`, still alive after 5s, all five Phase 1 screens driven by hand.
-- Runs on macOS: **not re-verified since 2026-08-16** — the 2026-12-08 session ran on a Windows
-  machine with no Mac available. See open question 5.
+- Runs on macOS: **not re-verified since 2026-08-16.** Since ADR-0035 (2026-12-08) macOS is the
+  secondary platform: `.github/workflows/macos.yml` checks that it compiles on every push, and a
+  launch is checked by hand on the developer's Mac only when a change could affect it.
 
 ### What this session's checks prove, and what they do not
 
@@ -180,7 +181,9 @@ Phase 1 scope is create, rename, reorder. No delete, and deliberately no migrati
 Phase 3's real catalog load produces a genuinely surplus category, that is the evidence to decide
 this with, and it is a `/drift-migration` when it happens.
 
-### 5. Development now happens on Windows too — does ADR-0032 still hold as written? — opened 2026-12-08
+### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
+
+**Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
 
 ADR-0032 names macOS the development target and requires the app to run there **at all times**.
 From 2026-12-08 work is happening on a Windows machine with no Mac at hand, so that rule cannot be
@@ -219,7 +222,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-1/catalog-crud` into `main` once the CI run for the 2026-12-08 push is green.** Both
+**Merge `phase-1/catalog-crud` into `main` once both CI runs for the 2026-12-08 push are green** —
+Windows, and the new macOS workflow on its first run. Both
 steps the 2026-08-16 version of this section asked for are done — the CI run was green and the five
 screens were walked through on Windows (see Decisions made, 2026-12-08); this push only adds the
 walkthrough's fixes.
@@ -283,6 +287,17 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-08 — Windows becomes the development target (ADR-0035)
+
+**ADR-0035 supersedes ADR-0032** (2026-12-08), closing open question 5 the day it was opened. The
+developer confirmed that macOS was the development target only because no Windows machine was at
+hand when the project started; the system runs on Windows and the final tests will too. The Mac
+remains available for checks. So: Windows is the development and deployment target, macOS must keep
+compiling and is checked by a new CI workflow (`macos.yml`) rather than by hand, and ADR-0028's
+contracts-with-fakes rule is unchanged. CLAUDE.md, the README, the ADR index and the Windows
+workflow's comment were updated to point at ADR-0035; ADR-0032 itself only changed its status line,
+as the ADR process requires.
 
 ### 2026-12-08 — Phase 1 walked through on Windows
 

@@ -78,15 +78,16 @@ Target hardware: 3nStar SC050 1D scanner (USB HID) and an 80 mm thermal printer.
 
 ## Platforms and CI
 
-**Windows is the deployment target; macOS is the development target** (ADR-0032). The app must run
-on macOS at all times — if it stops, that is a defect, not an accepted limitation. It is what keeps
-the Windows-specific parts honestly behind domain contracts with fakes (ADR-0028), which in turn is
-what makes the sale flow testable without a printer.
+**Windows is both the development and the deployment target; macOS must keep compiling**
+(ADR-0035, superseding ADR-0032). The second platform is what keeps the Windows-specific parts
+honestly behind domain contracts with fakes (ADR-0028), which in turn is what makes the sale flow
+testable without a printer.
 
-Because development does not happen on the deployment target, CI carries that weight. A
-[GitHub Actions workflow](.github/workflows/windows.yml) runs on `windows-latest` on every push and
-pull request: `pub get` → codegen → `analyze` → `test` → `build windows --release`, and it publishes
-the built binary as a downloadable artifact.
+Two [GitHub Actions](.github/workflows/) workflows run on every push and pull request.
+[`windows.yml`](.github/workflows/windows.yml), on `windows-latest`: `pub get` → codegen →
+`analyze` → `test` → `build windows --release`, publishing the built binary as a downloadable
+artifact. [`macos.yml`](.github/workflows/macos.yml), on `macos-latest`: codegen →
+`build macos --debug`, so the secondary platform cannot break unnoticed.
 
 That artifact is not incidental. It means a visit to the store does not require compiling there.
 
@@ -146,8 +147,8 @@ the open blockers.
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 
-fvm flutter run -d macos --dart-define=SEED=demo     # development
-fvm flutter run -d windows --dart-define=SEED=demo   # deployment target
+fvm flutter run -d windows --dart-define=SEED=demo   # development and deployment target
+fvm flutter run -d macos --dart-define=SEED=demo     # secondary, must keep compiling
 ```
 
 The `SEED=demo` flag loads a fictional catalog that exercises every edge case in the domain.

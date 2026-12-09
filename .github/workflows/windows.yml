@@ -1,8 +1,9 @@
 name: Windows
 
-# Continuous proof that the deployment target still compiles (ADR-0032).
-# Development happens on macOS; without this workflow, nothing would notice that
-# Windows had broken until the next visit to the store.
+# Continuous proof that the deployment target still compiles and passes its
+# gates from a fresh clone (ADR-0019, ADR-0035). Written when development
+# happened on macOS (ADR-0032); since 2026-12-08 development is on Windows too,
+# and this workflow is the clean-machine check a local build cannot be.
 #
 # It also publishes the built binary as an artifact, so going to the store does not
 # mean compiling there.
