@@ -13,7 +13,8 @@ audit applied it too broadly. **0035** is the first to supersede one of this pro
 development moved to Windows, and the first walkthrough there is the evidence it cites. **0036**
 changes a design premise rather than an ADR: the system gains a second user, the assistant. **0037** is the
 first to amend an earlier ADR rather than supersede it: it replaces the values of ADR-0010's palette
-and typography and keeps its API.
+and typography and keeps its API. **0038** is its companion: the layouts the same design draws for the
+Phase 1 screens, at the store PC's 1366×768.
 
 | # | Decision | Status |
 |---|---|---|
@@ -54,6 +55,7 @@ and typography and keeps its API.
 | 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted |
 | 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
 | 0037 | Adopt the Cusco visual identity | Proposed |
+| 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Proposed |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -61,8 +63,9 @@ written in the ADR's own header.
 
 No ADR is left in `Proposed` without an exit condition. A proposed ADR with no explicit exit
 condition — what is missing and in which phase it gets decided — is a decision nobody is going to
-take. **0037** is `Proposed` while its pull request is in review; it becomes `Accepted` when the
-shopkeeper's side approves that PR, and its open questions are answered or moved to `status.md`.
+take. **0037** and **0038** are `Proposed` while their pull request (#3) is in review; they become
+`Accepted` when the shopkeeper's side approves that PR, and their open questions are answered or
+moved to `status.md`.
 
 ## How to add an ADR
 

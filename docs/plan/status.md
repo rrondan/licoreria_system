@@ -4,7 +4,8 @@ Last updated: 2026-12-09
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** A follow-up branch,
 `catalog/returnable-unflag-and-retry` (PR #2), closes D6.1 and the PR #1 follow-up review's retry
 suggestion. Stacked on it, `design/cusco-visual-identity` applies the Cusco visual identity
-(ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, with no layout changes.
+(ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, and the design canvas's layouts
+for the five Phase 1 screens at 1366×768 (ADR-0038, proposed).
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -15,13 +16,14 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **396 passing, 0 failing**, across 32 test files (2026-12-09, on Windows, on
-  `design/cusco-visual-identity`; it was 389 after D6.1 and the product form's retry, and 368
+- `flutter test`: **418 passing, 0 failing**, across 33 test files (2026-12-09, on Windows, on
+  `design/cusco-visual-identity` after the ADR-0038 layouts; 396 before them, 389 after D6.1 and the product form's retry, and 368
   across 31 at the PR #1 merge)
 - Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **partial.** The
-  catalog and the product form were checked on screen; quick add, categories and bulk load were not
-  (see that PR's description). The switch and "Guardar" fixes came out of that check and have tests,
-  but were not seen on screen after the fix.
+  ADR-0037 catalog and product form were checked on screen. After the ADR-0038 layouts, all five
+  screens were rendered at 1366×768 with Archivo and the demo seed by an off-repo widget harness
+  (screenshots, not the running app): no overflow. Nobody has yet **used** the new layouts in the
+  running app: keyboard selection, inline rename, bulk load's session list.
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -324,8 +326,11 @@ governs it directly.
 ## Next concrete step
 
 **Merge `catalog/returnable-unflag-and-retry` (PR #2) once its CI is green, then review
-`design/cusco-visual-identity`**, which is stacked on it: answer its open questions and mark
-ADR-0037 `Accepted` on approval. The step the 2026-12-08
+`design/cusco-visual-identity`** (PR #3), which is stacked on it. Before approving, **walk the five
+screens in the running app** at 1366×768 (`fvm flutter run -d windows --dart-define=SEED=demo`):
+↑ ↓ and Enter from the catalog search, a double click on a row, inline rename, and a few saves and
+an undo in bulk load. They were checked as rendered screenshots only. Then mark ADR-0037 and
+ADR-0038 `Accepted`. The step the 2026-12-08
 version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
 2026-12-09 (PR #1), with both workflows green.
 
@@ -385,11 +390,36 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 37, ADR-0037 is `Proposed` until its pull
-request is approved, two are superseded (ADR-0008 by ADR-0023, ADR-0032 by ADR-0035), and the rest
+All design-phase decisions are recorded as ADRs. Of the 38, ADR-0037 and ADR-0038 are `Proposed`
+until their pull request (#3) is approved, two are superseded (ADR-0008 by ADR-0023, ADR-0032 by ADR-0035), and the rest
 are `Accepted`; ADR-0010 stays accepted with its palette and typography values amended by ADR-0037.
-The count was updated 2026-12-09; it had said 33, then 36. Modelling decisions worth revisiting
+The count was updated 2026-12-09; it had said 33, then 36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — Phase 1 layouts for 1366×768 (ADR-0038, proposed)
+
+The owner judged the ADR-0037 screens too large and full of gaps next to the design canvas, set the
+target at the store PC's **1366×768**, and asked for the canvas's layouts in PR #3. The catalog
+became a 40 px table with filter chips and a 400 px detail pane (twelve products on screen instead
+of three or four); the product form two columns with a packagings table and an "Envases que
+incluye" section; quick add a 680 px panel with category buttons; bulk load an entry beside a list
+of what the session added; categories one 760 px column with inline create, rename and product
+counts. Widths are `AppSpacing` tokens; the catalog page and product form tests render at
+1366×768, so an overflow fails them.
+
+What changed underneath, and why:
+
+- **`Product.needsRestock`** carries BR-64 into the domain, for the "Por reponer" chip.
+- **`CatalogBloc` watches the categories** (chip names and counts) and holds the chip and the
+  selected row. The search field drives the table: ↑ ↓ select, Enter on an empty field opens.
+- **`QuickAddReady.sessionAdded`** lists what bulk load added, newest first; undo removes the entry.
+- **`CategoryManagementBloc` watches the catalog** to count products per category.
+- **`stockHealthy` deleted**: healthy stock no longer shows a pill, so it lost its consumer.
+
+Nine deviations from the canvas are listed in ADR-0038 §5, each with its reason. The two that
+lose information are the catalog pane's "Incluye envases…" line and the table's "Lleva envase"
+attribute: the catalog stream does not carry returnable links. The links are visible in the
+product form.
 
 ### 2026-12-09 — The Cusco visual identity (ADR-0037, proposed)
 
@@ -428,7 +458,7 @@ The owner answered the PR's five open questions the same day:
 
 The owner also judged that the screens look large and full of gaps next to the canvas, and that the
 canvas's **layouts** are the way forward. ADR-0037 changed values only, so that is a separate piece
-of work; see "Next concrete step".
+of work. The owner set the target at **1366×768** and asked for it in the same PR: ADR-0038, in the entry above.
 
 Two decisions from the same request, recorded with it:
 

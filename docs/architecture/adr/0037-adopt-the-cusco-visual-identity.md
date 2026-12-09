@@ -39,8 +39,10 @@ Three constraints shaped how the design lands in code:
 2. **ADR-0034:** a token nobody consumes is a finding. The design draws Phase 2 screens (sale,
    payment, cash close) whose sizes and colours have no Phase 1 consumer yet. Those are specified
    here and added when their screen is built, not before.
-3. **No layout changes in this PR.** The design also redraws layouts: a dark top bar with persistent
-   tabs, a 48 px scanner field, larger radii. Those are reported below as mismatches, not applied.
+3. **Layout is a separate decision.** The design also redraws every screen's layout. The Phase 1
+   layouts landed in the same PR but are decided in ADR-0038, so this ADR stays about values. The
+   dark top bar with persistent tabs, the 48 px scanner field and the larger radii stay deferred and
+   are reported below as mismatches.
 
 ## Decision
 
@@ -81,7 +83,8 @@ derived and measured.
 
 Aliases whose target changed but whose definition did not (`background`, `surface`, `border`,
 `textPrimary`, `textSecondary`, `textMuted`, `textDisabled`, `onPrimary`, `textOnPrimary`,
-`disabledSurface`, `stockLow`, `stockEmpty`, `stockHealthy`) follow their target.
+`disabledSurface`, `stockLow`, `stockEmpty`) follow their target. `stockHealthy` was **removed**: once
+ADR-0038 drew healthy stock with no pill, nothing consumed it (ADR-0034, review decision 5).
 
 **Tokens added**, each consumed in this PR:
 
@@ -90,11 +93,11 @@ Aliases whose target changed but whose definition did not (`background`, `surfac
 | `corn` | `#F6C453` | `inheritedBadge`, `tocapuStripe` |
 | `onDanger` | `n0` | `StockBadge`, negative stock |
 | `borderStrong` | `n400` | input borders, outlined buttons, chips, the off switch |
-| `focus` | `info` | focused input border, outlined button hover, product-card highlight |
+| `focus` | `info` | focused input border, outlined button hover, the selected catalog row's bar |
 | `link` / `linkHover` | `info` / `#163A6A` | `TextButton` |
-| `selectedSurface` | `infoSurface` | selected `ListTile` |
-| `chilled` / `chilledSurface` | `info` / `infoSurface` | product card, packaging row |
-| `returnable` / `returnableSurface` | `success` / `successSurface` | product card |
+| `selectedSurface` | `infoSurface` | the selected catalog row, the chosen category in quick add |
+| `chilled` / `chilledSurface` | `info` / `infoSurface` | catalog table and detail pane, packaging card |
+| `returnable` / `returnableSurface` | `success` / `successSurface` | catalog table and detail pane, "Envases que incluye" chips |
 | `defaultBadge` / `onDefaultBadge` | `n900` / `n50` | packaging row's "Por defecto" pill |
 | `inheritedBadge` | `corn` | quick add's "Heredado" chips |
 | `tocapuStripe` | `[primary, corn, info, n50]` | the app bar's bottom edge |
@@ -156,10 +159,10 @@ The design uses fifteen sizes. They map onto the existing roles as follows:
 | 13 | form labels, secondary lines | `label`, `bodySmall` | label 12/600 → **13/600**; bodySmall unchanged |
 | 14 | body, list rows, prices in rows | `body*`, `error`, `price`, `quantity` | unchanged |
 | 15 | buttons, inputs, card titles | `button`, `input`, `inputHint`, `cardTitle` | button 14 → **15/600**; input/hint 14/400 → **15/500**; cardTitle 600 → **700** |
-| 20 | section titles, detail price | `sectionTitle` | 18/600 → **20/800**. `priceLarge` had no consumer and was removed (review decision 5) |
+| 20 | section titles, detail price | `sectionTitle` | 18/600 → **20/800**. `priceLarge` had no consumer and was removed (review decision 5); ADR-0038 re-adds it at 17/800 for the detail pane's packaging cards |
 | 26 | page titles | `pageTitle` | 24/600 → **26/800** |
 | 16, 17, 18, 19, 22 | category rows, bulk-load card titles, scanner field, the bar's wordmark, the Cobrar button, the sale header | — | no role: see below |
-| 24 | quick add's title; catalog's stock stat | — | see mismatch 5 |
+| 24 | quick add's title; catalog's stock stat | `statFigure` (ADR-0038) for the stat | see mismatch 5 |
 | 44, 64 | sale total, change due | — | Phase 2 |
 
 *Why reuse instead of adding.* The roles exist so that a screen asks for a meaning, not a size. The
@@ -339,8 +342,9 @@ Reported, not silently resolved. Each item is either settled by the owner's revi
    blue border. The app uses `input` (15 px) at the theme's height. **Deferred to Phase 2 (review
    decision 3).**
 5. **Page title size.** Six screens use 26 px; quick add uses 24. `pageTitle` is 26, so quick add's
-   title is 2 px larger than drawn. The catalog's stock figure is drawn at 24/800 in a stat panel;
-   the app renders it through `StockBadge` as `quantity` (14/600). Promoting it is a layout change.
+   title is 2 px larger than drawn. The catalog's stock figure, drawn at 24/800 in a stat panel, was
+   rendered as `quantity` (14/600). **Resolved by ADR-0038:** the detail pane's `StatTile` uses a new
+   `statFigure` role at 24/800.
 6. **Top bar.** Dark in the design, light here (§7). **Deferred to the Phase 2 shell (review
    decision 4).**
 7. **Row divider.** The design draws row dividers in `#EDE6DA` (115 uses) and card borders in
@@ -348,9 +352,9 @@ Reported, not silently resolved. Each item is either settled by the owner's revi
 8. **The stripe's cal segment.** The design draws the stripe under a dark bar, where cal reads as a
    light tile. Under this PR's light `AppBar` it nearly disappears, so the stripe reads as dashes.
    It resolves itself when the Phase 2 shell brings the dark bar (§7).
-9. **Packaging list in the product form.** The design shows "Base" and "Por defecto" as ink pills;
-   the form lists them as plain text in the row's subtitle (`Base · Por defecto`). Turning the
-   subtitle into pills is a layout change.
+9. **Packaging list in the product form.** The design shows "Base" as an ink pill and "Por defecto"
+   as a dot in its own column; the form listed both as plain text in a subtitle. **Resolved by
+   ADR-0038:** the form now draws the design's packagings table.
 
 ### 9. Widgets that did not pick up the look
 
@@ -359,7 +363,7 @@ follow, and each one is an ADR-0010 violation fixed in this PR, not a new design
 
 | Widget | What it did | Fix |
 |---|---|---|
-| `CatalogProductCard` | returnable chip neutral grey; chillable tinted `info`; highlight in `primary` | `returnable`, `chilled` on their surfaces; highlight in `focus` |
+| `CatalogProductCard` | returnable chip neutral grey; chillable tinted `info`; highlight in `primary` | `returnable`, `chilled` on their surfaces; highlight in `focus`. The card itself was then replaced by ADR-0038's table |
 | `PackagingRow` | "Por defecto" tinted `primary`; chilled tinted `info` | `defaultBadge` pill; `chilled` on `chilledSurface` |
 | `QuickAddForm` | "Heredado" tinted `info` | `inheritedBadge` (corn) |
 | `StockBadge` | one tinted chip for every non-healthy state | the four states of rule 4 |
@@ -411,6 +415,6 @@ than a meaning.
 - **The night set is a promise with a migration attached** (§5). Until it ships, the values here are
   only as good as the script that measured them.
 - **Design/token mismatches are deferred, not erased** (§8). Radii, the scanner field and the dark
-  bar wait for Phase 2; the rest are layout.
+  bar wait for Phase 2; the layouts are ADR-0038's.
 - The ban greps of ADR-0010 rule 5 still run only in `/review-architecture`, not in CI (ADR-0019
   point 2 is not built). This ADR adds tokens and does not change that.
