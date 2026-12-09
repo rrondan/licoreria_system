@@ -158,7 +158,7 @@ POS grid by `is_returnable`, not by lacking a sellable packaging.
   constraint cannot be skipped by a raw insert, a future caller bypassing the
   repository, or a migration, and a repository-side check can.
 
-**Test:** `INV-08: rejects linking a product that is not a returnable` — **Phase 1**
+**Test:** `INV-08: rejects a returnable link whose product is not a returnable` — **Phase 1**
 **Test:** `saveProduct should remove every link to it, with an outbox row each, when it is saved as not returnable` — **Phase 1** (2026-12-09)
 **Test:** `saveProduct should keep every link while it stays returnable` — **Phase 1** (2026-12-09)
 **Test:** `INV-08: rejects the same returnable twice in one packaging` — **Phase 0**

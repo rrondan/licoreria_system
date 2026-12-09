@@ -405,8 +405,8 @@ Also planned in the same migration (2026-12-09):
   (BR-116), hashed like the PIN. NULL for assistants. They are excluded from sync for the same
   reason as the PIN columns.
 
-The PIN hash and salt **must not travel** to Supabase in Phase 6. That phase's sync design
-excludes these two columns, which is a reason to keep them on `users` and not anywhere else.
+The PIN hash and salt, and the recovery hash and salt, **must not travel** to Supabase in Phase 6.
+That phase's sync design excludes these four columns, which is a reason to keep them on `users` and not anywhere else.
 
 ---
 

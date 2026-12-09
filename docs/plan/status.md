@@ -171,7 +171,10 @@ a self-test page that usually declares the command mode. A photo is enough.
 
 **If decided wrong:** the printing layer is written twice.
 
-### 2. The assistant — affects `cash_sessions` from v1
+### ~~2. The assistant — affects `cash_sessions` from v1~~ — closed 2026-12-09
+
+**Fully decided the same day** — ADR-0036 and BR-110 to BR-116; see Decisions made, 2026-12-09.
+Original text kept:
 
 If a second person serves customers, users and cash shifts appear, and that touches a table that
 already exists. **If decided wrong**, it is a migration against a table holding real sessions.
@@ -196,7 +199,7 @@ BR-116, and the data model is extended:
 
 Open question 2 is now fully decided. The list is kept as it was asked:
 
-**Follow-ups still open (asked 2026-12-09):**
+**Follow-ups (asked 2026-12-09, answered the same day as BR-114 to BR-116):**
 - An **unknown barcode during a sale** while the assistant is signed in. BR-93 opens quick add,
   which creates a product with a price, and creating one is administrator-only.
 - **Recording a purchase** shows the cost, and cost is what margins are made of. Can the
@@ -254,8 +257,8 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Three findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session) and
-D6 (opened 2026-12-08 by the PR #1 review). D1 and
+Four findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+(opened 2026-12-08 by the PR #1 review) and D7 (opened 2026-12-09 by the PR #2 review). D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -288,6 +291,22 @@ suggestions. Both blockers and six suggestions were fixed in the PR — see Deci
 | D6.7 | Route paths hard-coded in presentation; accent-folding map could move to `core/utils`. | Refactors with no defect behind them. | When a second feature routes, or folds text |
 | D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: Phase 2 start. The rest: with D4. |
 
+### D7 — PR #2 review items that need the shopkeeper's decision — opened 2026-12-09
+
+The PR #2 review raised two blockers and a list of suggestions. Both blockers and every suggestion
+that was a fix were done in the PR. These were **not**, because each is a business or security
+decision and not a defect (CLAUDE.md: stop and ask when a rule admits two reasonable
+interpretations). They block the Phase 2 PIN work, not this PR.
+
+| # | Item | Why not now | Closes in |
+|---|---|---|---|
+| D7.1 | BR-111 sets no limit on failed PIN attempts, and failed sign-ins are not logged. A 4-digit PIN with unlimited tries is guessable during quiet shifts. | A lockout policy (how many tries, how long, whether the administrator can lift it) is hers to choose. | Phase 2 start, before the PIN is built |
+| D7.2 | BR-116 does not state the recovery code's length, nor who may enter it and how often. | Same: a rule about her own recovery path. | Phase 2 start |
+| D7.3 | No slow hash is named for the PIN and the recovery code. A fast hash over 10,000 PINs is no protection. | Technical, but it fixes the dependency list (PBKDF2 or Argon2 in Dart); decide with the PIN design. | Phase 2 start |
+| D7.4 | ADR-0036 should say that the role cannot be protected against someone who can open the SQLite file, which ADR-0031 makes deliberately visible. | Partly said already ("access control, not security"); needs wording agreed with the lockout decision. | With D7.1 |
+| D7.5 | Require the user to be picked before the PIN is typed, so PINs never have to be unique. Otherwise "PIN already taken" tells the assistant the administrator's PIN. | A sign-in flow decision. | Phase 2 start |
+| D7.6 | The D6.1 cascade has no business rule of its own: it is recorded only as a note in INV-08, while every other answer in PR #2 got a BR. | The number and wording of a BR come from her answer; proposed text is pending her review. | Next session with her |
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -303,8 +322,8 @@ version of this section asked for is done: `phase-1/catalog-crud` was merged int
 
 Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
 it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
-(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`), 2 (the assistant,
-which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). W4, listed here as a
+(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`). Questions 2 (the
+assistant) and the two rules in 3 (BR-19, question 6) were answered 2026-12-09. W4, listed here as a
 side task when this section was first written, was fixed the same day because it failed PR #1's CI.
 
 ---
@@ -390,15 +409,32 @@ Glossary and lexicon:
 - The shopkeeper entry no longer says "not modelled".
 
 Data model:
-- `users`, and the five "who did it" columns, are documented as **planned for Phase 2**.
+- `users`, and the eight "who did it" columns, are documented as **planned for Phase 2**.
 - Nothing is in the schema yet; it goes in through `/drift-migration` before the first cash
   session exists.
 
 CLAUDE.md: the "one user, one PC" premise is updated.
 
 BR-111's "on start and on *Cambiar usuario*" and BR-113's "hidden, not refused after the fact"
-are the model's proposals, accepted as defaults; the shopkeeper may revise them. Three follow-ups
-are still open; see open question 2.
+are the model's proposals, accepted as defaults; the shopkeeper may revise them. The three
+follow-ups this entry first listed as open were answered later the same day; see the next entry.
+
+### 2026-12-09 — Open question 2 closed: the three assistant follow-ups answered (BR-114 to BR-116)
+
+Closed with the shopkeeper's answers, which complete ADR-0036:
+
+- **BR-114, unknown barcode during a sale:** the assistant creates the product with a price, and it
+  is marked **pending review** for the administrator. *Why:* a sale must not stop at the counter
+  because the product is missing, and the administrator keeps the last word on prices.
+- **BR-115, purchases:** administrator-only, unless the administrator types her PIN on the spot.
+  *Why:* recording a purchase shows the cost, and cost is what margins are made of.
+- **BR-116, forgotten administrator PIN:** recovered with a one-time **recovery code** shown by the
+  first-run wizard. *Why:* the wizard is the one moment she is guaranteed to be present, and it
+  needs no second device or backend.
+
+Open question 2 is struck through above, with its original text kept. Still to settle before Phase 2
+builds the PIN, from the PR #2 review: a failed-attempt limit, the recovery code's length and who may
+enter it, and naming a slow hash.
 
 ### 2026-12-09 — D6.1 closed: un-flagging a returnable cascades, after she confirms
 

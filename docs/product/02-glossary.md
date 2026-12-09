@@ -204,8 +204,19 @@ The role that can do everything. It is the shopkeeper's role.
 **Assistant** — *"asistente"*
 The role for the person who occasionally covers the counter. It can sell, void, take cash out
 and close the cash session, but **cannot edit products or prices, nor see reports or margins**
-(decided 2026-12-09).
+(decided 2026-12-09), and **cannot record purchases** unless the administrator types her PIN on
+the spot (BR-115).
 → `UserRole.assistant`
+
+**Pending review** — *"pendiente de revisión"*
+The mark on a product the assistant created mid-sale (BR-114). The administrator confirms or
+corrects it, and saving it in the product form clears the mark.
+→ `products.pending_review`
+
+**Recovery code** — *"código de recuperación"*
+The one-time code the first-run wizard shows the shopkeeper, on paper, so a forgotten
+administrator PIN can be reset (BR-116). Stored only as a salted hash.
+→ `users.recovery_hash`
 
 **PIN** — *"PIN"*
 The 4-digit code a user types to sign in. Stored only as a salted hash.

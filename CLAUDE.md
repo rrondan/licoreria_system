@@ -195,7 +195,7 @@ friends** — `Presentation`, `Container`, `Cold`, `Cancel` and six more: respec
 `docs/product/lexicon.md` is the mechanical ES → EN table, including tables, columns and enum
 values.
 
-No i18n. One language in the UI, one user.
+No i18n. One language in the UI.
 
 ---
 

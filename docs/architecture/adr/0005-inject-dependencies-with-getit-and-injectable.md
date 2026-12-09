@@ -19,7 +19,7 @@ container, no scopes. It works, and the consumption pattern
 
 Use `get_it` as a service locator with `injectable` to generate registrations from annotations.
 
-1. A **single global container**, no scopes. One user on one PC does not justify `pushNewScope`,
+1. A **single global container**, no scopes. One process on one PC does not justify `pushNewScope`,
    environments or `@Named`.
 2. `configureDependencies()` is invoked in `main()` **before** `runApp`.
 3. Lifecycles, by component type:

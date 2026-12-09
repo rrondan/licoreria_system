@@ -35,8 +35,9 @@ The shopkeeper's side answered on 2026-12-09:
      override is the one exception to "the role decides".
 
    The domain exposes this as a pure function of the role. The UI hides what the role cannot use
-   (BR-113), and the use cases of those two areas check the role as well, so a stale route cannot
-   bypass the UI.
+   (BR-113), and the use cases of all three areas (catalog editing, reports, purchases) check the
+   role as well, so a stale route cannot bypass the UI. The purchase use case accepts the
+   administrator's PIN as the one override (BR-115).
 3. **Sign-in by a 4-digit PIN per user**, on start and on "Cambiar usuario". The PIN is stored as a
    salted hash with a per-user salt, in `users`, and never in `shared_preferences` (ADR-0021
    rule 5). The signed-in user is in-memory session state, held by a `core/` service, and it is
@@ -76,12 +77,13 @@ The shopkeeper's side answered on 2026-12-09:
 - **A 4-digit PIN is access control, not security.** Anyone holding the SQLite file can brute-force
   10,000 combinations. The threat it addresses is the assistant changing a price at the counter,
   not an attacker with the database. Accepted.
-- **CLAUDE.md's "one user, one PC"** and the reasoning of ADR-0005 and ADR-0024 that leans on it
-  ("one user does not justify…") need a wording update. Their decisions still hold: there is still
-  one PC, one process, and one operation at a time. Only the premise text changes.
+- **CLAUDE.md's "one user, one PC"** and the reasoning of ADR-0005 and ADR-0024 that leaned on it
+  ("one user does not justify…") needed a wording update. Done 2026-12-09 (PR #2 review): they now
+  say "one process" where they said "one user". Their decisions still hold: there is still one PC,
+  one process, and one operation at a time.
 - A forgotten admin PIN needs a recovery path. It was decided later the same day as a one-time
   recovery code (BR-116); the assistant's mid-sale product creation and the PIN-authorized
-  purchase are BR-114 and BR-115. This ADR is still in review (PR #2), so it is completed here
-  rather than amended.
+  purchase are BR-114 and BR-115. These were folded into this ADR before it was merged, so it
+  is complete as it stands and nothing here amends an earlier version.
 - The PIN hash and salt must be excluded from Phase 6 sync. The data model says so, so that the
   sync design does not have to rediscover it.
