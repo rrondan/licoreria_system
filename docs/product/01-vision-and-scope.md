@@ -21,8 +21,9 @@ That has design consequences which are not negotiable:
 - The system must never prevent a sale. When in doubt, record it and warn afterwards.
 
 **Secondary user.** An assistant who occasionally covers the counter. **Decided 2026-12-09:** the
-assistant gets a user of their own, with less power than the administrator. Not modelled yet; the
-details are open question 2 in `docs/plan/status.md`.
+assistant gets a user of their own, with less power than the administrator: no editing of products
+or prices, and no reports or margins. Both sign in with a PIN and share the cash session. See
+BR-110 to BR-113 and ADR-0036. Built in Phase 2.
 
 ## Problems it solves
 

@@ -2,7 +2,9 @@
 
 **licoreria_system** — point of sale and inventory for a liquor store in Peru.
 Flutter Desktop (Windows), 100% offline. SQLite via drift is the only source of truth.
-One user, one PC, no backend. Syncing to Supabase is phase 6, optional.
+One PC, no backend. Two users from Phase 2 (ADR-0036): the shopkeeper as administrator and an
+assistant with fewer permissions, each signing in with a PIN and sharing one cash session.
+Syncing to Supabase is phase 6, optional.
 
 This file holds the rules that always apply. The *why* lives in `docs/architecture/adr/`.
 The *what* lives in `docs/product/` and `docs/domain/`.

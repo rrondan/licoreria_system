@@ -187,9 +187,29 @@ Not to be confused with the **shopkeeper**, who is the owner operating the syste
 → `Customer`
 
 **Shopkeeper** — *"la dueña"*, *"la usuaria"*
-The owner who runs the store and operates the system. The only user. Appears throughout the
-product docs as the person whose time the UI is spending.
-→ not modelled: there is a single user and no login
+The owner who runs the store and operates the system. Appears throughout the product docs as the
+person whose time the UI is spending. In the system she is the user with the **administrator**
+role. Until 2026-12-09 she was the only user and was not modelled; see ADR-0036.
+→ a `User` with `UserRole.admin`
+
+**User** — *"usuario"*
+A person who signs in to the system with their own PIN. There are two roles. Added 2026-12-09,
+ADR-0036.
+→ `User`
+
+**Administrator** — *"administrador"*
+The role that can do everything. It is the shopkeeper's role.
+→ `UserRole.admin`
+
+**Assistant** — *"asistente"*
+The role for the person who occasionally covers the counter. It can sell, void, take cash out
+and close the cash session, but **cannot edit products or prices, nor see reports or margins**
+(decided 2026-12-09).
+→ `UserRole.assistant`
+
+**PIN** — *"PIN"*
+The 4-digit code a user types to sign in. Stored only as a salted hash.
+→ `pin`
 
 **Supplier** — *"proveedor"*
 Who supplies the merchandise.

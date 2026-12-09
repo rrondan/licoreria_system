@@ -169,6 +169,24 @@ a self-test page that usually declares the command mode. A photo is enough.
 If a second person serves customers, users and cash shifts appear, and that touches a table that
 already exists. **If decided wrong**, it is a migration against a table holding real sessions.
 
+**Decided in full, 2026-12-09, later the same day; recorded as ADR-0036 and BR-110 to BR-113.**
+The answers to the three questions below:
+- The assistant **cannot edit products or prices, nor see reports or margins**. Everything else
+  is allowed: selling, voiding, withdrawals, and opening and closing the cash session.
+- Each user signs in with a **PIN**.
+- **One shared cash session**, with each operation recording who did it (option a).
+
+The questions remain open only in what they left unanswered: see the follow-ups below. The
+original text is kept as written.
+
+**Follow-ups still open (asked 2026-12-09):**
+- An **unknown barcode during a sale** while the assistant is signed in. BR-93 opens quick add,
+  which creates a product with a price, and creating one is administrator-only.
+- **Recording a purchase** shows the cost, and cost is what margins are made of. Can the
+  assistant record purchases?
+- **A forgotten administrator PIN**: what is the recovery path? It must be decided before the
+  first-run wizard is built.
+
 **Decided in principle, 2026-12-09:** yes, separate users. The assistant gets a user of their own
 with less power than the administrator (the shopkeeper). Still to be answered before the cash
 session is designed:
@@ -322,8 +340,9 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
-by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
+All design-phase decisions are recorded as ADRs. All 36 are `Accepted` except two that are
+superseded: ADR-0008 by ADR-0023, and ADR-0032 by ADR-0035. The count was updated 2026-12-09; it
+had said 33. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
 
 ### 2026-12-09 — Three Phase 2 business questions answered
@@ -341,6 +360,28 @@ The shopkeeper's side answered the questions Phase 2 was waiting on:
   `cash_sessions` design. See open question 2.
 
 The printer question, open question 1, is still open; photos are on the way.
+
+**Later the same day, the assistant's details were answered as well, recorded as ADR-0036 and
+BR-110 to BR-113:**
+- The assistant cannot edit products or prices, nor see reports or margins. Voiding,
+  withdrawals and closing the session were offered as restrictions and not chosen.
+- Each user has a 4-digit PIN.
+- There is one shared cash session, and every operation records its user (option a).
+
+Glossary and lexicon:
+- New entries: `User`, `UserRole.admin`, `UserRole.assistant` and `pin`.
+- The shopkeeper entry no longer says "not modelled".
+
+Data model:
+- `users`, and the five "who did it" columns, are documented as **planned for Phase 2**.
+- Nothing is in the schema yet; it goes in through `/drift-migration` before the first cash
+  session exists.
+
+CLAUDE.md: the "one user, one PC" premise is updated.
+
+BR-111's "on start and on *Cambiar usuario*" and BR-113's "hidden, not refused after the fact"
+are the model's proposals, accepted as defaults; the shopkeeper may revise them. Three follow-ups
+are still open; see open question 2.
 
 ### 2026-12-09 — D6.1 closed: un-flagging a returnable cascades, after she confirms
 

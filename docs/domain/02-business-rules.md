@@ -303,6 +303,35 @@ visible.
 
 ---
 
+## 13. Users
+
+Decided by the shopkeeper on 2026-12-09. The design is in ADR-0036.
+
+**BR-110 — Two roles: administrator and assistant.**
+The shopkeeper is the administrator and can do everything. The assistant can do everything
+**except**:
+- edit products, packagings and prices;
+- see reports, costs and margins.
+
+They **can** sell, void a sale of the current session (BR-24), record withdrawals and cash
+deposits, and open and close the cash session.
+
+**BR-111 — Each user signs in with their own 4-digit PIN.**
+The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,
+never in plain text and never in `shared_preferences` (ADR-0021 rule 5).
+
+**BR-112 — One shared cash session; every operation records who did it.**
+The assistant does not open a shift of their own: BR-70's single open session stays. Every sale,
+void and cash movement, and the opening and closing of the session, records the user who did it.
+The count at close is one count for the whole drawer.
+
+**BR-113 — A restricted action is hidden, not refused after the fact.**
+The assistant does not see the menu entries for the catalog editor or the reports. A screen
+reached anyway, for example by a stale route, shows that it needs the administrator rather than
+the data.
+
+---
+
 ## Rules not yet decided
 
 **Do not resolve these on your own.**
@@ -311,10 +340,9 @@ visible.
 2. ~~Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)~~ **Decided
    2026-12-09: ambient**, the toggle is off by default. See BR-19.
 3. Can a sale from an already-closed business day be voided, and with what authorization?
-4. ~~Is a PIN or separate users needed if her assistant serves customers?~~ **Decided in principle
-   2026-12-09: separate users.** The assistant gets a user of their own with less power than the
-   administrator. What exactly they cannot do, how they sign in and how this meets the cash session
-   is still open; see `docs/plan/status.md`, open question 2.
+4. ~~Is a PIN or separate users needed if her assistant serves customers?~~ **Decided
+   2026-12-09: separate users, each with a PIN, and one shared cash session.** See §13,
+   BR-110 to BR-113, and ADR-0036.
 5. Are returnables tracked as lent per customer, or only as global stock?
 6. ~~Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
    the UI only, not the schema.~~ **Decided 2026-12-09: separately.** See BR-35.

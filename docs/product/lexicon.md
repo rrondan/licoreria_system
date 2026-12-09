@@ -77,7 +77,11 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Cliente | Customer | `Customer` |
-| La dueña / la usuaria | Shopkeeper | not modelled — single user |
+| La dueña / la usuaria | Shopkeeper | a `User` with `UserRole.admin` (ADR-0036) |
+| Usuario | User | `User` |
+| Administrador | Administrator | `UserRole.admin` |
+| Asistente | Assistant | `UserRole.assistant` |
+| PIN | PIN | `pin` |
 | Fiado | Tab | `Tab` |
 | Cargo (de fiado) | Charge | `charge` |
 | Abono | Payment | `payment` |
@@ -191,6 +195,7 @@ drift.
 | `movimientos_fiado` | `tab_movements` |
 | `movimientos_stock` | `stock_movements` |
 | `cola_impresion` | `print_queue` |
+| `usuarios` | `users` |
 | `sync_outbox` | `sync_outbox` |
 
 ## 12. Columns that are not a direct translation
