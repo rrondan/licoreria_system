@@ -45,6 +45,9 @@ void main() {
     when(
       () => repository.watchCategories(),
     ).thenAnswer((_) => Stream.value([buildCategory()]));
+    when(
+      () => repository.findReturnableLinks(any()),
+    ).thenAnswer((_) async => const Success({}));
   });
 
   ProductFormBloc build() => ProductFormBloc(repository, saveProduct);
@@ -78,6 +81,107 @@ void main() {
       },
       act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
       expect: () => <Object>[],
+    );
+  });
+
+  group('stored returnable links — INV-08, PR #1 review', () {
+    // The draft used to start with no links at all, so re-saving a packaging
+    // — even just to change its price — replaced its stored links with
+    // nothing. These pin the fix: the draft starts from what is stored.
+    final crateLinks = {
+      'p2': [
+        buildReturnableLink(id: 'l1', packagingId: 'p2', quantity: 12),
+        buildReturnableLink(
+          id: 'l2',
+          packagingId: 'p2',
+          returnableProductId: 'prod-crate',
+        ),
+      ],
+    };
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should seed the draft with the links already stored',
+      build: build,
+      setUp: () {
+        when(
+          () => repository.findReturnableLinks('prod-1'),
+        ).thenAnswer((_) async => Success(crateLinks));
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
+      skip: 1, // the categories patch is covered above
+      expect: () => [
+        isA<ProductFormReady>().having(
+          (s) => s.returnableLinksByPackagingId,
+          'returnableLinksByPackagingId',
+          crateLinks,
+        ),
+      ],
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should save the stored links back when only the price was edited',
+      build: build,
+      setUp: () {
+        when(
+          () => repository.findReturnableLinks('prod-1'),
+        ).thenAnswer((_) async => Success(crateLinks));
+        when(
+          () => saveProduct(any()),
+        ).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) async {
+        bloc.add(const ProductFormEvent.opened('prod-1'));
+        final ready =
+            await bloc.stream.firstWhere((s) => s is ProductFormReady)
+                as ProductFormReady;
+        // What the page does: open the dialog on the crate with the links
+        // the draft holds for it, and get them back untouched — she only
+        // changed the price. Before the fix the draft held none, so this
+        // handed back an empty list and the save deleted the real links.
+        final crate = entry.packagings.firstWhere((p) => p.id == 'p2');
+        final linksGivenToDialog =
+            ready.returnableLinksByPackagingId['p2'] ?? const [];
+        bloc
+          ..add(
+            ProductFormEvent.packagingSaved(
+              crate.copyWith(price: 4800),
+              linksGivenToDialog,
+            ),
+          )
+          ..add(const ProductFormEvent.submitted());
+      },
+      verify: (_) {
+        final captured =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        expect(captured.returnableLinksByPackagingId['p2'], crateLinks['p2']);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should refuse to open, not open empty, when the links cannot be read',
+      build: build,
+      setUp: () {
+        when(() => repository.findReturnableLinks('prod-1')).thenAnswer(
+          (_) async => const Error(
+            AppError.persistence(
+              message: 'La base de datos está ocupada.',
+              code: '5',
+              context: 'findReturnableLinks',
+            ),
+          ),
+        );
+      },
+      act: (bloc) => bloc.add(const ProductFormEvent.opened('prod-1')),
+      expect: () => [
+        const ProductFormState.failure(
+          message: 'La base de datos está ocupada.',
+        ),
+      ],
+      verify: (_) {
+        // No draft means nothing to save: the catalog is never even watched.
+        verifyNever(() => repository.watchCatalog());
+      },
     );
   });
 

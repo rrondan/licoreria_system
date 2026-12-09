@@ -23,13 +23,20 @@ sealed class ProductFormState with _$ProductFormState {
     @Default(0) int saveToken,
   }) = ProductFormReady;
 
+  /// The form could not load what it needs to be safe to edit — today, the
+  /// stored returnable links. **No draft is offered**: saving a draft that
+  /// started without them would replace them with nothing (PR #1 review,
+  /// 2026-12-08). [message] is already resolved for the UI (ADR-0002 rule 6).
+  const factory ProductFormState.failure({required String message}) =
+      ProductFormFailure;
+
   const ProductFormState._();
 
   /// The packaging INV-02 requires and this form will not let her remove or
   /// re-factor — first in the list and marked base, per the 2026-08-16
   /// decision.
   Packaging? get basePackaging => switch (this) {
-    ProductFormLoading() => null,
+    ProductFormLoading() || ProductFormFailure() => null,
     ProductFormReady(:final packagings) =>
       packagings.where((p) => p.factor == 1).firstOrNull,
   };

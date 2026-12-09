@@ -107,6 +107,44 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     }, context: 'findByBarcode');
   }
 
+  /// Every live returnable link on [productId]'s packagings, keyed by
+  /// packaging id. A packaging with no links has no key.
+  ///
+  /// What the product form seeds its draft with. [saveProduct] *replaces* the
+  /// links of every packaging named in its map, so a form that started from
+  /// an empty map deleted the stored links of any packaging it merely re-saved
+  /// (INV-08 data loss, PR #1 review, 2026-12-08).
+  Future<Map<String, List<PackagingReturnable>>> findReturnableLinks(
+    String productId,
+  ) {
+    return guard(() async {
+      final links = database.packagingReturnablesTable;
+      final packagings = database.packagingsTable;
+
+      final rows =
+          await (database.select(links).join([
+                  innerJoin(
+                    packagings,
+                    packagings.id.equalsExp(links.packagingId),
+                  ),
+                ])
+                ..where(
+                  packagings.productId.equals(productId) &
+                      packagings.deletedAt.isNull() &
+                      links.deletedAt.isNull(),
+                )
+                ..orderBy([OrderingTerm(expression: links.createdAt)]))
+              .get();
+
+      final byPackaging = <String, List<PackagingReturnable>>{};
+      for (final row in rows) {
+        final link = row.readTable(links);
+        (byPackaging[link.packagingId] ??= []).add(link);
+      }
+      return byPackaging;
+    }, context: 'findReturnableLinks');
+  }
+
   /// Creates or updates [product], upserts [packagings] and replaces the
   /// returnable links of every packaging named in
   /// [returnableLinksByPackagingId] — all in one transaction (ADR-0024), and
@@ -127,20 +165,40 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     return transaction(() async {
       await _checkReturnableLinks(returnableLinksByPackagingId);
 
+      final Product stored;
       if (isNew) {
         await database.into(database.productsTable).insert(
           product.toInsertable(),
         );
+        stored = product;
       } else {
-        await database.update(database.productsTable).replace(
-          product.toInsertable(),
+        // Only what the edit form owns, plus `updated_at`. Replacing the whole
+        // row wrote back the form's *opening* snapshot: stock and average cost
+        // moved by a sale or a purchase while the form was open would be
+        // reverted, the activation toggle on the listing undone, and
+        // `updated_at` never moved — which Phase 6's last-write-wins relies on
+        // (PR #1 review, 2026-12-08).
+        await (database.update(
+          database.productsTable,
+        )..where((row) => row.id.equals(product.id))).write(
+          ProductsTableCompanion(
+            name: Value(product.name),
+            categoryId: Value(product.categoryId),
+            reorderLevel: Value(product.reorderLevel),
+            isReturnable: Value(product.isReturnable),
+            isChillable: Value(product.isChillable),
+            updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
+          ),
         );
+        stored = await (database.select(
+          database.productsTable,
+        )..where((row) => row.id.equals(product.id))).getSingle();
       }
       await _writeOutbox(
         entity: 'products',
         entityId: product.id,
         operation: isNew ? 'insert' : 'update',
-        payload: CatalogOutboxSerializer.product(product),
+        payload: CatalogOutboxSerializer.product(stored),
       );
 
       final existingPackagingRows =
@@ -184,7 +242,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
                 ..orderBy([(row) => OrderingTerm(expression: row.factor)]))
               .get();
 
-      return ProductWithPackagings(product: product, packagings: freshPackagings);
+      return ProductWithPackagings(product: stored, packagings: freshPackagings);
     }, context: 'saveProduct');
   }
 

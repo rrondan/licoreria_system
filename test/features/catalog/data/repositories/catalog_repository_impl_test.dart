@@ -96,6 +96,41 @@ void main() {
     });
   });
 
+  group('findReturnableLinks', () {
+    test('should wrap the stored links in Success', () async {
+      // Arrange
+      final links = {
+        'pack-1': [buildReturnableLink()],
+      };
+      when(
+        () => dataSource.findReturnableLinks('prod-1'),
+      ).thenAnswer((_) async => links);
+
+      // Act
+      final result = await repository.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(result.dataOrNull, links);
+    });
+
+    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
+        () async {
+      // Arrange
+      const original = AppError.persistence(
+        message: 'mensaje ya resuelto',
+        code: '5',
+        context: 'findReturnableLinks',
+      );
+      when(() => dataSource.findReturnableLinks(any())).thenThrow(original);
+
+      // Act
+      final result = await repository.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(result.errorOrNull, original);
+    });
+  });
+
   group('findByBarcode', () {
     test('should wrap a found product in Success', () async {
       // Arrange

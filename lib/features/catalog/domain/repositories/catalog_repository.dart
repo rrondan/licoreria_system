@@ -48,6 +48,17 @@ abstract class CatalogRepository {
   /// correct.
   Future<Result<ProductWithPackagings?, AppError>> findByBarcode(String barcode);
 
+  /// The returnable links stored for [productId]'s packagings, keyed by
+  /// packaging id — BR-31.
+  ///
+  /// One-shot, like [findByBarcode], because its only reader is the product
+  /// form, which loads them **once** into a draft that must not be clobbered
+  /// while she edits it. And it has a failure worth reporting: a form that
+  /// could not load the links must not open, because saving it would replace
+  /// them with nothing.
+  Future<Result<Map<String, List<PackagingReturnable>>, AppError>>
+  findReturnableLinks(String productId);
+
   /// Creates or updates [product] together with [packagings] and the returnable
   /// links each packaging implies, all in **one transaction** (ADR-0024) — the
   /// mechanism behind INV-02.

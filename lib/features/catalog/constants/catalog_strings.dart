@@ -37,6 +37,12 @@ abstract final class CatalogStrings {
 
   static const String clearSearch = 'Limpiar búsqueda';
 
+  /// Between the facts on one line of a packaging row: factor, price, code.
+  static const String detailSeparator = ' · ';
+
+  static const String categoryValidationNameRequired =
+      'Escribe el nombre de la categoría.';
+
   // ------------------------------------------------------------- Product row
 
   static const String stockLabel = 'Stock';

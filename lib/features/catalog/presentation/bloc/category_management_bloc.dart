@@ -5,6 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
@@ -63,10 +64,21 @@ class CategoryManagementBloc
     final current = state;
     if (current is! CategoryManagementReady) return;
 
+    // A blank name used to reach the database as-is (PR #1 review).
+    final name = event.name.trim();
+    if (name.isEmpty) {
+      emit(
+        current.copyWith(
+          errorMessage: CatalogStrings.categoryValidationNameRequired,
+        ),
+      );
+      return;
+    }
+
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     final category = Category(
       id: IdGenerator.newId(),
-      name: event.name,
+      name: name,
       sortOrder: current.categories.length,
       createdAt: now,
       updatedAt: now,
@@ -94,7 +106,17 @@ class CategoryManagementBloc
     final current = state;
     if (current is! CategoryManagementReady) return;
 
-    final result = await _repository.renameCategory(event.id, event.name);
+    final name = event.name.trim();
+    if (name.isEmpty) {
+      emit(
+        current.copyWith(
+          errorMessage: CatalogStrings.categoryValidationNameRequired,
+        ),
+      );
+      return;
+    }
+
+    final result = await _repository.renameCategory(event.id, name);
     switch (result) {
       case Success():
         emit(

@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
@@ -89,6 +90,64 @@ void main() {
             .having((s) => s.errorMessage, 'errorMessage', 'ya existe')
             .having((s) => s.categories, 'categories', [buildCategory()]),
       ],
+    );
+  });
+
+  group('blank names — PR #1 review', () {
+    for (final blank in ['', '   ']) {
+      blocTest<CategoryManagementBloc, CategoryManagementState>(
+        'should refuse to create a category named "$blank"',
+        build: build,
+        seed: () =>
+            CategoryManagementState.ready(categories: [buildCategory()]),
+        act: (bloc) =>
+            bloc.add(CategoryManagementEvent.createRequested(blank)),
+        expect: () => [
+          isA<CategoryManagementReady>().having(
+            (s) => s.errorMessage,
+            'errorMessage',
+            CatalogStrings.categoryValidationNameRequired,
+          ),
+        ],
+        verify: (_) => verifyNever(() => repository.createCategory(any())),
+      );
+
+      blocTest<CategoryManagementBloc, CategoryManagementState>(
+        'should refuse to rename a category to "$blank"',
+        build: build,
+        seed: () =>
+            CategoryManagementState.ready(categories: [buildCategory()]),
+        act: (bloc) =>
+            bloc.add(CategoryManagementEvent.renameRequested('cat-1', blank)),
+        expect: () => [
+          isA<CategoryManagementReady>().having(
+            (s) => s.errorMessage,
+            'errorMessage',
+            CatalogStrings.categoryValidationNameRequired,
+          ),
+        ],
+        verify: (_) =>
+            verifyNever(() => repository.renameCategory(any(), any())),
+      );
+    }
+
+    blocTest<CategoryManagementBloc, CategoryManagementState>(
+      'should store the name without the spaces around it',
+      build: build,
+      seed: () => CategoryManagementState.ready(categories: [buildCategory()]),
+      setUp: () {
+        when(
+          () => repository.createCategory(any()),
+        ).thenAnswer((_) async => Success(buildCategory(id: 'cat-2')));
+      },
+      act: (bloc) =>
+          bloc.add(const CategoryManagementEvent.createRequested('  Pisco  ')),
+      verify: (_) {
+        final captured = verify(
+          () => repository.createCategory(captureAny()),
+        ).captured.single as Category;
+        expect(captured.name, 'Pisco');
+      },
     );
   });
 

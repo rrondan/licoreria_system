@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
@@ -274,6 +275,91 @@ void main() {
     });
   });
 
+  group('findReturnableLinks', () {
+    Future<String> seededPilsenId() async {
+      await db.close();
+      db = openTestDatabase();
+      dataSource = CatalogLocalDataSource(db);
+      await DemoSeed.apply(db);
+      final pilsen = await dataSource.findByBarcode('7750182001019');
+      return pilsen!.product.id;
+    }
+
+    test('BR-31: should return each packaging\'s stored links, keyed by '
+        'packaging', () async {
+      // Arrange — the seeded Pilsen: unit → 1 bottle; crate → 12 bottles and
+      // 1 crate (docs/domain/03-test-data.md).
+      final pilsenId = await seededPilsenId();
+      final packagings = (await dataSource.findByBarcode('7750182001019'))!
+          .packagings;
+      final unit = packagings.firstWhere((p) => p.factor == 1);
+      final crate = packagings.firstWhere((p) => p.factor == 12);
+
+      // Act
+      final links = await dataSource.findReturnableLinks(pilsenId);
+
+      // Assert
+      expect(links.keys, unorderedEquals([unit.id, crate.id]));
+      expect(links[unit.id]!.map((l) => l.quantity), [1]);
+      expect(
+        links[crate.id]!.map((l) => l.quantity),
+        unorderedEquals([12, 1]),
+      );
+    });
+
+    test('should leave out a product with no links at all', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'p1').toInsertable(),
+      );
+
+      // Act
+      final links = await dataSource.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(links, isEmpty);
+    });
+
+    test('should ignore a soft-deleted link', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.productsTable).insert(
+        buildProduct(
+          id: 'prod-returnable',
+          isReturnable: true,
+          isChillable: false,
+        ).toInsertable(),
+      );
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'pack-1').toInsertable(),
+      );
+      await db.into(db.packagingReturnablesTable).insert(
+        buildReturnableLink(id: 'gone', deletedAt: 5).toInsertable(),
+      );
+
+      // Act
+      final links = await dataSource.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(links, isEmpty);
+    });
+
+    test('should translate a database failure into an AppError', () async {
+      // Arrange
+      await db.close();
+
+      // Act & Assert
+      await expectLater(
+        () => dataSource.findReturnableLinks('prod-1'),
+        throwsA(isA<AppError>()),
+      );
+
+      // Reopened so tearDown has something to close.
+      db = openTestDatabase();
+    });
+  });
+
   group('against the demo seed', () {
     test('should return the twelve seeded products with their packagings',
         () async {
@@ -380,6 +466,54 @@ void main() {
       expect(products.single.name, 'Nombre corregido');
     });
 
+    test('should keep what changed since the form opened — stock, cost, '
+        'activation — and bump updated_at', () async {
+      // Arrange — the form's snapshot is taken here...
+      final snapshot = buildProduct(
+        id: 'prod-1',
+        currentStock: 48,
+        averageCost: 310,
+        updatedAt: 1,
+      );
+      final packaging = buildPackaging(id: 'pack-1', productId: 'prod-1');
+      await dataSource.saveProduct(
+        product: snapshot,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+      // ...then, while she edits, a sale moves stock, a purchase moves cost
+      // and the listing deactivates the product.
+      await (db.update(db.productsTable)
+            ..where((row) => row.id.equals('prod-1')))
+          .write(
+            const ProductsTableCompanion(
+              currentStock: Value(40),
+              averageCost: Value(325),
+              isActive: Value(false),
+            ),
+          );
+
+      // Act — the form saves what it opened with, plus her rename.
+      final entry = await dataSource.saveProduct(
+        product: snapshot.copyWith(name: 'Nombre corregido'),
+        isNew: false,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert — PR #1 review: replacing the whole row reverted all three.
+      final stored = await db.select(db.productsTable).getSingle();
+      expect(stored.name, 'Nombre corregido');
+      expect(stored.currentStock, 40);
+      expect(stored.averageCost, 325);
+      expect(stored.isActive, isFalse);
+      expect(stored.updatedAt, greaterThan(1));
+      // What the caller gets back, and what the outbox describes, is the
+      // stored row — not the stale snapshot.
+      expect(entry.product, stored);
+    });
+
     test('INV-08: rejects a returnable link whose product is not a '
         'returnable', () async {
       // Arrange
@@ -420,6 +554,27 @@ void main() {
         )..where((row) => row.id.equals('prod-2'))).get(),
         isEmpty,
       );
+    });
+
+    test('INV-04: two products with no barcode can coexist when it is NULL',
+        () async {
+      // Arrange — why QuickAddProductUseCase stores NULL, never '' (PR #1
+      // review): the unique index exempts NULL and nothing else.
+      Future<void> saveBarcodeless(String id, String? barcode) =>
+          dataSource.saveProduct(
+            product: buildProduct(id: id),
+            isNew: true,
+            packagings: [
+              buildPackaging(id: 'pack-$id', productId: id, barcode: barcode),
+            ],
+            returnableLinksByPackagingId: const {},
+          );
+
+      // Act & Assert
+      await saveBarcodeless('a', null);
+      await expectLater(saveBarcodeless('b', null), completes);
+      await saveBarcodeless('c', '');
+      await expectLater(saveBarcodeless('d', ''), throwsA(isA<AppError>()));
     });
 
     test('should persist the returnable links a packaging implies', () async {

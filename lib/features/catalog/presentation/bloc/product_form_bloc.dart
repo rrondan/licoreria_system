@@ -63,6 +63,7 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
   String? _productId;
   bool _seeded = false;
   List<Category> _latestCategories = const [];
+  Map<String, List<PackagingReturnable>> _storedLinks = const {};
 
   Future<void> _onOpened(
     ProductFormOpened event,
@@ -71,6 +72,20 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     _seeded = false;
     _productId = event.productId;
     _latestCategories = const [];
+
+    // The stored links load **before** the draft can be seeded. `saveProduct`
+    // replaces the links of every packaging in the map it receives, so a draft
+    // seeded with none deleted the real ones the moment she re-saved a
+    // packaging just to change its price (PR #1 review, 2026-12-08). If they
+    // cannot be read, the form does not open at all rather than open unsafe.
+    final links = await _repository.findReturnableLinks(event.productId);
+    switch (links) {
+      case Success(:final data):
+        _storedLinks = data;
+      case Error(:final error):
+        emit(ProductFormState.failure(message: error.message));
+        return;
+    }
 
     await _catalogSubscription?.cancel();
     _catalogSubscription = _repository.watchCatalog().listen(
@@ -115,7 +130,7 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
         ProductFormState.ready(
           product: match.single.product,
           packagings: match.single.packagings,
-          returnableLinksByPackagingId: const {},
+          returnableLinksByPackagingId: _storedLinks,
           returnableProducts: returnableProducts,
           categories: _latestCategories,
         ),

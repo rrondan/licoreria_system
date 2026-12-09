@@ -35,6 +35,11 @@ class CatalogRepositoryImpl extends BaseRepository implements CatalogRepository 
   ) => guard(() => _dataSource.findByBarcode(barcode));
 
   @override
+  Future<Result<Map<String, List<PackagingReturnable>>, AppError>>
+  findReturnableLinks(String productId) =>
+      guard(() => _dataSource.findReturnableLinks(productId));
+
+  @override
   Future<Result<ProductWithPackagings, AppError>> saveProduct({
     required Product product,
     required bool isNew,

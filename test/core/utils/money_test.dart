@@ -93,6 +93,21 @@ void main() {
       expect(Money.parse('4.5.0'), isNull);
     });
 
+    test('should reject what double.tryParse accepts but is not an amount', () {
+      // Arrange & Act & Assert
+      // Each of these used to reach `.round()` and throw inside the form's
+      // BLoC, which then showed no error at all (PR #1 review).
+      expect(Money.parse('NaN'), isNull);
+      expect(Money.parse('Infinity'), isNull);
+      expect(Money.parse('1e300'), isNull);
+    });
+
+    test('should accept up to maxCentimos and reject beyond it', () {
+      // Arrange & Act & Assert
+      expect(Money.parse('999999.99'), Money.maxCentimos);
+      expect(Money.parse('1000000'), isNull);
+    });
+
     test('should reject a negative amount', () {
       // Arrange & Act & Assert
       // A price is never negative — unlike a cash variance (BR-72), which is a

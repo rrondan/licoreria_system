@@ -103,6 +103,15 @@ class _ProductFormPageBody extends StatelessWidget {
             ProductFormLoading() => const Center(
               child: Text(CatalogStrings.loading),
             ),
+            // Nothing to edit: a draft without its stored returnable links
+            // would delete them on save. The back button is the way out.
+            ProductFormFailure(:final message) => Padding(
+              padding: AppSpacing.pagePadding,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: CatalogNotice(message: message, isError: true),
+              ),
+            ),
             ProductFormReady() => SingleChildScrollView(
               padding: AppSpacing.pagePadding,
               child: Column(
@@ -237,7 +246,7 @@ class _PackagingTile extends StatelessWidget {
           if (!packaging.isActive) CatalogStrings.inactive,
           if (isBase) CatalogStrings.basePackagingBadge,
           if (packaging.isDefault) CatalogStrings.defaultPackaging,
-        ].join(' · '),
+        ].join(CatalogStrings.detailSeparator),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

@@ -14,6 +14,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Least privilege: the job only reads the repository. Uploading an artifact
+# needs no write scope on contents (PR #1 review, 2026-12-08).
+permissions:
+  contents: read
+
 concurrency:
   # A newer push to the same branch supersedes this run.
   group: windows-${{ github.ref }}

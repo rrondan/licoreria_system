@@ -145,6 +145,64 @@ void main() {
     expect(captured.single.chilledSurcharge, isNull);
   });
 
+  group('INV-04: no barcode is NULL, never an empty string', () {
+    // The unique index exempts only NULL. Before the PR #1 review fix, a
+    // barcode-less product was stored with '' — so the second one created
+    // from "Nuevo producto" hit the UNIQUE constraint.
+    for (final typed in ['', '   ']) {
+      test('should store a null barcode when the field held "$typed"',
+          () async {
+        // Act
+        await useCase(
+          QuickAddProductParams(
+            barcode: typed,
+            name: 'Pisco Quebranta 700ml',
+            categoryId: 'cat-1',
+            price: 3500,
+            isChillable: false,
+          ),
+        );
+
+        // Assert
+        final packagings = verify(
+          () => repository.saveProduct(
+            product: any(named: 'product'),
+            isNew: true,
+            packagings: captureAny(named: 'packagings'),
+            returnableLinksByPackagingId: {},
+          ),
+        ).captured.single as List<Object?>;
+        expect((packagings.single! as Packaging).barcode, isNull);
+        // Nothing to look up either: an empty code cannot belong to anyone.
+        verifyNever(() => repository.findByBarcode(any()));
+      });
+    }
+
+    test('should store the trimmed code when there is one', () async {
+      // Act
+      await useCase(
+        const QuickAddProductParams(
+          barcode: ' 7750182001019 ',
+          name: 'Gaseosa Inca Kola 500ml',
+          categoryId: 'cat-1',
+          price: 350,
+          isChillable: false,
+        ),
+      );
+
+      // Assert
+      final packagings = verify(
+        () => repository.saveProduct(
+          product: any(named: 'product'),
+          isNew: true,
+          packagings: captureAny(named: 'packagings'),
+          returnableLinksByPackagingId: {},
+        ),
+      ).captured.single as List<Object?>;
+      expect((packagings.single! as Packaging).barcode, '7750182001019');
+    });
+  });
+
   test('should re-propagate a repository failure', () async {
     // Arrange
     final repository = _MockCatalogRepository();

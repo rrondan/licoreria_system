@@ -68,7 +68,11 @@ class QuickAddProductUseCase
       }
     }
 
-    return _createNew(params);
+    // No barcode is `null`, never `''`. INV-04's unique index exempts only
+    // NULL, so an empty string would count as a real code and the second
+    // barcode-less product would hit the UNIQUE constraint (PR #1 review,
+    // 2026-12-08). The packaging dialog already normalises the same way.
+    return _createNew(params, barcode: barcode.isEmpty ? null : barcode);
   }
 
   /// The barcode already belongs to a product. If it — or the specific
@@ -115,8 +119,9 @@ class QuickAddProductUseCase
   }
 
   Future<Result<ProductWithPackagings, AppError>> _createNew(
-    QuickAddProductParams params,
-  ) {
+    QuickAddProductParams params, {
+    required String? barcode,
+  }) {
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     final productId = IdGenerator.newId();
 
@@ -140,7 +145,7 @@ class QuickAddProductUseCase
       productId: productId,
       name: CatalogStrings.defaultPackagingName,
       factor: 1,
-      barcode: params.barcode,
+      barcode: barcode,
       price: params.price,
       chilledSurcharge: params.isChillable ? params.chilledSurcharge : null,
       type: PackagingType.both,
