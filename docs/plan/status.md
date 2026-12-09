@@ -156,6 +156,13 @@ Ordered by how much they block.
 **2026-12-09:** the shopkeeper's side does not know yet and the printer is not at hand. They will
 send the photos they have so the model can be identified and checked online.
 
+**Photos received, same day.** The model is the **MHT-L80G**. The research is in
+`docs/hardware/escpos-printer.md`, under "Findings from the box and manual photos". It is **not
+resolved**: most likely a 2-in-1 receipt/label printer with a "Switch printing mode" sequence. The
+vendor files its `L` models as label machines (TSPL), and it has a cash-drawer output, which is a
+receipt feature (ESC/POS). Still needed: the self-test page, and the mode switch if that page says
+label.
+
 Unchanged and still the only pending item that could force rework. If it is TSPL, the entire
 printing layer changes shape.
 
@@ -178,6 +185,16 @@ The answers to the three questions below:
 
 The questions remain open only in what they left unanswered: see the follow-ups below. The
 original text is kept as written.
+
+**The follow-ups below were answered the same day, 2026-12-09.** The answers are now BR-114 to
+BR-116, and the data model is extended:
+- **(c)** The assistant creates the unknown product with a price, and it is marked pending review
+  for the administrator.
+- Purchases are administrator-only, unless the administrator types her PIN on the spot.
+- A forgotten administrator PIN is recovered with **(a)**, a one-time recovery code shown by the
+  first-run wizard.
+
+Open question 2 is now fully decided. The list is kept as it was asked:
 
 **Follow-ups still open (asked 2026-12-09):**
 - An **unknown barcode during a sale** while the assistant is signed in. BR-93 opens quick add,

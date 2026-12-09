@@ -27,10 +27,12 @@ The shopkeeper's side answered on 2026-12-09:
    The shopkeeper is an `admin`, created by the first-run wizard. The schema lives in
    `docs/domain/01-data-model.md` and is added in Phase 2 through `/drift-migration`, before the
    first cash session the store ever opens.
-2. **Permissions are a fixed list in code**, not a table. The assistant is denied exactly two
-   areas:
-   - the catalog editor (products, packagings, prices);
-   - reports, costs and margins.
+2. **Permissions are a fixed list in code**, not a table. The assistant is denied:
+   - the catalog editor (products, packagings, prices), except creating an unknown product
+     mid-sale, which is marked pending review (BR-114);
+   - reports, costs and margins;
+   - purchases, unless the administrator types her PIN on the spot (BR-115). That per-action
+     override is the one exception to "the role decides".
 
    The domain exposes this as a pure function of the role. The UI hides what the role cannot use
    (BR-113), and the use cases of those two areas check the role as well, so a stale route cannot
@@ -77,7 +79,9 @@ The shopkeeper's side answered on 2026-12-09:
 - **CLAUDE.md's "one user, one PC"** and the reasoning of ADR-0005 and ADR-0024 that leans on it
   ("one user does not justify…") need a wording update. Their decisions still hold: there is still
   one PC, one process, and one operation at a time. Only the premise text changes.
-- A forgotten admin PIN needs a recovery path. That is open in `docs/plan/status.md` until the
-  shopkeeper decides it, and it must be decided before the first-run wizard is built.
+- A forgotten admin PIN needs a recovery path. It was decided later the same day as a one-time
+  recovery code (BR-116); the assistant's mid-sale product creation and the PIN-authorized
+  purchase are BR-114 and BR-115. This ADR is still in review (PR #2), so it is completed here
+  rather than amended.
 - The PIN hash and salt must be excluded from Phase 6 sync. The data model says so, so that the
   sync design does not have to rediscover it.

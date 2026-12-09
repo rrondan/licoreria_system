@@ -394,6 +394,16 @@ code, with its own test; it becomes an invariant in `04-invariants.md` when the 
 | `cash_sessions` | `opened_by_user_id` | who opened the session |
 | `cash_sessions` | `closed_by_user_id` NULL | who closed it and counted |
 | `cash_movements` | `user_id` | who recorded the movement |
+| `purchases` | `user_id` | who recorded the purchase (BR-115) |
+| `purchases` | `authorized_by_user_id` NULL | the administrator who typed her PIN for an assistant |
+| `products` | `created_by_user_id` NULL | NULL for products that predate users |
+
+Also planned in the same migration (2026-12-09):
+- `products.pending_review INTEGER DEFAULT 0` — set when the assistant creates a product
+  mid-sale; cleared when the administrator saves it in the product form (BR-114).
+- `users.recovery_hash` and `users.recovery_salt` — the administrator's one-time recovery code
+  (BR-116), hashed like the PIN. NULL for assistants. They are excluded from sync for the same
+  reason as the PIN columns.
 
 The PIN hash and salt **must not travel** to Supabase in Phase 6. That phase's sync design
 excludes these two columns, which is a reason to keep them on `users` and not anywhere else.
