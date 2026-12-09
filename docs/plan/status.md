@@ -153,6 +153,9 @@ Ordered by how much they block.
 
 ### 1. Does the printer speak ESC/POS or TSPL? — BLOCKS PHASE 2
 
+**2026-12-09:** the shopkeeper's side does not know yet and the printer is not at hand. They will
+send the photos they have so the model can be identified and checked online.
+
 Unchanged and still the only pending item that could force rework. If it is TSPL, the entire
 printing layer changes shape.
 
@@ -166,6 +169,20 @@ a self-test page that usually declares the command mode. A photo is enough.
 If a second person serves customers, users and cash shifts appear, and that touches a table that
 already exists. **If decided wrong**, it is a migration against a table holding real sessions.
 
+**Decided in principle, 2026-12-09:** yes, separate users. The assistant gets a user of their own
+with less power than the administrator (the shopkeeper). Still to be answered before the cash
+session is designed:
+- **Which actions are administrator-only.** Candidates: editing products and prices, voiding a
+  sale, cash withdrawals, closing the session, reports and margins.
+- **How each person signs in.** A PIN is the obvious candidate. ADR-0021 rule 5 already says a
+  PIN never goes in `shared_preferences`.
+- **How users meet the cash session.** One shared session with each sale tagged by who made it, or
+  a shift per person with its own count.
+
+This changes the "one user, one PC" premise in `CLAUDE.md` and in the rationale of ADR-0005 and
+ADR-0024. Those need to be revisited by an ADR once the three points above are answered, not
+edited before then.
+
 ### 3. The remaining undecided business rules
 
 Six of the eight in `docs/domain/02-business-rules.md` — BR-23 closed this session (see Decisions
@@ -174,6 +191,10 @@ ambient at the point of sale — the catalog schema does not care, the POS UI do
 (crate and bottle deposits quoted separately or together — UI only, no schema impact). Two more,
 lower urgency: whether returnables are tracked per customer or only as global stock, and whether
 prices ever vary by hour or day (assumed: no).
+
+**Both of the first two were decided on 2026-12-09.** BR-19 is ambient by default, and question 6
+is separately, recorded as the new BR-35. The text above is kept as it was written. The two
+lower-urgency rules remain open, along with question 3 (voiding a sale from a closed business day).
 
 ### 4. Category deletion — no phase assigned
 
@@ -304,6 +325,22 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — Three Phase 2 business questions answered
+
+The shopkeeper's side answered the questions Phase 2 was waiting on:
+
+- **BR-19: the chilled toggle starts in ambient.** It is off by default. This confirms the
+  assumption BR-19 already wrote down.
+- **Question 6: crate and bottle deposits are shown separately.** The crate usually comes with
+  beer, while returnable soft-drink bottles are handled one by one. This is recorded as the new
+  BR-35. UI only.
+- **Open question 2: the assistant gets a user of their own, with less power than the
+  administrator.** This is decided in principle only. Which actions are restricted, how each person
+  signs in, and how users relate to the cash session are still open, and they block the
+  `cash_sessions` design. See open question 2.
+
+The printer question, open question 1, is still open; photos are on the way.
 
 ### 2026-12-09 — D6.1 closed: un-flagging a returnable cascades, after she confirms
 

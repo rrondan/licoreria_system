@@ -20,8 +20,9 @@ That has design consequences which are not negotiable:
 - Errors are explained in plain Spanish and say what to do, not what failed.
 - The system must never prevent a sale. When in doubt, record it and warn afterwards.
 
-**Secondary user.** An assistant who occasionally covers the counter. Not modelled as a separate
-user today; see open questions.
+**Secondary user.** An assistant who occasionally covers the counter. **Decided 2026-12-09:** the
+assistant gets a user of their own, with less power than the administrator. Not modelled yet; the
+details are open question 2 in `docs/plan/status.md`.
 
 ## Problems it solves
 

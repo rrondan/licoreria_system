@@ -74,7 +74,8 @@ Never folded into `unit_price`. This makes it possible to report the revenue att
 chilling.
 
 **BR-19 — The toggle starts in "ambient".**
-Pending confirmation with the shopkeeper, based on the real proportion of sales.
+**Confirmed by the shopkeeper, 2026-12-09:** the chilled toggle is off by default, and she turns it
+on per line when the customer wants it cold.
 
 ---
 
@@ -130,6 +131,16 @@ returnable type**, not as a yes/no.
 **BR-34 — Refunding without a purchase takes cash out of the drawer.**
 It generates a `cash_movements` row of type `returnable_refund` with a negative amount. It is not
 a discrepancy.
+
+**BR-35 — Each returnable's deposit is shown separately.**
+Decided by the shopkeeper on 2026-12-09, closing undecided question 6. The crate deposit and the
+bottle deposit are quoted and shown as separate amounts, one per returnable type, never as a
+single combined deposit. They come from different situations:
+- The crate usually comes with beer.
+- Returnable soft-drink bottles are handled one by one.
+
+This matches BR-33, which already counts returns per returnable type. UI only: the schema already
+stores one `is_returnable_line` line per returnable.
 
 ---
 
@@ -297,11 +308,15 @@ visible.
 **Do not resolve these on your own.**
 
 1. Is selling with negative stock allowed, or blocked? (BR-23 proposes allowing it)
-2. Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)
+2. ~~Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)~~ **Decided
+   2026-12-09: ambient**, the toggle is off by default. See BR-19.
 3. Can a sale from an already-closed business day be voided, and with what authorization?
-4. Is a PIN or separate users needed if her assistant serves customers?
+4. ~~Is a PIN or separate users needed if her assistant serves customers?~~ **Decided in principle
+   2026-12-09: separate users.** The assistant gets a user of their own with less power than the
+   administrator. What exactly they cannot do, how they sign in and how this meets the cash session
+   is still open; see `docs/plan/status.md`, open question 2.
 5. Are returnables tracked as lent per customer, or only as global stock?
-6. Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
-   the UI only, not the schema.
+6. ~~Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
+   the UI only, not the schema.~~ **Decided 2026-12-09: separately.** See BR-35.
 7. Do prices change by hour or by day of week? (assumed: no)
 8. Does she sell bundles or promotions made of several products? (assumed: no)
