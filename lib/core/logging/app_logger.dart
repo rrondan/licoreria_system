@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:licoreria_system/core/logging/log_level.dart';
+import 'package:meta/meta.dart';
 
 /// The single technical log — ADR-0020, rules 1-4, 6 and 8.
 ///
@@ -61,6 +62,16 @@ class AppLogger {
   /// Serializes writes so rotation and an append from a concurrent call never
   /// interleave into a corrupt line.
   Future<void> _writeQueue = Future<void>.value();
+
+  /// Completes once every write queued so far has reached the disk and its
+  /// file handle is closed — failed writes included, since those are caught.
+  ///
+  /// For tests only: call sites never await a log (see the class doc). The
+  /// tests used to sleep a fixed 50 ms instead, which on Windows was
+  /// sometimes too short — a read saw a half-written file, or `tearDown`
+  /// could not delete a file still held open (W4, 2026-12-08).
+  @visibleForTesting
+  Future<void> get pendingWrites => _writeQueue;
 
   void v(String message) => _log(LogLevel.verbose, message);
 

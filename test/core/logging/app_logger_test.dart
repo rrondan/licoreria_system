@@ -21,7 +21,10 @@ void main() {
 
   File logFile() => File('${directory.path}/${AppLogger.fileName}');
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 50));
+  /// Waits for every write queued so far — not a fixed sleep. A 50 ms sleep
+  /// was sometimes too short on Windows: a read saw a half-written file, or
+  /// tearDown hit a file still held open (W4, 2026-12-08).
+  Future<void> settle(AppLogger logger) => logger.pendingWrites;
 
   group('level filtering', () {
     test('should not write a call below the configured minimum level',
@@ -33,7 +36,7 @@ void main() {
       logger.v('verbose');
       logger.d('debug');
       logger.i('info');
-      await settle();
+      await settle(logger);
 
       // Assert
       // ADR-0020 rule 2: the destination exists, but nothing below the
@@ -49,7 +52,7 @@ void main() {
       // Act
       logger.w('advertencia');
       logger.e('error');
-      await settle();
+      await settle(logger);
 
       // Assert
       final lines = logFile().readAsLinesSync();
@@ -66,7 +69,7 @@ void main() {
       // Act
       logger.d('no debiera aparecer');
       logger.i('sí debiera aparecer');
-      await settle();
+      await settle(logger);
 
       // Assert
       final lines = logFile().readAsLinesSync();
@@ -83,7 +86,7 @@ void main() {
 
       // Act
       logger.i('catálogo cargado');
-      await settle();
+      await settle(logger);
 
       // Assert
       final line = logFile().readAsLinesSync().single;
@@ -101,7 +104,7 @@ void main() {
 
       // Act
       logger.e('fallo al guardar', error: 'boom', stackTrace: stackTrace);
-      await settle();
+      await settle(logger);
 
       // Assert
       final content = logFile().readAsStringSync();
@@ -117,7 +120,7 @@ void main() {
 
       // Act
       logger.i('mensaje simple');
-      await settle();
+      await settle(logger);
 
       // Assert
       final line = logFile().readAsLinesSync().single;
@@ -137,9 +140,9 @@ void main() {
 
       // Act
       logger.i('primera línea, ya pasa de 10 bytes ella sola');
-      await settle();
+      await settle(logger);
       logger.i('segunda línea');
-      await settle();
+      await settle(logger);
 
       // Assert
       // The second write finds app.log already over the limit and rotates
@@ -164,7 +167,7 @@ void main() {
       // before it.
       for (var i = 1; i <= 5; i++) {
         logger.i('línea $i');
-        await settle();
+        await settle(logger);
       }
 
       // Assert
@@ -197,9 +200,9 @@ void main() {
 
       // Act
       logger.i('línea 1');
-      await settle();
+      await settle(logger);
       logger.i('línea 2');
-      await settle();
+      await settle(logger);
 
       // Assert
       expect(logFile().readAsStringSync(), contains('línea 2'));
@@ -239,7 +242,7 @@ void main() {
 
       // Act
       logger.e('fallo real de disco');
-      await settle();
+      await settle(logger);
 
       // Assert
       // The failure is neither thrown nor dropped: something legible about
@@ -258,10 +261,10 @@ void main() {
 
       // Act
       logger.i('mientras no existe el directorio');
-      await settle();
+      await settle(logger);
       target.createSync();
       logger.i('ya existe el directorio');
-      await settle();
+      await settle(logger);
 
       // Assert
       // The write queue's catchError recovers per-write rather than

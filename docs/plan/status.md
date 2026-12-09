@@ -12,8 +12,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **347 passing, 0 failing**, across 31 test files (2026-12-08, on Windows; one
-  flaky test noted as W4 below)
+- `flutter test`: **347 passing, 0 failing**, across 31 test files (2026-12-08, on Windows; the
+  flaky logger test, W4 below, was fixed the same day)
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -68,8 +68,8 @@ Genuinely finished, not merely created:
   Decisions made. Original text: "See 'What this session's checks prove, and what they do not,'
   above. Not a code gap — a verification gap, and the only one left: `AppLogger` had the same shape
   of gap (real code, no test) and it was closed this session — see Decisions made."
-- **W4, a flaky logger test** — see the table below. Not a code gap in the app; a test that sleeps
-  instead of awaiting.
+- ~~**W4, a flaky logger test**~~ — **fixed 2026-12-08**, see the table below. Original text: "Not a
+  code gap in the app; a test that sleeps instead of awaiting."
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -84,7 +84,7 @@ stayed up). Findings in the order the shopkeeper's stand-in hit them:
 | W1 | **No way back from any sub-screen.** Quick add, category management, bulk load and the product form had no back button: every route was a *sibling* of `/`, so `context.go` built a one-page stack with nothing to pop. Quick add could only be left by saving; categories could not be left at all. | **Fixed 2026-12-08.** The four routes are now children of `/` (URLs unchanged); `test/core/navigation/app_router_test.dart` asserts the route tree and fails against the old router (5 of 6). |
 | W2 | **Typing an unknown code in the catalog search did not offer to create the product** — it showed the name-filter message `Ningún producto coincide con "…"`, not the BR-93 notice. That message only appears when Enter was **not** processed, so the code path behind Enter is not yet implicated. | **Closed 2026-12-08 — not a defect.** Enter had not been pressed; with Enter, the BR-93 notice and its "Nuevo producto" action appeared as designed. The scanner sends Enter on its own, so the gap is only for a code typed by hand. Follow-up **implemented the same day**, at the user's request: a typed term of 8+ digits that matches nothing now shows a notice with the same "Nuevo producto" action, no Enter needed (`CatalogState.creatableBarcode`; 6 state tests, 2 widget tests). |
 | W3 | **Bulk load: the second product failed with "name required" although the name field looked full.** `QuickAddForm`'s text fields use `initialValue`, which a `TextFormField` reads only at creation. A chained save reset the BLoC to a blank entry, but the screen kept the previous product's barcode, name and price — what she saw and what would be submitted disagreed. Worse than the visible error: an untouched barcode field would have saved the next product **without** the barcode on screen. Also, the page's doc promised focus back on the barcode after each save; it stayed wherever it was. | **Fixed 2026-12-08.** The form keys its subtree on `saveToken`, so fields are recreated on each successful save and never mid-typing; in chained mode the barcode field takes autofocus. `quick_add_form_test.dart` (new, 4 tests) drives the form with the BLoC's real state sequence; the two reset tests failed before the fix. |
-| W4 | **`app_logger_test.dart` "line format" failed once in a full-suite run on Windows**, then passed 3 times alone and in the next full run. The test waits a fixed 50 ms for an async file write (`settle()`); under full-suite load that is not always enough. Not caused by this session's changes. | **Open** — flaky test. The fix is to await the write deterministically instead of sleeping. |
+| W4 | **`app_logger_test.dart` "line format" failed once in a full-suite run on Windows**, then passed 3 times alone and in the next full run. The test waits a fixed 50 ms for an async file write (`settle()`); under full-suite load that is not always enough. Not caused by this session's changes. It then failed the PR #1 Windows CI run with the other face of the same race: `tearDown` could not delete a log file still held open (`errno = 32`). | **Fixed 2026-12-08.** `AppLogger.pendingWrites` (`@visibleForTesting`) exposes the write queue, and the tests await it instead of sleeping, so a write has reached disk and closed its handle before any read or delete. Logger tests 10/10 and full suite 3/3 green locally afterwards. |
 
 **What passed with no finding**, re-tested after the fixes above: quick add from the "Nuevo
 producto" button and from an unknown barcode with Enter (returns to the catalog); bulk load across
@@ -231,8 +231,8 @@ walkthrough's fixes.
 Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
 it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
 (ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`), 2 (the assistant,
-which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). Fixing W4 is a
-ten-minute side task whenever the suite is next touched.
+which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). W4, listed here as a
+side task when this section was first written, was fixed the same day because it failed PR #1's CI.
 
 ---
 
