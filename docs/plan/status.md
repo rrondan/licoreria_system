@@ -20,11 +20,11 @@ session, which will probably have no context at all.
   `design/cusco-visual-identity` rebased onto `main` after PR #2 merged; 418 before the rebase, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
-- Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **partial.** The
-  ADR-0037 catalog and product form were checked on screen. After the ADR-0038 layouts, all five
-  screens were rendered at 1366×768 with Archivo and the demo seed by an off-repo widget harness
-  (screenshots, not the running app): no overflow. Nobody has yet **used** the new layouts in the
-  running app: keyboard selection, inline rename, bulk load's session list.
+- Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **done.** The owner
+  used all five ADR-0038 screens in the running app with the demo seed, at 1366×768, and accepted
+  them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
+  harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
+  which needs a list past about forty rows.
 - Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
   (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
@@ -326,12 +326,14 @@ governs it directly.
 
 ## Next concrete step
 
-**Review `design/cusco-visual-identity` (PR #3).** PR #2 was merged into `main` on 2026-12-09 and PR #3
-was rebased onto it. Before approving, **walk the five
-screens in the running app** at 1366×768 (`fvm flutter run -d windows --dart-define=SEED=demo`):
-↑ ↓ and Enter from the catalog search, a double click on a row, inline rename, and a few saves and
-an undo in bulk load. They were checked as rendered screenshots only. Then mark ADR-0037 and
-ADR-0038 `Accepted`. The step the 2026-12-08
+**Answer the PR #3 review (`design/cusco-visual-identity`).** PR #2 was merged into `main` on
+2026-12-09 and PR #3 was rebased onto it. The walk through the five screens in the running app,
+which this section asked for, was done by the owner on 2026-12-09 (see Decisions made). The
+council audit posted on PR #3 the same day requests changes: two blocking findings, B1 (↑ ↓ can
+scroll the selected catalog row off screen past about forty rows) and B2 (changing "Por defecto"
+and "Presentación activa" in one dialog loses the default), plus twelve suggestions, S1 to S12.
+Fix B1 and B2, decide which suggestions to take, and then mark ADR-0037 and ADR-0038
+`Accepted`. The step the 2026-12-08
 version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
 2026-12-09 (PR #1), with both workflows green.
 
@@ -397,6 +399,24 @@ are `Accepted`; ADR-0010 stays accepted with its palette and typography values a
 The count was updated 2026-12-09; it had said 33, then 36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-09 — PR #3 screens walked in the running app
+
+**Decided:** the owner ran the app on Windows with the demo seed, at 1366×768, used the five
+ADR-0038 screens, and accepted them. This closes the "walk the five screens in the running app"
+step that the Next concrete step section had asked for since the layouts were written.
+
+**Why it matters:** until then the layouts had been seen only as screenshots from an off-repo
+widget harness. **Two changes came out of the walk**, both recorded in ADR-0038 §5 as items 10
+and 11 and committed in `22f01cf`:
+
+- **Packaging rows have no buttons.** The whole row opens the packaging dialog. Activating and
+  deactivating a packaging became a "Presentación activa" switch in that dialog, locked on for the
+  base packaging.
+- **"Es un envase" got a help line.** It says only empty bottles or crates charged as a deposit
+  qualify.
+
+**Limit:** the demo seed has twelve products, too few to show the PR #3 review's finding B1.
+
 ### 2026-12-09 — Phase 1 layouts for 1366×768 (ADR-0038, proposed)
 
 The owner judged the ADR-0037 screens too large and full of gaps next to the design canvas, set the
@@ -417,7 +437,8 @@ What changed underneath, and why:
 - **`CategoryManagementBloc` watches the catalog** to count products per category.
 - **`stockHealthy` deleted**: healthy stock no longer shows a pill, so it lost its consumer.
 
-Nine deviations from the canvas are listed in ADR-0038 §5, each with its reason. The two that
+Eleven deviations from the canvas are listed in ADR-0038 §5, each with its reason (nine when
+first written; 10 and 11 were added on the same day, below). The two that
 lose information are the catalog pane's "Incluye envases…" line and the table's "Lleva envase"
 attribute: the catalog stream does not carry returnable links. The links are visible in the
 product form.
