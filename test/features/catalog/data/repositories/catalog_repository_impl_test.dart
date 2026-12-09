@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -21,6 +22,12 @@ class _MockCatalogLocalDataSource extends Mock
 void main() {
   late _MockCatalogLocalDataSource dataSource;
   late CatalogRepositoryImpl repository;
+
+  setUpAll(() {
+    registerFallbackValue(buildProduct());
+    registerFallbackValue(<Object>[]);
+    registerFallbackValue(<String, List<Object>>{});
+  });
 
   setUp(() {
     dataSource = _MockCatalogLocalDataSource();
@@ -86,6 +93,41 @@ void main() {
       // "No products yet" and "still loading" are different screens.
       expect(emissions, hasLength(1));
       expect(emissions.single, isEmpty);
+    });
+  });
+
+  group('findReturnableLinks', () {
+    test('should wrap the stored links in Success', () async {
+      // Arrange
+      final links = {
+        'pack-1': [buildReturnableLink()],
+      };
+      when(
+        () => dataSource.findReturnableLinks('prod-1'),
+      ).thenAnswer((_) async => links);
+
+      // Act
+      final result = await repository.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(result.dataOrNull, links);
+    });
+
+    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
+        () async {
+      // Arrange
+      const original = AppError.persistence(
+        message: 'mensaje ya resuelto',
+        code: '5',
+        context: 'findReturnableLinks',
+      );
+      when(() => dataSource.findReturnableLinks(any())).thenThrow(original);
+
+      // Act
+      final result = await repository.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(result.errorOrNull, original);
     });
   });
 
@@ -158,6 +200,171 @@ void main() {
       // unknown barcode.
       expect(result, isA<Error<ProductWithPackagings?, AppError>>());
       expect(result.dataOrNull, isNull);
+    });
+  });
+
+  group('saveProduct', () {
+    test('should wrap the datasource result in Success', () async {
+      // Arrange
+      final entry = buildEntry();
+      when(
+        () => dataSource.saveProduct(
+          product: any(named: 'product'),
+          isNew: any(named: 'isNew'),
+          packagings: any(named: 'packagings'),
+          returnableLinksByPackagingId: any(
+            named: 'returnableLinksByPackagingId',
+          ),
+        ),
+      ).thenAnswer((_) async => entry);
+
+      // Act
+      final result = await repository.saveProduct(
+        product: entry.product,
+        isNew: true,
+        packagings: entry.packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(result, Success<ProductWithPackagings, AppError>(entry));
+    });
+
+    test('should re-propagate the datasource error without reclassifying',
+        () async {
+      // Arrange
+      const original = AppError.business(
+        message: 'el envase enlazado no es un envase',
+        code: 'INV-08',
+        context: 'saveProduct',
+      );
+      when(
+        () => dataSource.saveProduct(
+          product: any(named: 'product'),
+          isNew: any(named: 'isNew'),
+          packagings: any(named: 'packagings'),
+          returnableLinksByPackagingId: any(
+            named: 'returnableLinksByPackagingId',
+          ),
+        ),
+      ).thenThrow(original);
+
+      // Act
+      final result = await repository.saveProduct(
+        product: buildProduct(),
+        isNew: true,
+        packagings: [buildPackaging()],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(result.errorOrNull, same(original));
+    });
+  });
+
+  group('setProductActive', () {
+    test('should forward to the datasource and wrap success', () async {
+      // Arrange
+      when(
+        () => dataSource.setProductActive('prod-1', isActive: false),
+      ).thenAnswer((_) async {});
+
+      // Act
+      final result = await repository.setProductActive(
+        'prod-1',
+        isActive: false,
+      );
+
+      // Assert
+      expect(result, isA<Success<void, AppError>>());
+      verify(
+        () => dataSource.setProductActive('prod-1', isActive: false),
+      ).called(1);
+    });
+  });
+
+  group('setPackagingActive', () {
+    test('should forward to the datasource and wrap success', () async {
+      // Arrange
+      when(
+        () => dataSource.setPackagingActive('pack-1', isActive: true),
+      ).thenAnswer((_) async {});
+
+      // Act
+      final result = await repository.setPackagingActive(
+        'pack-1',
+        isActive: true,
+      );
+
+      // Assert
+      expect(result, isA<Success<void, AppError>>());
+    });
+  });
+
+  group('watchCategories', () {
+    test('ADR-0033: should deduplicate re-emissions the same way watchCatalog '
+        'does', () async {
+      // Arrange
+      final category = buildCategory();
+      when(() => dataSource.watchCategories()).thenAnswer(
+        (_) => Stream.fromIterable([
+          [category],
+          [buildCategory()],
+        ]),
+      );
+
+      // Act
+      final emissions = await repository.watchCategories().toList();
+
+      // Assert
+      expect(emissions, hasLength(1));
+    });
+  });
+
+  group('createCategory', () {
+    test('should wrap the datasource result in Success', () async {
+      // Arrange
+      final category = buildCategory();
+      when(
+        () => dataSource.createCategory(category),
+      ).thenAnswer((_) async => category);
+
+      // Act
+      final result = await repository.createCategory(category);
+
+      // Assert
+      expect(result, Success<Category, AppError>(category));
+    });
+  });
+
+  group('renameCategory', () {
+    test('should forward id and name to the datasource', () async {
+      // Arrange
+      when(
+        () => dataSource.renameCategory('cat-1', 'Ron'),
+      ).thenAnswer((_) async {});
+
+      // Act
+      final result = await repository.renameCategory('cat-1', 'Ron');
+
+      // Assert
+      expect(result, isA<Success<void, AppError>>());
+      verify(() => dataSource.renameCategory('cat-1', 'Ron')).called(1);
+    });
+  });
+
+  group('reorderCategories', () {
+    test('should forward the ordered id list to the datasource', () async {
+      // Arrange
+      when(
+        () => dataSource.reorderCategories(['cat-2', 'cat-1']),
+      ).thenAnswer((_) async {});
+
+      // Act
+      final result = await repository.reorderCategories(['cat-2', 'cat-1']);
+
+      // Assert
+      expect(result, isA<Success<void, AppError>>());
     });
   });
 }

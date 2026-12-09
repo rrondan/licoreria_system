@@ -29,6 +29,43 @@ abstract final class Money {
     AppStrings.numberLocale,
   );
 
+  /// Turns what she typed in a price field into céntimos, or `null` if it is
+  /// not a valid non-negative amount — the Phase 1 concern the class doc
+  /// above flagged before there was a form to need it.
+  ///
+  /// Accepts both `.` and `,` as the decimal separator: the numpad types `.`,
+  /// but muscle memory from other apps sometimes types `,`, and rejecting the
+  /// second is a paper cut with no upside at the counter.
+  ///
+  /// A `double` appears here too, exactly as it does in [format]: contained to
+  /// the one line that needs it, never stored or compared. `.round()` rather
+  /// than truncation absorbs the float imprecision `4.10 * 100` can produce
+  /// (`409.99999999994`), which truncating would silently turn into `409`.
+  static int? parse(String input) {
+    final trimmed = input
+        .trim()
+        .replaceAll(AppStrings.currencySymbol, '')
+        .trim();
+    if (trimmed.isEmpty) return null;
+
+    final value = double.tryParse(trimmed.replaceAll(',', '.'));
+    // `double.tryParse` also accepts `NaN`, `Infinity` and `1e300`; `.round()`
+    // then throws inside the BLoC handler and the form shows no error at all
+    // (PR #1 review, 2026-12-08). Rejected here like any other non-amount.
+    if (value == null || !value.isFinite || value < 0) return null;
+
+    final centimos = (value * 100).round();
+    return centimos > maxCentimos ? null : centimos;
+  }
+
+  /// S/ 999,999.99 — the largest amount [parse] accepts.
+  ///
+  /// Not a business limit: nothing this store prices, sells in one go or
+  /// counts in a drawer comes near it, so anything above is a typo (an extra
+  /// row of zeros) rather than a real figure. It also keeps every parsed
+  /// amount far inside the 64-bit integer range SQLite stores.
+  static const int maxCentimos = 99999999;
+
   /// `450` becomes `S/ 4.50`.
   ///
   /// A negative amount reads `-S/ 12.50`, with the sign outside the symbol. Cash

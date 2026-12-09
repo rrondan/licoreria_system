@@ -197,9 +197,12 @@ stay in Spanish; the *concepts* are `Crate` and `Returnable`):
 Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 
 **Invariants**
-- The product in `returnable_product_id` has `is_returnable = 1` (INV-08).
+- The product in `returnable_product_id` has `is_returnable = 1` (INV-08, code).
 - The referenced packaging is of type `sale` or `both`.
-- The same `returnable_product_id` is not repeated within one packaging (INV-08).
+- The same `returnable_product_id` is not repeated within one packaging (INV-08,
+  partial unique index — added at `schemaVersion` 2).
+
+**Indexes:** `(packaging_id, returnable_product_id)` (partial unique, `schemaVersion` 2).
 
 ---
 
@@ -456,7 +459,9 @@ Returnables move through this same table: they are products.
 
 ### `sync_outbox`
 
-Empty until phase 6, but **the table exists from v1** so we never migrate with real data on top.
+**The table exists from v1** so we never migrate with real data on top. It starts filling from
+Phase 1, in the same transaction as the syncable write it describes (ADR-0029 rule 1); what waits
+for Phase 6 is `SyncService` draining it, not the writes into it.
 
 | Column | Type | Notes |
 |---|---|---|

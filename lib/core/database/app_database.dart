@@ -33,6 +33,7 @@ import 'package:licoreria_system/core/database/tables/tab_movements_table.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 
@@ -90,7 +91,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 1;
+  static const int latestSchemaVersion = 2;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -109,11 +110,21 @@ class AppDatabase extends _$AppDatabase {
       );
     },
     onUpgrade: (m, from, to) async {
-      // No jump exists yet: v1 is the first schema. Every future step is added
-      // here by /drift-migration, scoped to a single version and idempotent, and
-      // arrives with the test that proves data survived it.
-      //
       // Previous steps are never edited. They already ran on the store's PC.
+      if (from < 2) {
+        // v1 → v2 — INV-08's second clause (no repeated returnable within one
+        // packaging) moves from repository-only code to a partial unique index,
+        // decided 2026-08-16. The table itself has no other change, so this is
+        // an index creation, not a data migration: nothing to backfill.
+        await m.createIndex(
+          Index(
+            'idx_packaging_returnable',
+            'CREATE UNIQUE INDEX idx_packaging_returnable '
+                'ON packaging_returnables(packaging_id, returnable_product_id) '
+                'WHERE deleted_at IS NULL',
+          ),
+        );
+      }
     },
     beforeOpen: (details) async {
       // SQLite has foreign keys **off by default**, per connection. Without this

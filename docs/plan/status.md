@@ -1,7 +1,8 @@
 # Project status
 
-Last updated: 2026-08-15
-Current phase: **1 — Usable catalog (not started)**. Phase 0 completed 2026-08-15.
+Last updated: 2026-12-08
+Current phase: **1 — Usable catalog, walked through on Windows; merge to `main` pending this
+push's CI.** Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
 session, which will probably have no context at all.
@@ -11,40 +12,35 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **241 passing, 0 failing**, across 22 test files
-- Database `schemaVersion`: **1** — 19 tables, dumped to `drift_schemas/drift_schema_v1.json`
-- Runs on macOS: **PASS** on the canonical check below (build, launch, still alive after 5s), with
-  and without `--dart-define=SEED=demo`
-- Compiles on Windows: **yes, verified by CI** — see below
+- `flutter test`: **368 passing, 0 failing**, across 31 test files (2026-12-08, on Windows, after
+  the PR #1 review fixes; the flaky logger test, W4 below, was fixed the same day)
+- Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
+  (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
+- Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
+  three times across the session, most recently after every fix in this closing round
+- Compiles on Windows: **PASS** in CI (run 31960605197, 2026-08-16) and, since 2026-12-08,
+  **runs on Windows** locally: `flutter build windows --debug` with Visual Studio 2022 17.14, launched
+  with `SEED=demo`, still alive after 5s, all five Phase 1 screens driven by hand.
+- Runs on macOS: **not re-verified since 2026-08-16.** Since ADR-0035 (2026-12-08) macOS is the
+  secondary platform: `.github/workflows/macos.yml` checks that it compiles on every push, and a
+  launch is checked by hand on the developer's Mac only when a change could affect it.
 
-### What the Windows CI actually proves, and what it does not
+### What this session's checks prove, and what they do not
 
-Run [`31925721348`](https://github.com/rrondan/licoreria_system/actions/runs/31925721348) on
-`ae8bfc2`, green in 5m34s, all ten steps: checkout → Flutter 3.47.0 → `pub get` → **codegen** →
-`flutter analyze` → `flutter test` → `flutter build windows --release` → artifact
-`licoreria-system-windows` (12.4 MB).
+> Written 2026-08-16. **The gap it describes was closed on 2026-12-08** — the five screens were
+> driven by hand on Windows; see "Walkthrough findings" and Decisions made. Kept as written.
 
-**Proven on Windows:** the repository builds from a **fresh clone** — the codegen step runs there,
-so nothing depends on a generated file someone happened to have locally. `flutter analyze` is clean
-on Windows. **All 241 tests pass on Windows**, and most of them open a real SQLite database, which
-settles the `sqlite3` question empirically: `sqlite3` 3.5.1 ships `hook/build.dart` and compiles the
-native library as a code asset for the host. There was never anything for `sqlite3_flutter_libs` to
-add. Do not add it (see the Database section of `CLAUDE.md`).
-
-The workflow's codegen guard **removed itself as designed**. It was written to skip codegen until
-`build_runner` became a dependency, so that the workflow would not be red from its first run;
-Phase 0 added the dependency and the step now runs on every push.
-
-**Not proven on Windows, because CI compiles and tests but never executes the app:**
-
-| Untested on Windows | Why it matters | Closes in |
-|---|---|---|
-| `getApplicationDocumentsDirectory()` | Resolves `Documents\LicoreriaSystem\`. The whole data location of ADR-0031 depends on it returning what we expect. | **Phase 3**, on the store's PC |
-| Creation of `backups/` | The last safety net before a migration. Never exercised on a Windows filesystem. | **Phase 3** |
-| Path separators | `Platform.pathSeparator` is used in all three path constructions (`database_location.dart`, `database_backup.dart`, `factory_reset.dart`). That is a **precaution, not a verification**. | **Phase 3** |
-
-These three are the same dev/deploy boundary ADR-0032 accepts openly. They cannot be closed by CI;
-they close the first time the app runs on the machine it was built for.
+`flutter analyze` and `flutter test` are clean, and the macOS canonical check passed — but that
+check is a **headless launch**, not a walkthrough. No interactive terminal with a foreground
+graphical session was available this session (the same limitation the canonical-check note in this
+file has always flagged for `flutter run -d macos`), so **none of the five new screens were
+manually driven**: quick add, bulk load, category management, the product edit form, or the
+barcode-not-found → quick-add hop from the catalog listing. Coverage today is `bloc_test` over
+every BLoC's logic, `flutter_test` against a real in-memory database for every repository/datasource
+method, and the existing widget-driven `catalog_page_test.dart` for the read path. **Nobody has
+looked at the new screens rendered.** CLAUDE.md's rule to use a UI feature in a browser/app before
+calling it done was not satisfiable this session for that reason, not skipped by choice — flagged
+here rather than silently reported as done. First thing to do with an interactive session.
 
 ---
 
@@ -54,59 +50,99 @@ Genuinely finished, not merely created:
 
 | Area | State |
 |---|---|
-| **Database schema** | All **19 tables** of `01-data-model.md`, `schemaVersion` 1. UUID v7 PKs, audit columns, money and quantities as `INTEGER`, enums as `TEXT` with `CHECK`. Verified by reading the DDL back out of `sqlite_master`, not by trusting the table classes. |
-| **Invariants** | 8 row `CHECK`s and 4 partial unique indexes in the database. Every Phase 0 invariant has its declared named test and passes: INV-01, 03, 04, 06, 09, 18, 21. Plus one extra suite asserting the **seeded dataset satisfies all 23**, including the eleven with no enforcing code yet. |
-| **Migrations** | `MigrationStrategy`, `drift_schemas/drift_schema_v1.json` versioned, generated schema classes in `test/core/database/generated/`, and a migration test that inserts representative data at v1 (nulls, a soft-deleted row, a signed movement, the `store` row) and verifies it survives. |
-| **Pre-migration backup** | `DatabaseBackup`, with its own tests. Reads `user_version` from byte 60 of the SQLite header rather than opening the file, retains 10 copies, and leaves non-backup files alone. |
-| **Cross-cutting core** | `Result<T,E>` with its eight combinators, `AppError` (6 variants), `UseCase` contract + `NoParams`, `IdGenerator` (UUID v7, asserted), `Money` formatting, `AppStrings`. All tested. |
-| **`BaseLocalDataSource`** | SQLite error mapping by extended result code, transaction wrapper with verified rollback, stack traces captured at the boundary. Tested against real constraint violations, not synthesised exceptions. |
-| **`BaseRepository`** | The ADR-0033 element-wise stream deduplication, and the `Result` guard of ADR-0006 rule 4. Tested. |
-| **Design system** | `AppColors`, `AppSpacing` (scale + preconstructed const widgets + ready insets), `AppTextStyles`, `AppTheme.lightTheme` with hover/focus/disabled resolution. |
-| **DI** | GetIt + Injectable, flat container. Database as `@preResolve` singleton, datasources/repositories `@lazySingleton`, BLoC `factory`. |
-| **Seeds + factory reset** | The Phase 0 instalment: store, 5 categories, 12 products, 18 packagings, 6 returnable links, 3 customers, 2 suppliers, opening stock through the real datasource. Factory reset preserves `parameters`, empties the rest, keeps the schema. |
-| **`catalog` feature — read only** | End to end: entities, repository contract, datasource, repository impl, BLoC, page, 2 atoms / 1 molecule / 4 organisms, all four barrels. Lists products with packagings, filters by name in memory (BR-08), looks up an exact barcode on Enter (BR-04, BR-92). **This is the template the other features clone.** |
-| **Quality gates** | `analysis_options.yaml` with real rules and four escalated to error. Windows CI green with codegen. |
+| **`catalog` feature — read path** | Unchanged from Phase 0, still the template. |
+| **`catalog` feature — write path (new)** | Product creation (**quick add only** — see the decision below), full editing (name, category, `reorderLevel`, `isReturnable`, `isChillable`, packagings with add/edit dialog, returnable links per packaging), product and packaging activate/deactivate (immediate, reversible, with INV-01 promotion), category create/rename/reorder. All backed by real transactions, real invariant checks against a real in-memory SQLite database, and outbox writes. |
+| **`SaveProductUseCase` / `QuickAddProductUseCase`** | The two use cases this phase needed. Validate INV-01, INV-02, INV-05, INV-07 against the assembled aggregate before the repository ever opens a transaction; delegate INV-08's code half (a live query) to the repository. Fully tested, including the rejection path for each invariant. |
+| **INV-01's promotion half, INV-02, INV-08 (both clauses)** | Deferred from Phase 0 because they needed a write path. INV-08's second clause moved from "code, in the repository" to a partial unique index (`schemaVersion` 2, `/drift-migration`) — see the decision below. All have named tests, both at the datasource level (real DB) and, where applicable, the use-case level (validation). |
+| **Outbox (ADR-0029)** | Starts filling from this phase, not Phase 6 — `products`, `packagings`, `packaging_returnables` and `categories` all write their row inside the same transaction as the business operation. Two dedicated atomicity tests force a mid-transaction failure and assert nothing survives, entity or outbox row. `sync_outbox_table.dart`'s comment, which said "empty until Phase 6," was corrected — it contradicted ADR-0029 rule 1. |
+| **`AppLogger` (ADR-0020, rules 1–4, 6, 8)** | Rotating file logger, size-based rotation with retention, uncaught-error capture wired into `main.dart` via `runZonedGuarded` + `FlutterError.onError`, level configurable via `AppConfig.logLevel` (`--dart-define=LOG_LEVEL`). **Tested** — level filtering, line format, rotation and retention math, and the write-failure path (caught, not propagated, reported through an injectable `onWriteFailure` rather than silently dropped). Rule 5 (business log) stays deferred to Phase 2 per the ADR's own text; rule 7 (persistent UI channel for hardware/business errors) has no producer yet either. |
+| **`AppConfig` (ADR-0014, minimal form)** | Just the log level, build-time, via `String.fromEnvironment`. The rest of ADR-0014 — `.env` files, `flutter_dotenv`, dev/prod database separation — deliberately deferred; see the decision below. |
+| **GoRouter (ADR-0013)** | The only navigation mechanism from this phase on. Five routes — the catalog at `/` and four sub-screens nested under it (flat until W1, 2026-12-08), no `StatefulShellRoute` yet (that is Phase 2's persistent shell, per the ADR's own note). Packaging edits are a `showDialog`, not a route (rule 4). |
+| **Quality gates** | Same `analysis_options.yaml` as Phase 0. `/review-architecture` ran twice this session — once mid-session, found 7 real violations in the code just written, all fixed and re-verified clean. |
 
 ---
 
 ## What is half-finished
 
-**Nothing is half-finished.** Nothing was left mid-change, and there is no code that does not
-compile and no red test. What is *absent* is absent by scope, and listed under debt or under the
-Phase 0/1 cut — not started is different from half-done, and the distinction is the point of this
-section.
+- ~~**No manual UI walkthrough of the five new screens.**~~ **Closed 2026-12-08** — moved to
+  Decisions made. Original text: "See 'What this session's checks prove, and what they do not,'
+  above. Not a code gap — a verification gap, and the only one left: `AppLogger` had the same shape
+  of gap (real code, no test) and it was closed this session — see Decisions made."
+- ~~**W4, a flaky logger test**~~ — **fixed 2026-12-08**, see the table below. Original text: "Not a
+  code gap in the app; a test that sleeps instead of awaiting."
+
+Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
+
+### Walkthrough findings — first run on Windows, 2026-12-08
+
+The manual walkthrough above happened on 2026-12-08, on Windows — the first time the app ran on
+the deployment target at all (built locally with Visual Studio 2022, launched with `SEED=demo`,
+stayed up). Findings in the order the shopkeeper's stand-in hit them:
+
+| # | Finding | State |
+|---|---|---|
+| W1 | **No way back from any sub-screen.** Quick add, category management, bulk load and the product form had no back button: every route was a *sibling* of `/`, so `context.go` built a one-page stack with nothing to pop. Quick add could only be left by saving; categories could not be left at all. | **Fixed 2026-12-08.** The four routes are now children of `/` (URLs unchanged); `test/core/navigation/app_router_test.dart` asserts the route tree and fails against the old router (5 of 6). |
+| W2 | **Typing an unknown code in the catalog search did not offer to create the product** — it showed the name-filter message `Ningún producto coincide con "…"`, not the BR-93 notice. That message only appears when Enter was **not** processed, so the code path behind Enter is not yet implicated. | **Closed 2026-12-08 — not a defect.** Enter had not been pressed; with Enter, the BR-93 notice and its "Nuevo producto" action appeared as designed. The scanner sends Enter on its own, so the gap is only for a code typed by hand. Follow-up **implemented the same day**, at the user's request: a typed term of 8+ digits that matches nothing now shows a notice with the same "Nuevo producto" action, no Enter needed (`CatalogState.creatableBarcode`; 6 state tests, 2 widget tests). |
+| W3 | **Bulk load: the second product failed with "name required" although the name field looked full.** `QuickAddForm`'s text fields use `initialValue`, which a `TextFormField` reads only at creation. A chained save reset the BLoC to a blank entry, but the screen kept the previous product's barcode, name and price — what she saw and what would be submitted disagreed. Worse than the visible error: an untouched barcode field would have saved the next product **without** the barcode on screen. Also, the page's doc promised focus back on the barcode after each save; it stayed wherever it was. | **Fixed 2026-12-08.** The form keys its subtree on `saveToken`, so fields are recreated on each successful save and never mid-typing; in chained mode the barcode field takes autofocus. `quick_add_form_test.dart` (new, 4 tests) drives the form with the BLoC's real state sequence; the two reset tests failed before the fix. |
+| W4 | **`app_logger_test.dart` "line format" failed once in a full-suite run on Windows**, then passed 3 times alone and in the next full run. The test waits a fixed 50 ms for an async file write (`settle()`); under full-suite load that is not always enough. Not caused by this session's changes. It then failed the PR #1 Windows CI run with the other face of the same race: `tearDown` could not delete a log file still held open (`errno = 32`). | **Fixed 2026-12-08.** `AppLogger.pendingWrites` (`@visibleForTesting`) exposes the write queue, and the tests await it instead of sleeping, so a write has reached disk and closed its handle before any read or delete. Logger tests 10/10 and full suite 3/3 green locally afterwards. |
+
+**What passed with no finding**, re-tested after the fixes above: quick add from the "Nuevo
+producto" button and from an unknown barcode with Enter (returns to the catalog); bulk load across
+several products in a row, including category/chilled inheritance and **undo**; editing a product,
+adding a packaging, and opening a packaging's returnable links; category create, rename and
+drag-and-drop reorder.
 
 ---
 
 ## Decisions made this session
 
-Recorded in full under **Decisions made** further down. The ones worth reviewing:
+Recorded in full under **Decisions made** further down, dated 2026-08-16. This session ran in two
+rounds — implementation, then a closing review against it — and the second round resolved every item
+the first round had flagged "for review." Nothing below is still open.
 
-1. **`drift` is pinned to exactly `2.34.0`, not `^2.34.3`.** `drift_dev 2.34.0` — which the
-   `freezed`/analyzer pin forces — does not compile against drift 2.34.1, .2 or .3: `drift_dev
-   schema dump` dies on `allSchemaEntities`. Measured against all four patches. Without the dump
-   there is no versioned schema and therefore no migration test, so this is load-bearing, not
-   cosmetic.
-2. **`make_collections_unmodifiable: false` in `build.yaml`.** Freezed 3.2.5 generates invalid Dart
-   for a **named** collection parameter (`required final List<T>`), which `flutter analyze` does not
-   report and `flutter test` fails to load. This is a generator defect being worked around; revisit
-   with freezed 4.
-3. **`AppError implements Exception`.** It is thrown across the datasource/repository boundary, so
-   it should say so. ADR-0003 notes the reference project's `AppError` did *not*; here that hole is
-   closed rather than documented.
-4. **`04-invariants.md` was corrected, not overridden.** INV-02 and INV-01's promotion test moved
-   from Phase 0 to Phase 1, because their mechanism is code at product creation and Phase 0 has no
-   write path. `roadmap.md` already said Phase 1 for INV-02; the contradiction is resolved in the
-   document with a dated note.
-5. **The demo seed ships in two instalments.** History (200 sales, 45 sessions, 6 purchases) is
-   deferred to Phase 2 and will be written **through the repositories**, not raw companions.
-6. **The backup cannot live in `beforeOpen`.** ADR-0025 says it does; drift runs `beforeOpen`
-   *after* `onUpgrade`, so it would always be too late. It runs before the database is opened at
-   all. **This is the one place the code deliberately does not do what an accepted ADR says.** The
-   intention is preserved exactly; the named mechanism could not deliver it. If you want the ADR
-   corrected rather than the code annotated, that is a new ADR.
-7. **ADR-0034 was written** — unconsumed public declarations are a finding, except on the public
-   surface of algebraic types. Prompted by the new review check flagging `Result`'s combinators.
+1. **Creation happens exactly one way: quick add — closed, not a question.** The "Nuevo producto"
+   button on the catalog listing and the BR-93 unknown-barcode flow both open the same minimal form
+   (name, category, price, chilled toggle + surcharge); there is no separate full-creation form.
+   Confirmed as the intended scope: one creation path, less surface, less divergence. If Phase 3's
+   real catalog load surfaces a missing field, it is added there, with evidence.
+2. **Quick add now revives a deactivated match instead of colliding on barcode reuse.** INV-04's
+   partial unique index excludes `deleted_at`, not `is_active` — a deactivated packaging still owns
+   its barcode, on purpose, because deactivating is reversible. That collided with bulk-load's own
+   undo (which deactivates): undo a product, rescan the same code, and a naive insert hit the raw
+   `UNIQUE` constraint. `QuickAddProductUseCase` now looks the barcode up first — a match that is
+   fully active is rejected with a message naming the product (`BR-04`); a deactivated product, or a
+   deactivated packaging on an otherwise active product, is reactivated instead of duplicated. Six
+   new tests in `quick_add_product_usecase_test.dart` cover both branches plus the lookup-failure
+   path.
+3. **`ProductFormBloc`'s duplicated INV-01 promotion logic was removed.** It used to re-derive
+   "promote the smallest-factor active sibling" locally, for immediate UI feedback, after a
+   successful `setPackagingActive`. That handler now emits nothing on success; the draft's
+   `isDefault` is picked up from the next `watchCatalog` emission the same way every other write to
+   that table already reconciles — one place codes the rule, not two that could drift apart.
+4. **BR-23 confirmed: selling without stock is allowed, warns, does not block.** Closes open
+   question 2 from Phase 0 — moved out of the open list rather than deleted.
+5. **GoRouter and a minimal `AppConfig` enter this phase; the rest of ADR-0014 and all of ADR-0021
+   stay deferred.** Closes open question 5 from Phase 0 with a decision, not a default.
+6. **INV-08's second clause moved from repository code to a partial unique index**,
+   `schemaVersion` 2. `04-invariants.md` was flagged for exactly this review at Phase 0 and this
+   session is where it happened.
+7. **Both commands this session used for the first time were corrected against that use.**
+   `/review-architecture` found 7 real violations mid-session, all fixed; the pass also added two
+   entries to `review-architecture.md` itself (a documented `AppLogger`-`catchError` exclusion for
+   P5, and a new check for unreferenced `static const` members). `/new-feature`'s domain-import
+   allowlist was widened to match what P1 actually checks, and the command gained two sections it
+   was missing: how to extend a feature that already exists in part, and when a new screen is a
+   `GoRouter` route versus a dialog over the current one (ADR-0013).
+8. **`AppLogger`, `LogLevel` and `LogLocation` now have tests.** Found lacking coverage during the
+   `/review-architecture` pass and initially left out of that round's fix batch — an oversight, not
+   a deferral anyone approved. Closed the same session once flagged: level filtering, line format,
+   rotation/retention math, and the write-failure path, which was also hardened in the process — an
+   injectable `onWriteFailure` (defaulting to `stderr`) replaces a `catchError` that used to drop the
+   failure with no trace at all, so a broken log is now observable, not just non-fatal.
+
+No new ADR. Every cross-cutting decision this session executes (GoRouter, the logger, `AppConfig`)
+was already `Accepted` in ADR-0013/0014/0020; nothing here changes layering, the transaction model,
+or introduces a new dependency category weighty enough to warrant one.
 
 ---
 
@@ -124,86 +160,97 @@ a self-test page that usually declares the command mode. A photo is enough.
 
 **If decided wrong:** the printing layer is written twice.
 
-### 2. Negative stock — BLOCKS PHASE 2, and now also the seed
-
-BR-23 proposes allowing a sale with insufficient stock, warning rather than blocking. **Phase 0
-already assumes it:** `recordMovement` lets stock go negative, `StockBadge` renders it in red as
-information rather than an error, and there is a test naming BR-23 asserting exactly that.
-
-**If decided wrong** (blocking is chosen), the change is small in the schema — no migration — but it
-inverts the sales flow and invalidates three Phase 0 tests. Cheap now, expensive after Phase 2.
-
-### 3. The assistant — affects `cash_sessions` from v1
+### 2. The assistant — affects `cash_sessions` from v1
 
 If a second person serves customers, users and cash shifts appear, and that touches a table that
 already exists. **If decided wrong**, it is a migration against a table holding real sessions.
 
-### 4. The remaining undecided business rules
+### 3. The remaining undecided business rules
 
-The other five of the eight in `docs/domain/02-business-rules.md`. None blocked Phase 0. The two
-that will bite first in Phase 1/2: **BR-19** (does the chilled toggle start chilled or ambient — the
-schema does not care, the UI does) and **question 6** (crate and bottle deposits quoted separately
-or together — UI only, no schema impact).
+Six of the eight in `docs/domain/02-business-rules.md` — BR-23 closed this session (see Decisions
+made). The two that will bite first in Phase 2: **BR-19** (does the chilled toggle start chilled or
+ambient at the point of sale — the catalog schema does not care, the POS UI does) and **question 6**
+(crate and bottle deposits quoted separately or together — UI only, no schema impact). Two more,
+lower urgency: whether returnables are tracked per customer or only as global stock, and whether
+prices ever vary by hour or day (assumed: no).
 
-### 5. Four ADRs claim Phase 0 and were deliberately not built
+### 4. Category deletion — no phase assigned
 
-Each is an omission, not an oversight, and each needs a decision on when it lands:
+Phase 1 scope is create, rename, reorder. No delete, and deliberately no migration to support one:
+`categories` is catalog structure, seeded once, not store data the shopkeeper churns through. If
+Phase 3's real catalog load produces a genuinely surplus category, that is the evidence to decide
+this with, and it is a `/drift-migration` when it happens.
 
-- **ADR-0020** — the rotating file logger. Its own header calls rules 1–4 and 6–8 a Phase 0
-  deliverable; neither `roadmap.md` nor the session scope listed it. **Stack traces are now being
-  captured with nowhere to send them**, so this is the one with an accruing cost.
-- **ADR-0013** — GoRouter. Rule 1 says every screen is declared in the router. Phase 0 has one
-  screen and `main.dart` uses `home:`. The second screen forces this.
-- **ADR-0014** — `.env` + `AppConfig`.
-- **ADR-0021** — `shared_preferences` with typed accessors.
+### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
+
+**Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
+
+ADR-0032 names macOS the development target and requires the app to run there **at all times**.
+From 2026-12-08 work is happening on a Windows machine with no Mac at hand, so that rule cannot be
+checked from where development actually is — the exact situation the ADR was written to prevent,
+mirrored. Not decided here: whether macOS stays a required target (and how it gets verified — a
+macOS CI job is the obvious candidate), or the ADR is superseded by one naming Windows as both.
+Until then, nothing in the code has been made Windows-only, and the domain-contract-with-a-fake
+rule for win32 code (ADR-0028) still applies unchanged.
 
 ---
 
 ## Debt taken on purpose
 
-Two findings are open: D3 from the documentation audit, and D4 from the Phase 0 architecture review.
-D1 was retired on 2026-08-15 — see the incident log, because *why* it was retired matters more than
-that it was. **D2 was resolved on 2026-08-15**, at the start of Phase 0, and moved to "Decisions
-made" rather than deleted: a closed debt that vanishes leaves the next session unable to tell
-"decided" from "never noticed".
+Three findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session) and
+D6 (opened 2026-12-08 by the PR #1 review). D1 and
+D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
+Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
+log for why that matters.
 
-### D4 — Five units built in Phase 0 have no test of their own
+### D4 — Units built without a test of their own
 
-Found by `/review-architecture` on 2026-08-15, at the end of the Phase 0 session. `test/` mirrors
-`lib/` file by file (ADR-0017 rule 2), and these have no mirror. Accepted rather than fixed, each
-with the phase that closes it — an untested unit with no date is how the reference project ended up
-with 0 of 5 services covered.
+Re-evaluated this session; two rows are unchanged, one is narrower than it was, one is closed.
 
-| Unit | Closes in | Why it is deferred |
+| Unit | Closes in | Status |
 |---|---|---|
-| `core/database/database_location.dart` | **Phase 3** | It resolves `Documents\LicoreriaSystem\` through `path_provider`. A unit test would assert that a mocked platform channel returns what it was told to, which tests the mock. Verified end to end on macOS instead; the real verification is Windows, on the store's PC. |
-| `core/database/database_opener.dart` | **Phase 3** | Same, plus the `--dart-define=SEED` branch, resolved at build time and therefore not variable from a test. Both branches were verified by building macOS twice and inspecting the resulting database. |
-| `core/di/injection.dart` | **Phase 1** | What is worth testing is that `configureDependencies()` resolves every registration without throwing, and that is worth writing when there is more than one feature in it. The reference project had **zero** tests on its DI container, so this is the item most likely to rot. |
-| The five `catalog` widgets | **not scheduled** | ADR-0017 rule 8 puts UI last by risk. What costs money — the stock figure, the price, the chilled surcharge — is already asserted through `catalog_page_test.dart`, which drives the real widgets. Individual widget tests would add files without adding coverage. |
+| `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
+| `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
+| `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. |
 
-`core/utils/id_generator.dart` was on this list and was **closed the same day**: it protects the
-irreversible primary-key decision of ADR-0026, nothing else in the suite would notice if it silently
-returned a v4, and the whole thing is four assertions.
+### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
+
+The PR #1 review ("audit council", 2026-12-08) raised two blocking defects and a list of
+suggestions. Both blockers and six suggestions were fixed in the PR — see Decisions made,
+2026-12-08. These were **not**, each for a stated reason, and each with where it should close:
+
+| # | Suggestion | Why not now | Closes in |
+|---|---|---|---|
+| D6.1 | INV-08 clause 1 is only checked from the linking side: un-flagging a product as returnable while links point at it is not blocked. | Needs a decision on what un-flagging should do to existing links (block, or cascade) — a business question, not a fix. | Before Phase 2's returnable lines |
+| D6.2 | `_reviveOrReject` can reactivate a product while the scanned packaging stays inactive, and returns the pre-revival snapshot. | Real, but only on undo-then-rescan of a product whose packaging was *also* deactivated separately; needs its own test matrix. | Phase 2 start |
+| D6.3 | Outbox payloads for `setProductActive`, `setPackagingActive`, rename and reorder are `{"id":…}` only, and some write a row for ids matching nothing. | Nothing reads the outbox until Phase 6's `SyncService`; the payload shape is that phase's design. | Phase 6 |
+| D6.4 | `watch().listen` in `CategoryManagementBloc`, `ProductFormBloc`, `QuickAddBloc` has no `onError`. | Two of the three states have no failure variant to land in; adding them is a design pass over all three. | Phase 2 start |
+| D6.5 | `QuickAddUndoRequested` and `QuickAddSubmitted` can run concurrently. | The fix is a sequential event transformer, i.e. `bloc_concurrency` — a new dependency, worth deciding once for every BLoC. | Phase 2 start |
+| D6.6 | Log line injection in `AppLogger._format` (`\n` not escaped). | Low impact while nothing user-typed is logged; the reviewer's own suggestion. | Phase 2 business log (ADR-0020 rule 5) |
+| D6.7 | Route paths hard-coded in presentation; accent-folding map could move to `core/utils`. | Refactors with no defect behind them. | When a second feature routes, or folds text |
+| D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: Phase 2 start. The rest: with D4. |
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
-It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX` governs it: BR-73 only
-mentions it in passing. The other 18 tables have a rule or a flow that uses them. It may be correct
-for a purely descriptive table to have no rules — noted in case the missing rule shows up while
-building Phase 4.
+Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
+governs it directly.
 
 ---
 
 ## Next concrete step
 
-**Ask for the photo of the printer's self-test page.** It is still the only pending item that could
-force rework, it does not require access to the PC, and it blocks Phase 2 — which is two phases
-away, which is exactly why asking now costs nothing and asking late costs the printing layer.
+**Merge `phase-1/catalog-crud` into `main` once both CI runs for the 2026-12-08 push are green** —
+Windows, and the new macOS workflow on its first run. Both
+steps the 2026-08-16 version of this section asked for are done — the CI run was green and the five
+screens were walked through on Windows (see Decisions made, 2026-12-08); this push only adds the
+walkthrough's fixes.
 
-If you would rather write code: Phase 1 starts with the catalog **write** path — create a product
-with its factor-1 packaging in one transaction (INV-02), and promote another default when the
-current one is deactivated (INV-01). Both invariants already have their declared test names waiting
-in `04-invariants.md`, and `catalog`'s read path is the template to extend, not to rewrite.
+Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
+it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
+(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`), 2 (the assistant,
+which touches `cash_sessions`) and the two rules in 3 (BR-19, question 6). W4, listed here as a
+side task when this section was first written, was fixed the same day because it failed PR #1's CI.
 
 ---
 
@@ -223,10 +270,25 @@ fvm flutter run -d macos
 # Without the flag the database starts empty and only the 8 regulatory
 # parameters are seeded.
 fvm flutter run -d macos --dart-define=SEED=demo
+
+# To exercise AppLogger at a level other than the info default:
+fvm flutter run -d macos --dart-define=LOG_LEVEL=debug
 ```
 
 All of the above run today. `-d windows` verifies the deployment target and is **not available from
-this machine**; that is what the CI workflow covers, and it is green.
+this machine**; that is what the CI workflow covers, and it was not exercised this session (nothing
+was pushed).
+
+**On Windows (2026-12-08):** the same commands with `-d windows`. Needs Visual Studio 2022 with the
+"Desktop development with C++" workload, and FVM's `fvm.bat` on `PATH`
+(`%LOCALAPPDATA%\Pub\Cache\bin`). Without an attached terminal, build and launch directly:
+
+```powershell
+fvm flutter build windows --debug --dart-define=SEED=demo
+.\build\windows\x64\runner\Debug\licoreria_system.exe
+```
+
+The database lands in `Documents\LicoreriaSystem\` exactly as ADR-0031 says.
 
 ---
 
@@ -243,6 +305,114 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 All design-phase decisions are recorded as ADRs. All 33 are `Accepted` except ADR-0008, superseded
 by ADR-0023. Modelling decisions worth revisiting before coding are listed at the end of
 `docs/domain/01-data-model.md`.
+
+### 2026-12-08 — PR #1 review: two blockers fixed, six suggestions taken, eight deferred
+
+A review of PR #1 confirmed two defects by reading the code, both now fixed with regression tests
+that fail without the fix:
+
+- **Editing a packaging deleted its stored returnable links** (INV-08 data loss). The product form
+  seeded its draft with no links, and `saveProduct` *replaces* the links of every packaging in the
+  map — so re-saving a packaging, even just for its price, deleted them. New
+  `CatalogRepository.findReturnableLinks`; the form loads them before seeding, and **refuses to
+  open** (new `ProductFormState.failure`) if they cannot be read, rather than open in a state whose
+  save would destroy data. This also means the 2026-12-08 walkthrough's "opening a packaging's
+  returnable links" passed without noticing they were absent for stored links — the walkthrough
+  did not catch it; the review did.
+- **Quick add without a barcode stored `''`, not `NULL`**, so the second barcode-less product hit
+  INV-04's unique index. Normalised in `QuickAddProductUseCase`.
+
+Six suggestions were taken in the same PR: a product edit now writes only the form's own columns
+and bumps `updated_at` (it used to write back the opening snapshot, reverting stock, cost and
+activation changed meanwhile); `Money.parse` rejects `NaN`, `Infinity` and anything over
+`Money.maxCentimos`; category create/rename reject blank names and trim; the `' · '` literal moved
+to `CatalogStrings.detailSeparator`; both workflows declare `permissions: contents: read`. The
+remaining eight are D6, each with its reason and its phase.
+
+### 2026-12-08 — Windows becomes the development target (ADR-0035)
+
+**ADR-0035 supersedes ADR-0032** (2026-12-08), closing open question 5 the day it was opened. The
+developer confirmed that macOS was the development target only because no Windows machine was at
+hand when the project started; the system runs on Windows and the final tests will too. The Mac
+remains available for checks. So: Windows is the development and deployment target, macOS must keep
+compiling and is checked by a new CI workflow (`macos.yml`) rather than by hand, and ADR-0028's
+contracts-with-fakes rule is unchanged. CLAUDE.md, the README, the ADR index and the Windows
+workflow's comment were updated to point at ADR-0035; ADR-0032 itself only changed its status line,
+as the ADR process requires.
+
+### 2026-12-08 — Phase 1 walked through on Windows
+
+**The manual walkthrough of the five Phase 1 screens is done** (2026-12-08), closing the
+verification gap the 2026-08-16 session flagged in Health and in "What is half-finished." It ran on
+Windows — the first launch on the deployment target — after the 2026-08-16 push's CI came back
+green (run 31960605197). It found three things, W1–W3 in "Walkthrough findings," two of them real
+widget-level defects that every BLoC test had passed over; all three closed the same day with
+regression tests. A fourth, W4, is a flaky test and stays open.
+
+**Sub-screens are nested routes, not siblings** (2026-12-08, W1). Not a new ADR: ADR-0013 already
+chose declarative GoRouter and its rule 1 is unchanged. The Phase 1 router declared five flat routes,
+which under `context.go` cannot pop; nesting is how declarative GoRouter expresses "this screen sits
+on top of that one." Any future section that needs a back button follows the same shape.
+
+**Quick add shows a "create this code" offer without Enter** (2026-12-08, W2 follow-up). Asked for
+by the user after confirming Enter worked: a typed digits-only term of 8+ characters with no match
+gets the same "Nuevo producto" action BR-93 gives a scan. The 8-digit floor is EAN-8, the same
+threshold BR-92 uses. It is an offer, not a lookup — `QuickAddProductUseCase` still decides
+duplicates and revivals (BR-04), exactly as on the Enter path.
+
+### 2026-08-16 — Phase 1, catalog write path
+
+**Creation is quick add, exclusively** (2026-08-16). The "Nuevo producto" button and the BR-93
+unknown-barcode flow both open the same minimal form; there is no separate full-creation form. The
+full product form (`ProductFormBloc`) only ever edits an existing product. Flagged for review in
+this session's report to the user — it narrows a literal reading of the roadmap, which could be read
+as implying two creation surfaces.
+
+**INV-08 splits across two mechanisms** (`/drift-migration`, `schemaVersion` 2). Its first clause —
+`returnable_product_id` points at a product with `is_returnable = 1` — stays code in the repository,
+because it needs a live query against another table. Its second clause — no repeated returnable
+within one packaging — moved to a partial unique index
+(`idx_packaging_returnable ON packaging_returnables(packaging_id, returnable_product_id) WHERE
+deleted_at IS NULL`), matching every other conditional-uniqueness invariant in this schema. It had
+been declared as code with a note flagging it for review rather than decided unilaterally at Phase
+0; this session is that review. `04-invariants.md` records the mechanism and the date.
+
+**The outbox starts filling in Phase 1, not Phase 6.** ADR-0029 rule 1 already required this — the
+outbox row is written in the same transaction as the business operation, from v1 — but
+`sync_outbox_table.dart`'s doc comment said "empty until Phase 6," contradicting the ADR. The
+comment was corrected, not the ADR: Phase 1's `saveProduct`, `setProductActive`,
+`setPackagingActive`, and category writes all write their outbox row, with a dedicated test per
+write path forcing a mid-transaction failure and asserting nothing survives — neither the business
+row nor its outbox entry. What is genuinely deferred to Phase 6 is `SyncService` draining the
+outbox, not the writes into it.
+
+**GoRouter (ADR-0013) and a minimal `AppConfig` (ADR-0014) enter Phase 1; the rest of ADR-0014 and
+all of ADR-0021 stay deferred**, closing Phase 0's open question 5 with a decision. GoRouter was
+adopted in full — five routes, no `StatefulShellRoute` yet, matching the ADR's own note that the
+concrete shell is a Phase 2 decision. `AppConfig` was built in its minimal form: just
+`String.fromEnvironment` for the log level, which is the one thing `AppLogger` (ADR-0020) needed.
+The rest of ADR-0014 — `.env` files, `flutter_dotenv`, dev/prod database separation — has no
+consumer before Phase 3, when a production install first exists to separate from development.
+ADR-0021 (`shared_preferences`) has no consumer before Phase 2 (selected printer) and Phase 3
+(first-run wizard); building it now would be the literal case ADR-0034 defines as a finding —
+declared, unconsumed.
+
+**`.claude/commands/new-feature.md` and `.claude/commands/review-architecture.md` were corrected**,
+the same way Phase 0 corrected `/review-architecture` after its first run — this was `/new-feature`'s
+first real use. `new-feature.md`'s domain-import allowlist was too narrow: it said `domain/` may
+import only `core/error`, `core/utils/result`, `core/usecase` and annotations, which contradicted
+`/review-architecture`'s own P1 definition (Flutter, `data/`, `core/design_system`, another feature)
+and would have blocked `core/utils/id_generator.dart` and the feature's own `constants/` — both
+needed for `SaveProductUseCase`/`QuickAddProductUseCase` to assemble an aggregate and construct
+`AppError.validation`/`.business` per ADR-0004 rule 2. Widened with the reasoning written down, not
+left as a silent divergence between the two documents. `review-architecture.md` gained two entries:
+an explicit P5 exclusion for `AppLogger`'s own write-failure `catchError` (documented, deliberate,
+not a business-error silencer), and a new check for unreferenced `static const` members on the token
+classes, added after this session's review found four orphaned `CatalogStrings` entries by hand —
+each one's *concept* had a real test, which is exactly why coverage did not catch the string itself
+going unused.
+
+### 2026-08-15 — Phase 0
 
 **Commit language: English** (2026-08-15). This was the last thing blocking the first commit.
 ADR-0019 rule 5 requires a `commit-msg` hook enforcing a single language, and until now there were

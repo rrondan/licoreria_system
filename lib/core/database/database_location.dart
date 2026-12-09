@@ -14,7 +14,7 @@ import 'package:path_provider/path_provider.dart';
 /// the automatic backups are what mitigate that.
 ///
 /// On macOS the same call resolves inside the app's container, which is what makes
-/// the development target work without a second code path (ADR-0032).
+/// the secondary macOS build work without a second code path (ADR-0035).
 abstract final class DatabaseLocation {
   /// Named in the English the code uses, unlike the seeded content the shopkeeper
   /// reads. She sees this one too, in Explorer, but it is a path rather than

@@ -53,7 +53,7 @@ it: it is the safety net for all of this.
 Run drift's dump to generate the reference schema for the new version:
 
 ```bash
-fvm dart run drift_dev schema dump lib/core/database/database.dart drift_schemas/
+fvm dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/
 fvm dart run drift_dev schema generate drift_schemas/ test/core/database/generated/
 ```
 

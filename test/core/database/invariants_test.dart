@@ -354,6 +354,98 @@ void main() {
     });
   });
 
+  group('packaging_returnables invariants', () {
+    setUp(() async {
+      // A returnable product with its deposit packaging (BR-30), and a sellable
+      // packaging on the main product that will link to it.
+      await db.into(db.productsTable).insert(_returnableProduct.toInsertable());
+      await db.into(db.packagingsTable).insert(
+        _packaging(id: 'p-crate', productId: 'prod-1', factor: 12)
+            .toInsertable(),
+      );
+      await db.into(db.packagingsTable).insert(
+        _packaging(
+          id: 'p-deposit',
+          productId: 'prod-returnable',
+          factor: 1,
+        ).toInsertable(),
+      );
+    });
+
+    test('INV-08: rejects the same returnable twice in one packaging',
+        () async {
+      // Arrange
+      await db.into(db.packagingReturnablesTable).insert(
+        PackagingReturnablesTableCompanion.insert(
+          packagingId: 'p-crate',
+          returnableProductId: 'prod-returnable',
+          quantity: 12,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+
+      // Act
+      Future<void> insertDuplicateLink() =>
+          db.into(db.packagingReturnablesTable).insert(
+            PackagingReturnablesTableCompanion.insert(
+              packagingId: 'p-crate',
+              returnableProductId: 'prod-returnable',
+              quantity: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      // Assert
+      // The second clause of INV-08, enforced by the partial unique index added
+      // at schemaVersion 2. The first clause — that the referenced product is
+      // actually a returnable — stays in the repository, because it looks at
+      // another table.
+      await expectLater(
+        insertDuplicateLink,
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.extendedResultCode,
+            'extendedResultCode',
+            2067,
+          ),
+        ),
+      );
+    });
+
+    test('INV-08: allows the same returnable again once the link is deleted',
+        () async {
+      // Arrange
+      await db.into(db.packagingReturnablesTable).insert(
+        PackagingReturnablesTableCompanion.insert(
+          packagingId: 'p-crate',
+          returnableProductId: 'prod-returnable',
+          quantity: 12,
+          deletedAt: const Value(1_755_500_000_000),
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+
+      // Act
+      await db.into(db.packagingReturnablesTable).insert(
+        PackagingReturnablesTableCompanion.insert(
+          packagingId: 'p-crate',
+          returnableProductId: 'prod-returnable',
+          quantity: 12,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+
+      // Assert
+      // A soft-deleted link must not reserve the combination forever, consistent
+      // with every other partial unique index in the schema.
+      expect(await db.select(db.packagingReturnablesTable).get(), hasLength(2));
+    });
+  });
+
   group('referential integrity', () {
     test('should reject a packaging pointing at a product that does not exist',
         () async {
@@ -398,6 +490,21 @@ const Product _chillableProduct = Product(
   averageCost: 0,
   isReturnable: false,
   isChillable: true,
+  isActive: true,
+  createdAt: 1,
+  updatedAt: 1,
+  deletedAt: null,
+);
+
+const Product _returnableProduct = Product(
+  id: 'prod-returnable',
+  name: 'Jaba plástica x12',
+  categoryId: 'cat-1',
+  currentStock: 0,
+  reorderLevel: 0,
+  averageCost: 0,
+  isReturnable: true,
+  isChillable: false,
   isActive: true,
   createdAt: 1,
   updatedAt: 1,

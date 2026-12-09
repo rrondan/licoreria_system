@@ -29,6 +29,12 @@ sealed class CatalogState with _$CatalogState {
     /// result: "no product has this code" and "nothing matches what you typed" are
     /// different sentences and she should get the right one.
     @Default(null) String? notice,
+
+    /// The barcode [notice] reports as not found, kept apart from the
+    /// already-formatted message — BR-93: an unknown code opens quick add
+    /// with it pre-filled, which needs the raw value, not the sentence built
+    /// around it.
+    @Default(null) String? notFoundBarcode,
   }) = CatalogReady;
 
   /// Something failed, **and the screen keeps what it had** — rule 5.
@@ -65,6 +71,30 @@ sealed class CatalogState with _$CatalogState {
     CatalogReady(:final searchTerm) => searchTerm,
     CatalogFailure(:final searchTerm) => searchTerm,
   };
+
+  /// The typed term, when it looks like a barcode nobody has — so the screen can
+  /// offer BR-93's "create the product with this code" **without Enter**.
+  ///
+  /// The scanner sends Enter on its own; a code typed by hand often does not,
+  /// and then all she got was the name-filter sentence, a dead end (first
+  /// Windows walkthrough, 2026-12-08). Digits only and at least 8 of them —
+  /// EAN-8 is the shortest retail code, and the same floor BR-92 uses to tell a
+  /// scan from typing — so a short number or a name never triggers it. The
+  /// filter already searches every packaging's barcode (`matches`), so an empty
+  /// result means no listed packaging carries it; anything subtler (a
+  /// deactivated owner, BR-04) is the quick-add use case's to resolve, exactly
+  /// as on the Enter path.
+  ///
+  /// `null` after an Enter lookup: that clears the term and sets [notice],
+  /// which already carries the same action.
+  String? get creatableBarcode {
+    if (this is! CatalogReady) return null;
+    final term = currentSearchTerm.trim();
+    if (!_barcodeShape.hasMatch(term)) return null;
+    return visibleProducts.isEmpty ? term : null;
+  }
+
+  static final RegExp _barcodeShape = RegExp(r'^\d{8,}$');
 
   /// Whether the catalog itself is empty, as opposed to the filter excluding
   /// everything. The two need different sentences: one says the catalog has not

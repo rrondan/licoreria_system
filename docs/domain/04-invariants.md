@@ -52,8 +52,15 @@ note at the end of this document).
 There is no way to express minimum cardinality in SQL. The repository creates product and base
 packaging in the same transaction; no API exists to create a product without one.
 
-**Test:** `INV-02: creating a product generates its factor-1 packaging`
-**Test:** `INV-02: cannot delete the factor-1 packaging of an active product`
+**Test:** `INV-02: creating a product generates its factor-1 packaging` — `QuickAddProductUseCase`
+is the only creation path (2026-08-16 decision), and it is what this test exercises.
+
+**Test:** `INV-02: cannot delete the factor-1 packaging of an active product` — **not written**.
+Phase 1 exposes no delete for products or packagings, products included — only `setPackagingActive`
+(deactivate/reactivate), decided 2026-08-16 alongside the rest of the CRUD's UX. There is no delete
+call for this test to reject. It is not removed from this document: when a Phase exposes deletion,
+this is the test that closes the gap, dated and reasoned rather than silently dropped.
+
 **Phase:** 1 *(was 0 — see the phase-assignment note at the end of this document)*
 
 ### INV-03 — No two active packagings with the same factor
@@ -121,11 +128,30 @@ POS grid by `is_returnable`, not by lacking a sellable packaging.
 
 ### INV-08 — `packaging_returnables` only references returnable products
 
-**Mechanism:** code, in the repository
+**Mechanism:** split, decided at `schemaVersion` 2 (2026-08-16)
 
-**Test:** `INV-08: rejects linking a product that is not a returnable`
-**Test:** `INV-08: rejects the same returnable twice in one packaging`
-**Phase:** 1
+- **That `returnable_product_id` points at a product with `is_returnable = 1`** —
+  code, in the repository. It looks at another table; no trigger exists for that in
+  this schema.
+- **That the same returnable is not repeated within one packaging** — partial
+  unique index, added by `/drift-migration` at `schemaVersion` 2:
+
+  ```sql
+  CREATE UNIQUE INDEX idx_packaging_returnable
+    ON packaging_returnables(packaging_id, returnable_product_id)
+    WHERE deleted_at IS NULL;
+  ```
+
+  This clause is conditional uniqueness, which this document's own rule puts ahead
+  of code whenever it applies (see "Available mechanisms" above). It was declared
+  as code at Phase 0, with a note flagging it for review rather than changed
+  unilaterally; this is that review, resolved in favour of the index because a
+  constraint cannot be skipped by a raw insert, a future caller bypassing the
+  repository, or a migration, and a repository-side check can.
+
+**Test:** `INV-08: rejects linking a product that is not a returnable` — **Phase 1**
+**Test:** `INV-08: rejects the same returnable twice in one packaging` — **Phase 0**
+**Test:** `INV-08: allows the same returnable again once the link is deleted` — **Phase 0**
 
 ### INV-09 — Price mandatory if the packaging is sold
 
@@ -325,8 +351,13 @@ Not a `CHECK` because it involves `sale_payments` and `sales`.
 | Mechanism | Count |
 |---|---|
 | Row `CHECK` | 8 |
-| Partial unique index | 4 |
+| Partial unique index | 5 |
 | Code in a transaction | 11 |
+
+INV-08 is counted under both index and code: it is the one invariant split across
+two mechanisms, one clause each, decided at `schemaVersion` 2 (2026-08-16). Every
+other invariant keeps exactly one mechanism, so the three counts above sum to 24
+against 23 invariants — the difference is that split, not an error.
 
 **Eleven of twenty-three require code.** That is the set that gets forgotten, and the reason this
 document exists.

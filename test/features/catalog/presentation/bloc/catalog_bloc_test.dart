@@ -307,6 +307,50 @@ void main() {
     );
   });
 
+  group('creatableBarcode — BR-93 without Enter', () {
+    CatalogState typed(String term) =>
+        CatalogState.ready(products: [pilsen, cusquena], searchTerm: term);
+
+    test('should offer a typed barcode that no product carries', () {
+      // Act & Assert
+      expect(typed('7750000000001').creatableBarcode, '7750000000001');
+    });
+
+    test('should ignore the spaces around what she typed', () {
+      // Act & Assert
+      expect(typed(' 7750000000001 ').creatableBarcode, '7750000000001');
+    });
+
+    test('should not offer a barcode some product already carries', () {
+      // Act & Assert — the filter found it, the list shows it.
+      expect(typed('7750182001019').creatableBarcode, isNull);
+    });
+
+    test('should not offer a name, even one that matches nothing', () {
+      // Act & Assert
+      expect(typed('pisco').creatableBarcode, isNull);
+    });
+
+    test('should not offer a number shorter than the shortest barcode', () {
+      // Act & Assert — under 8 digits it is far likelier a price or a typo
+      // than an EAN-8.
+      expect(typed('1234567').creatableBarcode, isNull);
+    });
+
+    test('should not offer anything while loading or after a failure', () {
+      // Act & Assert
+      expect(const CatalogState.loading().creatableBarcode, isNull);
+      expect(
+        const CatalogState.failure(
+          message: 'x',
+          products: [],
+          searchTerm: '7750000000001',
+        ).creatableBarcode,
+        isNull,
+      );
+    });
+  });
+
   group('close', () {
     test('should cancel the subscription so the stream stops feeding it',
         () async {

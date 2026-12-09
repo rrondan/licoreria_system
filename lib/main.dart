@@ -1,42 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/logging/app_logger.dart';
+import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
-import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
 
 Future<void> main() async {
-  // Required before `configureDependencies`, because the database module resolves
-  // the application documents directory through a platform channel.
-  WidgetsFlutterBinding.ensureInitialized();
+  // Wraps everything, including `configureDependencies` itself: a failure while
+  // wiring the DI graph is exactly the kind of startup failure ADR-0020 rule 4
+  // exists to catch, and it happens before `AppLogger` is registered. `_report`
+  // below falls back to `stderr` for that window.
+  await runZonedGuarded(
+    () async {
+      // Required before `configureDependencies`, because the database and
+      // logging modules resolve the application documents directory through a
+      // platform channel.
+      WidgetsFlutterBinding.ensureInitialized();
 
-  // Before `runApp` — ADR-0005, rule 2. The database is `@preResolve`, so a failure
-  // to open it happens here rather than in the middle of a sale.
-  await configureDependencies();
+      // Before `runApp` — ADR-0005, rule 2. The database and the logger are both
+      // `@preResolve`, so a failure to open either happens here rather than in
+      // the middle of a sale.
+      await configureDependencies();
 
-  runApp(const LicoreriaApp());
+      FlutterError.onError = (details) {
+        _report(details.exceptionAsString(), details.stack);
+        FlutterError.presentError(details);
+      };
+
+      runApp(const LicoreriaApp());
+    },
+    (error, stackTrace) => _report(error.toString(), stackTrace),
+  );
+}
+
+/// Writes an uncaught error to the log, falling back to `stderr` if it fires
+/// before `getIt` has finished wiring — ADR-0020 rule 4: a crash must leave a
+/// trace even in the narrow window before its own destination exists.
+void _report(String message, StackTrace? stackTrace) {
+  if (getIt.isRegistered<AppLogger>()) {
+    getIt<AppLogger>().e(
+      'Uncaught error',
+      error: message,
+      stackTrace: stackTrace,
+    );
+  } else {
+    // ignore: avoid_print
+    print('Uncaught error before the logger was ready: $message\n$stackTrace');
+  }
 }
 
 /// The application shell.
 ///
-/// **There is no router yet.** ADR-0013 requires every screen to be declared in a
-/// `GoRouter` and it is right, but routing is not in this phase's scope and Phase 0
-/// has exactly one screen. Wiring a router with a single route would be building the
-/// mechanism without the problem it solves. It arrives with the second screen, which
-/// is Phase 1 — noted as a deliberate omission rather than an oversight.
-///
-/// Also absent, and for the same reason: the rotating file logger of ADR-0020 and the
-/// `AppConfig` of ADR-0014. Both are listed as Phase 0 deliverables by their own
-/// ADRs and by neither `roadmap.md` nor this session's scope.
+/// `GoRouter` is the only navigation mechanism from Phase 1 on (ADR-0013): the
+/// second screen — the product form — is what forces it, per the ADR's own note
+/// that the concrete visual shell (sidebar, top menu, tabs) is a Phase 2 decision
+/// and does not block adopting the router now.
 class LicoreriaApp extends StatelessWidget {
   const LicoreriaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: CatalogStrings.pageTitle,
       theme: AppTheme.lightTheme,
       debugShowCheckedModeBanner: false,
-      home: const CatalogPage(),
+      routerConfig: appRouter,
     );
   }
 }

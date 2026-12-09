@@ -1,8 +1,12 @@
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/config/app_config.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/database_opener.dart';
 import 'package:licoreria_system/core/di/injection.config.dart';
+import 'package:licoreria_system/core/logging/app_logger.dart';
+import 'package:licoreria_system/core/logging/log_level.dart';
+import 'package:licoreria_system/core/logging/log_location.dart';
 
 /// The single container — ADR-0005.
 ///
@@ -46,4 +50,22 @@ abstract class DatabaseModule {
   @preResolve
   @singleton
   Future<AppDatabase> database() => openAppDatabase();
+}
+
+/// Where the rotating file logger is registered — ADR-0020.
+///
+/// `@preResolve` for the same reason as the database: [LogLocation] resolves the
+/// visible data folder through a platform channel, and the logger has to exist
+/// before `main()` wires `FlutterError.onError`, which happens before `runApp`.
+@module
+abstract class LoggingModule {
+  @preResolve
+  @lazySingleton
+  Future<AppLogger> appLogger() async {
+    final directory = await LogLocation.resolveDirectory();
+    return AppLogger(
+      directory: directory,
+      minLevel: LogLevel.fromName(AppConfig.logLevel),
+    );
+  }
 }

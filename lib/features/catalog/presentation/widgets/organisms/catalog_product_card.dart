@@ -18,12 +18,16 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/molecules
 class CatalogProductCard extends StatelessWidget {
   const CatalogProductCard({
     required this.entry,
+    required this.onEdit,
+    required this.onToggleActive,
     this.isHighlighted = false,
     super.key,
   });
 
   final ProductWithPackagings entry;
   final bool isHighlighted;
+  final VoidCallback onEdit;
+  final ValueChanged<bool> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +56,22 @@ class CatalogProductCard extends StatelessWidget {
                 StockBadge(
                   currentStock: product.currentStock,
                   reorderLevel: product.reorderLevel,
+                ),
+                IconButton(
+                  tooltip: CatalogStrings.editProduct,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onEdit,
+                ),
+                IconButton(
+                  tooltip: product.isActive
+                      ? CatalogStrings.deactivateProduct
+                      : CatalogStrings.reactivateProduct,
+                  icon: Icon(
+                    product.isActive
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  onPressed: () => onToggleActive(!product.isActive),
                 ),
               ],
             ),

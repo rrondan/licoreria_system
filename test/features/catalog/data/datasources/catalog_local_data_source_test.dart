@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
@@ -274,6 +275,91 @@ void main() {
     });
   });
 
+  group('findReturnableLinks', () {
+    Future<String> seededPilsenId() async {
+      await db.close();
+      db = openTestDatabase();
+      dataSource = CatalogLocalDataSource(db);
+      await DemoSeed.apply(db);
+      final pilsen = await dataSource.findByBarcode('7750182001019');
+      return pilsen!.product.id;
+    }
+
+    test('BR-31: should return each packaging\'s stored links, keyed by '
+        'packaging', () async {
+      // Arrange — the seeded Pilsen: unit → 1 bottle; crate → 12 bottles and
+      // 1 crate (docs/domain/03-test-data.md).
+      final pilsenId = await seededPilsenId();
+      final packagings = (await dataSource.findByBarcode('7750182001019'))!
+          .packagings;
+      final unit = packagings.firstWhere((p) => p.factor == 1);
+      final crate = packagings.firstWhere((p) => p.factor == 12);
+
+      // Act
+      final links = await dataSource.findReturnableLinks(pilsenId);
+
+      // Assert
+      expect(links.keys, unorderedEquals([unit.id, crate.id]));
+      expect(links[unit.id]!.map((l) => l.quantity), [1]);
+      expect(
+        links[crate.id]!.map((l) => l.quantity),
+        unorderedEquals([12, 1]),
+      );
+    });
+
+    test('should leave out a product with no links at all', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'p1').toInsertable(),
+      );
+
+      // Act
+      final links = await dataSource.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(links, isEmpty);
+    });
+
+    test('should ignore a soft-deleted link', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.productsTable).insert(
+        buildProduct(
+          id: 'prod-returnable',
+          isReturnable: true,
+          isChillable: false,
+        ).toInsertable(),
+      );
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'pack-1').toInsertable(),
+      );
+      await db.into(db.packagingReturnablesTable).insert(
+        buildReturnableLink(id: 'gone', deletedAt: 5).toInsertable(),
+      );
+
+      // Act
+      final links = await dataSource.findReturnableLinks('prod-1');
+
+      // Assert
+      expect(links, isEmpty);
+    });
+
+    test('should translate a database failure into an AppError', () async {
+      // Arrange
+      await db.close();
+
+      // Act & Assert
+      await expectLater(
+        () => dataSource.findReturnableLinks('prod-1'),
+        throwsA(isA<AppError>()),
+      );
+
+      // Reopened so tearDown has something to close.
+      db = openTestDatabase();
+    });
+  });
+
   group('against the demo seed', () {
     test('should return the twelve seeded products with their packagings',
         () async {
@@ -320,6 +406,454 @@ void main() {
         entry.packagings.firstWhere((p) => p.factor == 12).barcode,
         isNull,
       );
+    });
+  });
+
+  group('saveProduct', () {
+    test('should create a product, its packaging and their outbox rows in '
+        'one call', () async {
+      // Arrange
+      final product = buildProduct(id: 'prod-new');
+      final packaging = buildPackaging(id: 'pack-new', productId: 'prod-new');
+
+      // Act
+      final entry = await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      expect(entry.product.id, 'prod-new');
+      expect(entry.packagings, hasLength(1));
+      final stored = await db.select(db.productsTable).getSingle();
+      expect(stored.id, 'prod-new');
+
+      // ADR-0029 rule 1: the outbox row is written in the same transaction.
+      final outbox = await db.select(db.syncOutboxTable).get();
+      expect(outbox.map((row) => row.entity), containsAll(['products', 'packagings']));
+      expect(
+        outbox.firstWhere((row) => row.entity == 'products').entityId,
+        'prod-new',
+      );
+    });
+
+    test('should update an existing product and packaging in place, never '
+        'inserting a duplicate row', () async {
+      // Arrange
+      final product = buildProduct(id: 'prod-1');
+      final packaging = buildPackaging(id: 'pack-1', productId: 'prod-1');
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final renamed = product.copyWith(name: 'Nombre corregido');
+      await dataSource.saveProduct(
+        product: renamed,
+        isNew: false,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      final products = await db.select(db.productsTable).get();
+      expect(products, hasLength(1));
+      expect(products.single.name, 'Nombre corregido');
+    });
+
+    test('should keep what changed since the form opened — stock, cost, '
+        'activation — and bump updated_at', () async {
+      // Arrange — the form's snapshot is taken here...
+      final snapshot = buildProduct(
+        id: 'prod-1',
+        currentStock: 48,
+        averageCost: 310,
+        updatedAt: 1,
+      );
+      final packaging = buildPackaging(id: 'pack-1', productId: 'prod-1');
+      await dataSource.saveProduct(
+        product: snapshot,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+      // ...then, while she edits, a sale moves stock, a purchase moves cost
+      // and the listing deactivates the product.
+      await (db.update(db.productsTable)
+            ..where((row) => row.id.equals('prod-1')))
+          .write(
+            const ProductsTableCompanion(
+              currentStock: Value(40),
+              averageCost: Value(325),
+              isActive: Value(false),
+            ),
+          );
+
+      // Act — the form saves what it opened with, plus her rename.
+      final entry = await dataSource.saveProduct(
+        product: snapshot.copyWith(name: 'Nombre corregido'),
+        isNew: false,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert — PR #1 review: replacing the whole row reverted all three.
+      final stored = await db.select(db.productsTable).getSingle();
+      expect(stored.name, 'Nombre corregido');
+      expect(stored.currentStock, 40);
+      expect(stored.averageCost, 325);
+      expect(stored.isActive, isFalse);
+      expect(stored.updatedAt, greaterThan(1));
+      // What the caller gets back, and what the outbox describes, is the
+      // stored row — not the stale snapshot.
+      expect(entry.product, stored);
+    });
+
+    test('INV-08: rejects a returnable link whose product is not a '
+        'returnable', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-not-returnable').toInsertable(),
+      );
+      final product = buildProduct(id: 'prod-2');
+      final packaging = buildPackaging(id: 'pack-2', productId: 'prod-2');
+
+      // Act
+      Future<void> saveWithBadLink() => dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: {
+          'pack-2': [
+            buildReturnableLink(
+              packagingId: 'pack-2',
+              returnableProductId: 'prod-not-returnable',
+            ),
+          ],
+        },
+      );
+
+      // Assert
+      await expectLater(
+        saveWithBadLink,
+        throwsA(
+          isA<AppError>().having((e) => e.code, 'code', 'INV-08'),
+        ),
+      );
+      // Nothing partial survives: the new product's insert rolled back with
+      // the rejected link. The pre-existing product used as the (invalid)
+      // link target is untouched.
+      expect(
+        await (db.select(
+          db.productsTable,
+        )..where((row) => row.id.equals('prod-2'))).get(),
+        isEmpty,
+      );
+    });
+
+    test('INV-04: two products with no barcode can coexist when it is NULL',
+        () async {
+      // Arrange — why QuickAddProductUseCase stores NULL, never '' (PR #1
+      // review): the unique index exempts NULL and nothing else.
+      Future<void> saveBarcodeless(String id, String? barcode) =>
+          dataSource.saveProduct(
+            product: buildProduct(id: id),
+            isNew: true,
+            packagings: [
+              buildPackaging(id: 'pack-$id', productId: id, barcode: barcode),
+            ],
+            returnableLinksByPackagingId: const {},
+          );
+
+      // Act & Assert
+      await saveBarcodeless('a', null);
+      await expectLater(saveBarcodeless('b', null), completes);
+      await saveBarcodeless('c', '');
+      await expectLater(saveBarcodeless('d', ''), throwsA(isA<AppError>()));
+    });
+
+    test('should persist the returnable links a packaging implies', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
+            .toInsertable(),
+      );
+      final product = buildProduct(id: 'prod-3');
+      final packaging = buildPackaging(id: 'pack-3', productId: 'prod-3');
+
+      // Act
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: {
+          'pack-3': [
+            buildReturnableLink(
+              id: 'link-1',
+              packagingId: 'pack-3',
+              returnableProductId: 'prod-crate',
+              quantity: 12,
+            ),
+          ],
+        },
+      );
+
+      // Assert
+      final links = await db.select(db.packagingReturnablesTable).get();
+      expect(links, hasLength(1));
+      expect(links.single.quantity, 12);
+    });
+
+    test('should remove a returnable link that is no longer in the desired '
+        'set', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
+            .toInsertable(),
+      );
+      final product = buildProduct(id: 'prod-4');
+      final packaging = buildPackaging(id: 'pack-4', productId: 'prod-4');
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: {
+          'pack-4': [
+            buildReturnableLink(
+              id: 'link-2',
+              packagingId: 'pack-4',
+              returnableProductId: 'prod-crate',
+            ),
+          ],
+        },
+      );
+
+      // Act — save again with no links for this packaging.
+      await dataSource.saveProduct(
+        product: product,
+        isNew: false,
+        packagings: [packaging],
+        returnableLinksByPackagingId: const {'pack-4': []},
+      );
+
+      // Assert
+      expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
+    });
+
+    test('ADR-0029: rolls back the outbox row together with the entity it '
+        'describes when the transaction fails', () async {
+      // Arrange — the second packaging violates INV-03 (same active factor
+      // twice), which only fails once the first packaging and its outbox row
+      // are already written inside the same transaction.
+      final product = buildProduct(id: 'prod-fail');
+      final packagings = [
+        buildPackaging(id: 'pack-fail-1', productId: 'prod-fail', factor: 1),
+        buildPackaging(
+          id: 'pack-fail-2',
+          productId: 'prod-fail',
+          factor: 1,
+          isDefault: false,
+          barcode: null,
+        ),
+      ];
+
+      // Act
+      Future<void> saveWithConflict() => dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: packagings,
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      await expectLater(saveWithConflict, throwsA(isA<AppError>()));
+
+      // Neither the product, the first packaging, nor either outbox row
+      // survived — a partial write here is exactly what ADR-0029 exists to
+      // make impossible.
+      expect(await db.select(db.productsTable).get(), isEmpty);
+      expect(await db.select(db.packagingsTable).get(), isEmpty);
+      expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+    });
+
+    test('ADR-0029: rolls back a returnable link\'s outbox row together '
+        'with the link when a later write in the same call fails', () async {
+      // Arrange — two links share the same id: the first insert (and its
+      // outbox row) succeeds, the second collides on the primary key and
+      // has to take everything written before it in this call down with it.
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
+            .toInsertable(),
+      );
+      final product = buildProduct(id: 'prod-fail-2');
+      final packaging = buildPackaging(
+        id: 'pack-fail-2',
+        productId: 'prod-fail-2',
+      );
+
+      // Act
+      Future<void> saveWithDuplicateLink() => dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [packaging],
+        returnableLinksByPackagingId: {
+          'pack-fail-2': [
+            buildReturnableLink(
+              id: 'link-dup',
+              packagingId: 'pack-fail-2',
+              returnableProductId: 'prod-crate',
+            ),
+            buildReturnableLink(
+              id: 'link-dup',
+              packagingId: 'pack-fail-2',
+              returnableProductId: 'prod-crate',
+              quantity: 2,
+            ),
+          ],
+        },
+      );
+
+      // Assert
+      await expectLater(saveWithDuplicateLink, throwsA(isA<AppError>()));
+
+      // Neither the new product, its packaging, the first (successfully
+      // inserted) link, nor any outbox row survived.
+      expect(
+        await (db.select(
+          db.productsTable,
+        )..where((row) => row.id.equals('prod-fail-2'))).get(),
+        isEmpty,
+      );
+      expect(await db.select(db.packagingsTable).get(), isEmpty);
+      expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
+      expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+    });
+  });
+
+  group('setProductActive', () {
+    test('should toggle is_active and be reversible', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-toggle').toInsertable(),
+      );
+
+      // Act
+      await dataSource.setProductActive('prod-toggle', isActive: false);
+      final deactivated = await (db.select(
+        db.productsTable,
+      )..where((row) => row.id.equals('prod-toggle'))).getSingle();
+
+      await dataSource.setProductActive('prod-toggle', isActive: true);
+      final reactivated = await (db.select(
+        db.productsTable,
+      )..where((row) => row.id.equals('prod-toggle'))).getSingle();
+
+      // Assert
+      expect(deactivated.isActive, isFalse);
+      expect(reactivated.isActive, isTrue);
+    });
+
+    test('should write an outbox row for the toggle', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(
+        buildProduct(id: 'prod-toggle').toInsertable(),
+      );
+
+      // Act
+      await dataSource.setProductActive('prod-toggle', isActive: false);
+
+      // Assert
+      final outbox = await db.select(db.syncOutboxTable).get();
+      expect(
+        outbox.where(
+          (row) => row.entity == 'products' && row.entityId == 'prod-toggle',
+        ),
+        isNotEmpty,
+      );
+    });
+  });
+
+  group('setPackagingActive', () {
+    test('INV-02: refuses to deactivate the only active packaging', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'p1', factor: 1).toInsertable(),
+      );
+
+      // Act
+      Future<void> deactivateOnly() =>
+          dataSource.setPackagingActive('p1', isActive: false);
+
+      // Assert
+      await expectLater(
+        deactivateOnly,
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'INV-02')),
+      );
+      final packaging = await db.select(db.packagingsTable).getSingle();
+      expect(packaging.isActive, isTrue);
+    });
+
+    test('INV-01: promotes another active packaging to default when the '
+        'default is deactivated', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+      );
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(
+          id: 'p2',
+          factor: 12,
+          barcode: null,
+          isDefault: false,
+        ).toInsertable(),
+      );
+
+      // Act
+      await dataSource.setPackagingActive('p1', isActive: false);
+
+      // Assert
+      final packagings = await db.select(db.packagingsTable).get();
+      final p1 = packagings.firstWhere((p) => p.id == 'p1');
+      final p2 = packagings.firstWhere((p) => p.id == 'p2');
+      expect(p1.isActive, isFalse);
+      expect(p1.isDefault, isFalse);
+      expect(p2.isDefault, isTrue);
+    });
+
+    test('reactivating a packaging does not restore its former default '
+        'status', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+      );
+      await db.into(db.packagingsTable).insert(
+        buildPackaging(
+          id: 'p2',
+          factor: 12,
+          barcode: null,
+          isDefault: false,
+        ).toInsertable(),
+      );
+      await dataSource.setPackagingActive('p1', isActive: false);
+
+      // Act
+      await dataSource.setPackagingActive('p1', isActive: true);
+
+      // Assert
+      final packagings = await db.select(db.packagingsTable).get();
+      final p1 = packagings.firstWhere((p) => p.id == 'p1');
+      final p2 = packagings.firstWhere((p) => p.id == 'p2');
+      expect(p1.isActive, isTrue);
+      expect(p1.isDefault, isFalse);
+      expect(p2.isDefault, isTrue);
     });
   });
 }

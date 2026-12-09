@@ -30,7 +30,18 @@ abstract final class CatalogStrings {
 
   static const String barcodeFound = 'Producto encontrado por código.';
 
+  /// Above the empty filter result when what she typed is barcode-shaped and
+  /// Enter was not pressed. `{barcode}` is replaced with the typed digits.
+  static const String typedBarcodeCreatable =
+      'Si {barcode} es un código de barras, puedes crear el producto con él.';
+
   static const String clearSearch = 'Limpiar búsqueda';
+
+  /// Between the facts on one line of a packaging row: factor, price, code.
+  static const String detailSeparator = ' · ';
+
+  static const String categoryValidationNameRequired =
+      'Escribe el nombre de la categoría.';
 
   // ------------------------------------------------------------- Product row
 
@@ -69,4 +80,213 @@ abstract final class CatalogStrings {
   static const String chilledSurcharge = 'Helada +{amount}';
 
   static const String noPrice = 'Sin precio';
+
+  // ------------------------------------------------------------ Navigation
+
+  static const String newProduct = 'Nuevo producto';
+
+  static const String manageCategories = 'Categorías';
+
+  static const String bulkLoad = 'Carga masiva';
+
+  static const String editProduct = 'Editar';
+
+  static const String deactivateProduct = 'Desactivar';
+
+  static const String reactivateProduct = 'Reactivar';
+
+  // ------------------------------------------------------------ Product form
+
+  static const String editProductTitle = 'Editar producto';
+
+  static const String nameLabel = 'Nombre';
+
+  static const String categoryLabel = 'Categoría';
+
+  static const String reorderLevelLabel = 'Stock mínimo';
+
+  static const String isReturnableLabel = 'Es un envase';
+
+  static const String isChillableLabel = 'Permite frío';
+
+  static const String saveProduct = 'Guardar';
+
+  static const String productSaved = 'Producto guardado.';
+
+  /// The value a new product's base packaging is named, before she renames it.
+  static const String defaultPackagingName = 'Unidad';
+
+  // ----------------------------------------------------- Packagings section
+
+  static const String addPackaging = 'Agregar presentación';
+
+  static const String basePackagingBadge = 'Base';
+
+  /// Shown next to the factor-1 packaging — INV-02 forbids removing it or
+  /// changing its factor from this form.
+  static const String basePackagingHint =
+      'La presentación base no se puede eliminar ni cambiar su factor.';
+
+  static const String newPackagingTitle = 'Nueva presentación';
+
+  static const String editPackagingTitle = 'Editar presentación';
+
+  static const String packagingNameLabel = 'Nombre';
+
+  static const String factorLabel = 'Factor (unidades base)';
+
+  static const String barcodeLabel = 'Código de barras';
+
+  static const String priceLabel = 'Precio';
+
+  static const String chilledSurchargeLabel = 'Recargo por frío';
+
+  static const String typeLabel = 'Tipo';
+
+  static const String typePurchase = 'Solo compra';
+
+  static const String typeSale = 'Solo venta';
+
+  static const String typeBoth = 'Compra y venta';
+
+  static const String isDefaultPackagingLabel = 'Presentación por defecto';
+
+  static const String savePackaging = 'Guardar presentación';
+
+  static const String deactivatePackaging = 'Desactivar';
+
+  static const String reactivatePackaging = 'Reactivar';
+
+  // --------------------------------------------------- Returnable links
+
+  static const String returnablesSectionTitle = 'Envases que incluye';
+
+  static const String addReturnableLink = 'Agregar envase';
+
+  static const String returnableProductLabel = 'Envase';
+
+  static const String returnableQuantityLabel = 'Cantidad';
+
+  static const String validationPackagingFieldsInvalid =
+      'Revisa el nombre y el factor de la presentación.';
+
+  static const String validationPriceRequiredForSale =
+      'Las presentaciones de venta necesitan un precio.';
+
+  // ---------------------------------------------------------------- Validation
+  //
+  // Consumed by SaveProductUseCase (ADR-0004, rule 2). Each names its `INV-XX`
+  // as `AppError.code`, so a log line says which invariant rejected the form.
+
+  static const String validationMissingBasePackaging =
+      'El producto necesita una presentación base (factor 1).';
+
+  static const String validationExactlyOneDefault =
+      'Debe haber exactamente una presentación activa marcada por defecto.';
+
+  static const String validationSurchargeNeedsChillable =
+      'Solo un producto que permite frío puede tener recargo por frío.';
+
+  static const String validationReturnableNeedsDeposit =
+      'Un envase necesita precio en su presentación base: ese precio es el '
+      'depósito.';
+
+  /// INV-08's code half, checked by the repository against a live query — not
+  /// by `SaveProductUseCase`, which never loads the linked product.
+  static const String validationReturnableLinkNotReturnable =
+      'El producto enlazado como envase no está marcado como envase.';
+
+  /// Deactivating the product's only remaining active packaging would leave it
+  /// with nothing to sell — a state INV-02's spirit forbids even though
+  /// `is_active` has no `CHECK` of its own.
+  static const String validationCannotDeactivateLastPackaging =
+      'No se puede desactivar la única presentación activa del producto.';
+
+  /// Defensive: reachable only if the caller passes an id the catalog no
+  /// longer has, which the UI never should — the list it acts on comes from
+  /// the same stream this would contradict.
+  static const String packagingNotFound = 'No se encontró la presentación.';
+
+  // ------------------------------------------------------------ Categories
+
+  static const String categoriesTitle = 'Categorías';
+
+  static const String newCategory = 'Nueva categoría';
+
+  static const String categoryNameLabel = 'Nombre';
+
+  static const String renameCategory = 'Renombrar';
+
+  static const String saveCategory = 'Guardar';
+
+  static const String categorySaved = 'Categoría guardada.';
+
+  static const String reorderCategoriesHint = 'Arrastra para reordenar.';
+
+  static const String emptyCategories = 'Todavía no hay categorías.';
+
+  // ------------------------------------------------------------- Quick add
+
+  static const String quickAddTitle = 'Alta rápida';
+
+  /// Shown once, above the barcode field, so she knows why the form opened.
+  static const String quickAddIntro =
+      'Este código no está en el catálogo. Complétalo para agregarlo.';
+
+  static const String quickAddBarcodeLabel = 'Código escaneado';
+
+  static const String quickAddPriceLabel = 'Precio';
+
+  static const String quickAddSaved = 'Producto agregado.';
+
+  static const String quickAddValidationNameRequired = 'Escribe un nombre.';
+
+  static const String quickAddValidationCategoryRequired =
+      'Elige una categoría.';
+
+  static const String quickAddValidationPriceInvalid =
+      'Escribe un precio válido.';
+
+  static const String quickAddValidationSurchargeInvalid =
+      'Escribe un recargo válido.';
+
+  /// `{name}` is replaced with the product that already owns this barcode.
+  /// Shown instead of the raw persistence-duplicate message so she can tell
+  /// "genuinely someone else's code" from "I just undid this and rescanned
+  /// it" — the second case does not reach this message at all; it reactivates
+  /// instead (2026-08-16 decision).
+  static const String quickAddBarcodeAlreadyActive =
+      'Ese código ya pertenece a «{name}». Edítalo desde el catálogo.';
+
+  // ---------------------------------------------------------------- Bulk load
+
+  static const String bulkLoadTitle = 'Carga masiva';
+
+  /// `{count}` is replaced with how many products this session has added.
+  static const String bulkLoadCounter =
+      '{count} productos agregados en esta sesión';
+
+  /// Marks a field whose value was carried over from the previous product
+  /// rather than typed for this one — 2026-08-16 decision: an inherited
+  /// default must look different from one she entered herself.
+  static const String bulkLoadInheritedBadge = 'Heredado';
+
+  static const String bulkLoadUndo = 'Deshacer último';
+
+  static const String bulkLoadUndone = 'Se deshizo el último producto agregado.';
+
+  static const String bulkLoadExit = 'Salir';
+
+  static const String bulkLoadExitConfirmTitle = '¿Salir de la carga masiva?';
+
+  static const String bulkLoadExitConfirmMessage =
+      'Hay un producto sin guardar. Se perderá si sales ahora.';
+
+  // ------------------------------------------------------------------ Router
+
+  static const String routeNotFoundTitle = 'Página no encontrada';
+
+  static const String routeNotFoundMessage = 'La ruta solicitada no existe.';
+
+  static const String goToCatalog = 'Ir al catálogo';
 }

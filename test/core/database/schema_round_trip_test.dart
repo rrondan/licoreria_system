@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 
@@ -181,6 +182,32 @@ void main() {
       expect(read.price, isNull);
       expect(read.chilledSurcharge, isNull);
     });
+
+    test('packaging_returnables should round-trip every column', () async {
+      // Arrange
+      await _insertCategory(db);
+      await _insertProduct(db);
+      await _insertPackaging(db);
+      await _insertReturnableProduct(db);
+      const link = PackagingReturnable(
+        id: 'pr-1',
+        packagingId: 'pack-1',
+        returnableProductId: 'prod-returnable',
+        quantity: 12,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        deletedAt: null,
+      );
+
+      // Act
+      await db.into(db.packagingReturnablesTable).insert(link.toInsertable());
+      final read = await db.select(db.packagingReturnablesTable).getSingle();
+
+      // Assert
+      // `@UseRowClass` since 2026-08-16 — Phase 1 needed this table read and
+      // written through the repository for the first time.
+      expect(read, link);
+    });
   });
 
   group('configuration tables', () {
@@ -228,32 +255,6 @@ void main() {
 
       // Assert
       expect(read, parameter);
-    });
-  });
-
-  group('catalog bridge table', () {
-    test('packaging_returnables should round-trip every column', () async {
-      // Arrange
-      await _insertCategory(db);
-      await _insertProduct(db);
-      await _insertPackaging(db);
-      await _insertReturnableProduct(db);
-      const link = PackagingReturnablesTableData(
-        id: 'pr-1',
-        packagingId: 'pack-1',
-        returnableProductId: 'prod-returnable',
-        quantity: 12,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        deletedAt: null,
-      );
-
-      // Act
-      await db.into(db.packagingReturnablesTable).insert(link);
-      final read = await db.select(db.packagingReturnablesTable).getSingle();
-
-      // Assert
-      expect(read, link);
     });
   });
 

@@ -3,10 +3,13 @@ import 'package:licoreria_system/core/database/table_mixins.dart';
 
 /// Every syncable operation leaves a record here — ADR-0029.
 ///
-/// **Empty until Phase 6, but the table exists from v1**, and that is the entire
-/// reason it is in this commit. Adding it later would mean a migration against a
-/// database holding a real business's sales, which is the one category of mistake
-/// this project treats as unrecoverable (ADR-0025).
+/// **The table exists from v1**, so adding it later never means a migration
+/// against a database already holding a real business's sales — the one category
+/// of mistake this project treats as unrecoverable (ADR-0025). It does not stay
+/// empty until Phase 6: Phase 1's catalog writes are the first to populate it, the
+/// same transaction that inserts the business row (ADR-0029 rule 1). What is
+/// deferred to Phase 6 is **draining** it — `SyncService` does not exist yet, so
+/// rows accumulate here with nothing reading them until then.
 ///
 /// The row is written **inside the same drift transaction** as the business
 /// operation it describes. Not afterwards, not in a callback: a sale that commits

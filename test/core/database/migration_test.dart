@@ -92,6 +92,138 @@ void main() {
     });
   });
 
+  group('schema v1 → v2', () {
+    test('should migrate v1 to v2 and match the versioned reference',
+        () async {
+      // Arrange
+      final connection = await verifier.startAt(1);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 2);
+      await database.close();
+    });
+
+    test(
+        'should preserve packaging_returnables rows inserted at v1 after '
+        'migrating to v2', () async {
+      // Arrange
+      final connection = await verifier.startAt(1);
+      final database = AppDatabase(connection);
+      await _insertRepresentativeData(database);
+      // A returnable product, linked to the crate packaging `_insertRepresentativeData`
+      // already creates on `prod-1` — the seeded Pilsen 650ml → Jaba x12 case.
+      await database
+          .into(database.productsTable)
+          .insert(
+            ProductsTableCompanion.insert(
+              id: const Value('prod-crate'),
+              name: 'Jaba plástica x12',
+              categoryId: 'cat-1',
+              isReturnable: const Value(true),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await database
+          .into(database.packagingsTable)
+          .insert(
+            PackagingsTableCompanion.insert(
+              id: const Value('pack-crate-deposit'),
+              productId: 'prod-crate',
+              name: 'Unidad',
+              factor: 1,
+              price: const Value(1000),
+              type: PackagingType.sale,
+              isDefault: const Value(true),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await database
+          .into(database.packagingReturnablesTable)
+          .insert(
+            PackagingReturnablesTableCompanion.insert(
+              packagingId: 'pack-crate',
+              returnableProductId: 'prod-crate',
+              quantity: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      // Act
+      await verifier.migrateAndValidate(database, 2);
+
+      // Assert
+      final links = await database.select(database.packagingReturnablesTable).get();
+      expect(links, hasLength(1));
+      expect(links.single.returnableProductId, 'prod-crate');
+      await database.close();
+    });
+
+    test(
+        'INV-08: the v1 → v2 partial unique index rejects a duplicate link '
+        'after migrating', () async {
+      // Arrange
+      final connection = await verifier.startAt(1);
+      final database = AppDatabase(connection);
+      await _insertRepresentativeData(database);
+      await database
+          .into(database.productsTable)
+          .insert(
+            ProductsTableCompanion.insert(
+              id: const Value('prod-crate'),
+              name: 'Jaba plástica x12',
+              categoryId: 'cat-1',
+              isReturnable: const Value(true),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await verifier.migrateAndValidate(database, 2);
+      await database
+          .into(database.packagingReturnablesTable)
+          .insert(
+            PackagingReturnablesTableCompanion.insert(
+              packagingId: 'pack-crate',
+              returnableProductId: 'prod-crate',
+              quantity: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      // Act
+      Future<void> insertDuplicateLink() => database
+          .into(database.packagingReturnablesTable)
+          .insert(
+            PackagingReturnablesTableCompanion.insert(
+              packagingId: 'pack-crate',
+              returnableProductId: 'prod-crate',
+              quantity: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      // Assert
+      // The index is created by the v1 → v2 step itself, not only by onCreate:
+      // this proves the migrated database enforces it, not merely a fresh one.
+      await expectLater(
+        insertDuplicateLink,
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.extendedResultCode,
+            'extendedResultCode',
+            2067,
+          ),
+        ),
+      );
+      await database.close();
+    });
+  });
+
   group('the code the app runs', () {
     test('should declare a schema version matching the newest dump', () async {
       // Arrange

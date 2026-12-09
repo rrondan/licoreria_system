@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/di/injection.dart';
@@ -7,7 +8,7 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
-/// The catalog screen — read only.
+/// The catalog screen — read and, since Phase 1, the hub for every write.
 ///
 /// The page **composes and provides the BLoC** and nothing else (ADR-0011 rule 6).
 /// There are no `_buildX` methods building whole sections: that is what an organism
@@ -40,7 +41,26 @@ class CatalogPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(CatalogStrings.pageTitle)),
+      appBar: AppBar(
+        title: const Text(CatalogStrings.pageTitle),
+        actions: [
+          IconButton(
+            tooltip: CatalogStrings.manageCategories,
+            icon: const Icon(Icons.category_outlined),
+            onPressed: () => context.go('/categories'),
+          ),
+          IconButton(
+            tooltip: CatalogStrings.bulkLoad,
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => context.go('/bulk-load'),
+          ),
+          IconButton(
+            tooltip: CatalogStrings.newProduct,
+            icon: const Icon(Icons.add),
+            onPressed: () => context.go('/products/new'),
+          ),
+        ],
+      ),
       body: Padding(
         padding: AppSpacing.pagePadding,
         child: BlocBuilder<CatalogBloc, CatalogState>(
@@ -66,12 +86,43 @@ class CatalogPageBody extends StatelessWidget {
                     CatalogLoading() => const Center(
                       child: Text(CatalogStrings.loading),
                     ),
-                    CatalogReady(:final highlightedProductId, :final notice) =>
+                    CatalogReady(
+                      :final highlightedProductId,
+                      :final notice,
+                      :final notFoundBarcode,
+                    ) =>
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (notice != null) ...[
-                            CatalogNotice(message: notice),
+                            CatalogNotice(
+                              message: notice,
+                              // BR-93: an unknown barcode offers to create the
+                              // product, with the code already loaded.
+                              actionLabel: notFoundBarcode == null
+                                  ? null
+                                  : CatalogStrings.newProduct,
+                              onAction: notFoundBarcode == null
+                                  ? null
+                                  : () => context.go(
+                                      '/products/new?barcode=$notFoundBarcode',
+                                    ),
+                            ),
+                            AppSpacing.verticalMd,
+                          ] else if (state.creatableBarcode
+                              case final typedBarcode?) ...[
+                            // BR-93 without Enter: a code typed by hand is
+                            // offered the same way a scanned one is.
+                            CatalogNotice(
+                              message: AppStrings.replace(
+                                CatalogStrings.typedBarcodeCreatable,
+                                {'barcode': typedBarcode},
+                              ),
+                              actionLabel: CatalogStrings.newProduct,
+                              onAction: () => context.go(
+                                '/products/new?barcode=$typedBarcode',
+                              ),
+                            ),
                             AppSpacing.verticalMd,
                           ],
                           Expanded(
@@ -79,6 +130,13 @@ class CatalogPageBody extends StatelessWidget {
                               entries: state.visibleProducts,
                               highlightedProductId: highlightedProductId,
                               emptyMessage: _emptyMessage(state),
+                              onEdit: (id) => context.go('/products/$id/edit'),
+                              onToggleActive: (id, isActive) => bloc.add(
+                                CatalogEvent.productActiveToggled(
+                                  id,
+                                  isActive,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -95,6 +153,10 @@ class CatalogPageBody extends StatelessWidget {
                           child: CatalogList(
                             entries: state.visibleProducts,
                             emptyMessage: _emptyMessage(state),
+                            onEdit: (id) => context.go('/products/$id/edit'),
+                            onToggleActive: (id, isActive) => bloc.add(
+                              CatalogEvent.productActiveToggled(id, isActive),
+                            ),
                           ),
                         ),
                       ],

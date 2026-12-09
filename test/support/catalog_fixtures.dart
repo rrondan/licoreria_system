@@ -6,7 +6,9 @@
 /// gets written.
 library;
 
+import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
@@ -78,4 +80,39 @@ ProductWithPackagings buildEntry({
 }) => ProductWithPackagings(
   product: product ?? buildProduct(),
   packagings: packagings ?? [buildPackaging()],
+);
+
+Category buildCategory({
+  String id = 'cat-1',
+  String name = 'Cerveza',
+  int sortOrder = 0,
+  int createdAt = 1,
+  int updatedAt = 1,
+  int? deletedAt,
+}) => Category(
+  id: id,
+  name: name,
+  sortOrder: sortOrder,
+  createdAt: createdAt,
+  updatedAt: updatedAt,
+  deletedAt: deletedAt,
+);
+
+/// One returnable a packaging implies — BR-31.
+PackagingReturnable buildReturnableLink({
+  String id = 'pr-1',
+  String packagingId = 'pack-1',
+  String returnableProductId = 'prod-returnable',
+  int quantity = 1,
+  int createdAt = 1,
+  int updatedAt = 1,
+  int? deletedAt,
+}) => PackagingReturnable(
+  id: id,
+  packagingId: packagingId,
+  returnableProductId: returnableProductId,
+  quantity: quantity,
+  createdAt: createdAt,
+  updatedAt: updatedAt,
+  deletedAt: deletedAt,
 );
