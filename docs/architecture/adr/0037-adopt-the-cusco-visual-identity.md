@@ -55,11 +55,11 @@ derived and measured.
 | `n50` | `#F7F8FA` | `#F6F2EA` | cal |
 | `n100` | `#EDEFF3` | `#EDE6DA` | design's row divider |
 | `n200` | `#DDE1E8` | `#E4DDD0` | design's card border |
-| `n300` | `#C3C9D4` | `#D3CABA` | design's input border |
-| `n400` | `#9AA2B1` | `#9C978B` | derived; disabled text only |
+| `n300` | `#C3C9D4` | **removed** | no consumer once `borderStrong` moved to `n400` (ADR-0034) |
+| `n400` | `#9AA2B1` | `#948B7A` | control edges and disabled text; 3.37:1 on white, 3.02:1 on cal (review decision 1) |
 | `n500` | `#6E7787` | `#6A6C63` | derived; 4.78:1 on cal |
 | `n600` | `#515A69` | `#55584F` | andesita |
-| `n700` | `#3A424F` | `#3B3D37` | derived |
+| `n700` | `#3A424F` | **removed** | no consumer (ADR-0034, review decision 5) |
 | `n800` | `#262D38` | `#2A2B27` | derived |
 | `n900` | `#151A22` | `#1E1F1C` | piedra de noche |
 | `primary` | `#1F5F8B` | `#A8471F` | teja |
@@ -75,7 +75,8 @@ derived and measured.
 | `infoSurface` | `#E7F1F7` | `#E3EEF8` | |
 | `surfaceMuted` | `n100` | `#FBF9F5` | design's totals panel; was a grey |
 | `divider` | `n200` | `n100` | the design separates rows more softly than cards |
-| `hover/focus/pressedOverlay` | `primary` @ 6/12/16 % | `info` @ 6/12/16 % | interaction is blue, see rule 3 |
+| `hoverOverlay` | `primary` @ 6 % | `info` @ 6 % | interaction is blue, see rule 3 |
+| `focusOverlay`, `pressedOverlay` | `primary` @ 12/16 % | **removed** | no consumer (ADR-0034, review decision 5) |
 | `inactive` | `n400` | `n600` | **fix**: the old value was 2.57:1 on white, used as text |
 
 Aliases whose target changed but whose definition did not (`background`, `surface`, `border`,
@@ -88,7 +89,7 @@ Aliases whose target changed but whose definition did not (`background`, `surfac
 |---|---|---|
 | `corn` | `#F6C453` | `inheritedBadge`, `tocapuStripe` |
 | `onDanger` | `n0` | `StockBadge`, negative stock |
-| `borderStrong` | `n300` | input borders, outlined buttons, chips |
+| `borderStrong` | `n400` | input borders, outlined buttons, chips, the off switch |
 | `focus` | `info` | focused input border, outlined button hover, product-card highlight |
 | `link` / `linkHover` | `info` / `#163A6A` | `TextButton` |
 | `selectedSurface` | `infoSurface` | selected `ListTile` |
@@ -143,7 +144,7 @@ decoration in the theme. A second decorative element needs an amendment to this 
 (`google_fonts` would fail silently and fall back). Archivo is the design's choice. It is a compact
 grotesque, which helps long product names ("Cerveza Pilsen 650ml retornable") stay on one line, and
 all five bundled weights carry **tabular figures** (`tnum`), checked in the font files. Every money
-and quantity style (`price`, `priceLarge`, `quantity`) sets `FontFeature.tabularFigures()`, so prices
+and quantity style (`price`, `quantity`) sets `FontFeature.tabularFigures()`, so prices
 align on the decimal point in lists. A test asserts it.
 
 The design uses fifteen sizes. They map onto the existing roles as follows:
@@ -155,7 +156,7 @@ The design uses fifteen sizes. They map onto the existing roles as follows:
 | 13 | form labels, secondary lines | `label`, `bodySmall` | label 12/600 → **13/600**; bodySmall unchanged |
 | 14 | body, list rows, prices in rows | `body*`, `error`, `price`, `quantity` | unchanged |
 | 15 | buttons, inputs, card titles | `button`, `input`, `inputHint`, `cardTitle` | button 14 → **15/600**; input/hint 14/400 → **15/500**; cardTitle 600 → **700** |
-| 20 | section titles, detail price | `sectionTitle`, `priceLarge` | 18/600 → **20/800**; priceLarge 700 → **800** |
+| 20 | section titles, detail price | `sectionTitle` | 18/600 → **20/800**. `priceLarge` had no consumer and was removed (review decision 5) |
 | 26 | page titles | `pageTitle` | 24/600 → **26/800** |
 | 16, 17, 18, 19, 22 | category rows, bulk-load card titles, scanner field, the bar's wordmark, the Cobrar button, the sale header | — | no role: see below |
 | 24 | quick add's title; catalog's stock stat | — | see mismatch 5 |
@@ -211,7 +212,7 @@ every widget that paints a colour. That migration is its own ADR and its own PR.
 
 Produced by `fvm dart run tool/measure_contrast.dart` and pasted unedited. Text needs 4.5:1
 (WCAG 1.4.3); input boundaries and focus indicators need 3:1 (1.4.11). **Every text pair passes, in
-both sets.** The three failures are non-text boundaries, listed as open questions.
+both sets, and so does every control edge.** The only failures left are values that were rejected.
 
 #### Light — text pairs the brief lists
 
@@ -252,6 +253,10 @@ both sets.** The three failures are non-text boundaries, listed as open question
 | onDefaultBadge on defaultBadge (pill) | `#F6F2EA` on `#1E1F1C` | 14.83:1 | pass (≥ 4.5) |
 | inactive/neutral chip label on its 10% tint | `#55584F` on `#EEEEED` | 6.25:1 | pass (≥ 4.5) |
 | focus border vs surface (non-text) | `#1F4E8C` on `#FFFFFF` | 8.31:1 | pass (≥ 3.0) |
+| borderStrong vs surface (non-text) | `#948B7A` on `#FFFFFF` | 3.37:1 | pass (≥ 3.0) |
+| borderStrong vs background (non-text) | `#948B7A` on `#F6F2EA` | 3.02:1 | pass (≥ 3.0) |
+| borderStrong vs surfaceMuted (non-text) | `#948B7A` on `#FBF9F5` | 3.20:1 | pass (≥ 3.0) |
+| textDisabled (= n400) on surface — exempt, WCAG 1.4.3 | `#948B7A` on `#FFFFFF` | 3.37:1 | pass (≥ 0.0) |
 
 #### Light — in the design, not tokens in this PR
 
@@ -263,23 +268,20 @@ both sets.** The three failures are non-text boundaries, listed as open question
 | textPrimary on tip box | `#1E1F1C` on `#FFF6DB` | 15.35:1 | pass (≥ 4.5) |
 | "caja abierta" dot on bar (non-text) | `#6FBF7E` on `#1E1F1C` | 7.44:1 | pass (≥ 3.0) |
 
-#### Light — known failures (open questions in the PR)
+#### Light — rejected values, kept so the rejection stays measured
 
 | Pair | Colours | Ratio | Verdict |
 |---|---|---|---|
-| borderStrong as input boundary vs surface (non-text) | `#D3CABA` on `#FFFFFF` | 1.62:1 | **FAIL** (≥ 3.0) |
-|   candidate input border | `#9D9483` on `#FFFFFF` | 3.00:1 | pass (≥ 3.0) |
-|   candidate input border | `#948B7A` on `#FFFFFF` | 3.37:1 | pass (≥ 3.0) |
-|   candidate input border | `#8F877A` on `#FFFFFF` | 3.55:1 | pass (≥ 3.0) |
-| warningBorder vs warningSurface (non-text) | `#E8C27A` on `#FDF1DF` | 1.51:1 | **FAIL** (≥ 3.0) |
-| warningBorder vs surface (non-text) | `#E8C27A` on `#FFFFFF` | 1.69:1 | **FAIL** (≥ 3.0) |
-| textDisabled on surface (exempt: WCAG 1.4.3 inactive UI) | `#9C978B` on `#FFFFFF` | 2.91:1 | pass (≥ 0.0) |
+| design input border #D3CABA vs surface (non-text) | `#D3CABA` on `#FFFFFF` | 1.62:1 | **FAIL** (≥ 3.0) |
+| nearest shade on white, #9D9483, vs background (non-text) | `#9D9483` on `#F6F2EA` | 2.69:1 | **FAIL** (≥ 3.0) |
+| design warningBorder vs warningSurface (non-text, Phase 2) | `#E8C27A` on `#FDF1DF` | 1.51:1 | **FAIL** (≥ 3.0) |
 
-The input border keeps the design's value in this PR. The previous palette's border (`#DDE1E8`) was
-no better, at 1.31:1, and the closest passing shade, `#9D9483` at exactly 3.00:1, visibly darkens
-every form. That is a design call, not a measurement, so it is the first open question. The warning
-border has no token and no Phase 1 consumer; it is recorded so the Phase 2 cash-close banner does not
-adopt it unmeasured.
+The design's input border, `#D3CABA`, failed 1.4.11 (the previous palette's `#DDE1E8` was worse, at
+1.31:1). On review the owner chose to darken it (review decision 1). `#9D9483`, the closest shade
+that passes on white, fails on cal, where most of the forms sit. `#948B7A` passes on all three
+surfaces, so `n400` took that value and `borderStrong` points at it. The warning border has no token
+and no Phase 1 consumer. It is recorded so the Phase 2 cash-close banner does not adopt it
+unmeasured.
 
 #### Night — planned, not implemented
 
@@ -322,21 +324,25 @@ shell does not improvise them:
 
 ### 8. Where the design and the token table disagree
 
-Reported, not silently resolved. The token table wins in this PR in every case, because it is what
-the brief asked to implement.
+Reported, not silently resolved. Each item is either settled by the owner's review of PR #3
+(2026-12-09, "review decision N") or deferred with a reason.
 
 1. **Selected rows.** The design paints selected rows `#F3F7FC`; the token table says
-   `selectedSurface = infoSurface` (`#E3EEF8`). `#E3EEF8` is implemented. Both pass with ink on top
-   (14.08 and 15.40:1); `#F3F7FC` is barely distinguishable from white on a budget panel.
-2. **Input border contrast.** See §6: the design's `#D3CABA` fails 1.4.11.
+   `selectedSurface = infoSurface` (`#E3EEF8`). Both pass with ink on top (14.08 and 15.40:1), but
+   `#F3F7FC` is barely distinguishable from white on a budget panel. **Settled (review decision 2):
+   `#E3EEF8` stays.**
+2. **Input border contrast.** The design's `#D3CABA` fails 1.4.11 (§6). **Settled (review
+   decision 1): darkened to `#948B7A`**, via `n400`.
 3. **Radii.** The design uses 6, 8, 10, 12, 14, 16, 18 and 999 px (12 and 14 most often, for cards and
-   buttons). The tokens are 4/8/12. Radii are layout, out of scope; unchanged.
+   buttons). The tokens are 4/8/12. **Deferred to Phase 2 (review decision 3).**
 4. **Scanner field.** Quick add and bulk load draw the code field at 17 px in a 48 px box with a 2 px
-   blue border. The app uses `input` (15 px) at the theme's height. A taller field is a layout change.
+   blue border. The app uses `input` (15 px) at the theme's height. **Deferred to Phase 2 (review
+   decision 3).**
 5. **Page title size.** Six screens use 26 px; quick add uses 24. `pageTitle` is 26, so quick add's
    title is 2 px larger than drawn. The catalog's stock figure is drawn at 24/800 in a stat panel;
    the app renders it through `StockBadge` as `quantity` (14/600). Promoting it is a layout change.
-6. **Top bar.** Dark in the design, light here (§7).
+6. **Top bar.** Dark in the design, light here (§7). **Deferred to the Phase 2 shell (review
+   decision 4).**
 7. **Row divider.** The design draws row dividers in `#EDE6DA` (115 uses) and card borders in
    `#E4DDD0`; ADR-0010 had `divider == border`. They are now `n100` and `n200`.
 8. **The stripe's cal segment.** The design draws the stripe under a dark bar, where cal reads as a
@@ -399,11 +405,12 @@ than a meaning.
 ### Negative and accepted costs
 
 - **The bundle grows by five font files** (924 KB). Accepted: it is a desktop installer.
-- **Three non-text boundaries fail WCAG 1.4.11**, one of them in every form. Accepted in this PR as
-  an explicit open question rather than a silent pick.
+- **Control edges are darker than the design draws them** (`#948B7A` instead of `#D3CABA`), so
+  every form reads a little heavier than the canvas. That is the price of passing WCAG 1.4.11,
+  chosen by the owner (review decision 1).
 - **The night set is a promise with a migration attached** (§5). Until it ships, the values here are
   only as good as the script that measured them.
-- **Nine design/token mismatches stay open** (§8). Each is either layout, out of scope here, or a
-  question for the shopkeeper.
+- **Design/token mismatches are deferred, not erased** (§8). Radii, the scanner field and the dark
+  bar wait for Phase 2; the rest are layout.
 - The ban greps of ADR-0010 rule 5 still run only in `/review-architecture`, not in CI (ADR-0019
   point 2 is not built). This ADR adds tokens and does not change that.

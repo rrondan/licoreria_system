@@ -41,15 +41,18 @@ abstract final class AppColors {
   /// Row separators.
   static const Color n100 = Color(0xFFEDE6DA);
   static const Color n200 = Color(0xFFE4DDD0);
-  static const Color n300 = Color(0xFFD3CABA);
-  static const Color n400 = Color(0xFF9C978B);
+
+  /// The lightest neutral that still bounds a control: 3.37:1 on white, 3.02:1
+  /// on cal (WCAG 1.4.11). Darkened from the design's `#D3CABA` (1.62:1) by the
+  /// owner's decision on PR #3. `n300` and `n700` had no consumer and were
+  /// removed (ADR-0034).
+  static const Color n400 = Color(0xFF948B7A);
 
   /// The lightest neutral that still reads as text on cal: 4.78:1.
   static const Color n500 = Color(0xFF6A6C63);
 
   /// Andesita — the grey of the stone. Secondary text, 6.5:1 on cal.
   static const Color n600 = Color(0xFF55584F);
-  static const Color n700 = Color(0xFF3B3D37);
   static const Color n800 = Color(0xFF2A2B27);
 
   /// Piedra noche — Inca stone at night. Primary text, 14.8:1 on cal.
@@ -99,9 +102,9 @@ abstract final class AppColors {
   static const Color surfaceMuted = Color(0xFFFBF9F5);
   static const Color border = n200;
 
-  /// Input outlines, secondary buttons and chips. See ADR-0037's open
-  /// question: as an input boundary it is 1.62:1 on white, under WCAG 1.4.11.
-  static const Color borderStrong = n300;
+  /// Input outlines, secondary buttons, chips and the off switch: anything
+  /// whose edge says "this is a control" must pass 3:1 (WCAG 1.4.11).
+  static const Color borderStrong = n400;
   static const Color divider = n100;
 
   // ----------------------------------------------------------------- Text roles
@@ -127,8 +130,6 @@ abstract final class AppColors {
   static const Color linkHover = Color(0xFF163A6A);
   static const Color selectedSurface = infoSurface;
   static const Color hoverOverlay = Color(0x0F1F4E8C);
-  static const Color focusOverlay = Color(0x1F1F4E8C);
-  static const Color pressedOverlay = Color(0x291F4E8C);
   static const Color disabledSurface = n100;
 
   // ------------------------------------------------------------ Domain statuses

@@ -63,7 +63,7 @@ void main() {
   // Light — the values in AppColors.
   const background = 0xF6F2EA, surface = 0xFFFFFF, surfaceMuted = 0xFBF9F5;
   const ink = 0x1E1F1C, andesita = 0x55584F, muted = 0x6A6C63;
-  const disabled = 0x9C978B, borderStrong = 0xD3CABA;
+  const borderStrong = 0x948B7A, disabled = borderStrong;
   const teja = 0xA8471F, tejaDark = 0x8C3A18, primaryLight = 0xF7E7DF;
   const blue = 0x1F4E8C, blueHover = 0x163A6A, infoSurface = 0xE3EEF8;
   const corn = 0xF6C453, white = 0xFFFFFF;
@@ -112,6 +112,15 @@ void main() {
   _row('inactive/neutral chip label on its 10% tint', andesita,
       _blend(andesita, surface, 0.10));
   _row('focus border vs surface (non-text)', blue, surface, min: 3);
+  // borderStrong (= n400) bounds inputs, outlined buttons, chips and the off
+  // switch. Darkened from the design's #D3CABA (1.62:1) on review of PR #3.
+  _row('borderStrong vs surface (non-text)', borderStrong, surface, min: 3);
+  _row('borderStrong vs background (non-text)', borderStrong, background,
+      min: 3);
+  _row('borderStrong vs surfaceMuted (non-text)', borderStrong, surfaceMuted,
+      min: 3);
+  _row('textDisabled (= n400) on surface — exempt, WCAG 1.4.3', disabled,
+      surface, min: 0);
 
   _header('Light — in the design, not tokens in this PR');
   _row('onBar on bar', onBar, bar);
@@ -120,17 +129,13 @@ void main() {
   _row('textPrimary on tip box', ink, tipBox);
   _row('"caja abierta" dot on bar (non-text)', openDot, bar, min: 3);
 
-  _header('Light — known failures (open questions in the PR)');
-  _row('borderStrong as input boundary vs surface (non-text)', borderStrong,
-      surface, min: 3);
-  for (final candidate in [0x9D9483, 0x948B7A, 0x8F877A]) {
-    _row('  candidate input border', candidate, surface, min: 3);
-  }
-  _row('warningBorder vs warningSurface (non-text)', warningBorder,
-      warningSurface, min: 3);
-  _row('warningBorder vs surface (non-text)', warningBorder, surface, min: 3);
-  _row('textDisabled on surface (exempt: WCAG 1.4.3 inactive UI)', disabled,
-      surface, min: 0);
+  _header('Light — rejected values, kept so the rejection stays measured');
+  _row('design input border #D3CABA vs surface (non-text)', 0xD3CABA, surface,
+      min: 3);
+  _row('nearest shade on white, #9D9483, vs background (non-text)', 0x9D9483,
+      background, min: 3);
+  _row('design warningBorder vs warningSurface (non-text, Phase 2)',
+      warningBorder, warningSurface, min: 3);
 
   // Night — planned, not implemented.
   const nBg = 0x141512, nSurface = 0x1E1F1B, nMuted = 0x262722;

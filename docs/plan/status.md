@@ -415,6 +415,21 @@ What it changed besides values, and why:
   means moving widgets off `AppColors` statics onto a `ThemeExtension`, a separate ADR and PR.
 - **The dark top bar with tabs is not built.** It is Phase 2's shell (ADR-0013 rule 2).
 
+The owner answered the PR's five open questions the same day:
+
+1. **Input borders darkened** from the design's `#D3CABA` (1.62:1) to `#948B7A` (3.37:1 on white,
+   3.02:1 on cal), so every control edge passes WCAG 1.4.11. `#9D9483` was rejected because it fails
+   on cal.
+2. **Selected rows stay `#E3EEF8`**, not the design's `#F3F7FC`.
+3. **Radii and the 48 px scanner field wait for Phase 2.**
+4. **The dark top bar waits for the Phase 2 shell.**
+5. **Unconsumed tokens deleted** in that PR: `n300`, `n700`, `focusOverlay`, `pressedOverlay`,
+   `priceLarge` (ADR-0034).
+
+The owner also judged that the screens look large and full of gaps next to the canvas, and that the
+canvas's **layouts** are the way forward. ADR-0037 changed values only, so that is a separate piece
+of work; see "Next concrete step".
+
 Two decisions from the same request, recorded with it:
 
 - **BR-27: payments are in soles only.** USD is out of scope: no currency field, no exchange rate.

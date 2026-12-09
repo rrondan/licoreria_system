@@ -147,16 +147,6 @@ abstract final class AppTextStyles {
     fontFeatures: _tabularFigures,
   );
 
-  /// A total, or a price that has to be readable across the counter.
-  static const TextStyle priceLarge = TextStyle(
-    fontFamily: _fontFamily,
-    fontSize: 20,
-    fontWeight: FontWeight.w800,
-    height: 1.25,
-    color: AppColors.textPrimary,
-    fontFeatures: _tabularFigures,
-  );
-
   /// A quantity or a stock figure.
   static const TextStyle quantity = TextStyle(
     fontFamily: _fontFamily,

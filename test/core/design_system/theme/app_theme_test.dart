@@ -167,7 +167,6 @@ void main() {
         'align on the decimal point', () {
       for (final style in [
         AppTextStyles.price,
-        AppTextStyles.priceLarge,
         AppTextStyles.quantity,
       ]) {
         expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
