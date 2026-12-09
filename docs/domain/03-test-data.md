@@ -48,7 +48,7 @@ against real data leaking into a public repository.
 |---|---|
 | `trade_name` | `Licorería Demo` |
 | `ruc` | `00000000000` — invalid on purpose |
-| `address` | `Av. Ficticia 123, Lima` |
+| `address` | `Av. Ficticia 123, Cusco` |
 | `phone` | `999999999` |
 | `nrus_category` | `2` |
 | `cutoff_hour` | `300` (05:00) |

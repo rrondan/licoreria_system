@@ -270,7 +270,7 @@ Future<void> _insertRepresentativeData(AppDatabase database) async {
           id: const Value('store'),
           tradeName: 'Licorería Demo',
           ruc: '00000000000',
-          address: 'Av. Ficticia 123, Lima',
+          address: 'Av. Ficticia 123, Cusco',
           phone: const Value('999999999'),
           nrusCategory: '2',
           receiptFooter: const Value('Documento sin valor tributario'),
