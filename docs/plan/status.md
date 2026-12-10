@@ -1,13 +1,14 @@
 # Project status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
 and the design canvas's layouts for the five Phase 1 screens at 1366×768 (ADR-0038), both
 accepted when it merged. **Phase 2 started 2026-12-09 with users and PIN (ADR-0036)**, on
 `phase-2/users-and-pin` (PR #5): schema v3, sign-in, the two roles, the read-only catalog for the
-assistant. The cash session comes next.
+assistant. The PR #5 review was answered on 2026-12-09, which brought schema v4 (the PIN wait,
+BR-117). The cash session comes next.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -18,8 +19,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **618 passing, 0 failing**, across 69 test files (2026-12-09, on Windows, on
-  `phase-2/users-and-pin` with the users slice written and not yet committed; 497 after answering
+- `flutter test`: **713 passing, 0 failing**, across 84 test files (2026-12-10, on Windows, on
+  `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
+  written and not yet committed; 497 after answering
   the PR #3 review on `design/cusco-visual-identity`, 433 before it, 418 before the
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
@@ -29,8 +31,14 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **3** since 2026-12-09 (commit 0a9d474 on `phase-2/users-and-pin`) —
-  20 tables: `users` added, and the "who did it" columns on `sales`, `cash_sessions`,
+- Database `schemaVersion`: **4** since 2026-12-09 (PR #5 review, on `phase-2/users-and-pin`) —
+  two columns on `users` for the PIN wait (BR-117): `failed_pin_attempts` and `pin_locked_until`,
+  local state that never reaches the outbox. Dumped to `drift_schemas/drift_schema_v4.json`. The
+  v3 step now creates `users` from a frozen copy of its v3 DDL instead of the live table class,
+  which would otherwise have created the v4 columns early and broken the v4 step. Migration tests
+  cover v3 → v4 and v1 → v4 chained. Before that: **3** since 2026-12-09 (commit 3cdd2af on
+  `phase-2/users-and-pin`; this line said 0a9d474, the hash before the rebase onto `main`, until
+  the PR #5 review caught it) — 20 tables: `users` added, and the "who did it" columns on `sales`, `cash_sessions`,
   `cash_movements`, `purchases` and `products` (ADR-0036). Dumped to
   `drift_schemas/drift_schema_v3.json`. The step was dry-run on a copy of a v2 development database
   (20 products, `integrity_check` ok). Before that: **2** — 19 tables, plus a fifth partial unique
@@ -92,7 +100,7 @@ Genuinely finished, not merely created:
   code gap in the app; a test that sleeps instead of awaiting."
 
 - **The users and PIN slice (Phase 2, ADR-0036) is approved by the owner and in review as a pull
-  request** (2026-12-09). On `phase-2/users-and-pin`: schema v3 (0a9d474), then `core/auth/`, the
+  request** (2026-12-09). On `phase-2/users-and-pin`: schema v3 (3cdd2af), then `core/auth/`, the
   `users` feature, the router's sign-in redirect and restricted routes, the read-only catalog for
   the assistant, the demo users. Analyze clean, 618 tests green. The owner walked it in the running
   app with the demo seed the same day; the one finding (the recovery code field did not add its
@@ -102,9 +110,11 @@ Genuinely finished, not merely created:
     show the mark yet and there is no "pending review" filter.
   - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
     spot.
-  - **The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
+  - ~~**The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
     assistant in the UI, and the route guard covers the other screens, but no use case checks
-    the role on that one command.
+    the role on that one command.~~ **Closed 2026-12-09** (PR #5 review B1): six catalog commands,
+    not one, reached the repository without a role check. All six now go through use cases that
+    check `editCatalog`. See Decisions made, 2026-12-09.
   - ~~**No manual walkthrough** of the four new screens in the running app.~~ **Closed
     2026-12-09:** the owner used them with the demo seed and approved the slice.
 
@@ -293,8 +303,9 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Four findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
-(opened 2026-12-08 by the PR #1 review) and D7 (opened 2026-12-09 by the PR #2 review). D1 and
+Five findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+(opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
+rows closed by the PR #5 slice and its review) and D8 (opened 2026-12-09 by the PR #5 review). D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -309,6 +320,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
 | Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. |
+| Users widgets with no test of their own | **Closed 2026-12-09** | Raised by the PR #5 review (S10, S11): `RecoverPinPage`, `UserMenu`, `NeedsAdministratorScreen`, `PinPad`, `UserRow`, `UserRole`, `User` and `UserInputRules` had no mirrored test. Each has one now, and the users page gained tests for the last active administrator and for BR-118. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
 
@@ -336,12 +348,23 @@ interpretations). They block the Phase 2 PIN work, not this PR.
 
 | # | Item | Why not now | Closes in |
 |---|---|---|---|
-| D7.1 | BR-111 sets no limit on failed PIN attempts, and failed sign-ins are not logged. A 4-digit PIN with unlimited tries is guessable during quiet shifts. | A lockout policy (how many tries, how long, whether the administrator can lift it) is hers to choose. | Phase 2 start, before the PIN is built |
+| D7.1 | BR-111 sets no limit on failed PIN attempts, and failed sign-ins are not logged. A 4-digit PIN with unlimited tries is guessable during quiet shifts. | A lockout policy (how many tries, how long, whether the administrator can lift it) is hers to choose. | **Closed 2026-12-09** — BR-117, her answer to PR #5 review question 1: five free tries, then a wait of 30 s that doubles up to 15 min, kept in the database (schema v4). Never a lock-out, so nobody has to lift it. Logging failed sign-ins is not done: it waits for the business log with D6.6. |
 | D7.2 | BR-116 does not state the recovery code's length, nor who may enter it and how often. | Same: a rule about her own recovery path. | Phase 2 start |
-| D7.3 | No slow hash is named for the PIN and the recovery code. A fast hash over 10,000 PINs is no protection. | Technical, but it fixes the dependency list (PBKDF2 or Argon2 in Dart); decide with the PIN design. | Phase 2 start |
+| D7.3 | No slow hash is named for the PIN and the recovery code. A fast hash over 10,000 PINs is no protection. | Technical, but it fixes the dependency list (PBKDF2 or Argon2 in Dart); decide with the PIN design. | **Closed 2026-12-09** — the PR #5 slice hashes the PIN and the recovery code with salted PBKDF2 (`CredentialHasher`). Recorded here on 2026-12-09 by the PR #5 review; the row had been left open when the slice shipped. |
 | D7.4 | ADR-0036 should say that the role cannot be protected against someone who can open the SQLite file, which ADR-0031 makes deliberately visible. | Partly said already ("access control, not security"); needs wording agreed with the lockout decision. | With D7.1 |
-| D7.5 | Require the user to be picked before the PIN is typed, so PINs never have to be unique. Otherwise "PIN already taken" tells the assistant the administrator's PIN. | A sign-in flow decision. | Phase 2 start |
+| D7.5 | Require the user to be picked before the PIN is typed, so PINs never have to be unique. Otherwise "PIN already taken" tells the assistant the administrator's PIN. | A sign-in flow decision. | **Closed 2026-12-09** — decided before the slice (Decisions made, "Phase 2 starts with users and PIN", item 2): she picks a name, then types the PIN, and PINs need not be unique. Recorded here by the PR #5 review. |
 | D7.6 | The D6.1 cascade has no business rule of its own: it is recorded only as a note in INV-08, while every other answer in PR #2 got a BR. | The number and wording of a BR come from her answer; proposed text is pending her review. | Next session with her |
+
+### D8 — The signed-in user is a snapshot — opened 2026-12-09
+
+Raised by the PR #5 review (S4). `CurrentUser` holds the `User` read at sign-in. If the
+administrator renames the user who is signed in, the chip in the app bar keeps the old name until
+she signs out. Today only one thing can change a signed-in user: the administrator renaming
+herself, which the users page does not offer yet, and a role cannot change at all. Deactivating
+someone who is signed in is refused already (she cannot deactivate herself, BR-113).
+
+**Why not now:** no screen can trigger it yet. **Closes:** when a user can be renamed or a role
+changed, `CurrentUser` should follow `watchUsers()` for the signed-in id.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -424,6 +447,60 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09. The count was updated 2026-12-09; it had said 33, then
 36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — PR #5 review answered: one blocker fixed, three questions decided, thirteen suggestions taken
+
+**Decided:** the owner asked for every finding of the council audit on PR #5 to be resolved in the
+PR. The work finished on 2026-12-10.
+
+**Blocker:**
+
+- **B1.** Catalog commands reached the repository with no role check, so BR-113 rested on the UI
+  alone. The review named four; there were six: product activate/deactivate, packaging
+  activate/deactivate, create category, rename category, reorder categories, and bulk load's undo.
+  Each now goes through a use case that checks `editCatalog` first (`SetProductActiveUseCase`,
+  `SetPackagingActiveUseCase`, `CreateCategoryUseCase`, `RenameCategoryUseCase`,
+  `ReorderCategoriesUseCase`). The category name check moved out of the BLoC into
+  `CategoryNameRule`.
+
+**Questions, answered by the owner:**
+
+- **Q1 → BR-117.** After five wrong PINs in a row the user waits 30 s, doubling with every further
+  wrong PIN up to 15 min. It is a wait, never a lock-out, and it is kept in the database so closing
+  the app does not clear it: schema v4 adds `users.failed_pin_attempts` and
+  `users.pin_locked_until`. A right PIN, a recovered PIN or a PIN set by the administrator clears
+  both. During the wait the PIN is not even hashed. Closes D7.1.
+- **Q2 → BR-118.** Changing an administrator's PIN asks for her current PIN; a wrong one counts
+  towards BR-117. An assistant's PIN needs none: the administrator sets it.
+- **Q3.** The demo users go in only when the database is empty or its store is the demo store, and
+  the demo catalog only when the database is empty. A `SEED=demo` build launched by mistake on the
+  store's PC adds nothing. Recorded in `03-test-data.md`.
+
+**Suggestions:**
+
+- **S1.** Delete (not Backspace) over a dash in the recovery code field deletes the character
+  after it and leaves the cursor where it was.
+- **S2.** Recovery only matches active administrators.
+- **S3.** Factory reset signs out whoever was signed in: their user no longer exists.
+- **S4.** Not fixed: recorded as D8, since no screen can rename a signed-in user yet.
+- **S5.** `StartSessionUseCase` is now the only way into `CurrentUser`: sign-in by PIN, the first
+  administrator and a recovered PIN all end there, and it refuses an inactive user.
+- **S6.** The PIN length lives in one constant, `UserInputRules.pinLength`.
+- **S7.** Every business refusal in users is raised in the datasource, inside the transaction, and
+  the repository only re-propagates. INV-24 says so now. The users page also hides "Desactivar" on
+  the last active administrator.
+- **S8.** The schema v3 commit is `3cdd2af`; `0a9d474` was its hash before the rebase.
+- **S9.** No PIN or recovery code can reach a log: params, events, the sign-in state and
+  `AdminWithRecoveryCode` have a `toString` that leaves them out, with tests.
+- **S10, S11.** Mirrored tests for every users unit that had none; see D4.
+- **S12.** The v3 step's refusal on non-empty tables is tested for `cash_sessions`,
+  `cash_movements` and `purchases`, not only `sales`.
+- **S13.** A chained v1 → v4 migration test, shape and data.
+
+**Found on the way:** the v3 step created `users` from the live table class, so after v4 it would
+have created the new columns early and the v4 step would have failed on a duplicate column. The
+step now uses a frozen copy of the v3 DDL. Any future change to `sales`, `cash_sessions`,
+`cash_movements` or `purchases` must freeze that step's `alterTable` calls the same way.
 
 ### 2026-12-09 — Phase 2 starts with users and PIN: four design questions answered
 

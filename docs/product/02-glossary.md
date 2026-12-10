@@ -226,6 +226,13 @@ same PIN: the user is picked by name first, so the PIN never identifies anyone (
 2026-12-09).
 → `pin` / `users.pin_hash`
 
+**PIN wait** — *"espera tras PIN incorrectos"*
+After five wrong PINs in a row, the user waits before the next try: 30 seconds, doubling with every
+further wrong PIN up to 15 minutes (BR-117). A wait, never a lock-out: after it, the next PIN is
+checked as usual, and a right one clears the count. Kept in the user's row so closing the app does
+not clear it. Not a sync concern: both columns are local state.
+→ `PinAttemptRules` / `users.failed_pin_attempts`, `users.pin_locked_until`
+
 **Current user** — *"quién atiende"*
 The user signed in right now: the person at the counter. Held in memory only, never in the
 database, and forgotten on "Cambiar usuario" or when the app closes (ADR-0036 rule 3). What

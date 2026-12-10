@@ -82,6 +82,8 @@ how they land in the code without losing anything.
 | Administrador | Administrator | `UserRole.admin` |
 | Asistente | Assistant | `UserRole.assistant` |
 | PIN | PIN | `pin` / `users.pin_hash` |
+| PIN actual | Current PIN | `currentPin` (BR-118) |
+| Espera tras PIN incorrectos | PIN wait | `PinAttemptRules` / `users.failed_pin_attempts`, `users.pin_locked_until` (BR-117) |
 | Quién atiende | Current user | `CurrentUser` |
 | Cambiar usuario | Switch user | `CurrentUser.signOut` |
 | Permiso | Permission | `Permission` |
