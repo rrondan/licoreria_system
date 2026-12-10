@@ -212,12 +212,13 @@ The next number is computed as `MAX + 1` inside the transaction, including voide
 **Test:** `INV-12: a voided sale does not free its receipt number`
 **Phase:** 2
 
-### INV-13 — A voided sale has a reason and a void timestamp
+### INV-13 — A voided sale has a reason, a void timestamp and who voided it
 
 **Mechanism:** row `CHECK`
 
 ```sql
-CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NULL))
+CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NULL
+       AND voided_by_user_id IS NOT NULL))
 ```
 
 **Test:** `INV-13: rejects voiding without a reason`
@@ -264,13 +265,14 @@ CHECK (type NOT IN ('withdrawal','cash_deposit','void','external_withdrawal') OR
 **Test:** `INV-16: rejects a withdrawal without a reason`
 **Phase:** 2
 
-### INV-17 — A closed session has a counted amount and a variance
+### INV-17 — A closed session has a counted amount, a variance and who closed it
 
 **Mechanism:** row `CHECK`
 
 ```sql
 CHECK (status = 'open' OR (counted_amount IS NOT NULL AND variance IS NOT NULL
-       AND expected_amount IS NOT NULL AND closed_at IS NOT NULL))
+       AND expected_amount IS NOT NULL AND closed_at IS NOT NULL
+       AND closed_by_user_id IS NOT NULL))
 ```
 
 **Test:** `INV-17: rejects closing a session without a counted amount`
@@ -357,20 +359,52 @@ Not a `CHECK` because it involves `sale_payments` and `sales`.
 
 ---
 
+## Users
+
+### INV-24 — At least one active administrator always exists
+
+**Mechanism:** code in a transaction (ADR-0036)
+
+Not expressible as a constraint: it is a minimum cardinality over the whole `users` table. The users
+repository checks it inside the same transaction as every write that could break it — deactivating
+a user, deleting one — and refuses with `AppError.business`. Creating the first user is the other
+half: with no users at all the app shows only "Crear administrador", and that screen can create
+nothing but an `admin`.
+
+**Test:** `INV-24: rejects deactivating the last active administrator`
+**Phase:** 2
+
+### INV-25 — An assistant has no recovery code
+
+**Mechanism:** row `CHECK`
+
+```sql
+CHECK (role = 'admin' OR (recovery_hash IS NULL AND recovery_salt IS NULL))
+CHECK ((recovery_hash IS NULL) = (recovery_salt IS NULL))
+```
+
+The recovery code (BR-116) resets an administrator's PIN. An assistant holding one would hold a
+way past the administrator.
+
+**Test:** `INV-25: rejects an assistant with a recovery code`
+**Phase:** 2
+
+---
+
 ## Summary
 
 | Mechanism | Count |
 |---|---|
-| Row `CHECK` | 8 |
+| Row `CHECK` | 9 |
 | Partial unique index | 5 |
-| Code in a transaction | 11 |
+| Code in a transaction | 12 |
 
 INV-08 is counted under both index and code: it is the one invariant split across
 two mechanisms, one clause each, decided at `schemaVersion` 2 (2026-08-16). Every
-other invariant keeps exactly one mechanism, so the three counts above sum to 24
-against 23 invariants — the difference is that split, not an error.
+other invariant keeps exactly one mechanism, so the three counts above sum to 26
+against 25 invariants — the difference is that split, not an error.
 
-**Eleven of twenty-three require code.** That is the set that gets forgotten, and the reason this
+**Twelve of twenty-five require code.** That is the set that gets forgotten, and the reason this
 document exists.
 
 ## Rules

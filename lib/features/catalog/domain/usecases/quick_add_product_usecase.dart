@@ -135,6 +135,8 @@ class QuickAddProductUseCase
       isReturnable: false,
       isChillable: params.isChillable,
       isActive: true,
+      pendingReview: false,
+      createdByUserId: null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,

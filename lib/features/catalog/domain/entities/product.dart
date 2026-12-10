@@ -59,6 +59,14 @@ sealed class Product with _$Product {
     /// Distinct from [deletedAt], which is deletion.
     required bool isActive,
 
+    /// Created by the assistant mid-sale and not yet saved by the administrator
+    /// in the product form (BR-114). The catalog marks it so she finds it.
+    required bool pendingReview,
+
+    /// Who created it. Null for products that predate users (schema v3) and for
+    /// seeded ones.
+    required String? createdByUserId,
+
     required int createdAt,
     required int updatedAt,
     required int? deletedAt,

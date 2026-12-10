@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/categories_table.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 
 /// The inventory unit. **Stock is always carried in base units**, never in packs.
@@ -38,6 +39,15 @@ class ProductsTable extends Table with AuditedTable {
   BoolColumn get isChillable => boolean().withDefault(const Constant(false))();
 
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// Created by the assistant mid-sale and not yet reviewed by the administrator
+  /// (BR-114). Added in v3.
+  BoolColumn get pendingReview =>
+      boolean().withDefault(const Constant(false))();
+
+  /// Null for every product that predates users (v3), and for seeded ones.
+  TextColumn get createdByUserId =>
+      text().nullable().references(UsersTable, #id)();
 
   @override
   List<String> get customConstraints => const [

@@ -128,6 +128,8 @@ The inventory unit. **Stock is always carried in base units**, never in packs.
 | `is_returnable` | INTEGER (bool) DEFAULT 0 | `1` if the product *is* a returnable |
 | `is_chillable` | INTEGER (bool) DEFAULT 0 | enables the chilled/ambient toggle in the POS |
 | `is_active` | INTEGER (bool) DEFAULT 1 | inactive = hidden from the POS but keeps history |
+| `pending_review` | INTEGER (bool) DEFAULT 0 | v3. Created by the assistant mid-sale, awaiting the administrator (BR-114) |
+| `created_by_user_id` | TEXT NULL FK → `users.id` | v3. NULL for products that predate users |
 
 **Invariants**
 - A product with `is_returnable = 1` has **exactly one** packaging with `factor = 1` and type
@@ -229,6 +231,8 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `document_number` | TEXT NULL | |
 | `total` | INTEGER | céntimos, sum of the lines |
 | `notes` | TEXT NULL | |
+| `user_id` | TEXT FK → `users.id` | v3. Who recorded it (BR-115) |
+| `authorized_by_user_id` | TEXT NULL FK → `users.id` | v3. The administrator who typed her PIN for an assistant |
 
 ### `purchase_lines`
 
@@ -267,6 +271,8 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `status` | TEXT | `CHECK IN ('completed','voided')` |
 | `void_reason` | TEXT NULL | |
 | `voided_at` | INTEGER NULL | |
+| `user_id` | TEXT FK → `users.id` | v3. Who made the sale (BR-112) |
+| `voided_by_user_id` | TEXT NULL FK → `users.id` | v3. Who voided it |
 
 **Sales are neither deleted nor edited.** They are voided, and voiding generates reversing stock
 and cash movements.
@@ -337,6 +343,8 @@ revenue comes **from selling chilled alone**.
 | `consolidated_boleta_series` | TEXT NULL | Boleta book series used for the day's single document |
 | `consolidated_boleta_number` | TEXT NULL | sequence number from the book |
 | `consolidated_boleta_amount` | INTEGER NULL | céntimos, the amount the system computed |
+| `opened_by_user_id` | TEXT FK → `users.id` | v3. Who opened it (BR-112) |
+| `closed_by_user_id` | TEXT NULL FK → `users.id` | v3. Who closed it and counted |
 
 **The three consolidated-Boleta columns close BR-43.** Undocumented sales are consolidated into a
 single Boleta from the book when the business day closes. The system computes the amount and shows
@@ -362,30 +370,42 @@ separately, but do not affect the physical count of the drawer.
 | `sale_id` | TEXT NULL FK | |
 | `reason` | TEXT NULL | mandatory for `withdrawal`, `cash_deposit`, `void`, `external_withdrawal` |
 | `occurred_at` | INTEGER | |
+| `user_id` | TEXT FK → `users.id` | v3. Who recorded the movement (BR-112) |
 
 `type` ∈ `('sale','void','withdrawal','cash_deposit','tab_payment','returnable_refund','external_withdrawal')`
 
 `expected_amount = opening_float + SUM(cash_movements.amount)`.
 
-### `users` — planned for Phase 2 (ADR-0036)
+### `users` — ADR-0036, schema v3
 
-**Not in the schema yet.** It is added in Phase 2 by `/drift-migration`, together with the
-"who did it" columns below, and before the first real cash session exists.
+Added in schema v3 (Phase 2, 2026-12-09) by `/drift-migration`, together with the "who did it"
+columns below, before the first real cash session existed.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | TEXT PK | |
 | `name` | TEXT | as shown on screen and on the close report |
 | `role` | TEXT | `CHECK IN ('admin','assistant')` — BR-110 |
-| `pin_hash` | TEXT | salted hash of the 4-digit PIN, never the PIN (BR-111) |
-| `pin_salt` | TEXT | random per user |
-| `is_active` | INTEGER | an assistant who leaves is deactivated, not deleted: their sales keep pointing at them |
+| `pin_hash` | TEXT | salted hash of the 4-digit PIN, never the PIN (BR-111). Self-describing: `pbkdf2-sha256$<iterations>$<base64>` |
+| `pin_salt` | TEXT | random per user, base64 |
+| `recovery_hash` | TEXT NULL | the administrator's one-time recovery code (BR-116), hashed like the PIN |
+| `recovery_salt` | TEXT NULL | |
+| `is_active` | INTEGER (bool) DEFAULT 1 | an assistant who leaves is deactivated, not deleted: their sales keep pointing at them |
 | `created_at`, `updated_at`, `deleted_at` | INTEGER | the usual trio |
 
-At least one active `admin` must always exist. This cannot be expressed as a constraint, so it is
-code, with its own test; it becomes an invariant in `04-invariants.md` when the table is added.
+`CHECK (role = 'admin' OR (recovery_hash IS NULL AND recovery_salt IS NULL))` — an assistant has
+no recovery code. `CHECK ((recovery_hash IS NULL) = (recovery_salt IS NULL))` — the pair is set
+or cleared together.
 
-**Who did it (BR-112).** Each of these gets a `TEXT FK → users.id` column in the same migration:
+**PINs are not unique.** Sign-in picks the user first and then asks for the PIN (decided
+2026-12-09), so two people may share a PIN, and the system never tells anyone that a PIN is
+taken — that would reveal someone else's.
+
+**At least one active `admin` always exists** — INV-24. It cannot be expressed as a constraint, so
+it is enforced by the users repository, with its own test.
+
+**Who did it (BR-112).** Each of these is a `TEXT FK → users.id` column, added in the same
+migration:
 
 | Table | Column | Meaning |
 |---|---|---|
@@ -398,15 +418,19 @@ code, with its own test; it becomes an invariant in `04-invariants.md` when the 
 | `purchases` | `authorized_by_user_id` NULL | the administrator who typed her PIN for an assistant |
 | `products` | `created_by_user_id` NULL | NULL for products that predate users |
 
-Also planned in the same migration (2026-12-09):
-- `products.pending_review INTEGER DEFAULT 0` — set when the assistant creates a product
+The four non-null columns are `NOT NULL` with no default. SQLite cannot add such a column with
+`ALTER TABLE`, so the v3 step **rebuilds** `sales`, `cash_sessions`, `cash_movements` and
+`purchases` (decided 2026-12-09). That is safe only because those four tables were empty in every
+database when v3 shipped — Phase 2 is the phase that starts writing them — and the step **refuses
+to run**, rolling back, if any of them holds a row, rather than inventing who did it.
+
+Also in the same migration:
+- `products.pending_review INTEGER (bool) DEFAULT 0` — set when the assistant creates a product
   mid-sale; cleared when the administrator saves it in the product form (BR-114).
-- `users.recovery_hash` and `users.recovery_salt` — the administrator's one-time recovery code
-  (BR-116), hashed like the PIN. NULL for assistants. They are excluded from sync for the same
-  reason as the PIN columns.
 
 The PIN hash and salt, and the recovery hash and salt, **must not travel** to Supabase in Phase 6.
-That phase's sync design excludes these four columns, which is a reason to keep them on `users` and not anywhere else.
+That phase's sync design excludes these four columns, which is a reason to keep them on `users` and
+not anywhere else.
 
 ---
 
@@ -546,7 +570,7 @@ This document declares the invariants; **`04-invariants.md` is the authority on 
 verified**. There, every `INV-XX` has its mechanism (row `CHECK`, partial unique index, `FOREIGN
 KEY` or code in a transaction), its mandatory named test and the phase it is implemented in.
 
-The distinction matters because **11 of the 23 invariants are not expressible as constraints**:
+The distinction matters because **12 of the 25 invariants are not expressible as constraints**:
 they involve another table, an aggregation or a minimum cardinality. Those are the ones that get
 forgotten, which is why they have their own document. A new invariant is added in both places in
 the same change.

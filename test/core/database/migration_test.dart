@@ -16,16 +16,14 @@ import 'generated/schema.dart';
 /// was `catch → []`: silently discard. Acceptable for a ten-item search history;
 /// catastrophic for a liquor store's sales.
 ///
-/// v1 is the first schema, so there is no jump to test yet. What *is* testable today
-/// is the thing every later jump depends on: that `drift_schemas/drift_schema_v1.json`
-/// — the versioned record of what was published — is exactly what this code creates.
-/// If that reference drifts from reality, every future migration test verifies the
-/// wrong starting point and proves nothing.
+/// Every jump has two kinds of test: the shape (`migrateAndValidate` against the
+/// dumped reference in `drift_schemas/`) and the data — rows written **at the older
+/// version** and read back after the jump. Writing them at the older version is
+/// less obvious than it looks; see [_AppDatabaseAt].
 ///
-/// The data-preservation half of ADR-0025 step 4 is scaffolded here rather than
-/// deferred: `_insertRepresentativeData` is what the v1 → v2 test will start from,
-/// and it is exercised now so that the fixture is known to work before it is needed
-/// under pressure.
+/// The v1 group also checks the starting point every later jump depends on: that
+/// `drift_schema_v1.json` is exactly what was published. If that reference drifts
+/// from reality, every migration test verifies the wrong starting point.
 void main() {
   late SchemaVerifier verifier;
 
@@ -52,9 +50,11 @@ void main() {
     test('should hold the data inserted at v1 after the migration runs',
         () async {
       // Arrange
-      final connection = await verifier.startAt(1);
-      final database = AppDatabase(connection);
-      await _insertRepresentativeData(database);
+      final schema = await verifier.schemaAt(1);
+      final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+      await _insertRepresentativeData(writer);
+      await writer.close();
+      final database = AppDatabase(schema.newConnection());
 
       // Act
       await verifier.migrateAndValidate(database, 1);
@@ -65,7 +65,11 @@ void main() {
       // and the shape is precisely what drift already guarantees.
       final store = await database.select(database.storeTable).getSingle();
       final categories = await database.select(database.categoriesTable).get();
-      final products = await database.select(database.productsTable).get();
+      // Raw SQL for products: the table class now describes v3, whose two extra
+      // columns a v1 database does not have.
+      final products = await database
+          .customSelect('SELECT current_stock FROM products')
+          .get();
       final packagings = await database.select(database.packagingsTable).get();
       final movements = await database
           .select(database.stockMovementsTable)
@@ -79,7 +83,7 @@ void main() {
         1_755_500_000_000,
       );
       expect(products, hasLength(1));
-      expect(products.single.currentStock, 48);
+      expect(products.single.read<int>('current_stock'), 48);
       expect(packagings, hasLength(2));
       // The nullable columns survive as null rather than as a default.
       expect(
@@ -108,13 +112,13 @@ void main() {
         'should preserve packaging_returnables rows inserted at v1 after '
         'migrating to v2', () async {
       // Arrange
-      final connection = await verifier.startAt(1);
-      final database = AppDatabase(connection);
-      await _insertRepresentativeData(database);
+      final schema = await verifier.schemaAt(1);
+      final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+      await _insertRepresentativeData(writer);
       // A returnable product, linked to the crate packaging `_insertRepresentativeData`
       // already creates on `prod-1` — the seeded Pilsen 650ml → Jaba x12 case.
-      await database
-          .into(database.productsTable)
+      await writer
+          .into(writer.productsTable)
           .insert(
             ProductsTableCompanion.insert(
               id: const Value('prod-crate'),
@@ -125,8 +129,8 @@ void main() {
               updatedAt: 1,
             ),
           );
-      await database
-          .into(database.packagingsTable)
+      await writer
+          .into(writer.packagingsTable)
           .insert(
             PackagingsTableCompanion.insert(
               id: const Value('pack-crate-deposit'),
@@ -140,8 +144,8 @@ void main() {
               updatedAt: 1,
             ),
           );
-      await database
-          .into(database.packagingReturnablesTable)
+      await writer
+          .into(writer.packagingReturnablesTable)
           .insert(
             PackagingReturnablesTableCompanion.insert(
               packagingId: 'pack-crate',
@@ -151,6 +155,8 @@ void main() {
               updatedAt: 1,
             ),
           );
+      await writer.close();
+      final database = AppDatabase(schema.newConnection());
 
       // Act
       await verifier.migrateAndValidate(database, 2);
@@ -166,11 +172,11 @@ void main() {
         'INV-08: the v1 → v2 partial unique index rejects a duplicate link '
         'after migrating', () async {
       // Arrange
-      final connection = await verifier.startAt(1);
-      final database = AppDatabase(connection);
-      await _insertRepresentativeData(database);
-      await database
-          .into(database.productsTable)
+      final schema = await verifier.schemaAt(1);
+      final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+      await _insertRepresentativeData(writer);
+      await writer
+          .into(writer.productsTable)
           .insert(
             ProductsTableCompanion.insert(
               id: const Value('prod-crate'),
@@ -181,6 +187,8 @@ void main() {
               updatedAt: 1,
             ),
           );
+      await writer.close();
+      final database = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(database, 2);
       await database
           .into(database.packagingReturnablesTable)
@@ -217,6 +225,213 @@ void main() {
             (e) => e.extendedResultCode,
             'extendedResultCode',
             2067,
+          ),
+        ),
+      );
+      await database.close();
+    });
+  });
+
+  group('schema v2 → v3', () {
+    // The v2 data is written with raw SQL against the *dumped* v2 schema, not
+    // through AppDatabase: the table classes now describe v3, and a fixture that
+    // depends on them would be testing the migration against itself.
+
+    test('should migrate v2 to v3 and match the versioned reference', () async {
+      // Arrange
+      final connection = await verifier.startAt(2);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 3);
+      await database.close();
+    });
+
+    test('should preserve every catalog, supplier and customer row inserted at '
+        'v2 after migrating to v3', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(2);
+      _insertV2Data((execute: schema.rawDatabase.execute));
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      await verifier.migrateAndValidate(database, 3);
+
+      // Assert
+      // Point 5 of /drift-migration. Every row inserted at v2 is read back
+      // through the v3 table classes, field by field where it matters.
+      final store = await database.select(database.storeTable).getSingle();
+      expect(store.tradeName, 'Licorería Demo');
+
+      final categories = await database.select(database.categoriesTable).get();
+      expect(categories, hasLength(2));
+      expect(
+        categories.singleWhere((c) => c.id == 'cat-deleted').deletedAt,
+        1_755_500_000_000,
+      );
+
+      final products = await database.select(database.productsTable).get();
+      expect(products, hasLength(2));
+      final beer = products.singleWhere((p) => p.id == 'prod-1');
+      expect(beer.name, 'Cerveza Pilsen 650ml retornable');
+      expect(beer.currentStock, -3);
+      expect(beer.reorderLevel, 12);
+      expect(beer.averageCost, 310);
+      expect(beer.isChillable, isTrue);
+      final crate = products.singleWhere((p) => p.id == 'prod-crate');
+      expect(crate.isReturnable, isTrue);
+      expect(crate.isActive, isFalse);
+      // The two new columns: products that predate users have no creator and
+      // are not waiting for review.
+      for (final product in products) {
+        expect(product.pendingReview, isFalse);
+        expect(product.createdByUserId, isNull);
+      }
+
+      final packagings = await database.select(database.packagingsTable).get();
+      expect(packagings, hasLength(3));
+      expect(
+        packagings.singleWhere((p) => p.id == 'pack-unit').barcode,
+        '7501234567890',
+      );
+      expect(packagings.singleWhere((p) => p.id == 'pack-crate').barcode, isNull);
+
+      final links = await database
+          .select(database.packagingReturnablesTable)
+          .get();
+      expect(links.single.returnableProductId, 'prod-crate');
+
+      final movements = await database
+          .select(database.stockMovementsTable)
+          .get();
+      expect(movements.map((m) => m.baseQuantity), unorderedEquals([48, -51]));
+
+      final supplier = await database.select(database.suppliersTable).getSingle();
+      expect(supplier.ruc, isNull);
+      final customer = await database.select(database.customersTable).getSingle();
+      expect(customer.tabBalance, 1500);
+
+      // The tables v3 adds or rebuilds start empty, and nothing dangles.
+      expect(await database.select(database.usersTable).get(), isEmpty);
+      expect(await database.select(database.salesTable).get(), isEmpty);
+      final dangling = await database
+          .customSelect('PRAGMA foreign_key_check')
+          .get();
+      expect(dangling, isEmpty);
+      await database.close();
+    });
+
+    test('should refuse to migrate, and leave v2 intact, when a rebuilt table '
+        'already holds a sale', () async {
+      // Arrange
+      // The case v3 was designed never to meet: a sale with its lines and its
+      // payments, made before anyone could sign in. It has no author, and the
+      // step must not invent one.
+      final schema = await verifier.schemaAt(2);
+      _insertV2Data((execute: schema.rawDatabase.execute));
+      _insertV2Sale((execute: schema.rawDatabase.execute));
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      Future<void> migrate() => verifier.migrateAndValidate(database, 3);
+
+      // Assert
+      await expectLater(
+        migrate,
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('sales'),
+          ),
+        ),
+      );
+      // Rolled back as a whole: still v2, no users table, the sale untouched.
+      final raw = schema.rawDatabase;
+      expect(raw.select('PRAGMA user_version').single.values.single, 2);
+      expect(
+        raw.select(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'",
+        ),
+        isEmpty,
+      );
+      expect(
+        raw.select('SELECT total FROM sales').single['total'],
+        8700,
+      );
+      expect(raw.select('SELECT * FROM sale_lines'), hasLength(1));
+      expect(raw.select('SELECT * FROM sale_payments'), hasLength(1));
+      expect(
+        raw.select("PRAGMA table_info('products')").map((c) => c['name']),
+        isNot(contains('pending_review')),
+      );
+      await database.close();
+    });
+
+    test('INV-15 survives the rebuild: a second open session is still rejected '
+        'after migrating', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(2);
+      final database = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(database, 3);
+      await _insertUserRow(database);
+      await _insertOpenSession(database, 'sess-1');
+
+      // Act
+      Future<void> openAnother() => _insertOpenSession(database, 'sess-2');
+
+      // Assert
+      // `idx_cash_session_open` belongs to the table drift drops and recreates.
+      // alterTable re-creates indexes from sqlite_master; this proves it did.
+      await expectLater(
+        openAnother,
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.extendedResultCode,
+            'extendedResultCode',
+            2067,
+          ),
+        ),
+      );
+      await database.close();
+    });
+
+    test('INV-13 after migrating: a voided sale without who voided it is '
+        'rejected', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(2);
+      final database = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(database, 3);
+      await _insertUserRow(database);
+      await _insertOpenSession(database, 'sess-1');
+
+      // Act
+      Future<void> insertVoidedSale() => database
+          .into(database.salesTable)
+          .insert(
+            SalesTableCompanion.insert(
+              receiptNumber: 1,
+              cashSessionId: 'sess-1',
+              occurredAt: 1,
+              subtotal: 400,
+              total: 400,
+              userId: 'user-1',
+              status: const Value('voided'),
+              voidReason: const Value('Cliente se arrepintió'),
+              voidedAt: const Value(2),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      // Assert
+      await expectLater(
+        insertVoidedSale,
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.extendedResultCode,
+            'extendedResultCode',
+            275, // SQLITE_CONSTRAINT_CHECK
           ),
         ),
       );
@@ -360,4 +575,131 @@ Future<void> _insertRepresentativeData(AppDatabase database) async {
           updatedAt: 1,
         ),
       );
+}
+
+/// The v2 fixture for the v2 → v3 jump, in raw SQL against the dumped v2 schema.
+///
+/// What a real v2 database holds: the store, the catalog (a soft-deleted category,
+/// an inactive returnable, a packaging without a barcode, a returnable link),
+/// stock gone negative, a supplier with nulls and a customer with a tab balance.
+/// No sales, cash or purchases — at v2 nothing writes them.
+///
+/// Takes an `execute` record rather than the database so that this file does not import
+/// `sqlite3` directly; it is drift's transitive dependency, not ours.
+void _insertV2Data(_RawDatabase raw) {
+  for (final sql in const [
+    'INSERT INTO store (id, created_at, updated_at, trade_name, ruc, address, '
+        "phone, nrus_category, receipt_footer) VALUES ('store', 1, 1, "
+        "'Licorería Demo', '00000000000', 'Av. Ficticia 123, Cusco', NULL, '2', "
+        "'Documento sin valor tributario')",
+    'INSERT INTO categories (id, created_at, updated_at, name) '
+        "VALUES ('cat-1', 1, 1, 'Cerveza')",
+    'INSERT INTO categories (id, created_at, updated_at, deleted_at, name) '
+        "VALUES ('cat-deleted', 1, 1, 1755500000000, 'Categoría borrada')",
+    'INSERT INTO products (id, created_at, updated_at, name, category_id, '
+        'current_stock, reorder_level, average_cost, is_chillable) VALUES '
+        "('prod-1', 1, 1, 'Cerveza Pilsen 650ml retornable', 'cat-1', -3, 12, "
+        '310, 1)',
+    'INSERT INTO products (id, created_at, updated_at, name, category_id, '
+        "is_returnable, is_active) VALUES ('prod-crate', 1, 1, "
+        "'Jaba plástica x12', 'cat-1', 1, 0)",
+    'INSERT INTO packagings (id, created_at, updated_at, product_id, name, '
+        'factor, barcode, price, chilled_surcharge, type, is_default) VALUES '
+        "('pack-unit', 1, 1, 'prod-1', 'Unidad', 1, '7501234567890', 400, 100, "
+        "'both', 1)",
+    'INSERT INTO packagings (id, created_at, updated_at, product_id, name, '
+        "factor, price, chilled_surcharge, type) VALUES ('pack-crate', 1, 1, "
+        "'prod-1', 'Jaba x12', 12, 4500, 500, 'sale')",
+    'INSERT INTO packagings (id, created_at, updated_at, product_id, name, '
+        "factor, price, type, is_default) VALUES ('pack-crate-deposit', 1, 1, "
+        "'prod-crate', 'Unidad', 1, 1000, 'sale', 1)",
+    'INSERT INTO packaging_returnables (id, created_at, updated_at, '
+        "packaging_id, returnable_product_id, quantity) VALUES ('link-1', 1, 1, "
+        "'pack-crate', 'prod-crate', 1)",
+    'INSERT INTO stock_movements (id, created_at, updated_at, product_id, type, '
+        "base_quantity, occurred_at) VALUES ('sm-1', 1, 1, 'prod-1', "
+        "'opening_stock', 48, 1)",
+    'INSERT INTO stock_movements (id, created_at, updated_at, product_id, type, '
+        "base_quantity, reason, occurred_at) VALUES ('sm-2', 2, 2, 'prod-1', "
+        "'shrinkage', -51, 'Conteo físico', 2)",
+    'INSERT INTO suppliers (id, created_at, updated_at, name) VALUES '
+        "('sup-1', 1, 1, 'Distribuidora Demo SAC')",
+    'INSERT INTO customers (id, created_at, updated_at, name, tab_enabled, '
+        "credit_limit, tab_balance) VALUES ('cust-1', 1, 1, 'Cliente Uno', 1, "
+        '20000, 1500)',
+  ]) {
+    raw.execute(sql);
+  }
+}
+
+/// A sale at v2 with its session, line and payment — the case v3 refuses.
+void _insertV2Sale(_RawDatabase raw) {
+  for (final sql in const [
+    'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+        "opening_float, status) VALUES ('sess-1', 1, 1, 1, 10000, 'open')",
+    'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        "cash_session_id, occurred_at, subtotal, total) VALUES ('sale-1', 1, 1, "
+        "1, 'sess-1', 1, 8700, 8700)",
+    'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, product_id, '
+        'packaging_id, product_name, packaging_name, factor, packaging_quantity, '
+        "base_quantity, unit_price, subtotal, base_unit_cost) VALUES ('sl-1', 1, "
+        "1, 'sale-1', 'prod-1', 'pack-crate', 'Cerveza Pilsen 650ml retornable', "
+        "'Jaba x12', 12, 1, 12, 4500, 8700, 310)",
+    'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, method, '
+        "amount) VALUES ('sp-1', 1, 1, 'sale-1', 'cash', 8700)",
+  ]) {
+    raw.execute(sql);
+  }
+}
+
+/// The slice of the raw sqlite3 database the fixtures use.
+typedef _RawDatabase = ({void Function(String sql) execute});
+
+Future<void> _insertUserRow(AppDatabase database) => database
+    .into(database.usersTable)
+    .insert(
+      UsersTableCompanion.insert(
+        id: const Value('user-1'),
+        name: 'Rosa',
+        role: 'admin',
+        pinHash: r'pbkdf2-sha256$1$cGlu',
+        pinSalt: 'c2FsdA==',
+        recoveryHash: const Value(r'pbkdf2-sha256$1$cmVj'),
+        recoverySalt: const Value('c2FsdA=='),
+        createdAt: 1,
+        updatedAt: 1,
+      ),
+    );
+
+Future<void> _insertOpenSession(AppDatabase database, String id) => database
+    .into(database.cashSessionsTable)
+    .insert(
+      CashSessionsTableCompanion.insert(
+        id: Value(id),
+        openedAt: 1,
+        openingFloat: 10000,
+        status: 'open',
+        openedByUserId: 'user-1',
+        createdAt: 1,
+        updatedAt: 1,
+      ),
+    );
+
+/// AppDatabase pinned at an older [version], for writing a fixture **at** that
+/// version.
+///
+/// The obvious way — inserting through a plain `AppDatabase` over `startAt(n)` —
+/// does not do what it says. The first insert opens the database, and opening runs
+/// `onUpgrade` up to `latestSchemaVersion`, so the rows land *after* the
+/// migration they were meant to survive. That went unnoticed while the latest
+/// version was the target of every test, and surfaced at v3: the "v1 data" was
+/// being written at v2. Pinning `schemaVersion` makes the open a no-op, the rows
+/// go in at [version], and the migration under test is the next open.
+class _AppDatabaseAt extends AppDatabase {
+  _AppDatabaseAt(super.executor, {required this.version});
+
+  final int version;
+
+  @override
+  int get schemaVersion => version;
 }

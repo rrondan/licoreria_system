@@ -237,6 +237,8 @@ Product _product(String id) => Product(
   isReturnable: false,
   isChillable: false,
   isActive: true,
+  pendingReview: false,
+  createdByUserId: null,
   createdAt: 1,
   updatedAt: 1,
   deletedAt: null,

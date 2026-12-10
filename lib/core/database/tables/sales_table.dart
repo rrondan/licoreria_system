@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/cash_sessions_table.dart';
 import 'package:licoreria_system/core/database/tables/customers_table.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 
 /// A complete counter transaction.
 ///
@@ -65,12 +66,21 @@ class SalesTable extends Table with AuditedTable {
 
   IntColumn get voidedAt => integer().nullable()();
 
+  /// Who made the sale (BR-112). Added in v3 by rebuilding the table, which was
+  /// empty in every database at the time.
+  TextColumn get userId => text().references(UsersTable, #id)();
+
+  /// Who voided it. Required once the sale is voided — part of INV-13.
+  TextColumn get voidedByUserId =>
+      text().nullable().references(UsersTable, #id)();
+
   @override
   List<String> get customConstraints => const [
     "CHECK (status IN ('completed', 'voided'))",
     "CHECK (issued_document IN ('none', 'boleta'))",
-    // INV-13 — a voided sale has a reason and a void timestamp.
+    // INV-13 — a voided sale has a reason, a void timestamp and, since v3, the
+    // user who voided it.
     "CHECK (status = 'completed' OR (void_reason IS NOT NULL "
-        'AND voided_at IS NOT NULL))',
+        'AND voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL))',
   ];
 }

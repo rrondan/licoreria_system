@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 
 /// The period between opening and closing the register — F6.
 ///
@@ -56,12 +57,20 @@ class CashSessionsTable extends Table with AuditedTable {
 
   IntColumn get consolidatedBoletaAmount => integer().nullable()();
 
+  /// Who opened the session (BR-112). Added in v3 by rebuilding the table.
+  TextColumn get openedByUserId => text().references(UsersTable, #id)();
+
+  /// Who closed it and counted. Required once closed — part of INV-17.
+  TextColumn get closedByUserId =>
+      text().nullable().references(UsersTable, #id)();
+
   @override
   List<String> get customConstraints => const [
     "CHECK (status IN ('open', 'closed'))",
-    // INV-17 — a closed session has a counted amount and a variance.
+    // INV-17 — a closed session has a counted amount, a variance and, since
+    // v3, the user who closed it.
     "CHECK (status = 'open' OR (counted_amount IS NOT NULL "
         'AND variance IS NOT NULL AND expected_amount IS NOT NULL '
-        'AND closed_at IS NOT NULL))',
+        'AND closed_at IS NOT NULL AND closed_by_user_id IS NOT NULL))',
   ];
 }
