@@ -24,7 +24,17 @@ hybrid label/receipt printers sometimes speak TSPL instead of ESC/POS.
 
 ## OPEN RISK: ESC/POS or TSPL?
 
-**Do not write the printing layer until this is confirmed.** If it is TSPL, everything changes.
+~~**Do not write the printing layer until this is confirmed.** If it is TSPL, everything changes.~~
+Relaxed 2026-12-10 by the owner (see `docs/plan/status.md`, Decisions made): the sellers' listings
+say the `MHT-L80G` speaks ESC/POS as well as TSPL (below), so the printing layer may be written now,
+for ESC/POS, behind its domain contract with the `FakePrinter` (ADR-0028). **What still waits for
+the self-test page on the unit:**
+- the claim that the printing layer works on the store's printer — no PR may say so before then;
+- the Windows datasource's final check, the PowerShell test below, run against the real printer;
+- the cash drawer pulse and the cut, which only the unit can show.
+
+If the self-test says the unit cannot be kept in ESC/POS, only the byte renderer changes; the
+contract, the queue (ADR-0027) and the callers do not.
 
 ### Findings from the box and manual photos — 2026-12-09
 
@@ -58,6 +68,38 @@ in label mode. The project needs to:
 - make sure it stays in that mode.
 
 No search found a page naming the `MHT-L80G`'s command set.
+
+### Findings online — 2026-12-10
+
+A second search, by the exact model, found marketplace listings that **do** name the command set.
+None is from the manufacturer, and they disagree on other specs (interfaces, speed), so these are
+sellers' claims, not a datasheet:
+
+- **Flipkart**, "Milestone MHT-L80G 80mm (3 inch) Thermal Printer": the description lists
+  **"Print Command: TSPL/ESC/POS"**. The title calls it a label and barcode printer, and the box
+  contents are "1 Label Printer, 1 Power Adaptor, 1 User manual, 1 Thermal Roll".
+  <https://www.flipkart.com/milestone-mht-l80g-80mm-3-inch-thermal-printer-1-bluetooth-usb-lan-2025-latest-label-barcode/p/itmfb2dfb18e6283>
+- **Alibaba**, two `MHT-L80G` listings; one gives the emulation as **"ESC/POS/TSC"** (TSC is the
+  vendor behind TSPL). Most listings give 203 dpi, which matches the manual.
+  <https://www.alibaba.com/product-detail/MHT-L80G-High-speed-Cheap-40mm_1600375915832.html>,
+  <https://www.alibaba.com/product-detail/MHT-L80G-Mini-Shipping-Barcode-Label-1600866878487.html>
+- **The vendor's own manuals** (`mhtclouding.com`, e.g. `P29LLabelPrinter.pdf`) are for other
+  models. Nothing read there describes how to switch the command set on the `L80G`.
+
+The manual's page 4 ("Operate description") lists the button sequences: print the self-test page
+(hold the feed button while switching the power on, release at the buzzer), **switch printing
+mode**, restore factory settings, paper correction, darkness up and down, pause, and DHCP. The photo
+is too oblique to read the exact beep count of the mode switch with confidence, so it is not copied
+here; read it from the paper manual.
+
+**Reading, updated:** the "2-in-1 with a mode switch" inference of 2026-12-09 now has a seller's
+statement behind it: the `MHT-L80G` speaks **both TSPL and ESC/POS**. The question is no longer
+"can it do ESC/POS" but "which mode is it in, and does it stay there". That is what the self-test
+page answers. **Not confirmed on the unit.**
+
+**Who runs the test, and when:** the owner of the store cannot be asked to run it. The developer is
+at the store from **2026-12-27** and will print the self-test page then, switching the mode if it
+says label/TSPL.
 
 **Still the deciding test:** the self-test page below. It usually prints the current mode and the
 command set. If the self-test page says label/TSPL:
