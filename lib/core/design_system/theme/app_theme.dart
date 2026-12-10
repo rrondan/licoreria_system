@@ -139,9 +139,17 @@ abstract final class AppTheme {
       borderRadius: AppSpacing.borderRadiusMd,
       borderSide: BorderSide(color: AppColors.focus, width: 2),
     ),
+    // ADR-0039: a field's error is written under it, in the field's own
+    // width. Three lines fit the longest message at the form column width.
+    errorStyle: AppTextStyles.error,
+    errorMaxLines: 3,
     errorBorder: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,
       borderSide: BorderSide(color: AppColors.danger),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: AppSpacing.borderRadiusMd,
+      borderSide: BorderSide(color: AppColors.danger, width: 2),
     ),
     disabledBorder: OutlineInputBorder(
       borderRadius: AppSpacing.borderRadiusMd,

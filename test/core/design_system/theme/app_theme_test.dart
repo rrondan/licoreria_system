@@ -93,6 +93,26 @@ void main() {
       expect(AppColors.focus, isNot(AppColors.primary));
     });
 
+    test('ADR-0039: a field in error stays red while it has the focus, and '
+        'its message wraps instead of being cut', () {
+      // Arrange
+      final decoration = AppTheme.lightTheme.inputDecorationTheme;
+
+      // Act
+      final error = decoration.errorBorder! as OutlineInputBorder;
+      final focusedError = decoration.focusedErrorBorder! as OutlineInputBorder;
+
+      // Assert — the keyboard lands on the first field in error, so its
+      // focused border must still say "error", and thicker, like any focus.
+      expect(focusedError.borderSide.color, AppColors.danger);
+      expect(
+        focusedError.borderSide.width,
+        greaterThan(error.borderSide.width),
+      );
+      expect(decoration.errorStyle, AppTextStyles.error);
+      expect(decoration.errorMaxLines, greaterThan(1));
+    });
+
     test('ADR-0037: a switch that is on is San Blas blue, never teja', () {
       // Arrange
       final track = AppTheme.lightTheme.switchTheme.trackColor!;
