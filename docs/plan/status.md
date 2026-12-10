@@ -8,7 +8,9 @@ and the design canvas's layouts for the five Phase 1 screens at 1366×768 (ADR-0
 accepted when it merged. **Phase 2 started 2026-12-09 with users and PIN (ADR-0036)**, on
 `phase-2/users-and-pin` (PR #5): schema v3, sign-in, the two roles, the read-only catalog for the
 assistant. The PR #5 review was answered on 2026-12-09, which brought schema v4 (the PIN wait,
-BR-117). The cash session comes next.
+BR-117). PR #5 was merged on 2026-12-10. **The cash session is walked and in review as a pull request** from
+`phase-2/cash-session` (2026-12-10): open with a float, withdrawals and cash
+deposits, close with the count, and the start-of-day question (BR-70 to BR-78).
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -19,7 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **713 passing, 0 failing**, across 84 test files (2026-12-10, on Windows, on
+- `flutter test`: **839 passing, 0 failing**, across 106 test files (2026-12-10, on Windows, on
+  `phase-2/cash-session` with the cash slice committed, after the
+  walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
   the PR #3 review on `design/cusco-visual-identity`, 433 before it, 418 before the
@@ -118,6 +122,27 @@ Genuinely finished, not merely created:
   - ~~**No manual walkthrough** of the four new screens in the running app.~~ **Closed
     2026-12-09:** the owner used them with the demo seed and approved the slice.
 
+- **The cash session slice (Phase 2, F6) is walked and in review as a pull request**
+  (2026-12-10, on `phase-2/cash-session`, committed and pushed). No schema change: the tables existed
+  since v1 and gained their "who" columns in v3; this slice maps them to Freezed entities
+  (`@UseRowClass`) and adds a converter for `cash_movements.type`, whose stored values are
+  snake_case. The SQL is identical, checked against the v4 dump. What it does: the cash screen at
+  `/cash`, a chip in the catalog's bar, the open/withdrawal/deposit/close dialogs, the
+  start-of-day question (BR-75, BR-76), the overdraw warning (BR-77), the outbox rows. What it does
+  **not** do yet:
+  - **Sales.** No sale writes a `sale` movement yet; the summary's "Ventas en efectivo" line is
+    there and reads zero. BR-20 (a sale needs an open session) applies once sales exist.
+  - **BR-74, printing the close.** Waits for the printer (open question 1).
+  - **BR-43, the consolidated Boleta at close.** Waits for sales; its three columns stay null.
+  - ~~**A walkthrough in the running app.** Not done; the owner reviews first.~~ **Done
+    2026-12-10.** The developer walked it with the demo seed and reported every item passing:
+    sign-in and the start-of-day question (BR-75), opening, withdrawals and deposits, the overdraw
+    warning (BR-77), the close, the assistant. Three findings, all fixed in the branch and walked
+    again: an opening float of zero was accepted (now refused, BR-70), form errors appeared at the
+    end of the dialog, one at a time (ADR-0039), and a close that did not balance was stored with
+    one press (now confirmed, BR-72). All are under Decisions made. The earlier-day session
+    (BR-76) is covered by tests; walking it needs the Windows clock moved forward.
+
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
 ### Walkthrough findings — first run on Windows, 2026-12-08
@@ -197,7 +222,7 @@ or introduces a new dependency category weighty enough to warrant one.
 
 Ordered by how much they block.
 
-### 1. Does the printer speak ESC/POS or TSPL? — BLOCKS PHASE 2
+### 1. Does the printer speak ESC/POS or TSPL? — ~~BLOCKS PHASE 2~~ blocks only the check on the unit (since 2026-12-10)
 
 **2026-12-09:** the shopkeeper's side does not know yet and the printer is not at hand. They will
 send the photos they have so the model can be identified and checked online.
@@ -209,13 +234,25 @@ vendor files its `L` models as label machines (TSPL), and it has a cash-drawer o
 receipt feature (ESC/POS). Still needed: the self-test page, and the mode switch if that page says
 label.
 
-Unchanged and still the only pending item that could force rework. If it is TSPL, the entire
+**2026-12-10:** a search by the exact model found sellers' listings (Flipkart, Alibaba) that give
+the `MHT-L80G`'s command set as **"TSPL/ESC/POS"**: it speaks both, so the question narrows to
+which mode it is in and how to keep it there. Sources and caveats in
+`docs/hardware/escpos-printer.md`, "Findings online". **Not confirmed on the unit.** The store's
+owner cannot run the self-test; the developer will, at the store, from **2026-12-27**.
+
+**2026-12-10, later:** the owner agreed to start the printing layer now, for ESC/POS, behind its
+contract; only the validation on the unit waits for 2026-12-27. The question stays open until the
+self-test page is read, but it **no longer blocks writing code**. See Decisions made, 2026-12-10.
+
+Still the only pending item that could force rework. If it is TSPL, the entire
 printing layer changes shape.
 
 **How to resolve it without the PC:** holding the feed button while powering the printer on prints
 a self-test page that usually declares the command mode. A photo is enough.
 
-**If decided wrong:** the printing layer is written twice.
+**If decided wrong:** the printing layer is written twice. Since 2026-12-10 the exposure is
+smaller: the code is written for ESC/POS behind a contract, so a wrong guess costs the byte
+renderer, not the queue or the callers.
 
 ### ~~2. The assistant — affects `cash_sessions` from v1~~ — closed 2026-12-09
 
@@ -303,9 +340,10 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Five findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Six findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review) and D8 (opened 2026-12-09 by the PR #5 review). D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review) and D9
+(opened 2026-12-10 by ADR-0039). The count said five until 2026-12-10. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -366,6 +404,26 @@ someone who is signed in is refused already (she cannot deactivate herself, BR-1
 **Why not now:** no screen can trigger it yet. **Closes:** when a user can be renamed or a role
 changed, `CurrentUser` should follow `watchUsers()` for the signed-in id.
 
+### D9 — Seven forms still validate the old way — opened 2026-12-10
+
+ADR-0039 is applied to the cash dialogs only. These still show one message, the first failure, at
+the end of the form:
+
+| Form | Feature |
+|---|---|
+| `QuickAddForm` (quick add and bulk load) | catalog |
+| `ProductFormPage` / `_ProductFields` | catalog |
+| `packaging_dialog.dart` | catalog |
+| `category_create_field.dart` | catalog |
+| `create_admin_form.dart` | users |
+| `pin_form_dialog.dart` | users |
+| PIN recovery (`recover_pin_page.dart` and its form) | users |
+
+**Why not now:** the developer chose on 2026-12-10 to keep them out of the cash pull request, so its
+review stays about cash. **Closes:** in its own pull request, right after the cash session merges
+and before the sales screen. The forms whose fields are checked in the BLoC (quick add, the first
+administrator) need validators in the widget too (ADR-0039, accepted costs).
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -375,10 +433,20 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge PR #5 (users and PIN), then the cash session** (open with a float, close with a count,
-BR-70–74): it does not depend on the printer, and with users in place each session can record who
-opened and closed it (BR-112). Until 2026-12-09 this section said "Phase 2, starting with the cash
-session"; users came first because the cash session's `opened_by_user_id` needs them.
+**Review and merge the cash session pull request** (`phase-2/cash-session`), then mark ADR-0039
+`Accepted`. After it, the forms pull request (D9, ADR-0039), then the sales screen (F1), which
+writes the `sale` cash movement. Until 2026-12-10 this paragraph went straight from the cash pull
+request to the sales screen; D9 was put between them that day.
+
+**Done 2026-12-10:** the step this section asked for before, "the owner reviews the cash session
+slice on `phase-2/cash-session`, walks it in the running app, and it goes up as a pull request".
+The walkthrough found three things, all fixed and walked again (see "What is half-finished").
+
+**Done 2026-12-10:** the step this section asked for before, "merge PR #5 (users and PIN), then the
+cash session (open with a float, close with a count, BR-70–74)". PR #5 was merged; the cash
+session is written (see "What is half-finished"). Until 2026-12-09 this section said "Phase 2,
+starting with the cash session"; users came first because the cash session's `opened_by_user_id`
+needs them.
 
 **Done 2026-12-09:** the step this section asked for before, "approve PR #3 and mark ADR-0037 and
 ADR-0038 `Accepted`". The owner walked the five screens in the running app, every finding of the
@@ -386,8 +454,12 @@ council audit (B1, B2, S1 to S12) was answered, and the owner approved PR #3. It
 `main` as `2b91f0a`, and both ADRs were marked `Accepted`. The step before that one is done too:
 `phase-1/catalog-crud` was merged into `main` on 2026-12-09 (PR #1), with both workflows green.
 
-Within Phase 2, before the sales screen itself, get an answer to open question 1
-(ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`). Questions 2 (the
+The printing layer (ESC/POS, behind its contract, with the `FakePrinter`) may be written alongside
+the sales screen; since 2026-12-10 it no longer waits for open question 1. What still waits is the
+check on the unit: on or after 2026-12-27 the developer prints the self-test page at the store and
+runs the PowerShell test in `docs/hardware/escpos-printer.md`. Until 2026-12-10 this paragraph said
+"before the sales screen itself, get an answer to open question 1 (ESC/POS vs TSPL — the PowerShell
+test in `docs/hardware/escpos-printer.md`)". Questions 2 (the
 assistant) and the two rules in 3 (BR-19, question 6) were answered 2026-12-09. W4, listed here as a
 side task when this section was first written, was fixed the same day because it failed PR #1's CI.
 
@@ -441,12 +513,94 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 38, two are superseded (ADR-0008 by
-ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
+All design-phase decisions are recorded as ADRs. Of the 39, two are superseded (ADR-0008 by
+ADR-0023, ADR-0032 by ADR-0035), ADR-0039 is `Proposed` until the cash-session pull request merges,
+and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
-#3 was approved and merged on 2026-12-09. The count was updated 2026-12-09; it had said 33, then
-36, then 37. Modelling decisions worth revisiting
+#3 was approved and merged on 2026-12-09. The count was updated 2026-12-10; it had said 33, then
+36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — A close that does not balance asks to confirm (BR-72)
+
+Raised in the walkthrough as "the close does not check that the count balances; it lets me save a
+different amount". That part is by design and stays: BR-72 stores the variance as typed, and
+refusing the close would push her to type the expected figure and hide a real shortfall. What was
+weak is that a count that did not balance was stored with **one press**, so a typo (`6` for `60`)
+became a permanent shortfall. The developer chose, among three options (leave it, confirm, confirm
+and require the note), to **confirm**: the first press shows "Faltan / Sobran", the expected and the
+counted amounts, and the button becomes "Cerrar igual"; editing the count withdraws it. The note
+stays optional. **Reason:** it catches the typo at the one irreversible step without adding friction
+to a close that balances or forcing an explanation she may not have at night. Same pattern as
+BR-77's withdrawal warning. Written into BR-72 and F6 step 5.
+
+### 2026-12-10 — Forms show each error under its field, on Save, then live (ADR-0039)
+
+Found in the same walkthrough. In the withdrawal dialog, an amount of 0 and an empty reason showed
+the amount's message **under the reason**, and the reason's message only after a second press of
+Save. Every form in the app had the same pattern, copied and never decided: one message, the first
+failure only, at the end of the form. The developer asked for one standard for the whole project,
+evaluated from the shopkeeper's side, and approved it on 2026-12-10:
+
+- each message under its own field, with the red border;
+- nothing red before the first Save; Save checks every field at once and moves the keyboard to the
+  first one that failed; a field that failed is checked again as she types;
+- Save stays enabled (a grey button does not say what is missing);
+- errors of no field above the buttons; BR-77's warning stays a confirmation.
+
+**Reason:** the message next to its field, all of them in one press, and the visible moment it is
+fixed are the three things the old pattern lacked, and they matter most for a user who is not at
+ease with computers. The rejected alternatives (disabled Save with live errors, checking on leaving
+a field, a form library) and why are in ADR-0039.
+
+Done in this branch for the three cash dialogs, with the shared `validateAndFocusFirstError` in
+`core/design_system/forms/` and the theme's `focusedErrorBorder`. **The developer chose to migrate
+the users and catalog forms in a separate pull request** after this one, so the cash review stays
+readable: that is D9.
+
+### 2026-12-10 — The opening float must be more than zero (BR-70)
+
+The first version of the cash slice accepted an opening float of S/ 0.00, on the assumption that a
+drawer may start empty; nothing in `docs/domain/` said so, and nobody had decided it. The developer
+found it in the manual walkthrough and decided on 2026-12-10 that opening asks for more than zero.
+**Reason:** a zero float is far more likely a skipped or mistyped count than a real empty drawer,
+and every expected figure of the day is built on it. Enforced by
+`OpenCashSessionUseCase` and by the open dialog, with a test each. The counted amount at close
+still accepts zero, which is a real count. Written into BR-70.
+
+### 2026-12-10 — The printing layer may be written before the printer test
+
+`docs/hardware/escpos-printer.md` said "do not write the printing layer until this is confirmed".
+The owner relaxed it on 2026-12-10. **Reason:** nobody can run the self-test before 2026-12-27 (the
+store's owner is not able to, and the developer is away until then), and the sellers' listings for
+the `MHT-L80G` give its command set as "TSPL/ESC/POS", so ESC/POS is very likely available. The
+layer is written for ESC/POS behind its domain contract with the `FakePrinter` (ADR-0028), so a wrong
+guess costs the byte renderer only.
+
+What did not change: open question 1 stays open until the self-test page is read on the unit, and
+no PR may claim printing works on the store's printer before that. The old sentence is kept struck
+through in the hardware doc, with this date.
+
+### 2026-12-10 — The cash session: four start-of-day and close questions answered (BR-75 to BR-78)
+
+Before writing the cash slice, four cases were missing from `docs/domain/` (CLAUDE.md: stop and
+ask). The owner chose the recommended option each time:
+
+- **BR-75 — after signing in with no open session,** the app offers to open one, asking for the
+  float. She may answer "Ahora no" and keep using the catalog; it asks once per sign-in, not again
+  on every screen. *The reason given with the option:* she often signs in before counting the drawer, and a question she cannot
+  dismiss would push her to type a made-up float.
+- **BR-76 — a session left open from an earlier business day** must be closed, with its count,
+  before selling. It is never closed on its own. *The reason given with the option:* an automatic close would invent the count,
+  and the variance is the one figure that must be hers.
+- **BR-77 — a withdrawal larger than the expected cash** warns with both amounts and asks her to
+  confirm; once confirmed it is recorded as typed. *The reason given with the option:* the system's figure can be wrong (a sale
+  not rung up), so blocking would stop a real payment; the difference shows in the count.
+- **BR-78 — the count at close is one total,** not a count by denomination. *The reason given with the option:* that is how she
+  counts today, and the variance needs only the total.
+
+The rules are in `02-business-rules.md` and F6 in `03-operational-flows.md`. The glossary gained
+"earlier-day session" (*caja de un día anterior*); the lexicon its row.
 
 ### 2026-12-09 — PR #5 review answered: one blocker fixed, three questions decided, thirteen suggestions taken
 
