@@ -12,6 +12,7 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 
 import '../../../../support/cash_fixtures.dart';
+import '../../../../support/fake_clock.dart';
 import '../../../../support/test_database.dart';
 
 Matcher _refusedWith(String code) =>
@@ -88,6 +89,15 @@ void main() {
         (jsonDecode(rows.single.payload) as Map<String, Object?>)['status'],
         'open',
       );
+    });
+
+    test('PR #9 review S2: should stamp the outbox entry with the injected '
+        'clock', () async {
+      // Act
+      await open();
+
+      // Assert
+      expect((await outbox()).single.createdAt, morning);
     });
 
     test('should refuse a second open session', () async {

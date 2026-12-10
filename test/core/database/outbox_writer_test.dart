@@ -3,28 +3,18 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
-import 'package:licoreria_system/core/utils/clock.dart';
 
+import '../../support/fake_clock.dart';
 import '../../support/test_database.dart';
-
-class _FixedClock implements Clock {
-  const _FixedClock(this.current);
-
-  final DateTime current;
-
-  @override
-  DateTime now() => current;
-}
 
 /// `OutboxWriter` — the one place a `sync_outbox` row is written (D11).
 void main() {
-  final tenAm = DateTime(2026, 12, 10, 10);
   late AppDatabase db;
   late OutboxWriter outbox;
 
   setUp(() {
     db = openTestDatabase();
-    outbox = OutboxWriter(db, _FixedClock(tenAm));
+    outbox = OutboxWriter(db, FakeClock());
   });
 
   tearDown(() => db.close());

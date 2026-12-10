@@ -21,8 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **901 passing, 0 failing**, across 116 test files (2026-12-10, on Windows, on
-  `refactor/shared-outbox-write`, D11; 893 across 114 on `forms/adr-0039-migration` after
+- `flutter test`: **906 passing, 0 failing**, across 116 test files (2026-12-10, on Windows, on
+  `refactor/shared-outbox-write` after answering the PR #9 review; 901 across 116 before it; 893
+  across 114 on `forms/adr-0039-migration` after
   answering the PR #8 review, the same as `main` after PR #8 merged; 880 across 112 before it; 846
   across 107 on `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
@@ -346,12 +347,13 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D10
-and D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed) and D13 (opened 2026-12-10
-while closing D11). D9 and D11 were opened and closed on 2026-12-10, by the forms and the outbox
-pull requests. The count said five until 2026-12-10, then six, then nine, then eight. D1 and
+and D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed), D13 (opened 2026-12-10
+while closing D11) and D14 (opened 2026-12-10 by the PR #9 review). D9 and D11 were opened and
+closed on 2026-12-10, by the forms and the outbox pull requests. The count said five until
+2026-12-10, then six, then nine, then eight, then nine again. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -488,13 +490,24 @@ wall clock directly instead of `Clock`:
 - `CreateCategoryUseCase` and `QuickAddProductUseCase`, for the new row's timestamps;
 - `packaging_dialog.dart`, for a new packaging's timestamps.
 
-(`DemoSeed`, `FactoryReset`, the backup's file name and the logger read it too, but no rule or test
-depends on their time.)
+(`DemoSeed`, `FactoryReset`, the backup's file name, the logger and `AppDatabase.onCreate`, which
+stamps the regulatory parameters, read it too, but no rule or test depends on their time.
+`AppDatabase.onCreate` was missing from this list until the PR #9 review, S7.)
 
 **Why not now:** no rule depends on the time these write, so no test is wrong because of it, and
 two of them are in `domain/`, where injecting `Clock` changes the use cases' constructors and their
 tests. **Closes:** when a rule depends on one of these times, or when the sales slice touches
 `InventoryLocalDataSource` (stock movements), whichever comes first.
+
+### D14 — Stock movements write no outbox row — opened 2026-12-10
+
+Raised by the PR #9 review, outside its diff. `InventoryLocalDataSource.recordMovement` inserts into
+`stock_movements` and writes no `sync_outbox` row, although ADR-0029 rule 3 says movements are what
+syncs. Today only `DemoSeed` calls it, so no real movement is missing from the outbox yet.
+
+**Why not now:** nothing but the demo seed writes a movement, and the payload of a movement is the
+sales slice's design. **Closes:** when the sales slice makes `InventoryLocalDataSource` record real
+movements. It then injects `OutboxWriter` (ADR-0029 rule 5), in the same change that closes D13.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -506,8 +519,9 @@ governs it directly.
 ## Next concrete step
 
 **Review and merge the outbox pull request (`refactor/shared-outbox-write`, D11)**, then the sales
-screen (F1), which writes the `sale` cash movement, adds the index of D10, and starts its
-datasource from `OutboxWriter` and `Clock`. Until 2026-12-10 this paragraph went straight from the
+screen (F1), which writes the `sale` cash movement, adds the index of D10, starts its
+datasource from `OutboxWriter` and `Clock`, and closes D13 and D14 when it records stock
+movements. Until 2026-12-10 this paragraph went straight from the
 cash pull request to the sales screen; D9 was put between them that day, and D11 after the PR #6
 review.
 
@@ -605,6 +619,30 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — The PR #9 review: eight suggestions, all taken
+
+The review council approved PR #9 (D11) with no blocking issue and eight suggestions. All were
+checked against the code, all were real, and the developer approved taking every one in the PR:
+
+- **S1, S2:** a catalog test and a cash test pin the clock and check the row's and the outbox
+  entry's time. Before them, putting `DateTime.now()` back into the catalog datasource failed no
+  test, which is the regression D11 exists to prevent. The catalog test was checked to fail with
+  that regression.
+- **S3:** the serializer test also compares whole maps built with a different value in every
+  field, so a swapped mapping fails.
+- **S4:** the users payload test checks the exact set of keys that may travel, instead of a list of
+  forbidden ones.
+- **S5:** one `FakeClock` in `test/support/fake_clock.dart` replaces three copies, and the
+  datasource tests build through one helper each.
+- **S6:** ADR-0029 gained rule 5: `OutboxWriter` is the only writer of `sync_outbox`.
+  `/review-architecture` checks it.
+- **S7:** D13's list now includes `AppDatabase.onCreate`.
+- **S8:** the serializer test's column-name conversion accepts digits.
+
+Outside the diff, the review found that stock movements write no outbox row. It is recorded as D14.
+It also found that no test resolves the DI container. That is already D4's `core/di/injection.dart`
+row, so nothing new was opened for it.
 
 ### 2026-12-10 — One outbox writer, beside the base class (D11 closed)
 

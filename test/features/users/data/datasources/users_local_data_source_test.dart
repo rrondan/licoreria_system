@@ -12,6 +12,7 @@ import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 
+import '../../../../support/fake_clock.dart';
 import '../../../../support/test_database.dart';
 
 const _pin = (hash: r'pbkdf2-sha256$1$cGlu', salt: 'c2FsdA==');
@@ -23,14 +24,9 @@ Future<bool> Function(HashedSecret) _is(HashedSecret secret) =>
 
 Future<bool> _never(HashedSecret stored) async => false;
 
-class _FixedClock implements Clock {
-  const _FixedClock(this.current);
-
-  final DateTime current;
-
-  @override
-  DateTime now() => current;
-}
+/// The datasource over [db], reading the time from [clock].
+UsersLocalDataSource _dataSourceOn(AppDatabase db, Clock clock) =>
+    UsersLocalDataSource(db, clock, OutboxWriter(db, clock));
 
 Matcher _refusedWith(String code) =>
     throwsA(isA<AppError>().having((e) => e.code, 'code', code));
@@ -41,11 +37,7 @@ void main() {
 
   setUp(() {
     db = openTestDatabase();
-    dataSource = UsersLocalDataSource(
-      db,
-      const Clock(),
-      OutboxWriter(db, const Clock()),
-    );
+    dataSource = _dataSourceOn(db, const Clock());
   });
 
   tearDown(() => db.close());
@@ -62,9 +54,7 @@ void main() {
   test('D11: should stamp the row and its outbox entry with the injected '
       'clock', () async {
     // Arrange
-    final tenAm = DateTime(2026, 12, 10, 10);
-    final clock = _FixedClock(tenAm);
-    final timed = UsersLocalDataSource(db, clock, OutboxWriter(db, clock));
+    final timed = _dataSourceOn(db, FakeClock());
 
     // Act
     final admin = await timed.insertFirstAdmin(
@@ -533,8 +523,8 @@ void main() {
     expect(stored.pinLockedUntil, isNull);
   });
 
-  test('should write outbox payloads that never carry a hash, a salt or the '
-      'PIN count', () async {
+  test('PR #9 review S4: should write outbox payloads with exactly the '
+      'columns that may travel', () async {
     // Arrange
     final admin = await firstAdmin();
     await dataSource.updatePin(admin, _pin);
@@ -549,19 +539,17 @@ void main() {
     for (final row in rows) {
       expect(row.entity, 'users');
       final payload = jsonDecode(row.payload) as Map<String, Object?>;
-      expect(
-        payload.keys,
-        isNot(
-          anyOf(
-            contains('pinHash'),
-            contains('pinSalt'),
-            contains('recoveryHash'),
-            contains('recoverySalt'),
-            contains('failedPinAttempts'),
-            contains('pinLockedUntil'),
-          ),
-        ),
-      );
+      // An allowlist, not a list of what is forbidden: a column added to
+      // `users` reaches the payload only by a deliberate change here.
+      expect(payload.keys.toSet(), {
+        'id',
+        'name',
+        'role',
+        'isActive',
+        'createdAt',
+        'updatedAt',
+        'deletedAt',
+      });
       expect(row.payload, isNot(contains(_pin.hash)));
     }
   });

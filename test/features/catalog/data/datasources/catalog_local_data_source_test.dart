@@ -11,7 +11,12 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/fake_clock.dart';
 import '../../../../support/test_database.dart';
+
+/// The datasource over [db], reading the time from [clock].
+CatalogLocalDataSource _dataSourceOn(AppDatabase db, Clock clock) =>
+    CatalogLocalDataSource(db, clock, OutboxWriter(db, clock));
 
 /// The catalog datasource, against a real in-memory database.
 ///
@@ -24,11 +29,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    dataSource = CatalogLocalDataSource(
-      db,
-      const Clock(),
-      OutboxWriter(db, const Clock()),
-    );
+    dataSource = _dataSourceOn(db, const Clock());
     await db.into(db.categoriesTable).insert(
       const Category(
         id: 'cat-1',
@@ -42,6 +43,22 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  test('PR #9 review S1: should stamp the row and its outbox entry with the '
+      'injected clock', () async {
+    // Arrange
+    final timed = _dataSourceOn(db, FakeClock());
+
+    // Act
+    await timed.renameCategory('cat-1', 'Cervezas');
+
+    // Assert
+    final category = await db.select(db.categoriesTable).getSingle();
+    expect(category.updatedAt, tenAm.millisecondsSinceEpoch);
+    final entry = await db.select(db.syncOutboxTable).getSingle();
+    expect(entry.entityId, 'cat-1');
+    expect(entry.createdAt, tenAm.millisecondsSinceEpoch);
+  });
 
   group('watchCatalog', () {
     test('should emit a product with its packagings', () async {
@@ -286,11 +303,7 @@ void main() {
     Future<String> seededPilsenId() async {
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(
-        db,
-        const Clock(),
-        OutboxWriter(db, const Clock()),
-      );
+      dataSource = _dataSourceOn(db, const Clock());
       await DemoSeed.apply(db);
       final pilsen = await dataSource.findByBarcode('7750182001019');
       return pilsen!.product.id;
@@ -378,11 +391,7 @@ void main() {
     Future<ProductWithPackagings> seededEnvase(String name) async {
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(
-        db,
-        const Clock(),
-        OutboxWriter(db, const Clock()),
-      );
+      dataSource = _dataSourceOn(db, const Clock());
       await DemoSeed.apply(db);
       final catalog = await dataSource.watchCatalog().first;
       return catalog.firstWhere((entry) => entry.product.name == name);
@@ -661,11 +670,7 @@ void main() {
       // Arrange
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(
-        db,
-        const Clock(),
-        OutboxWriter(db, const Clock()),
-      );
+      dataSource = _dataSourceOn(db, const Clock());
       await DemoSeed.apply(db);
 
       // Act
@@ -691,11 +696,7 @@ void main() {
       // Arrange
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(
-        db,
-        const Clock(),
-        OutboxWriter(db, const Clock()),
-      );
+      dataSource = _dataSourceOn(db, const Clock());
       await DemoSeed.apply(db);
 
       // Act

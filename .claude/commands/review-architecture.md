@@ -112,6 +112,10 @@ legitimate use is a check everyone learns to ignore, and then it stops catching 
 **Transactions without outbox.** Syncable operations writing to the database without inserting
 their corresponding row in `sync_outbox` within the same transaction.
 
+**An outbox write outside `OutboxWriter`.** Any `into(...syncOutboxTable)` insert in `lib/` other
+than in `lib/core/database/outbox_writer.dart` (ADR-0029, rule 5). A datasource calls
+`OutboxWriter.write` inside its transaction; a private copy is the duplication D11 removed.
+
 **Migrations without a test.** Every version in `drift_schemas/` must have its corresponding jump
 test in `test/core/database/`. Report the missing ones.
 
