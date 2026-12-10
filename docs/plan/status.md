@@ -21,8 +21,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **839 passing, 0 failing**, across 106 test files (2026-12-10, on Windows, on
-  `phase-2/cash-session` with the cash slice committed, after the
+- `flutter test`: **846 passing, 0 failing**, across 107 test files (2026-12-10, on Windows, on
+  `phase-2/cash-session` with the cash slice committed and the PR #6 review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
@@ -340,10 +340,11 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Six findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review) and D9
-(opened 2026-12-10 by ADR-0039). The count said five until 2026-12-10. D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D9
+(opened 2026-12-10 by ADR-0039) and D10 to D12 (opened 2026-12-10 by the PR #6 review). The count
+said five until 2026-12-10, then six. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -424,6 +425,39 @@ review stays about cash. **Closes:** in its own pull request, right after the ca
 and before the sales screen. The forms whose fields are checked in the BLoC (quick add, the first
 administrator) need validators in the widget too (ADR-0039, accepted costs).
 
+**Added 2026-12-10 by the PR #6 review (S7):** the same pull request moves the catalog's
+`CatalogStrings.detailSeparator` and the literal `' · '` in `user_row.dart` to
+`AppStrings.detailSeparator`, which the cash rows already use.
+
+### D10 — No index on `cash_movements.cash_session_id` — opened 2026-12-10
+
+Raised by the PR #6 review (S3). The movement list and the expected-amount `SUM` filter
+`cash_movements` by session, and both run on every write, once for the chip's BLoC and once for the
+cash screen's. Without an index each is a full scan.
+
+**Why not now:** today the table holds a few hand-entered movements a day, and the index is a schema
+change (v5) that goes through `/drift-migration`. **Closes:** with the sales screen (F1), which
+writes one `sale` movement per cash sale and is when the scan starts to cost.
+
+### D11 — The outbox write and the clock are copied in three datasources — opened 2026-12-10
+
+Raised by the PR #6 review (S8). `_writeOutbox` exists in the cash, catalog and users datasources,
+and the copies already differ in signature; `_now()` is in users and catalog, while cash now reads
+the injected `Clock` (`core/utils/clock.dart`, added for BR-76).
+
+**Why not now:** the fix moves them to `BaseLocalDataSource` and touches catalog and users, which
+belongs in a refactor pull request of its own, not in the cash review. **Closes:** before the sales
+datasource is written, so it starts from the shared version instead of a fourth copy.
+
+### D12 — Two minor gaps from the PR #6 review — opened 2026-12-10
+
+- **No length limit on free text.** `reason` and `notes` (cash), like every text field in the app,
+  have no `maxLength`. Project-wide, not new in cash. **Closes:** with D9, which touches every form.
+- **INV-15's index ignores `deleted_at`.** `idx_cash_session_open` is on `status = 'open'` alone. A
+  soft-deleted open session would still block the next one. Nothing soft-deletes a session today,
+  and none is planned. **Closes:** if a session can ever be deleted, the index gains
+  `AND deleted_at IS NULL` through `/drift-migration`.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -434,9 +468,10 @@ governs it directly.
 ## Next concrete step
 
 **Review and merge the cash session pull request** (`phase-2/cash-session`), then mark ADR-0039
-`Accepted`. After it, the forms pull request (D9, ADR-0039), then the sales screen (F1), which
-writes the `sale` cash movement. Until 2026-12-10 this paragraph went straight from the cash pull
-request to the sales screen; D9 was put between them that day.
+`Accepted`. After it, the forms pull request (D9, ADR-0039), the shared outbox write (D11), then the
+sales screen (F1), which writes the `sale` cash movement and adds the index of D10. Until
+2026-12-10 this paragraph went straight from the cash pull request to the sales screen; D9 was put
+between them that day, and D11 after the PR #6 review.
 
 **Done 2026-12-10:** the step this section asked for before, "the owner reviews the cash session
 slice on `phase-2/cash-session`, walks it in the running app, and it goes up as a pull request".
@@ -520,6 +555,32 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — The PR #6 review: eight suggestions, six taken in the PR
+
+The review council approved PR #6 with no blocking issue and eight suggestions, all checked against
+the code and all real. The developer approved this split on 2026-12-10:
+
+- **Taken in the PR:**
+  - S1, BR-76 in the datasource: a movement on a session from an earlier business day is refused
+    with `BR-76` inside the transaction. The screen only re-checks when something changes, so a
+    screen left open past the cutoff could write into last night's session. The time comes from an
+    injected `Clock`, so the rule is tested at 09:00 next day, 04:59 next day, and the close still
+    allowed.
+  - S2, the BR-77 comments described a "confirm and resend" path that does not exist; they now say
+    what happens (the dialog asks first; the refusal guards a figure that dropped meanwhile).
+  - S4, the invariant tests assert the SQLite constraint code (unique or check), use a valid float,
+    and carry the names `04-invariants.md` requires.
+  - S5, the four reads behind one emission run in one transaction.
+  - S6, "Overdraw" is in the glossary and the lexicon.
+  - S7, `AppStrings.detailSeparator`, used by the cash rows.
+  - Minor: a router test that the assistant reaches `/cash` (BR-110), and a test of
+    `CashStatusEntry`.
+- **Recorded as debt:** S3 (the index) as D10, S8 (the outbox copies) as D11, and the two minor
+  gaps (`maxLength`, INV-15 and `deleted_at`) as D12. The catalog and users separators join D9.
+
+**Reason for the split:** what stayed out either needs a schema migration (D10, D12) or touches the
+catalog and users features (D11, D9), and each has a closing condition before the sales screen.
 
 ### 2026-12-10 — A close that does not balance asks to confirm (BR-72)
 
