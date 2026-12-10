@@ -238,6 +238,9 @@ factor, the system warns.
 
 **BR-70 — One open session at a time.**
 Opening requires an opening float. Closing requires a counted amount.
+- The opening float is **more than zero**: the drawer never opens empty. Decided by the developer on
+  2026-12-10, during the manual walkthrough of the cash slice, which had accepted S/ 0.00.
+- The counted amount at close may be zero: an empty drawer is a count, and the variance shows it.
 
 **BR-71 — Only cash enters the cash count.**
 Yape, Plin and card are reported separately and do not affect the physical count of the drawer.
@@ -245,6 +248,13 @@ Yape, Plin and card are reported separately and do not affect the physical count
 **BR-72 — The variance is recorded, not corrected.**
 If it does not balance, it is stored as-is with an optional note. The system does not adjust
 numbers.
+- Before a count that does not balance is stored, the app shows the difference ("Faltan" or
+  "Sobran"), what it expected and what she counted, and asks her to confirm ("Cerrar igual"). If
+  she edits the count, the question is withdrawn. A count that balances closes with one press.
+  The note stays optional. Decided by the developer on 2026-12-10, during the walkthrough: a typo
+  in the count would otherwise be stored as a shortfall, and a close cannot be undone.
+- The close is never refused for not balancing: a refusal would make her type the expected figure
+  to get out, and hide the one number the owner needs to see.
 
 **BR-73 — Withdrawals and cash deposits require a reason.**
 Taking money out to pay a supplier is a `withdrawal` with a reason, not a discrepancy.
@@ -252,6 +262,33 @@ Taking money out to pay a supplier is a `withdrawal` with a reason, not a discre
 **BR-74 — Closing prints the summary.**
 Total per payment method, number of sales, expected, counted, variance, undocumented-sales
 consolidation (BR-43) and total returnable refunds.
+
+**BR-75 — After signing in with no open session, the app offers to open one.**
+Decided by the shopkeeper on 2026-12-10. F6 says the system asks for the opening float on start;
+since Phase 2 "start" means "after signing in".
+- Right after a sign-in, if no session is open, the app asks for the opening float.
+- She can answer **"Ahora no"**: the catalog and everything else that is not selling stays usable.
+  Selling still needs an open session (BR-20).
+- The question is asked once per sign-in, not every time she returns to the catalog.
+
+**BR-76 — A session left open from an earlier business day is closed before selling.**
+Decided by the shopkeeper on 2026-12-10. If nobody closed the drawer last night, the session that
+is still open belongs to an earlier business day (ADR-0030).
+- After signing in, the app says so and leads her to close it, with its own cash count.
+- Until it is closed, no new sale is recorded on it. Each close then matches one business day.
+- The app never closes it on its own: only a person counts the drawer (BR-72).
+
+**BR-77 — A withdrawal larger than the expected cash asks for confirmation.**
+Decided by the shopkeeper on 2026-12-10. The expected amount is what the system computes, and the
+drawer may hold more (BR-72).
+- When a withdrawal is larger than the expected cash, the app shows how much the system expects
+  and asks her to confirm.
+- If she confirms, the withdrawal is recorded as typed. Any difference shows up in the count at
+  close; nothing is adjusted.
+
+**BR-78 — The count at close is one total.**
+Decided by the shopkeeper on 2026-12-10. She counts the drawer by hand and types the total. The
+system does not ask for bills and coins one by one.
 
 ---
 

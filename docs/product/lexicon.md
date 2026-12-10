@@ -100,6 +100,7 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Sesión de caja | Cash session | `CashSession` |
+| Caja de un día anterior | Earlier-day session | `isFromEarlierDay` |
 | Arqueo | Cash count | `CashCount` |
 | Movimiento de caja | Cash movement | `CashMovement` |
 | Apertura de caja | Open session | `openSession` |
@@ -110,6 +111,7 @@ how they land in the code without losing anything.
 | Diferencia | Variance | `variance` |
 | Retiro | Withdrawal | `withdrawal` |
 | Ingreso (de efectivo) | Cash deposit | `cashDeposit` |
+| Retirar más de lo que hay | Overdraw | `allowOverdraw` |
 | Gaveta / cajón | Cash drawer | `openCashDrawer` |
 
 > `Ingreso` → `cashDeposit` and not `deposit`, which is reserved for the returnable deposit.

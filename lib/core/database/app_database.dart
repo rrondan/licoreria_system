@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:licoreria_system/core/database/converters/cash_movement_type_converter.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
 import 'package:licoreria_system/core/database/tables/cash_movements_table.dart';
 import 'package:licoreria_system/core/database/tables/cash_sessions_table.dart';
@@ -23,8 +24,8 @@ import 'package:licoreria_system/core/database/tables/users_table.dart';
 // Everything a table definition *mentions* has to be imported here as well, not
 // only in the file that declares the table. `app_database.g.dart` is a `part` of
 // this library, so it resolves names against these imports — the table files' own
-// imports are invisible to it. That covers the three catalog entities and the enum
-// behind `@UseRowClass`, and `IdGenerator`, which the mixin passes to
+// imports are invisible to it. That covers the catalog and cash entities, their enums
+// and converter behind `@UseRowClass`, and `IdGenerator`, which the mixin passes to
 // `clientDefault`.
 //
 // Worth knowing because of how it fails: the generated code compiles to
@@ -32,6 +33,10 @@ import 'package:licoreria_system/core/database/tables/users_table.dart';
 // `flutter test` does not**. Measured, not assumed — analyze reported no issues on
 // exactly this state twice.
 import 'package:licoreria_system/core/utils/id_generator.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';

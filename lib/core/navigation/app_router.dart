@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
+import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/bulk_load_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
@@ -84,6 +85,7 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
         path: '/',
         builder: (context, state) => CatalogPage(
           canEdit: currentUser.can(Permission.editCatalog),
+          cashStatus: const CashStatusEntry(),
           userMenu: UserMenu(currentUser: currentUser),
         ),
         routes: [
@@ -115,6 +117,8 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
             builder: (context, state) =>
                 restricted(Permission.editCatalog, const BulkLoadPage()),
           ),
+          // Both roles open, record and close the cash session (BR-110).
+          GoRoute(path: 'cash', builder: (context, state) => const CashPage()),
           GoRoute(
             path: 'users',
             builder: (context, state) => restricted(

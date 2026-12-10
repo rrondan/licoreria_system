@@ -14,7 +14,8 @@ development moved to Windows, and the first walkthrough there is the evidence it
 changes a design premise rather than an ADR: the system gains a second user, the assistant. **0037** is the
 first to amend an earlier ADR rather than supersede it: it replaces the values of ADR-0010's palette
 and typography and keeps its API. **0038** is its companion: the layouts the same design draws for the
-Phase 1 screens, at the store PC's 1366×768.
+Phase 1 screens, at the store PC's 1366×768. **0039** is the first taken during a manual walkthrough:
+it replaces a form pattern that had been copied from screen to screen without ever being decided.
 
 | # | Decision | Status |
 |---|---|---|
@@ -56,6 +57,7 @@ Phase 1 screens, at the store PC's 1366×768.
 | 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
 | 0037 | Adopt the Cusco visual identity | Accepted |
 | 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |
+| 0039 | Validate forms per field, on Save, then live while she fixes them | **Proposed** |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -66,7 +68,8 @@ condition — what is missing and in which phase it gets decided — is a decisi
 take. **0037** and **0038** were `Proposed` while their pull request (#3) was in review, with that
 exit condition: `Accepted` once the shopkeeper's side approved the PR and their open questions were
 answered or moved to `status.md`. Both held on 2026-12-09, when PR #3 was approved and merged, and no
-ADR is `Proposed` today.
+ADR was `Proposed` after that until **0039**, which waits on the cash-session pull request (Phase 2)
+with the exit condition written in its header.
 
 ## How to add an ADR
 

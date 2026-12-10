@@ -299,8 +299,15 @@ The moment a new business day begins. Configurable in `store`.
 The period between opening and closing the register. Every sale belongs to one.
 → `CashSession`
 
+**Earlier-day session** — *"caja de un día anterior"*
+A cash session still open whose opening falls in a business day before the current one: nobody
+closed the drawer last night. It must be closed with its count before selling; it is never closed
+on its own (BR-76).
+→ `isFromEarlierDay`
+
 **Cash count** — *"arqueo"*
-The act of counting physical cash and comparing it with the expected amount. Happens at close.
+The act of counting physical cash and comparing it with the expected amount. Happens at close, and
+is one total, not a count by denomination (BR-78).
 → `CashCount`
 
 **Opening float** — *"monto inicial"*
@@ -323,6 +330,12 @@ What is actually there, according to the shopkeeper's count.
 Cash leaving or entering that is not a sale: paying a supplier, bringing small change. Both require
 a reason.
 → `withdrawal`, `cashDeposit`
+
+**Overdraw** — *"retirar más de lo que hay"*
+A withdrawal larger than the expected amount. Allowed, because the drawer may hold more than the
+system knows, but only after she confirms; the difference then shows in the count at close
+(BR-77). Added 2026-12-10, after the PR #6 review found the term in the code and not here.
+→ `allowOverdraw`
 
 **Cash drawer** — *"gaveta"*, *"cajón"*
 The physical drawer, opened by a pulse from the receipt printer. Only opens on cash payments

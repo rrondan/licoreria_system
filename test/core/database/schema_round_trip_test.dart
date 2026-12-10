@@ -2,6 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
@@ -487,7 +491,7 @@ void main() {
       'cash_sessions should round-trip every column of a closed session',
       () async {
         // Arrange
-        const session = CashSessionsTableData(
+        const session = CashSession(
           id: 'sess-closed',
           openedAt: occurredAt,
           openingFloat: 10000,
@@ -495,7 +499,7 @@ void main() {
           expectedAmount: 45300,
           countedAmount: 45000,
           variance: -300,
-          status: 'closed',
+          status: CashSessionStatus.closed,
           notes: 'Faltaron 3 soles',
           consolidatedBoletaSeries: 'B001',
           consolidatedBoletaNumber: '0000099',
@@ -508,7 +512,7 @@ void main() {
         );
 
         // Act
-        await db.into(db.cashSessionsTable).insert(session);
+        await db.into(db.cashSessionsTable).insert(session.toInsertable());
         final read = await db.select(db.cashSessionsTable).getSingle();
 
         // Assert
@@ -521,10 +525,10 @@ void main() {
     test('cash_movements should round-trip every column', () async {
       // Arrange
       await _insertCashSession(db);
-      const movement = CashMovementsTableData(
+      const movement = CashMovement(
         id: 'cm-1',
         cashSessionId: 'sess-1',
-        type: 'withdrawal',
+        type: CashMovementType.withdrawal,
         amount: -5000,
         saleId: null,
         reason: 'Pago al proveedor',
@@ -536,7 +540,7 @@ void main() {
       );
 
       // Act
-      await db.into(db.cashMovementsTable).insert(movement);
+      await db.into(db.cashMovementsTable).insert(movement.toInsertable());
       final read = await db.select(db.cashMovementsTable).getSingle();
 
       // Assert
@@ -799,7 +803,7 @@ Future<void> _insertPurchase(AppDatabase db) => db
 Future<void> _insertCashSession(AppDatabase db) => db
     .into(db.cashSessionsTable)
     .insert(
-      const CashSessionsTableData(
+      const CashSession(
         id: 'sess-1',
         openedAt: 1,
         openingFloat: 10000,
@@ -807,7 +811,7 @@ Future<void> _insertCashSession(AppDatabase db) => db
         expectedAmount: null,
         countedAmount: null,
         variance: null,
-        status: 'open',
+        status: CashSessionStatus.open,
         notes: null,
         consolidatedBoletaSeries: null,
         consolidatedBoletaNumber: null,
@@ -817,7 +821,7 @@ Future<void> _insertCashSession(AppDatabase db) => db
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
-      ),
+      ).toInsertable(),
     );
 
 Future<void> _insertCustomer(AppDatabase db) => db

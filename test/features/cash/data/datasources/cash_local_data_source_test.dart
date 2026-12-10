@@ -1,0 +1,397 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart' show SqliteException;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
+import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
+
+import '../../../../support/cash_fixtures.dart';
+import '../../../../support/test_database.dart';
+
+Matcher _refusedWith(String code) =>
+    throwsA(isA<AppError>().having((e) => e.code, 'code', code));
+
+/// SQLite's extended result codes, so an invariant test fails if a *different*
+/// constraint is what refused the row (PR #6 review, S4).
+const int _uniqueViolation = 2067; // SQLITE_CONSTRAINT_UNIQUE
+const int _checkViolation = 275; // SQLITE_CONSTRAINT_CHECK
+
+Matcher _violates(int extendedResultCode) => throwsA(
+  isA<SqliteException>().having(
+    (e) => e.extendedResultCode,
+    'extendedResultCode',
+    extendedResultCode,
+  ),
+);
+
+void main() {
+  late AppDatabase db;
+  late CashLocalDataSource dataSource;
+  late FakeClock clock;
+
+  setUp(() async {
+    db = openTestDatabase();
+    clock = FakeClock();
+    dataSource = CashLocalDataSource(db, clock);
+    await insertTestUser(db);
+    await insertTestUser(
+      db,
+      id: 'user-assistant',
+      name: 'Luis',
+      role: 'assistant',
+    );
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> open([int openingFloat = 5000]) =>
+      dataSource.openSession(openingFloat: openingFloat, userId: 'user-admin');
+
+  Future<void> record(
+    CashMovementType type,
+    int amount, {
+    bool allowOverdraw = false,
+    String userId = 'user-admin',
+  }) => dataSource.recordMovement(
+    type: type,
+    amount: amount,
+    reason: 'Motivo',
+    userId: userId,
+    allowOverdraw: allowOverdraw,
+  );
+
+  Future<List<SyncOutboxTableData>> outbox() =>
+      db.select(db.syncOutboxTable).get();
+
+  group('openSession — BR-70', () {
+    test('should open a session with the float and who opened it', () async {
+      // Act
+      final session = await dataSource.openSession(
+        openingFloat: 5000,
+        userId: 'user-assistant',
+      );
+
+      // Assert
+      expect(session.status, CashSessionStatus.open);
+      expect(session.openingFloat, 5000);
+      expect(session.openedByUserId, 'user-assistant');
+      final rows = await outbox();
+      expect(rows.single.entity, 'cash_sessions');
+      expect(rows.single.operation, 'insert');
+      expect(
+        (jsonDecode(rows.single.payload) as Map<String, Object?>)['status'],
+        'open',
+      );
+    });
+
+    test('should refuse a second open session', () async {
+      // Arrange
+      await open();
+
+      // Act / Assert
+      expect(open, _refusedWith('BR-70'));
+    });
+
+    // Written around the datasource's own check, straight to the table: what
+    // refuses it is the partial unique index alone. A valid float, so no
+    // other constraint can be what refuses it.
+    test('INV-15: rejects opening a session while another is open', () async {
+      // Arrange
+      await open();
+
+      // Act / Assert
+      await expectLater(
+        db
+            .into(db.cashSessionsTable)
+            .insert(
+              CashSessionsTableCompanion.insert(
+                openedAt: morning,
+                openingFloat: 5000,
+                status: CashSessionStatus.open,
+                openedByUserId: 'user-admin',
+                createdAt: morning,
+                updatedAt: morning,
+              ),
+            ),
+        _violates(_uniqueViolation),
+      );
+    });
+  });
+
+  group('recordMovement — BR-76, a session from an earlier day', () {
+    test('should refuse a movement once the business day has changed, and '
+        'write nothing', () async {
+      // Arrange — opened at 10:00; the next morning is another business day.
+      await open();
+      clock.current = DateTime(2026, 12, 11, 9);
+
+      // Act / Assert
+      await expectLater(
+        () => record(CashMovementType.cashDeposit, 1000),
+        _refusedWith('BR-76'),
+      );
+      expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+    });
+
+    test('should still accept a movement after midnight, before the '
+        'cutoff', () async {
+      // Arrange — 04:59 belongs to the day before (ADR-0030).
+      await open();
+      clock.current = DateTime(2026, 12, 11, 4, 59);
+
+      // Act
+      await record(CashMovementType.cashDeposit, 1000);
+
+      // Assert
+      expect(await db.select(db.cashMovementsTable).get(), hasLength(1));
+    });
+
+    test('should still let her close it', () async {
+      // Arrange
+      await open();
+      clock.current = DateTime(2026, 12, 11, 9);
+
+      // Act
+      final closed = await dataSource.closeSession(
+        countedAmount: 5000,
+        notes: null,
+        userId: 'user-admin',
+      );
+
+      // Assert
+      expect(closed.status, CashSessionStatus.closed);
+    });
+  });
+
+  group('recordMovement', () {
+    test('BR-20: should refuse a movement with no open session', () async {
+      expect(
+        () => record(CashMovementType.cashDeposit, 1000),
+        _refusedWith('BR-20'),
+      );
+    });
+
+    test('should record a deposit and a withdrawal with their outbox '
+        'rows', () async {
+      // Arrange
+      await open();
+
+      // Act
+      await record(CashMovementType.cashDeposit, 1000);
+      await record(
+        CashMovementType.withdrawal,
+        -3000,
+        userId: 'user-assistant',
+      );
+
+      // Assert
+      final movements = await db.select(db.cashMovementsTable).get();
+      expect(movements.map((m) => (m.type, m.amount)), [
+        (CashMovementType.cashDeposit, 1000),
+        (CashMovementType.withdrawal, -3000),
+      ]);
+      expect(movements.last.userId, 'user-assistant');
+      final payloads = (await outbox())
+          .where((row) => row.entity == 'cash_movements')
+          .map((row) => jsonDecode(row.payload) as Map<String, Object?>)
+          .toList();
+      expect(payloads.map((p) => p['type']), ['cash_deposit', 'withdrawal']);
+    });
+
+    test('BR-77: should refuse a withdrawal larger than the expected cash, '
+        'and say how much there should be', () async {
+      // Arrange
+      await open();
+
+      // Act / Assert
+      await expectLater(
+        () => record(CashMovementType.withdrawal, -5001),
+        throwsA(
+          isA<AppError>()
+              .having((e) => e.code, 'code', 'BR-77')
+              .having((e) => e.message, 'message', contains('S/ 50.00')),
+        ),
+      );
+      expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+    });
+
+    test(
+      'BR-77: should take exactly the expected cash without asking',
+      () async {
+        // Arrange
+        await open();
+
+        // Act
+        await record(CashMovementType.withdrawal, -5000);
+
+        // Assert
+        expect(await db.select(db.cashMovementsTable).get(), hasLength(1));
+      },
+    );
+
+    test('BR-77: should record the larger withdrawal as typed once she '
+        'confirms', () async {
+      // Arrange
+      await open();
+
+      // Act
+      await record(CashMovementType.withdrawal, -9000, allowOverdraw: true);
+
+      // Assert
+      final movement = await db.select(db.cashMovementsTable).getSingle();
+      expect(movement.amount, -9000);
+    });
+
+    test('INV-16: rejects a withdrawal without a reason', () async {
+      // Arrange
+      await open();
+      final session = await db.select(db.cashSessionsTable).getSingle();
+
+      // Act / Assert
+      await expectLater(
+        db
+            .into(db.cashMovementsTable)
+            .insert(
+              CashMovementsTableCompanion.insert(
+                cashSessionId: session.id,
+                type: CashMovementType.withdrawal,
+                amount: -100,
+                occurredAt: morning,
+                userId: 'user-admin',
+                createdAt: morning,
+                updatedAt: morning,
+              ),
+            ),
+        _violates(_checkViolation),
+      );
+    });
+  });
+
+  group('closeSession — BR-72', () {
+    test('should write expected, counted and the variance as it is', () async {
+      // Arrange
+      await open();
+      await record(CashMovementType.cashDeposit, 1000);
+      await record(CashMovementType.withdrawal, -3000);
+
+      // Act
+      final closed = await dataSource.closeSession(
+        countedAmount: 2950,
+        notes: 'Faltó medio sol',
+        userId: 'user-assistant',
+      );
+
+      // Assert — 50.00 + 10.00 − 30.00 = 30.00 expected; 29.50 counted.
+      expect(closed.status, CashSessionStatus.closed);
+      expect(closed.expectedAmount, 3000);
+      expect(closed.countedAmount, 2950);
+      expect(closed.variance, -50);
+      expect(closed.notes, 'Faltó medio sol');
+      expect(closed.closedByUserId, 'user-assistant');
+      expect(closed.closedAt, isNotNull);
+      final update = (await outbox()).last;
+      expect(update.entity, 'cash_sessions');
+      expect(update.operation, 'update');
+      expect(
+        (jsonDecode(update.payload) as Map<String, Object?>)['variance'],
+        -50,
+      );
+    });
+
+    test('should allow the next session to open once closed', () async {
+      // Arrange
+      await open();
+      await dataSource.closeSession(
+        countedAmount: 5000,
+        notes: null,
+        userId: 'user-admin',
+      );
+
+      // Act
+      await open(2000);
+
+      // Assert
+      final sessions = await db.select(db.cashSessionsTable).get();
+      expect(sessions.map((s) => s.status), [
+        CashSessionStatus.closed,
+        CashSessionStatus.open,
+      ]);
+    });
+
+    test('BR-20: should refuse to close when nothing is open', () async {
+      expect(
+        () => dataSource.closeSession(
+          countedAmount: 0,
+          notes: null,
+          userId: 'user-admin',
+        ),
+        _refusedWith('BR-20'),
+      );
+    });
+
+    test(
+      'INV-17: rejects closing a session without a counted amount',
+      () async {
+        // Arrange
+        await open();
+
+        // Act / Assert — closed, with who and when, but no count.
+        await expectLater(
+          db
+              .update(db.cashSessionsTable)
+              .write(
+                CashSessionsTableCompanion(
+                  status: const Value(CashSessionStatus.closed),
+                  closedAt: Value(morning),
+                  closedByUserId: const Value('user-admin'),
+                  expectedAmount: const Value(5000),
+                  variance: const Value(0),
+                ),
+              ),
+          _violates(_checkViolation),
+        );
+      },
+    );
+  });
+
+  group('watchOpenSession', () {
+    test('should emit null, then the session as it changes, then null once '
+        'closed', () async {
+      // Arrange
+      final emissions = <OpenCashSession?>[];
+      final subscription = dataSource.watchOpenSession().listen(emissions.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+
+      // Act
+      await open();
+      await pumpEventQueue();
+      await record(
+        CashMovementType.cashDeposit,
+        1000,
+        userId: 'user-assistant',
+      );
+      await pumpEventQueue();
+      await dataSource.closeSession(
+        countedAmount: 6000,
+        notes: null,
+        userId: 'user-admin',
+      );
+      await pumpEventQueue();
+
+      // Assert
+      expect(emissions.first, isNull);
+      final withDeposit = emissions.whereType<OpenCashSession>().last;
+      expect(withDeposit.expectedAmount, 6000);
+      expect(withDeposit.cutoffMinutes, 300);
+      expect(withDeposit.nameOf('user-admin'), 'Rosa');
+      expect(withDeposit.nameOf('user-assistant'), 'Luis');
+      expect(emissions.last, isNull);
+    });
+  });
+}

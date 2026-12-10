@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
+import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/user_fixtures.dart';
@@ -34,6 +35,7 @@ void main() {
           'products/:id/edit',
       '/categories': 'categories',
       '/bulk-load': 'bulk-load',
+      '/cash': 'cash',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -131,5 +133,15 @@ void _restrictedTests() {
         expect(page, isNot(isA<NeedsAdministratorScreen>()));
       });
     }
+
+    // BR-110: the cash session is shared; the assistant opens, moves and
+    // closes it too (PR #6 review).
+    test('BR-110: should open the cash screen for the assistant', () {
+      // Act
+      final page = pageAt(signedInAssistant(), '/cash');
+
+      // Assert
+      expect(page, isA<CashPage>());
+    });
   });
 }
