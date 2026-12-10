@@ -43,36 +43,45 @@ void main() {
     expect(result.dataOrNull, issued);
   });
 
-  test('BR-116: rejects a code of the wrong length before looking it up',
-      () async {
-    // Act
-    final result = await useCase(
-      const RecoverAdminPinParams(recoveryCode: 'ABCD-EFGH', newPin: '4321'),
-    );
+  test(
+    'BR-116: rejects a code of the wrong length before looking it up',
+    () async {
+      // Act
+      final result = await useCase(
+        const RecoverAdminPinParams(recoveryCode: 'ABCD-EFGH', newPin: '4321'),
+      );
 
-    // Assert
-    expect(
-      result.errorOrNull?.message,
-      UsersStrings.validationRecoveryCodeFormat,
-    );
-    verifyNever(
-      () => repository.recoverAdminPin(
-        recoveryCode: any(named: 'recoveryCode'),
-        newPin: any(named: 'newPin'),
-      ),
-    );
-  });
+      // Assert
+      expect(
+        result.errorOrNull?.message,
+        UsersStrings.validationRecoveryCodeFormat,
+      );
+      verifyNever(
+        () => repository.recoverAdminPin(
+          recoveryCode: any(named: 'recoveryCode'),
+          newPin: any(named: 'newPin'),
+        ),
+      );
+    },
+  );
 
   test('BR-111: rejects a new PIN that is not four digits', () async {
     // Act
     final result = await useCase(
-      const RecoverAdminPinParams(
-        recoveryCode: 'RECU-PERA-2345',
-        newPin: '12',
-      ),
+      const RecoverAdminPinParams(recoveryCode: 'RECU-PERA-2345', newPin: '12'),
     );
 
     // Assert
     expect(result.errorOrNull?.code, 'BR-111');
+  });
+
+  test('S9: toString never shows the code or the new PIN', () {
+    const params = RecoverAdminPinParams(
+      recoveryCode: 'RECU-PERA-2345',
+      newPin: '4321',
+    );
+
+    expect(params.toString(), isNot(contains('RECU')));
+    expect(params.toString(), isNot(contains('4321')));
   });
 }

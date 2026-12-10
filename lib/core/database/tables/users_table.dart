@@ -14,7 +14,7 @@ import 'package:licoreria_system/core/database/table_mixins.dart';
 /// code, and the hash and salt are set or cleared together.
 ///
 /// **INV-24** — at least one active administrator — is a minimum cardinality over the
-/// whole table, so it is the users repository's job, not this file's.
+/// whole table, so it is the users datasource's job, not this file's.
 ///
 /// No row class from `domain/`: the domain `User` deliberately does not carry the
 /// hashes, so the datasource maps drift's generated row to it and the hashes never
@@ -38,6 +38,14 @@ class UsersTable extends Table with AuditedTable {
   /// Someone who leaves is deactivated, not deleted: their sales keep pointing at
   /// them, and the close report still has a name to print.
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// Wrong PINs in a row since the last right one — BR-117, schema v4. On the row
+  /// rather than in memory, so restarting the app does not reset it.
+  IntColumn get failedPinAttempts => integer().withDefault(const Constant(0))();
+
+  /// Epoch ms before which no PIN is checked for this user — BR-117, schema v4.
+  /// `null` when not waiting.
+  IntColumn get pinLockedUntil => integer().nullable()();
 
   @override
   List<String> get customConstraints => const [

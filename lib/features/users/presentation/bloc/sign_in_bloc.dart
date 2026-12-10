@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/domain/repositories/users_repository.dart';
 import 'package:licoreria_system/features/users/domain/usecases/sign_in_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/user_input_rules.dart';
 
 part 'sign_in_bloc.freezed.dart';
 part 'sign_in_event.dart';
@@ -35,7 +36,7 @@ class SignInBloc extends Bloc<SignInEvent, SignInState> {
   final UsersRepository _repository;
   final SignInUseCase _signIn;
 
-  static const int pinLength = 4;
+  static const int pinLength = UserInputRules.pinLength;
 
   StreamSubscription<List<User>>? _subscription;
 

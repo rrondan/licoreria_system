@@ -3,7 +3,6 @@ import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
-import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
@@ -11,9 +10,11 @@ import 'package:licoreria_system/features/users/domain/repositories/users_reposi
 
 /// Where plain PINs become hashes and stop existing — BR-111, BR-116.
 ///
-/// The datasource stores hashes; the hasher makes and checks them; this class is
-/// the only one that sees both a plain secret and a stored hash, and it returns
-/// neither.
+/// The hasher makes and checks hashes; the datasource stores them and applies
+/// the rules, raising the business errors (PR #5 review S7: a repository
+/// re-propagates, it does not classify). This class joins the two: it hands the
+/// datasource the hasher's check as a function, so a plain secret and a stored
+/// hash never sit in the same layer above `data/`.
 @LazySingleton(as: UsersRepository)
 class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
   const UsersRepositoryImpl(this._dataSource, this._hasher);
@@ -25,29 +26,19 @@ class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
   Stream<List<User>> watchUsers() => distinctList(_dataSource.watchUsers());
 
   @override
+  Future<Result<User, AppError>> findUser(String userId) =>
+      guard(() => _dataSource.findUser(userId));
+
+  @override
   Future<Result<User, AppError>> verifyPin({
     required String userId,
     required String pin,
-  }) => guard(() async {
-    final stored = await _dataSource.findCredentials(userId);
-    // An unknown user and a wrong PIN read the same: the screen picked the user
-    // from a list, so the only way to reach "unknown" is a stale list.
-    if (stored == null || !await _hasher.verify(pin, stored.pin)) {
-      throw const AppError.business(
-        message: UsersStrings.wrongPin,
-        code: 'BR-111',
-        context: 'verifyPin',
-      );
-    }
-    if (!stored.user.isActive) {
-      throw const AppError.business(
-        message: UsersStrings.userInactive,
-        code: 'BR-111',
-        context: 'verifyPin',
-      );
-    }
-    return stored.user;
-  });
+  }) => guard(
+    () => _dataSource.checkPin(
+      userId,
+      matches: (stored) => _hasher.verify(pin, stored),
+    ),
+  );
 
   @override
   Future<Result<AdminWithRecoveryCode, AppError>> createFirstAdmin({
@@ -93,26 +84,12 @@ class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
     required String recoveryCode,
     required String newPin,
   }) => guard(() async {
-    final admins = await _dataSource.findAdminsWithRecovery();
-    StoredCredentials? owner;
-    for (final admin in admins) {
-      final recovery = admin.recovery;
-      if (recovery != null && await _hasher.verify(recoveryCode, recovery)) {
-        owner = admin;
-        break;
-      }
-    }
-    if (owner == null) {
-      throw const AppError.business(
-        message: UsersStrings.wrongRecoveryCode,
-        code: 'BR-116',
-        context: 'recoverAdminPin',
-      );
-    }
-
+    final owner = await _dataSource.findAdminByRecoveryCode(
+      matches: (stored) => _hasher.verify(recoveryCode, stored),
+    );
     final nextCode = _hasher.newRecoveryCode();
     final admin = await _dataSource.updateAdminCredentials(
-      owner.user.id,
+      owner.id,
       pin: await _hasher.hash(newPin),
       recovery: await _hasher.hash(nextCode),
     );

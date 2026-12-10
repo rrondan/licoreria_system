@@ -71,6 +71,22 @@ void main() {
       expect(result.text, 'RECU');
       expect(result.selection.baseOffset, 4);
     });
+
+    test('Delete over a dash should delete the character after it, and '
+        'leave the cursor where it was (PR #5 review S1)', () {
+      // Arrange — the cursor sits right before the dash: "RECU|-PERA".
+      // Delete removes the dash and leaves "RECU|PERA", cursor unmoved.
+
+      // Act
+      final result = formatter.formatEditUpdate(
+        typed('RECU-PERA', cursor: 4),
+        typed('RECUPERA', cursor: 4),
+      );
+
+      // Assert — the P went, not the U before the cursor.
+      expect(result.text, 'RECU-ERA');
+      expect(result.selection.baseOffset, 4);
+    });
   });
 
   testWidgets('should show the dashes while she types the code', (

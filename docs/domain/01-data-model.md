@@ -391,6 +391,8 @@ columns below, before the first real cash session existed.
 | `recovery_hash` | TEXT NULL | the administrator's one-time recovery code (BR-116), hashed like the PIN |
 | `recovery_salt` | TEXT NULL | |
 | `is_active` | INTEGER (bool) DEFAULT 1 | an assistant who leaves is deactivated, not deleted: their sales keep pointing at them |
+| `failed_pin_attempts` | INTEGER DEFAULT 0 | v4. Wrong PINs in a row since the last right one; back to 0 on a right PIN, a recovered PIN or a PIN set by the administrator (BR-117) |
+| `pin_locked_until` | INTEGER NULL | v4. Epoch ms before which no PIN is checked for this user (BR-117). NULL when not waiting |
 | `created_at`, `updated_at`, `deleted_at` | INTEGER | the usual trio |
 
 `CHECK (role = 'admin' OR (recovery_hash IS NULL AND recovery_salt IS NULL))` — an assistant has
@@ -402,7 +404,13 @@ or cleared together.
 taken — that would reveal someone else's.
 
 **At least one active `admin` always exists** — INV-24. It cannot be expressed as a constraint, so
-it is enforced by the users repository, with its own test.
+it is enforced in code by the users datasource, inside the transaction that would break it, with
+its own test. (Until 2026-12-09 this said "the users repository"; PR #5 review S7.)
+
+**Waiting after wrong PINs (v4, 2026-12-09, BR-117).** `failed_pin_attempts` and
+`pin_locked_until` are on the row, not in memory, so restarting the app does not reset the wait.
+They are local state: like the hashes, they are left out of the outbox payload and never travel
+to Supabase.
 
 **Who did it (BR-112).** Each of these is a `TEXT FK → users.id` column, added in the same
 migration:

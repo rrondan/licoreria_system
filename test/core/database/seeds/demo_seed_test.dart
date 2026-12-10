@@ -34,20 +34,22 @@ void main() {
   tearDown(() => db.close());
 
   group('what the seed loads', () {
-    test('should load the administrator and the assistant of the document',
-        () async {
-      // Arrange & Act
-      final users = await db.select(db.usersTable).get();
+    test(
+      'should load the administrator and the assistant of the document',
+      () async {
+        // Arrange & Act
+        final users = await db.select(db.usersTable).get();
 
-      // Assert
-      expect(
-        users.map((u) => (u.name, u.role)),
-        unorderedEquals([
-          (DemoSeed.demoAdminName, 'admin'),
-          (DemoSeed.demoAssistantName, 'assistant'),
-        ]),
-      );
-    });
+        // Assert
+        expect(
+          users.map((u) => (u.name, u.role)),
+          unorderedEquals([
+            (DemoSeed.demoAdminName, 'admin'),
+            (DemoSeed.demoAssistantName, 'assistant'),
+          ]),
+        );
+      },
+    );
 
     test('BR-111, BR-116: the documented demo PINs and recovery code verify '
         'against the precomputed hashes', () async {
@@ -68,10 +70,10 @@ void main() {
         isTrue,
       );
       expect(
-        await hasher.verify(
-          DemoSeed.demoRecoveryCode.replaceAll('-', ''),
-          (hash: admin.recoveryHash!, salt: admin.recoverySalt!),
-        ),
+        await hasher.verify(DemoSeed.demoRecoveryCode.replaceAll('-', ''), (
+          hash: admin.recoveryHash!,
+          salt: admin.recoverySalt!,
+        )),
         isTrue,
       );
       expect(
@@ -96,6 +98,45 @@ void main() {
       expect(await db.select(db.usersTable).get(), hasLength(2));
     });
 
+    test('Q3: should never add the demo users to a store that is not the '
+        'demo one', () async {
+      // Arrange — her store, with its catalog, and no users yet: a SEED=demo
+      // build launched on the store's PC.
+      await db.delete(db.usersTable).go();
+      await db.customStatement(
+        "UPDATE store SET trade_name = 'Bodega Ficticia'",
+      );
+
+      // Act
+      final seeded = await DemoSeed.apply(db);
+
+      // Assert
+      expect(seeded, isFalse);
+      expect(await db.select(db.usersTable).get(), isEmpty);
+    });
+
+    test('Q3: should seed nothing into a store set up by the wizard with no '
+        'products yet', () async {
+      // Arrange
+      final fresh = openTestDatabase();
+      addTearDown(fresh.close);
+      await fresh.customStatement(
+        'INSERT INTO store (id, trade_name, ruc, address, nrus_category, '
+        "created_at, updated_at) VALUES ('store', 'Bodega Ficticia', "
+        "'00000000000', 'Calle Ficticia 1', '1', 1, 1)",
+      );
+
+      // Act
+      final seeded = await DemoSeed.apply(fresh);
+
+      // Assert
+      expect(seeded, isFalse);
+      expect(await fresh.select(fresh.usersTable).get(), isEmpty);
+      expect(await fresh.select(fresh.productsTable).get(), isEmpty);
+      final store = await fresh.select(fresh.storeTable).getSingle();
+      expect(store.tradeName, 'Bodega Ficticia');
+    });
+
     test('should load the twelve products of the document', () async {
       // Arrange & Act
       final products = await db.select(db.productsTable).get();
@@ -104,19 +145,24 @@ void main() {
       expect(products, hasLength(12));
     });
 
-    test('should load the five categories and the eighteen packagings',
-        () async {
-      // Arrange & Act
-      final categories = await db.select(db.categoriesTable).get();
-      final packagings = await db.select(db.packagingsTable).get();
+    test(
+      'should load the five categories and the eighteen packagings',
+      () async {
+        // Arrange & Act
+        final categories = await db.select(db.categoriesTable).get();
+        final packagings = await db.select(db.packagingsTable).get();
 
-      // Assert
-      expect(
-        categories.map((c) => c.name).toSet(),
-        {'Cerveza', 'Gaseosa', 'Agua', 'Ron', 'Envases'},
-      );
-      expect(packagings, hasLength(18));
-    });
+        // Assert
+        expect(categories.map((c) => c.name).toSet(), {
+          'Cerveza',
+          'Gaseosa',
+          'Agua',
+          'Ron',
+          'Envases',
+        });
+        expect(packagings, hasLength(18));
+      },
+    );
 
     test('should load the six returnable links, including a crate that implies '
         'two returnable types', () async {
@@ -136,28 +182,31 @@ void main() {
       expect(crateLinks.map((l) => l.quantity).toSet(), {12, 1});
     });
 
-    test('should use fictional business data, because the repository is public',
-        () async {
-      // Arrange & Act
-      final store = await db.select(db.storeTable).getSingle();
-      final customers = await db.select(db.customersTable).get();
-      final suppliers = await db.select(db.suppliersTable).get();
+    test(
+      'should use fictional business data, because the repository is public',
+      () async {
+        // Arrange & Act
+        final store = await db.select(db.storeTable).getSingle();
+        final customers = await db.select(db.customersTable).get();
+        final suppliers = await db.select(db.suppliersTable).get();
 
-      // Assert
-      // The practical defence against real data leaking into a public repository:
-      // every value is invented and obviously fake.
-      expect(store.tradeName, 'Licorería Demo');
-      expect(store.ruc, '00000000000');
-      expect(store.address, 'Av. Ficticia 123, Cusco');
-      expect(store.nrusCategory, '2');
-      expect(store.cutoffHour, 300);
-      expect(store.discountEnabled, isFalse);
-      expect(
-        customers.map((c) => c.name).toSet(),
-        {'Cliente Uno', 'Cliente Dos', 'Cliente Tres'},
-      );
-      expect(suppliers.map((s) => s.ruc), contains(isNull));
-    });
+        // Assert
+        // The practical defence against real data leaking into a public repository:
+        // every value is invented and obviously fake.
+        expect(store.tradeName, 'Licorería Demo');
+        expect(store.ruc, '00000000000');
+        expect(store.address, 'Av. Ficticia 123, Cusco');
+        expect(store.nrusCategory, '2');
+        expect(store.cutoffHour, 300);
+        expect(store.discountEnabled, isFalse);
+        expect(customers.map((c) => c.name).toSet(), {
+          'Cliente Uno',
+          'Cliente Dos',
+          'Cliente Tres',
+        });
+        expect(suppliers.map((s) => s.ruc), contains(isNull));
+      },
+    );
 
     test('should cover the edge cases the document asks for', () async {
       // Arrange & Act
@@ -194,18 +243,20 @@ void main() {
       expect(crate.chilledSurcharge, 500);
     });
 
-    test('should record opening stock as movements rather than as a number',
-        () async {
-      // Arrange & Act
-      final movements = await db.select(db.stockMovementsTable).get();
+    test(
+      'should record opening stock as movements rather than as a number',
+      () async {
+        // Arrange & Act
+        final movements = await db.select(db.stockMovementsTable).get();
 
-      // Assert
-      // `opening_stock` has a type of its own so the first count is never confused
-      // with a later correction, and the stock arrives through the movements
-      // because the movement is the truth (BR-60).
-      expect(movements, isNotEmpty);
-      expect(movements.every((m) => m.type == 'opening_stock'), isTrue);
-    });
+        // Assert
+        // `opening_stock` has a type of its own so the first count is never confused
+        // with a later correction, and the stock arrives through the movements
+        // because the movement is the truth (BR-60).
+        expect(movements, isNotEmpty);
+        expect(movements.every((m) => m.type == 'opening_stock'), isTrue);
+      },
+    );
 
     test('should not seed twice, and should say so', () async {
       // Arrange
@@ -312,18 +363,16 @@ void main() {
       final products = await db.select(db.productsTable).get();
 
       // Assert
-      expect(
-        products.where((p) => p.isReturnable && p.isChillable),
-        isEmpty,
-      );
+      expect(products.where((p) => p.isReturnable && p.isChillable), isEmpty);
     });
 
     test('INV-07: a returnable has exactly one factor-1 sale packaging with a '
         'non-null deposit', () async {
       // Arrange & Act
       final packagings = await db.select(db.packagingsTable).get();
-      final returnables = (await db.select(db.productsTable).get())
-          .where((p) => p.isReturnable);
+      final returnables = (await db.select(db.productsTable).get()).where(
+        (p) => p.isReturnable,
+      );
 
       // Assert
       // Phase 1 by declaration. The deposit is that packaging's price (BR-30), and
@@ -376,16 +425,14 @@ void main() {
 
     test('INV-10: payments sum exactly to the total', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT s.id FROM sales s
             WHERE s.status = 'completed'
               AND s.total != COALESCE(
                 (SELECT SUM(amount) FROM sale_payments p WHERE p.sale_id = s.id),
                 -1
               )
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       // Zero rows today: the history is Phase 2. The query is written now so it
@@ -395,13 +442,11 @@ void main() {
 
     test('INV-11: every sale belongs to an open session at the time', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT s.id FROM sales s
             LEFT JOIN cash_sessions c ON c.id = s.cash_session_id
             WHERE c.id IS NULL
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       expect(violations, isEmpty);
@@ -433,30 +478,32 @@ void main() {
       expect(violations, isEmpty);
     });
 
-    test('INV-14: the ID number is present above the threshold with a Boleta',
-        () async {
-      // Arrange
-      final threshold = await db
-          .customSelect(
-            "SELECT value FROM parameters WHERE key = 'id_number_threshold'",
-          )
-          .getSingle();
+    test(
+      'INV-14: the ID number is present above the threshold with a Boleta',
+      () async {
+        // Arrange
+        final threshold = await db
+            .customSelect(
+              "SELECT value FROM parameters WHERE key = 'id_number_threshold'",
+            )
+            .getSingle();
 
-      // Act
-      final violations = await db
-          .customSelect(
-            "SELECT id FROM sales WHERE issued_document = 'boleta' "
-            'AND total > ? AND customer_id_number IS NULL',
-            variables: [Variable<int>(threshold.read<int>('value'))],
-          )
-          .get();
+        // Act
+        final violations = await db
+            .customSelect(
+              "SELECT id FROM sales WHERE issued_document = 'boleta' "
+              'AND total > ? AND customer_id_number IS NULL',
+              variables: [Variable<int>(threshold.read<int>('value'))],
+            )
+            .get();
 
-      // Assert
-      // Read from `parameters`, never as a literal. A `70000` appearing in a
-      // condition is a defect (BR-53), and that includes this test.
-      expect(threshold.read<int>('value'), 70000);
-      expect(violations, isEmpty);
-    });
+        // Assert
+        // Read from `parameters`, never as a literal. A `70000` appearing in a
+        // condition is a defect (BR-53), and that includes this test.
+        expect(threshold.read<int>('value'), 70000);
+        expect(violations, isEmpty);
+      },
+    );
 
     test('INV-15: at most one open cash session', () async {
       // Arrange & Act
@@ -471,66 +518,57 @@ void main() {
     test('INV-16: withdrawals, deposits, voids and external withdrawals carry '
         'a reason', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT id FROM cash_movements
             WHERE type IN ('withdrawal','cash_deposit','void','external_withdrawal')
               AND reason IS NULL
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       expect(violations, isEmpty);
     });
 
-    test('INV-17: a closed session has a counted amount and a variance',
-        () async {
-      // Arrange & Act
-      final violations = await db
-          .customSelect('''
+    test(
+      'INV-17: a closed session has a counted amount and a variance',
+      () async {
+        // Arrange & Act
+        final violations = await db.customSelect('''
             SELECT id FROM cash_sessions
             WHERE status = 'closed'
               AND (counted_amount IS NULL OR variance IS NULL
                    OR expected_amount IS NULL OR closed_at IS NULL)
-          ''')
-          .get();
+          ''').get();
 
-      // Assert
-      expect(violations, isEmpty);
-    });
+        // Assert
+        expect(violations, isEmpty);
+      },
+    );
 
     test('INV-18: current_stock equals the sum of movements', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT p.id, p.name FROM products p
             WHERE p.current_stock != COALESCE((
               SELECT SUM(m.base_quantity) FROM stock_movements m
               WHERE m.product_id = p.id AND m.deleted_at IS NULL
             ), 0)
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       // The seed records opening stock through `InventoryLocalDataSource`, so this
       // also confirms the seed uses the same path the app does rather than writing
       // the cache by hand.
-      expect(
-        violations.map((row) => row.read<String>('name')),
-        isEmpty,
-      );
+      expect(violations.map((row) => row.read<String>('name')), isEmpty);
     });
 
     test('INV-19: shrinkage, adjustment, own use and external withdrawal carry '
         'a reason', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT id FROM stock_movements
             WHERE type IN ('shrinkage','adjustment','own_use','external_withdrawal')
               AND reason IS NULL
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       expect(violations, isEmpty);
@@ -548,13 +586,11 @@ void main() {
 
     test('INV-21: reference_type is null or from the list', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT id FROM stock_movements
             WHERE reference_type IS NOT NULL
               AND reference_type NOT IN ('sale','purchase','void')
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       expect(violations, isEmpty);
@@ -562,37 +598,30 @@ void main() {
 
     test('INV-22: tab_balance equals charges minus payments', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT c.id, c.name FROM customers c
             WHERE c.tab_balance != COALESCE((
               SELECT SUM(CASE WHEN t.type = 'charge' THEN t.amount ELSE -t.amount END)
               FROM tab_movements t
               WHERE t.customer_id = c.id AND t.deleted_at IS NULL
             ), 0)
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       // Seeded balances are zero and there are no tab movements yet, so the two
       // sides agree. `03-test-data.md` gives Cliente Uno and Dos non-zero balances
       // as part of the Phase 2 history, which is where the movements that justify
       // them arrive.
-      expect(
-        violations.map((row) => row.read<String>('name')),
-        isEmpty,
-      );
+      expect(violations.map((row) => row.read<String>('name')), isEmpty);
     });
 
     test('INV-23: a tab payment always has a customer', () async {
       // Arrange & Act
-      final violations = await db
-          .customSelect('''
+      final violations = await db.customSelect('''
             SELECT p.id FROM sale_payments p
             JOIN sales s ON s.id = p.sale_id
             WHERE p.method = 'tab' AND s.customer_id IS NULL
-          ''')
-          .get();
+          ''').get();
 
       // Assert
       expect(violations, isEmpty);

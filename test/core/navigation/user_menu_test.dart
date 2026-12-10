@@ -1,0 +1,102 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/navigation/user_menu.dart';
+
+import '../../support/user_fixtures.dart';
+import '../../support/widget_host.dart';
+
+/// The chip in the app bar: who is at the counter, and the way out — BR-111,
+/// BR-113.
+void main() {
+  const usersScreen = Key('users-screen');
+
+  Future<void> pumpMenu(WidgetTester tester, CurrentUser currentUser) async {
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => Scaffold(
+            appBar: AppBar(actions: [UserMenu(currentUser: currentUser)]),
+          ),
+        ),
+        GoRoute(
+          path: '/users',
+          builder: (_, _) => const SizedBox(key: usersScreen),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byType(UserMenu));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('should show who is signed in, and her role', (tester) async {
+    await pumpMenu(tester, signedInAdmin());
+
+    expect(find.textContaining('Rosa'), findsOneWidget);
+    expect(find.textContaining(AppStrings.roleAdmin), findsOneWidget);
+  });
+
+  testWidgets('should show nothing while nobody is signed in', (tester) async {
+    await pumpMenu(tester, CurrentUser());
+
+    expect(find.byType(Chip), findsNothing);
+  });
+
+  testWidgets('BR-113: should offer "Usuarios" to the administrator and take '
+      'her there', (tester) async {
+    // Arrange
+    await pumpMenu(tester, signedInAdmin());
+    await openMenu(tester);
+
+    // Act
+    await tester.tap(find.text(AppStrings.manageUsers));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(usersScreen), findsOneWidget);
+  });
+
+  testWidgets('BR-113: should not offer "Usuarios" to the assistant', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpMenu(tester, signedInAssistant());
+
+    // Act
+    await openMenu(tester);
+
+    // Assert
+    expect(find.text(AppStrings.manageUsers), findsNothing);
+    expect(find.text(AppStrings.switchUser), findsOneWidget);
+  });
+
+  testWidgets('BR-111: "Cambiar usuario" should sign her out', (tester) async {
+    // Arrange
+    final currentUser = signedInAssistant();
+    await pumpMenu(tester, currentUser);
+    await openMenu(tester);
+
+    // Act
+    await tester.tap(find.text(AppStrings.switchUser));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(currentUser.isSignedIn, isFalse);
+  });
+}

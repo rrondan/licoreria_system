@@ -4,26 +4,23 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
-
-/// A row's credentials, as they leave the database for verification and go no
-/// further than the repository.
-typedef StoredCredentials = ({
-  User user,
-  HashedSecret pin,
-  HashedSecret? recovery,
-});
+import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rules.dart';
 
 /// Reads and writes `users` — ADR-0036.
 ///
-/// Hashing is not done here: this class stores and returns hashes it is handed,
-/// and the repository decides what to hash. What *is* done here is every rule that
-/// needs the whole table inside one transaction: INV-24 and "the first
-/// administrator only when there are no users".
+/// Hashing is not done here: this class stores the hashes it is handed, and is
+/// handed the hasher's check as a function when it must compare one. What *is*
+/// done here is every rule that needs the row or the whole table: INV-24, "the
+/// first administrator only when there are no users", the wait after wrong PINs
+/// (BR-117), and the business errors they raise. CLAUDE.md puts that
+/// classification in the datasource; the repository re-propagates (PR #5 review
+/// S7). No hash ever leaves this class.
 ///
 /// The outbox payload for a user **leaves out the four credential columns**: the
 /// data model says they never travel to Supabase in Phase 6, and the cheapest
@@ -44,27 +41,93 @@ class UsersLocalDataSource extends BaseLocalDataSource {
     return query.watch().map((rows) => rows.map(_toUser).toList());
   }
 
-  Future<StoredCredentials?> findCredentials(String userId) => guard(() async {
-    final row =
-        await (database.select(database.usersTable)
-              ..where((u) => u.id.equals(userId) & u.deletedAt.isNull()))
-            .getSingleOrNull();
-    return row == null ? null : _toCredentials(row);
-  }, context: 'findCredentials');
+  /// The user, without credentials — for a use case that decides by role.
+  Future<User> findUser(String userId) =>
+      guard(() async => _toUser(await _byId(userId)), context: 'findUser');
 
-  /// Every live administrator holding a recovery code, for BR-116. There is
-  /// usually one; the code is matched against each.
-  Future<List<StoredCredentials>> findAdminsWithRecovery() => guard(() async {
+  /// BR-111 and BR-117: whether [userId]'s PIN is right, counting the wrong ones
+  /// and refusing to check one during the wait they earned.
+  ///
+  /// [matches] is the hasher's verification, handed in because hashing is not
+  /// this class's job. It runs **outside** the transaction — it takes about
+  /// 300 ms — and the count is then written in a short one that re-reads it.
+  ///
+  /// An unknown user reads like a wrong PIN: the screen picked the user from a
+  /// list, so the only way to reach "unknown" is a stale list. The count and the
+  /// wait are local state: no `updated_at`, no outbox row.
+  Future<User> checkPin(
+    String userId, {
+    required Future<bool> Function(HashedSecret stored) matches,
+  }) => guard(() async {
+    final row = await _liveRow(userId);
+    if (row == null) throw _wrongPin;
+
+    final now = _now();
+    if (row.pinLockedUntil case final until? when now < until) {
+      throw _waitFor(Duration(milliseconds: until - now));
+    }
+
+    final isRight = await matches((hash: row.pinHash, salt: row.pinSalt));
+    final failures = await database.transaction(() async {
+      final current = await _byId(userId);
+      final failures = isRight ? 0 : current.failedPinAttempts + 1;
+      final wait = PinAttemptRules.waitAfter(failures);
+      final lockedUntil = wait == Duration.zero
+          ? null
+          : now + wait.inMilliseconds;
+      if (failures != current.failedPinAttempts ||
+          lockedUntil != current.pinLockedUntil) {
+        await (database.update(
+          database.usersTable,
+        )..where((u) => u.id.equals(userId))).write(
+          UsersTableCompanion(
+            failedPinAttempts: Value(failures),
+            pinLockedUntil: Value(lockedUntil),
+          ),
+        );
+      }
+      return failures;
+    });
+
+    if (!isRight) {
+      final wait = PinAttemptRules.waitAfter(failures);
+      throw wait == Duration.zero ? _wrongPin : _waitFor(wait);
+    }
+    if (!row.isActive) {
+      throw const AppError.business(
+        message: UsersStrings.userInactive,
+        code: 'BR-111',
+        context: 'checkPin',
+      );
+    }
+    return _toUser(row);
+  }, context: 'checkPin');
+
+  /// BR-116: the **active** administrator whose recovery code [matches]. There
+  /// is usually one; the code is checked against each. An inactive one is
+  /// skipped (PR #5 review S2): recovering would sign her straight in.
+  Future<User> findAdminByRecoveryCode({
+    required Future<bool> Function(HashedSecret stored) matches,
+  }) => guard(() async {
     final rows =
         await (database.select(database.usersTable)..where(
               (u) =>
                   u.role.equals(UserRole.admin.name) &
+                  u.isActive.equals(true) &
                   u.deletedAt.isNull() &
                   u.recoveryHash.isNotNull(),
             ))
             .get();
-    return rows.map(_toCredentials).toList();
-  }, context: 'findAdminsWithRecovery');
+    for (final row in rows) {
+      final recovery = (hash: row.recoveryHash!, salt: row.recoverySalt!);
+      if (await matches(recovery)) return _toUser(row);
+    }
+    throw const AppError.business(
+      message: UsersStrings.wrongRecoveryCode,
+      code: 'BR-116',
+      context: 'findAdminByRecoveryCode',
+    );
+  }, context: 'findAdminByRecoveryCode');
 
   /// The first user of the system. Refused, inside the transaction, when any
   /// user exists — including a deleted one, so an emptied table cannot be
@@ -109,6 +172,9 @@ class UsersLocalDataSource extends BaseLocalDataSource {
               UsersTableCompanion(
                 pinHash: Value(pin.hash),
                 pinSalt: Value(pin.salt),
+                // A PIN set by the administrator ends any wait — BR-117.
+                failedPinAttempts: const Value(0),
+                pinLockedUntil: const Value(null),
                 updatedAt: Value(now),
               ),
             );
@@ -132,6 +198,9 @@ class UsersLocalDataSource extends BaseLocalDataSource {
         pinSalt: Value(pin.salt),
         recoveryHash: Value(recovery.hash),
         recoverySalt: Value(recovery.salt),
+        // A recovered PIN ends any wait — BR-117.
+        failedPinAttempts: const Value(0),
+        pinLockedUntil: const Value(null),
         updatedAt: Value(now),
       ),
     );
@@ -201,14 +270,30 @@ class UsersLocalDataSource extends BaseLocalDataSource {
     return _toUser(row);
   }
 
+  Future<UsersTableData?> _liveRow(String userId) =>
+      (database.select(database.usersTable)
+            ..where((u) => u.id.equals(userId) & u.deletedAt.isNull()))
+          .getSingleOrNull();
+
   Future<UsersTableData> _byId(String userId) async {
-    final row =
-        await (database.select(database.usersTable)
-              ..where((u) => u.id.equals(userId) & u.deletedAt.isNull()))
-            .getSingleOrNull();
+    final row = await _liveRow(userId);
     if (row == null) throw _missing('byId');
     return row;
   }
+
+  static const AppError _wrongPin = AppError.business(
+    message: UsersStrings.wrongPin,
+    code: 'BR-111',
+    context: 'checkPin',
+  );
+
+  static AppError _waitFor(Duration remaining) => AppError.business(
+    message: AppStrings.replace(UsersStrings.pinLocked, {
+      'wait': PinAttemptRules.describe(remaining),
+    }),
+    code: 'BR-117',
+    context: 'checkPin',
+  );
 
   /// The payload carries what a remote copy could need — never the hashes.
   Future<void> _writeOutbox(String userId, String operation) async {
@@ -250,14 +335,5 @@ class UsersLocalDataSource extends BaseLocalDataSource {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
-  );
-
-  static StoredCredentials _toCredentials(UsersTableData row) => (
-    user: _toUser(row),
-    pin: (hash: row.pinHash, salt: row.pinSalt),
-    recovery: switch ((row.recoveryHash, row.recoverySalt)) {
-      (final String hash, final String salt) => (hash: hash, salt: salt),
-      _ => null,
-    },
   );
 }

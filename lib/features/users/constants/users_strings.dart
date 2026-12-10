@@ -58,6 +58,10 @@ abstract final class UsersStrings {
       'precios, ni ver reportes.';
   static const String changePin = 'Cambiar PIN';
   static const String changePinTitle = 'Cambiar PIN de {name}';
+  static const String currentPinLabel = 'PIN actual';
+  static const String currentPinHelp =
+      'Por seguridad, cambiar el PIN de un administrador pide el PIN que tiene '
+      'ahora. Si lo olvidó, usa "Olvidé mi PIN" al ingresar.';
   static const String deactivate = 'Desactivar';
   static const String reactivate = 'Reactivar';
   static const String inactive = 'Inactivo';
@@ -87,4 +91,15 @@ abstract final class UsersStrings {
       'No puedes desactivar tu propio usuario mientras lo usas.';
   static const String userInactive =
       'Este usuario está desactivado. Pide al administrador que lo reactive.';
+
+  /// BR-117. `{wait}` is [waitSeconds] or [waitMinutes].
+  static const String pinLocked =
+      'Demasiados intentos con PIN incorrecto. Espera {wait} y vuelve a '
+      'intentar.';
+  static const String waitSeconds = '{seconds} s';
+  static const String waitMinutes = '{minutes} min';
+
+  /// BR-118.
+  static const String currentPinRequired =
+      'Para cambiar el PIN de un administrador, escribe primero su PIN actual.';
 }

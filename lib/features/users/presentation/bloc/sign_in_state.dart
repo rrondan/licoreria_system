@@ -18,4 +18,15 @@ sealed class SignInState with _$SignInState {
     @Default(false) bool isChecking,
     String? errorMessage,
   }) = SignInReady;
+
+  const SignInState._();
+
+  /// How many digits, never which (PR #5 review S9).
+  @override
+  String toString() => switch (this) {
+    SignInLoading() => 'SignInState.loading()',
+    SignInReady(:final users, :final selected, :final pin, :final isChecking) =>
+      'SignInState.ready(users: ${users.length}, selected: ${selected?.id}, '
+          'filled: ${pin.length}, isChecking: $isChecking)',
+  };
 }

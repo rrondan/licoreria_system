@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
 
@@ -26,9 +27,14 @@ import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart'
 ///    `products` before `sale_lines` would be rejected. The order below is the
 ///    dependency graph read backwards.
 class FactoryReset {
-  const FactoryReset(this.database);
+  const FactoryReset(this.database, this.currentUser);
 
   final AppDatabase database;
+
+  /// Signed out after the reset: every user was just deleted, and a session
+  /// left open would stamp the next write with an id that no longer exists
+  /// (PR #5 review S3).
+  final CurrentUser currentUser;
 
   /// Copies the database, empties the business tables and re-seeds the regulatory
   /// parameters. Returns the backup written, or `null` when there was no file to
@@ -71,6 +77,10 @@ class FactoryReset {
       // there and the wizard does not run against half a database.
       await database.delete(database.storeTable).go();
     });
+
+    // Nobody is left to be signed in as. The router sees the change and goes
+    // to "Crear administrador".
+    currentUser.signOut();
 
     // Defensive rather than necessary: `parameters` is never deleted above. It
     // costs one idempotent statement and it means a reset can never leave the NRUS

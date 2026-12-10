@@ -24,9 +24,8 @@ void main() {
       admin: buildUser(),
       recoveryCode: 'ABCD-EFGH-2345',
     );
-    when(
-      () => repository.createFirstAdmin(name: 'Rosa', pin: '1234'),
-    ).thenAnswer((_) async => Success(issued));
+    when(() => repository.createFirstAdmin(name: 'Rosa', pin: '1234'))
+        .thenAnswer((_) async => Success(issued));
 
     // Act
     final result = await useCase(
@@ -61,5 +60,21 @@ void main() {
         pin: any(named: 'pin'),
       ),
     );
+  });
+
+  test('S9: toString never shows the PIN', () {
+    const params = CreateFirstAdminParams(name: 'Rosa', pin: '4321');
+
+    expect(params.toString(), isNot(contains('4321')));
+  });
+
+  test('S9: the issued code never shows in toString', () {
+    final issued = AdminWithRecoveryCode(
+      admin: buildUser(),
+      recoveryCode: 'RECU-PERA-2345',
+    );
+
+    expect(issued.toString(), isNot(contains('RECU')));
+    expect(issued.toString(), contains('Rosa'));
   });
 }

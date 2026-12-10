@@ -131,4 +131,17 @@ void main() {
     expect(controller.hasListener, isFalse);
     await controller.close();
   });
+
+  test('S9: PIN events never show a PIN', () {
+    const added = UsersEvent.assistantAdded(name: 'Luis', pin: '4321');
+    const changed = UsersEvent.pinChanged(
+      userId: 'user-admin',
+      pin: '4321',
+      currentPin: '1234',
+    );
+
+    expect(added.toString(), isNot(contains('4321')));
+    expect(changed.toString(), isNot(contains('4321')));
+    expect(changed.toString(), isNot(contains('1234')));
+  });
 }

@@ -366,10 +366,15 @@ Not a `CHECK` because it involves `sale_payments` and `sales`.
 **Mechanism:** code in a transaction (ADR-0036)
 
 Not expressible as a constraint: it is a minimum cardinality over the whole `users` table. The users
-repository checks it inside the same transaction as every write that could break it — deactivating
+datasource checks it inside the same transaction as every write that could break it — deactivating
 a user, deleting one — and refuses with `AppError.business`. Creating the first user is the other
 half: with no users at all the app shows only "Crear administrador", and that screen can create
 nothing but an `admin`.
+
+The check moved from the repository to the datasource on 2026-12-09 (PR #5 review S7): every other
+business refusal in the project is raised in the datasource, inside the transaction, and the
+repository only re-propagates. The users page also hides "Desactivar" on the last active
+administrator's row, so this refusal is the second line, not the first.
 
 **Test:** `INV-24: rejects deactivating the last active administrator`
 **Phase:** 2

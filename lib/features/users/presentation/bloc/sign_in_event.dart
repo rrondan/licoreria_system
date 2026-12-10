@@ -15,4 +15,11 @@ sealed class SignInEvent with _$SignInEvent {
   const factory SignInEvent.digitEntered(String digit) = SignInDigitEntered;
 
   const factory SignInEvent.digitRemoved() = SignInDigitRemoved;
+
+  const SignInEvent._();
+
+  /// The event's name only: a logged run of `digitEntered` would spell the PIN
+  /// (PR #5 review S9).
+  @override
+  String toString() => '$runtimeType';
 }

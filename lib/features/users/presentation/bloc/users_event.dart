@@ -14,10 +14,19 @@ sealed class UsersEvent with _$UsersEvent {
   const factory UsersEvent.pinChanged({
     required String userId,
     required String pin,
+
+    /// The target administrator's PIN now — BR-118. `null` for an assistant.
+    String? currentPin,
   }) = UsersPinChanged;
 
   const factory UsersEvent.activeToggled({
     required String userId,
     required bool isActive,
   }) = UsersActiveToggled;
+
+  const UsersEvent._();
+
+  /// The event's name only — no PIN in a log (PR #5 review S9).
+  @override
+  String toString() => '$runtimeType';
 }

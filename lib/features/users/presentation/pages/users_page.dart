@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
@@ -43,20 +44,33 @@ class UsersPageBody extends StatelessWidget {
     bloc.add(UsersEvent.assistantAdded(name: result.name, pin: result.pin));
   }
 
-  Future<void> _changePin(
-    BuildContext context,
-    String userId,
-    String name,
-  ) async {
+  /// An administrator's PIN asks for her current one first — BR-118.
+  Future<void> _changePin(BuildContext context, User user) async {
     final bloc = context.read<UsersBloc>();
     final result = await showPinFormDialog(
       context,
-      title: AppStrings.replace(UsersStrings.changePinTitle, {'name': name}),
+      title: AppStrings.replace(UsersStrings.changePinTitle, {
+        'name': user.name,
+      }),
       asksName: false,
+      asksCurrentPin: user.isAdmin,
     );
     if (result == null) return;
-    bloc.add(UsersEvent.pinChanged(userId: userId, pin: result.pin));
+    bloc.add(
+      UsersEvent.pinChanged(
+        userId: user.id,
+        pin: result.pin,
+        currentPin: result.currentPin,
+      ),
+    );
   }
+
+  /// INV-24: the last active administrator cannot be deactivated, so the button
+  /// is not offered (PR #5 review S11). The datasource refuses it too.
+  static bool _isLastActiveAdmin(User user, List<User> users) =>
+      user.isAdmin &&
+      user.isActive &&
+      users.where((u) => u.isAdmin && u.isActive).length == 1;
 
   @override
   Widget build(BuildContext context) {
@@ -102,8 +116,10 @@ class UsersPageBody extends StatelessWidget {
                           key: ValueKey(user.id),
                           user: user,
                           isSelf: user.id == currentUserId,
-                          onChangePin: () =>
-                              _changePin(context, user.id, user.name),
+                          canDeactivate:
+                              user.id != currentUserId &&
+                              !_isLastActiveAdmin(user, users),
+                          onChangePin: () => _changePin(context, user),
                           onActiveToggled: (isActive) => bloc.add(
                             UsersEvent.activeToggled(
                               userId: user.id,

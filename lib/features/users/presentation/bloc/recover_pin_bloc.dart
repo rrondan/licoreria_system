@@ -1,11 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
-import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/usecases/recover_admin_pin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 
 part 'recover_pin_bloc.freezed.dart';
 part 'recover_pin_event.dart';
@@ -15,14 +15,14 @@ part 'recover_pin_state.dart';
 /// the form, then the new code, then she is in.
 @injectable
 class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
-  RecoverPinBloc(this._recover, this._currentUser)
+  RecoverPinBloc(this._recover, this._startSession)
     : super(const RecoverPinState.form()) {
     on<RecoverPinSubmitted>(_onSubmitted);
     on<RecoverPinCodeAcknowledged>(_onCodeAcknowledged);
   }
 
   final RecoverAdminPinUseCase _recover;
-  final CurrentUser _currentUser;
+  final StartSessionUseCase _startSession;
 
   Future<void> _onSubmitted(
     RecoverPinSubmitted event,
@@ -51,12 +51,15 @@ class RecoverPinBloc extends Bloc<RecoverPinEvent, RecoverPinState> {
     }
   }
 
-  void _onCodeAcknowledged(
+  Future<void> _onCodeAcknowledged(
     RecoverPinCodeAcknowledged event,
     Emitter<RecoverPinState> emit,
-  ) {
+  ) async {
     if (state case RecoverPinCodeIssued(:final issued)) {
-      _currentUser.signIn(issued.admin);
+      final started = await _startSession(issued.admin);
+      if (started case Error(:final error)) {
+        emit(RecoverPinState.form(errorMessage: error.message));
+      }
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_first_admin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/create_admin_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -30,7 +31,8 @@ void main() {
     currentUser = CurrentUser();
   });
 
-  CreateAdminBloc build() => CreateAdminBloc(createFirstAdmin, currentUser);
+  CreateAdminBloc build() =>
+      CreateAdminBloc(createFirstAdmin, StartSessionUseCase(currentUser));
 
   blocTest<CreateAdminBloc, CreateAdminState>(
     'should refuse two different PINs without calling the use case',
@@ -102,4 +104,14 @@ void main() {
       const CreateAdminState.form(errorMessage: UsersStrings.usersAlreadyExist),
     ],
   );
+
+  test('S9: the submitted event never shows the PIN', () {
+    const event = CreateAdminEvent.submitted(
+      name: 'Rosa',
+      pin: '4321',
+      pinConfirmation: '4321',
+    );
+
+    expect(event.toString(), isNot(contains('4321')));
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:licoreria_system/features/users/domain/usecases/user_input_rules.dart';
 
 /// A text field for a 4-digit PIN: digits only, four at most, hidden as typed.
 class PinField extends StatelessWidget {
@@ -16,7 +17,7 @@ class PinField extends StatelessWidget {
   final bool autofocus;
   final ValueChanged<String>? onSubmitted;
 
-  static const int _length = 4;
+  static const int _length = UserInputRules.pinLength;
 
   @override
   Widget build(BuildContext context) {

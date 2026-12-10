@@ -32,23 +32,24 @@ void main() {
   });
 
   group('schema v1', () {
-    test('should create v1 from scratch and match the versioned reference',
-        () async {
-      // Arrange
-      // startAt(1) builds a database from the *dumped* schema, not from our code.
-      final connection = await verifier.startAt(1);
-      final database = AppDatabase(connection);
+    test(
+      'should create v1 from scratch and match the versioned reference',
+      () async {
+        // Arrange
+        // startAt(1) builds a database from the *dumped* schema, not from our code.
+        final connection = await verifier.startAt(1);
+        final database = AppDatabase(connection);
 
-      // Act & Assert
-      // migrateAndValidate opens our AppDatabase over it and compares the
-      // resulting schema against the reference, column by column and index by
-      // index. A CHECK added to a table class and never dumped fails here.
-      await verifier.migrateAndValidate(database, 1);
-      await database.close();
-    });
+        // Act & Assert
+        // migrateAndValidate opens our AppDatabase over it and compares the
+        // resulting schema against the reference, column by column and index by
+        // index. A CHECK added to a table class and never dumped fails here.
+        await verifier.migrateAndValidate(database, 1);
+        await database.close();
+      },
+    );
 
-    test('should hold the data inserted at v1 after the migration runs',
-        () async {
+    test('should hold the data inserted at v1 after the migration runs', () async {
       // Arrange
       final schema = await verifier.schemaAt(1);
       final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
@@ -86,10 +87,7 @@ void main() {
       expect(products.single.read<int>('current_stock'), 48);
       expect(packagings, hasLength(2));
       // The nullable columns survive as null rather than as a default.
-      expect(
-        packagings.firstWhere((p) => p.factor == 12).barcode,
-        isNull,
-      );
+      expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
       expect(movements, hasLength(1));
 
       await database.close();
@@ -97,8 +95,7 @@ void main() {
   });
 
   group('schema v1 → v2', () {
-    test('should migrate v1 to v2 and match the versioned reference',
-        () async {
+    test('should migrate v1 to v2 and match the versioned reference', () async {
       // Arrange
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
@@ -108,8 +105,7 @@ void main() {
       await database.close();
     });
 
-    test(
-        'should preserve packaging_returnables rows inserted at v1 after '
+    test('should preserve packaging_returnables rows inserted at v1 after '
         'migrating to v2', () async {
       // Arrange
       final schema = await verifier.schemaAt(1);
@@ -162,14 +158,15 @@ void main() {
       await verifier.migrateAndValidate(database, 2);
 
       // Assert
-      final links = await database.select(database.packagingReturnablesTable).get();
+      final links = await database
+          .select(database.packagingReturnablesTable)
+          .get();
       expect(links, hasLength(1));
       expect(links.single.returnableProductId, 'prod-crate');
       await database.close();
     });
 
-    test(
-        'INV-08: the v1 → v2 partial unique index rejects a duplicate link '
+    test('INV-08: the v1 → v2 partial unique index rejects a duplicate link '
         'after migrating', () async {
       // Arrange
       final schema = await verifier.schemaAt(1);
@@ -294,7 +291,10 @@ void main() {
         packagings.singleWhere((p) => p.id == 'pack-unit').barcode,
         '7501234567890',
       );
-      expect(packagings.singleWhere((p) => p.id == 'pack-crate').barcode, isNull);
+      expect(
+        packagings.singleWhere((p) => p.id == 'pack-crate').barcode,
+        isNull,
+      );
 
       final links = await database
           .select(database.packagingReturnablesTable)
@@ -306,9 +306,13 @@ void main() {
           .get();
       expect(movements.map((m) => m.baseQuantity), unorderedEquals([48, -51]));
 
-      final supplier = await database.select(database.suppliersTable).getSingle();
+      final supplier = await database
+          .select(database.suppliersTable)
+          .getSingle();
       expect(supplier.ruc, isNull);
-      final customer = await database.select(database.customersTable).getSingle();
+      final customer = await database
+          .select(database.customersTable)
+          .getSingle();
       expect(customer.tabBalance, 1500);
 
       // The tables v3 adds or rebuilds start empty, and nothing dangles.
@@ -355,10 +359,7 @@ void main() {
         ),
         isEmpty,
       );
-      expect(
-        raw.select('SELECT total FROM sales').single['total'],
-        8700,
-      );
+      expect(raw.select('SELECT total FROM sales').single['total'], 8700);
       expect(raw.select('SELECT * FROM sale_lines'), hasLength(1));
       expect(raw.select('SELECT * FROM sale_payments'), hasLength(1));
       expect(
@@ -437,6 +438,188 @@ void main() {
       );
       await database.close();
     });
+
+    // PR #5 review S12: the refusal was tested only with `sales` filled. Each
+    // table the step rebuilds gets its own case. The raw connection has foreign
+    // keys off, so each row can be the only one in the database, and the
+    // message names the table that held it rather than the first one checked.
+    for (final (table, rows) in const [
+      (
+        'cash_sessions',
+        [
+          'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+              "opening_float, status) VALUES ('sess-1', 1, 1, 1, 10000, 'open')",
+        ],
+      ),
+      (
+        'cash_movements',
+        [
+          'INSERT INTO cash_movements (id, created_at, updated_at, '
+              'cash_session_id, type, amount, reason, occurred_at) VALUES '
+              "('cm-1', 1, 1, 'sess-gone', 'cash_deposit', 2000, 'Sencillo', 1)",
+        ],
+      ),
+      (
+        'purchases',
+        [
+          'INSERT INTO purchases (id, created_at, updated_at, occurred_at, '
+              "total) VALUES ('pur-1', 1, 1, 1, 12000)",
+        ],
+      ),
+    ]) {
+      test('should refuse to migrate, and leave v2 intact, when $table '
+          'already holds a row', () async {
+        // Arrange
+        final schema = await verifier.schemaAt(2);
+        rows.forEach(schema.rawDatabase.execute);
+        final database = AppDatabase(schema.newConnection());
+
+        // Act
+        Future<void> migrate() => verifier.migrateAndValidate(database, 3);
+
+        // Assert
+        await expectLater(
+          migrate,
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains(table),
+            ),
+          ),
+        );
+        final raw = schema.rawDatabase;
+        expect(raw.select('PRAGMA user_version').single.values.single, 2);
+        expect(raw.select('SELECT * FROM $table'), hasLength(1));
+        await database.close();
+      });
+    }
+  });
+
+  group('schema v3 → v4', () {
+    // Written with raw SQL against the dumped v3 schema, for the same reason as
+    // the v2 fixtures: the table classes now describe v4.
+
+    test('should migrate v3 to v4 and match the versioned reference', () async {
+      // Arrange
+      final connection = await verifier.startAt(3);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 4);
+      await database.close();
+    });
+
+    test('should keep every user and what they recorded, and start them with '
+        'no failed PINs and no wait (BR-117)', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(3);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      await verifier.migrateAndValidate(database, 4);
+
+      // Assert
+      final users = await database.select(database.usersTable).get();
+      expect(users, hasLength(2));
+      final admin = users.singleWhere((u) => u.id == 'user-admin');
+      expect(admin.name, 'Dueña Demo');
+      expect(admin.pinHash, r'pbkdf2-sha256$1$cGlu');
+      expect(admin.recoveryHash, r'pbkdf2-sha256$1$cmVj');
+      final assistant = users.singleWhere((u) => u.id == 'user-assistant');
+      expect(assistant.isActive, isFalse);
+      expect(assistant.recoveryHash, isNull);
+      for (final user in users) {
+        expect(user.failedPinAttempts, 0);
+        expect(user.pinLockedUntil, isNull);
+      }
+
+      final session = await database
+          .select(database.cashSessionsTable)
+          .getSingle();
+      expect(session.openedByUserId, 'user-admin');
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.userId, 'user-assistant');
+      expect(sale.total, 8700);
+      expect(
+        await database.select(database.saleLinesTable).get(),
+        hasLength(1),
+      );
+      expect(
+        await database.select(database.salePaymentsTable).get(),
+        hasLength(1),
+      );
+      final product = (await database.select(database.productsTable).get())
+          .singleWhere((p) => p.id == 'prod-1');
+      expect(product.pendingReview, isTrue);
+      expect(product.createdByUserId, 'user-assistant');
+      expect(
+        await database.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await database.close();
+    });
+  });
+
+  group('schema v1 → v4, chained', () {
+    // PR #5 review S13: every jump was tested alone. A store PC still at v1
+    // takes all three in one launch, and a step that only works on a database
+    // created at its own starting version would pass every single-jump test.
+
+    test(
+      'should migrate v1 to v4 in one open and match the reference',
+      () async {
+        // Arrange
+        final connection = await verifier.startAt(1);
+        final database = AppDatabase(connection);
+
+        // Act & Assert
+        await verifier.migrateAndValidate(database, 4);
+        await database.close();
+      },
+    );
+
+    test(
+      'should keep the data inserted at v1 through all three jumps',
+      () async {
+        // Arrange
+        final schema = await verifier.schemaAt(1);
+        final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+        await _insertRepresentativeData(writer);
+        await writer.close();
+        final database = AppDatabase(schema.newConnection());
+
+        // Act
+        await verifier.migrateAndValidate(database, 4);
+
+        // Assert
+        final store = await database.select(database.storeTable).getSingle();
+        expect(store.tradeName, 'Licorería Demo');
+        expect(store.cutoffHour, 300);
+        final products = await database.select(database.productsTable).get();
+        expect(products.single.currentStock, 48);
+        expect(products.single.pendingReview, isFalse);
+        expect(products.single.createdByUserId, isNull);
+        final packagings = await database
+            .select(database.packagingsTable)
+            .get();
+        expect(packagings, hasLength(2));
+        expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
+        expect(
+          await database.select(database.stockMovementsTable).get(),
+          hasLength(1),
+        );
+        expect(await database.select(database.usersTable).get(), isEmpty);
+        expect(
+          await database.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+        await database.close();
+      },
+    );
   });
 
   group('the code the app runs', () {
@@ -455,8 +638,7 @@ void main() {
       await database.close();
     });
 
-    test('should seed the eight regulatory rows through its own onCreate',
-        () async {
+    test('should seed the eight regulatory rows through its own onCreate', () async {
       // Arrange
       final database = AppDatabase(NativeDatabase.memory());
 
@@ -640,6 +822,38 @@ void _insertV2Sale(_RawDatabase raw) {
     'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
         "cash_session_id, occurred_at, subtotal, total) VALUES ('sale-1', 1, 1, "
         "1, 'sess-1', 1, 8700, 8700)",
+    'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, product_id, '
+        'packaging_id, product_name, packaging_name, factor, packaging_quantity, '
+        "base_quantity, unit_price, subtotal, base_unit_cost) VALUES ('sl-1', 1, "
+        "1, 'sale-1', 'prod-1', 'pack-crate', 'Cerveza Pilsen 650ml retornable', "
+        "'Jaba x12', 12, 1, 12, 4500, 8700, 310)",
+    'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, method, '
+        "amount) VALUES ('sp-1', 1, 1, 'sale-1', 'cash', 8700)",
+  ]) {
+    raw.execute(sql);
+  }
+}
+
+/// At v3, on top of [_insertV2Data]: an administrator, an inactive assistant,
+/// a session she opened, a sale he made, and the beer marked as his pending
+/// product — every "who did it" column v3 added, filled.
+void _insertV3UsersAndSale(_RawDatabase raw) {
+  for (final sql in const [
+    'INSERT INTO users (id, created_at, updated_at, name, role, pin_hash, '
+        'pin_salt, recovery_hash, recovery_salt) VALUES (\'user-admin\', 1, 1, '
+        r"'Dueña Demo', 'admin', 'pbkdf2-sha256$1$cGlu', 'c2FsdA==', "
+        r"'pbkdf2-sha256$1$cmVj', 'c2FsdA==')",
+    'INSERT INTO users (id, created_at, updated_at, name, role, pin_hash, '
+        "pin_salt, is_active) VALUES ('user-assistant', 1, 1, 'Asistente Demo', "
+        r"'assistant', 'pbkdf2-sha256$1$cGlu', 'c2FsdA==', 0)",
+    "UPDATE products SET pending_review = 1, created_by_user_id = 'user-assistant' "
+        "WHERE id = 'prod-1'",
+    'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+        "opening_float, status, opened_by_user_id) VALUES ('sess-1', 1, 1, 1, "
+        "10000, 'open', 'user-admin')",
+    'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'cash_session_id, occurred_at, subtotal, total, user_id) VALUES '
+        "('sale-1', 1, 1, 1, 'sess-1', 1, 8700, 8700, 'user-assistant')",
     'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, product_id, '
         'packaging_id, product_name, packaging_name, factor, packaging_quantity, '
         "base_quantity, unit_price, subtotal, base_unit_cost) VALUES ('sl-1', 1, "

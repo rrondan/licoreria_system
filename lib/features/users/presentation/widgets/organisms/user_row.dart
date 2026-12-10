@@ -8,12 +8,14 @@ import 'package:licoreria_system/features/users/constants/users_strings.dart';
 
 /// One user in the administrator's list: name, role, and the two actions.
 ///
-/// Her own row cannot be deactivated from here — the use case refuses it too —
-/// so the button is not offered rather than offered and refused (BR-113).
+/// Her own row, and the last active administrator's, cannot be deactivated —
+/// the use case and INV-24 refuse them too — so the button is not offered
+/// rather than offered and refused (BR-113). The page decides [canDeactivate].
 class UserRow extends StatelessWidget {
   const UserRow({
     required this.user,
     required this.isSelf,
+    required this.canDeactivate,
     required this.onChangePin,
     required this.onActiveToggled,
     super.key,
@@ -21,6 +23,9 @@ class UserRow extends StatelessWidget {
 
   final User user;
   final bool isSelf;
+
+  /// Whether "Desactivar"/"Reactivar" is offered on this row.
+  final bool canDeactivate;
   final VoidCallback onChangePin;
   final ValueChanged<bool> onActiveToggled;
 
@@ -68,7 +73,7 @@ class UserRow extends StatelessWidget {
               onPressed: onChangePin,
               child: const Text(UsersStrings.changePin),
             ),
-            if (!isSelf) ...[
+            if (canDeactivate) ...[
               AppSpacing.horizontalSm,
               OutlinedButton(
                 onPressed: () => onActiveToggled(!user.isActive),

@@ -51,7 +51,9 @@ abstract final class DemoSeed {
 
   /// Loads the demo data, unless the database already holds some.
   ///
-  /// Returns `true` if it seeded anything: the two users, the catalog, or both. Idempotent in the practical sense
+  /// Returns `true` if it seeded anything: the two users, the catalog, or both.
+  /// Nothing goes into a store that is not the demo store (PR #5 review Q3).
+  /// Idempotent in the practical sense
   /// (`03-test-data.md`): if there is data, it does not seed and says so, rather
   /// than duplicating a catalog or failing on a unique index.
   ///
@@ -63,13 +65,25 @@ abstract final class DemoSeed {
     // and stops testing the business day.
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
 
-    // Users first, and on their own condition: a database seeded before Phase 2
+    final existing = await database.select(database.productsTable).get();
+    final store = await database.select(database.storeTable).getSingleOrNull();
+
+    // Users first, on their own condition: a demo database seeded before Phase 2
     // has a catalog and no users, and without this it would never get the two
     // demo users that let it be opened at all.
-    final seededUsers = await _seedUsers(database, now);
+    //
+    // **Only into a demo database** — an empty one, or one whose store is the
+    // demo store. Decided by the shopkeeper on 2026-12-09 (PR #5 review,
+    // question 3): a SEED=demo build launched on the store's PC must never add
+    // an administrator with a public PIN beside the real catalog.
+    final isEmpty = existing.isEmpty && store == null;
+    final isDemo = store?.tradeName == demoTradeName;
+    final seededUsers = (isEmpty || isDemo) && await _seedUsers(database, now);
 
-    final existing = await database.select(database.productsTable).get();
-    if (existing.isNotEmpty) return seededUsers;
+    // The catalog only into an empty database. A store set up by the wizard
+    // with no products yet is a real store: seeding there would put the demo
+    // catalog beside it, and the demo store row would collide with hers.
+    if (!isEmpty) return seededUsers;
 
     await database.transaction(() async {
       await _seedStore(database, now);
@@ -129,6 +143,11 @@ abstract final class DemoSeed {
     return true;
   }
 
+  /// How a demo database is recognised — 03-test-data.md, "Rules for the
+  /// fictional data". The demo users go only into a store with this name, or
+  /// into an empty database.
+  static const String demoTradeName = 'Licorería Demo';
+
   static const String demoAdminName = 'Dueña Demo';
   static const String demoAssistantName = 'Asistente Demo';
   static const String demoAdminPin = '1234';
@@ -149,7 +168,7 @@ abstract final class DemoSeed {
           StoreTableCompanion.insert(
             id: const Value('store'),
             // Mandatory fictional values — 03-test-data.md.
-            tradeName: 'Licorería Demo',
+            tradeName: demoTradeName,
             ruc: '00000000000',
             address: 'Av. Ficticia 123, Cusco',
             phone: const Value('999999999'),
@@ -240,7 +259,11 @@ abstract final class DemoSeed {
         reorderLevel: 24,
       ),
       // Zero stock.
-      const _ProductDefinition('Cerveza Pilsen 305ml', 'Cerveza', isChillable: true),
+      const _ProductDefinition(
+        'Cerveza Pilsen 305ml',
+        'Cerveza',
+        isChillable: true,
+      ),
       // Inactive: hidden from the POS, keeps its history.
       const _ProductDefinition('Agua San Luis 2.5L', 'Agua', isActive: false),
       // The two returnables. Their price *is* the deposit (BR-30), and neither is
@@ -250,7 +273,11 @@ abstract final class DemoSeed {
         'Envases',
         isReturnable: true,
       ),
-      const _ProductDefinition('Jaba plástica x12', 'Envases', isReturnable: true),
+      const _ProductDefinition(
+        'Jaba plástica x12',
+        'Envases',
+        isReturnable: true,
+      ),
     ];
 
     final ids = <String, String>{};
@@ -346,7 +373,12 @@ abstract final class DemoSeed {
         type: PackagingType.both,
       ),
       // No barcode and no surcharge, on a chillable product.
-      const _PackagingDefinition('Agua Cielo 625ml', 'Paquete x15', 15, price: 1800),
+      const _PackagingDefinition(
+        'Agua Cielo 625ml',
+        'Paquete x15',
+        15,
+        price: 1800,
+      ),
       const _PackagingDefinition(
         'Gaseosa Kola Real 3L',
         'Unidad',
@@ -410,7 +442,12 @@ abstract final class DemoSeed {
         isDefault: true,
         type: PackagingType.both,
       ),
-      const _PackagingDefinition('Agua San Luis 2.5L', 'Paquete x6', 6, price: 1900),
+      const _PackagingDefinition(
+        'Agua San Luis 2.5L',
+        'Paquete x6',
+        6,
+        price: 1900,
+      ),
       // The returnables' factor-1 packaging: its price is the deposit (BR-30,
       // INV-07). No barcode — an empty bottle does not carry one.
       const _PackagingDefinition(

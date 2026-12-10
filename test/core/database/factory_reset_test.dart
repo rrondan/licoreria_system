@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
 
 import '../../support/test_database.dart';
+import '../../support/user_fixtures.dart';
 
 /// The step before handover: develop and demo with the seeds, reset, and the store
 /// starts clean — `docs/domain/03-test-data.md`.
@@ -16,7 +17,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    reset = FactoryReset(db);
+    reset = FactoryReset(db, signedInAdmin());
     await DemoSeed.apply(db);
   });
 
@@ -45,6 +46,19 @@ void main() {
     expect(await db.select(db.syncOutboxTable).get(), isEmpty);
   });
 
+  test('S3: should sign out whoever was at the counter — her user no longer '
+      'exists', () async {
+    // Arrange
+    final currentUser = signedInAdmin();
+    final signingOut = FactoryReset(db, currentUser);
+
+    // Act
+    await signingOut.run();
+
+    // Assert
+    expect(currentUser.isSignedIn, isFalse);
+  });
+
   test('should preserve the regulatory parameters', () async {
     // Arrange & Act
     await reset.run();
@@ -70,20 +84,25 @@ void main() {
     expect(await db.select(db.storeTable).get(), isEmpty);
   });
 
-  test('should keep the schema intact rather than dropping the tables',
-      () async {
-    // Arrange & Act
-    await reset.run();
+  test(
+    'should keep the schema intact rather than dropping the tables',
+    () async {
+      // Arrange & Act
+      await reset.run();
 
-    // Assert
-    // `03-test-data.md` says "drops all business tables"; dropping them would leave
-    // `schemaVersion` recording v1 against a database with no tables — a state no
-    // migration step describes and none could repair.
-    final tables = await schemaObjectNames(db, 'table');
-    expect(tables, contains('products'));
-    expect(tables, contains('sales'));
-    expect(await schemaObjectNames(db, 'index'), contains('idx_packaging_barcode'));
-  });
+      // Assert
+      // `03-test-data.md` says "drops all business tables"; dropping them would leave
+      // `schemaVersion` recording v1 against a database with no tables — a state no
+      // migration step describes and none could repair.
+      final tables = await schemaObjectNames(db, 'table');
+      expect(tables, contains('products'));
+      expect(tables, contains('sales'));
+      expect(
+        await schemaObjectNames(db, 'index'),
+        contains('idx_packaging_barcode'),
+      );
+    },
+  );
 
   test('should let the demo seed run again afterwards', () async {
     // Arrange

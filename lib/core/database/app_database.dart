@@ -94,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 3;
+  static const int latestSchemaVersion = 4;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -143,7 +143,14 @@ class AppDatabase extends _$AppDatabase {
         // and the foreign_key_check at the end is what proves nothing dangles.
         await customStatement('PRAGMA foreign_keys = OFF');
         await transaction(() async {
-          await m.createTable(usersTable);
+          // The table as v3 defined it, frozen. `m.createTable(usersTable)` reads
+          // the *current* class, so once v4 added two columns it built a v4 table
+          // here and the v4 step then failed on a duplicate column. Same rows,
+          // same checks, as every v3 database got (fixed 2026-12-09, before v3
+          // shipped anywhere but development). A later change to `sales`,
+          // `cash_sessions`, `cash_movements` or `purchases` must freeze the
+          // `alterTable` calls below the same way.
+          await customStatement(_usersTableV3);
 
           // Nullable and defaulted columns: plain ALTER TABLE ADD COLUMN, so the
           // catalog rows are untouched. Products that predate users keep a null
@@ -211,6 +218,17 @@ class AppDatabase extends _$AppDatabase {
           }
         });
       }
+      if (from < 4 && to >= 4) {
+        // v3 → v4 — the wait after wrong PINs (BR-117), decided 2026-12-09 from
+        // the PR #5 review. Two plain ADD COLUMNs, one defaulted and one
+        // nullable: existing users start with no failed tries and no wait, which
+        // is the truth, since nothing was counted before. No rebuild, no
+        // backfill.
+        await transaction(() async {
+          await m.addColumn(usersTable, usersTable.failedPinAttempts);
+          await m.addColumn(usersTable, usersTable.pinLockedUntil);
+        });
+      }
     },
     beforeOpen: (details) async {
       // SQLite has foreign keys **off by default**, per connection. Without this
@@ -220,13 +238,29 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
+  /// `users` exactly as schema v3 created it — `drift_schemas/drift_schema_v3.json`.
+  /// The migration tests compare it against that dump.
+  static const String _usersTableV3 =
+      'CREATE TABLE "users" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, '
+      '"updated_at" INTEGER NOT NULL, "deleted_at" INTEGER NULL, '
+      '"name" TEXT NOT NULL, "role" TEXT NOT NULL, "pin_hash" TEXT NOT NULL, '
+      '"pin_salt" TEXT NOT NULL, "recovery_hash" TEXT NULL, '
+      '"recovery_salt" TEXT NULL, '
+      '"is_active" INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)), '
+      'PRIMARY KEY(id), '
+      "CHECK(role IN ('admin', 'assistant')), "
+      "CHECK(role = 'admin' OR(recovery_hash IS NULL AND recovery_salt IS NULL)), "
+      'CHECK((recovery_hash IS NULL)=(recovery_salt IS NULL)))';
+
   /// What the v3 rebuild copies into a "who did it" column: nothing, because there
   /// is no one to name. See the step for why that is safe.
   static const Expression<String> _noUser = CustomExpression<String>('NULL');
 
   /// The guard on the v3 rebuild: a table about to gain a `NOT NULL` column with
   /// no value to fill it must have no rows to fill.
-  Future<void> _requireEmptyBeforeRebuild(TableInfo<Table, Object?> table) async {
+  Future<void> _requireEmptyBeforeRebuild(
+    TableInfo<Table, Object?> table,
+  ) async {
     final count = await customSelect(
       'SELECT COUNT(*) AS c FROM ${table.actualTableName}',
     ).getSingle();

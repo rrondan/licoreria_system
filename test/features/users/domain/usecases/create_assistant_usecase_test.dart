@@ -14,10 +14,13 @@ void main() {
 
   test('creates an assistant when the administrator asks', () async {
     // Arrange
-    final assistant = buildUser(id: 'user-2', name: 'Luis', role: UserRole.assistant);
-    when(
-      () => repository.createAssistant(name: 'Luis', pin: '5678'),
-    ).thenAnswer((_) async => Success(assistant));
+    final assistant = buildUser(
+      id: 'user-2',
+      name: 'Luis',
+      role: UserRole.assistant,
+    );
+    when(() => repository.createAssistant(name: 'Luis', pin: '5678'))
+        .thenAnswer((_) async => Success(assistant));
     final useCase = CreateAssistantUseCase(repository, signedInAdmin());
 
     // Act
@@ -59,5 +62,11 @@ void main() {
 
     // Assert
     expect(result.errorOrNull?.code, 'BR-111');
+  });
+
+  test('S9: toString never shows the PIN', () {
+    const params = CreateAssistantParams(name: 'Luis', pin: '4321');
+
+    expect(params.toString(), isNot(contains('4321')));
   });
 }

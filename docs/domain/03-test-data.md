@@ -141,6 +141,13 @@ and the sign-in screen shows its list of names rather than going straight to the
 catalog is already there. A development database from before Phase 2 gains them on its next
 `SEED=demo` run; without that it would open on "Crear administrador" with its catalog behind it.
 
+**Only into a demo database.** Decided by the shopkeeper on 2026-12-09 (PR #5 review, question 3).
+The users go in only when the database is empty, or when its store is the demo store
+(`Licorería Demo`). A `SEED=demo` build launched by mistake on the store's PC must never add an
+administrator with a public PIN beside her real catalog. For the same reason the catalog goes in
+only when the database is empty: a store set up by the wizard with no products yet is hers, and
+the seed leaves it alone.
+
 **The hashes are precomputed constants with fixed salts**, so seeding does not spend PBKDF2 time on
 every run or test. That is acceptable for these PINs and nowhere else, because they are public.
 `demo_seed_test.dart` proves each hash verifies against the PIN and code in the table above.

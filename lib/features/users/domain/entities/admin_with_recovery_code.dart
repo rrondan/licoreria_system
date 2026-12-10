@@ -16,4 +16,12 @@ sealed class AdminWithRecoveryCode with _$AdminWithRecoveryCode {
     /// Formatted for reading aloud and writing down: `XXXX-XXXX-XXXX`.
     required String recoveryCode,
   }) = _AdminWithRecoveryCode;
+
+  const AdminWithRecoveryCode._();
+
+  /// The code stays out of logs (PR #5 review S9): a BLoC state holding this
+  /// would otherwise print it.
+  @override
+  String toString() =>
+      'AdminWithRecoveryCode(admin: $admin, recoveryCode: ****)';
 }

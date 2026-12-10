@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/usecases/recover_admin_pin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/recover_pin_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -32,7 +33,8 @@ void main() {
     currentUser = CurrentUser();
   });
 
-  RecoverPinBloc build() => RecoverPinBloc(recover, currentUser);
+  RecoverPinBloc build() =>
+      RecoverPinBloc(recover, StartSessionUseCase(currentUser));
 
   blocTest<RecoverPinBloc, RecoverPinState>(
     'BR-116: sets the new PIN, shows the new code, then signs her in',
@@ -105,4 +107,15 @@ void main() {
     ],
     verify: (_) => expect(currentUser.isSignedIn, isFalse),
   );
+
+  test('S9: the submitted event never shows the code or the PIN', () {
+    const event = RecoverPinEvent.submitted(
+      recoveryCode: 'RECU-PERA-2345',
+      newPin: '4321',
+      pinConfirmation: '4321',
+    );
+
+    expect(event.toString(), isNot(contains('RECU')));
+    expect(event.toString(), isNot(contains('4321')));
+  });
 }

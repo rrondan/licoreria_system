@@ -49,4 +49,10 @@ sealed class CreateFirstAdminParams with _$CreateFirstAdminParams {
     required String name,
     required String pin,
   }) = _CreateFirstAdminParams;
+
+  const CreateFirstAdminParams._();
+
+  /// The PIN stays out of logs (PR #5 review S9).
+  @override
+  String toString() => 'CreateFirstAdminParams(name: $name, pin: ****)';
 }

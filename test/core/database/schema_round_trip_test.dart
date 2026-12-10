@@ -220,37 +220,41 @@ void main() {
   });
 
   group('users table', () {
-    test('users should round-trip every column, recovery pair included',
-        () async {
-      // Arrange
-      const user = UsersTableData(
-        id: 'user-former',
-        name: 'Ex ayudante',
-        role: 'assistant',
-        pinHash: 'pbkdf2-sha256\$120000\$Zm9ybWVy',
-        pinSalt: 'c2FsdC1mb3JtZXI=',
-        recoveryHash: null,
-        recoverySalt: null,
-        isActive: false,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        deletedAt: 1_755_500_000_000,
-      );
+    test(
+      'users should round-trip every column, recovery pair included',
+      () async {
+        // Arrange
+        const user = UsersTableData(
+          id: 'user-former',
+          name: 'Ex ayudante',
+          role: 'assistant',
+          pinHash: 'pbkdf2-sha256\$120000\$Zm9ybWVy',
+          pinSalt: 'c2FsdC1mb3JtZXI=',
+          recoveryHash: null,
+          recoverySalt: null,
+          isActive: false,
+          failedPinAttempts: 6,
+          pinLockedUntil: 1_765_000_060_000,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          deletedAt: 1_755_500_000_000,
+        );
 
-      // Act
-      await db.into(db.usersTable).insert(user);
-      final read = await (db.select(
-        db.usersTable,
-      )..where((u) => u.id.isIn(['user-former', 'user-admin']))).get();
+        // Act
+        await db.into(db.usersTable).insert(user);
+        final read = await (db.select(
+          db.usersTable,
+        )..where((u) => u.id.isIn(['user-former', 'user-admin']))).get();
 
-      // Assert
-      // The administrator from setUp carries the recovery pair; the former
-      // assistant carries nulls there and a soft-deleted timestamp.
-      expect(read.singleWhere((u) => u.id == 'user-former'), user);
-      final admin = read.singleWhere((u) => u.id == 'user-admin');
-      expect(admin.recoveryHash, isNotNull);
-      expect(admin.recoverySalt, isNotNull);
-    });
+        // Assert
+        // The administrator from setUp carries the recovery pair; the former
+        // assistant carries nulls there and a soft-deleted timestamp.
+        expect(read.singleWhere((u) => u.id == 'user-former'), user);
+        final admin = read.singleWhere((u) => u.id == 'user-admin');
+        expect(admin.recoveryHash, isNotNull);
+        expect(admin.recoverySalt, isNotNull);
+      },
+    );
   });
 
   group('configuration tables', () {
@@ -479,38 +483,40 @@ void main() {
   });
 
   group('cash tables', () {
-    test('cash_sessions should round-trip every column of a closed session',
-        () async {
-      // Arrange
-      const session = CashSessionsTableData(
-        id: 'sess-closed',
-        openedAt: occurredAt,
-        openingFloat: 10000,
-        closedAt: 1_755_500_000_000,
-        expectedAmount: 45300,
-        countedAmount: 45000,
-        variance: -300,
-        status: 'closed',
-        notes: 'Faltaron 3 soles',
-        consolidatedBoletaSeries: 'B001',
-        consolidatedBoletaNumber: '0000099',
-        consolidatedBoletaAmount: 32000,
-        openedByUserId: 'user-assistant',
-        closedByUserId: 'user-admin',
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        deletedAt: null,
-      );
+    test(
+      'cash_sessions should round-trip every column of a closed session',
+      () async {
+        // Arrange
+        const session = CashSessionsTableData(
+          id: 'sess-closed',
+          openedAt: occurredAt,
+          openingFloat: 10000,
+          closedAt: 1_755_500_000_000,
+          expectedAmount: 45300,
+          countedAmount: 45000,
+          variance: -300,
+          status: 'closed',
+          notes: 'Faltaron 3 soles',
+          consolidatedBoletaSeries: 'B001',
+          consolidatedBoletaNumber: '0000099',
+          consolidatedBoletaAmount: 32000,
+          openedByUserId: 'user-assistant',
+          closedByUserId: 'user-admin',
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          deletedAt: null,
+        );
 
-      // Act
-      await db.into(db.cashSessionsTable).insert(session);
-      final read = await db.select(db.cashSessionsTable).getSingle();
+        // Act
+        await db.into(db.cashSessionsTable).insert(session);
+        final read = await db.select(db.cashSessionsTable).getSingle();
 
-      // Assert
-      // A negative variance survives: it is recorded, not corrected (BR-72).
-      expect(read, session);
-      expect(read.variance, -300);
-    });
+        // Assert
+        // A negative variance survives: it is recorded, not corrected (BR-72).
+        expect(read, session);
+        expect(read.variance, -300);
+      },
+    );
 
     test('cash_movements should round-trip every column', () async {
       // Arrange
@@ -622,8 +628,7 @@ void main() {
   });
 
   group('local infrastructure tables', () {
-    test('print_queue should round-trip every column, payload included',
-        () async {
+    test('print_queue should round-trip every column, payload included', () async {
       // Arrange
       final payload = Uint8List.fromList([0x1B, 0x40, 0x0A, 0xFF, 0x00]);
       final job = PrintQueueTableData(
@@ -875,6 +880,8 @@ Future<void> _insertUsers(AppDatabase db) => db.batch(
       recoveryHash: 'pbkdf2-sha256\$1\$cmVjb3Zlcnk=',
       recoverySalt: 'c2FsdC1yZWNvdmVyeQ==',
       isActive: true,
+      failedPinAttempts: 0,
+      pinLockedUntil: null,
       createdAt: 1,
       updatedAt: 1,
       deletedAt: null,
@@ -888,6 +895,8 @@ Future<void> _insertUsers(AppDatabase db) => db.batch(
       recoveryHash: null,
       recoverySalt: null,
       isActive: true,
+      failedPinAttempts: 0,
+      pinLockedUntil: null,
       createdAt: 1,
       updatedAt: 1,
       deletedAt: null,

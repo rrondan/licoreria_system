@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
+import 'package:licoreria_system/features/users/domain/usecases/change_pin_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_assistant_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/set_user_active_usecase.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/users_bloc.dart';
@@ -41,7 +42,10 @@ void main() {
         .thenAnswer((_) => Stream.value([admin, assistant]));
   });
 
-  Future<void> pumpUsers(WidgetTester tester) async {
+  Future<void> pumpUsers(
+    WidgetTester tester, {
+    String currentUserId = 'user-admin',
+  }) async {
     final bloc = UsersBloc(
       repository,
       createAssistant,
@@ -53,7 +57,7 @@ void main() {
       tester,
       BlocProvider.value(
         value: bloc,
-        child: const UsersPageBody(currentUserId: 'user-admin'),
+        child: UsersPageBody(currentUserId: currentUserId),
       ),
     );
     await tester.pumpAndSettle();
@@ -166,5 +170,85 @@ void main() {
     // Assert
     expect(find.text(UsersStrings.validationPinMismatch), findsOneWidget);
     verifyNever(() => createAssistant(any()));
+  });
+
+  testWidgets('BR-113: should never offer to deactivate the last active '
+      'administrator, whoever is looking', (tester) async {
+    // Arrange & Act — the row is not hers, so only the last-admin rule hides
+    // the button.
+    await pumpUsers(tester, currentUserId: 'user-assistant');
+
+    // Assert
+    expect(
+      inRow('user-admin', find.text(UsersStrings.deactivate)),
+      findsNothing,
+    );
+  });
+
+  testWidgets('should offer to deactivate an administrator while another '
+      'one stays active', (tester) async {
+    // Arrange
+    final second = buildUser(id: 'user-admin-2', name: 'Marta');
+    when(() => repository.watchUsers())
+        .thenAnswer((_) => Stream.value([admin, second, assistant]));
+
+    // Act
+    await pumpUsers(tester);
+
+    // Assert
+    expect(
+      inRow('user-admin-2', find.text(UsersStrings.deactivate)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('BR-118: changing an administrator\'s PIN asks for her current '
+      'one and sends it', (tester) async {
+    // Arrange
+    const params = ChangePinParams(
+      userId: 'user-admin',
+      pin: '4321',
+      currentPin: '1234',
+    );
+    when(() => changePin(params)).thenAnswer((_) async => const Success(null));
+    await pumpUsers(tester);
+
+    // Act
+    await tester.tap(inRow('user-admin', find.text(UsersStrings.changePin)));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, UsersStrings.currentPinLabel),
+      '1234',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, UsersStrings.newPinLabel),
+      '4321',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, UsersStrings.pinConfirmationLabel),
+      '4321',
+    );
+    await tester.tap(find.text(UsersStrings.save));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(() => changePin(params)).called(1);
+    expect(find.text(UsersStrings.pinChanged), findsOneWidget);
+  });
+
+  testWidgets('BR-118: changing the assistant\'s PIN does not ask for her '
+      'current one', (tester) async {
+    // Arrange
+    await pumpUsers(tester);
+
+    // Act
+    await tester.tap(
+      inRow('user-assistant', find.text(UsersStrings.changePin)),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(UsersStrings.currentPinLabel), findsNothing);
+    expect(find.text(UsersStrings.pinLabel), findsOneWidget);
   });
 }

@@ -48,4 +48,11 @@ sealed class RecoverAdminPinParams with _$RecoverAdminPinParams {
     required String recoveryCode,
     required String newPin,
   }) = _RecoverAdminPinParams;
+
+  const RecoverAdminPinParams._();
+
+  /// The code and the PIN stay out of logs (PR #5 review S9).
+  @override
+  String toString() =>
+      'RecoverAdminPinParams(recoveryCode: ****, newPin: ****)';
 }

@@ -175,4 +175,24 @@ void main() {
       SignInState.ready(users: [admin, assistant]),
     ],
   );
+
+  group('S9: nothing typed reaches a log', () {
+    test('a digit event shows its name only', () {
+      expect(
+        const SignInEvent.digitEntered('7').toString(),
+        isNot(contains('7')),
+      );
+    });
+
+    test('the state counts the digits and never shows them', () {
+      final state = SignInState.ready(
+        users: [buildUser()],
+        selected: buildUser(),
+        pin: '432',
+      );
+
+      expect(state.toString(), isNot(contains('432')));
+      expect(state.toString(), contains('filled: 3'));
+    });
+  });
 }

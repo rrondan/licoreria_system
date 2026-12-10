@@ -10,4 +10,10 @@ sealed class RecoverPinEvent with _$RecoverPinEvent {
 
   /// "Ya lo anoté" on the new code — only now is she signed in.
   const factory RecoverPinEvent.codeAcknowledged() = RecoverPinCodeAcknowledged;
+
+  const RecoverPinEvent._();
+
+  /// The event's name only — no code or PIN in a log (PR #5 review S9).
+  @override
+  String toString() => '$runtimeType';
 }

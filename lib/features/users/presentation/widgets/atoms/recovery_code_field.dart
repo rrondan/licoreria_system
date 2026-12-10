@@ -44,8 +44,10 @@ class RecoveryCodeField extends StatelessWidget {
 ///
 /// A dash is added only once the next group has started — `RECU`, then `RECU-P`
 /// — so Backspace never has a trailing dash to fight. Deleting a dash on its own
-/// deletes the character in front of it instead, or the formatter would put
-/// the dash straight back and the key would seem dead.
+/// deletes the character beside it instead, or the formatter would put the dash
+/// straight back and the key would seem dead: Backspace takes the one before
+/// the dash, Delete the one after it (PR #5 review S1). The two are told apart
+/// by the cursor: Backspace moves it left, Delete leaves it where it was.
 class RecoveryCodeInputFormatter extends TextInputFormatter {
   static const int groupLength = 4;
   static const int length = 12;
@@ -77,9 +79,16 @@ class RecoveryCodeInputFormatter extends TextInputFormatter {
     final onlyADashWentAway =
         raw == _clean(oldValue.text) &&
         newValue.text.length < oldValue.text.length;
-    if (onlyADashWentAway && rawCursor > 0) {
-      raw = raw.substring(0, rawCursor - 1) + raw.substring(rawCursor);
-      rawCursor--;
+    if (onlyADashWentAway) {
+      final wasBackspace =
+          !oldValue.selection.isValid ||
+          newValue.selection.end < oldValue.selection.end;
+      if (wasBackspace && rawCursor > 0) {
+        raw = raw.substring(0, rawCursor - 1) + raw.substring(rawCursor);
+        rawCursor--;
+      } else if (!wasBackspace && rawCursor < raw.length) {
+        raw = raw.substring(0, rawCursor) + raw.substring(rawCursor + 1);
+      }
     }
 
     if (raw.length > length) raw = raw.substring(0, length);

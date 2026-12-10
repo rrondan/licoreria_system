@@ -14,8 +14,14 @@ abstract interface class UsersRepository {
   /// included: the management screen shows them, sign-in filters them.
   Stream<List<User>> watchUsers();
 
+  /// One user, without credentials — for a rule that depends on the role, such
+  /// as BR-118.
+  Future<Result<User, AppError>> findUser(String userId);
+
   /// The user, if [pin] is theirs and they are active. A wrong PIN is
-  /// `AppError.business`, and says nothing about whose PIN it might be.
+  /// `AppError.business`, and says nothing about whose PIN it might be. Wrong
+  /// PINs are counted, and after five in a row the next try waits (BR-117):
+  /// that refusal is `AppError.business` with code `BR-117`.
   Future<Result<User, AppError>> verifyPin({
     required String userId,
     required String pin,

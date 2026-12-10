@@ -46,4 +46,10 @@ sealed class CreateAssistantParams with _$CreateAssistantParams {
     required String name,
     required String pin,
   }) = _CreateAssistantParams;
+
+  const CreateAssistantParams._();
+
+  /// The PIN stays out of logs (PR #5 review S9).
+  @override
+  String toString() => 'CreateAssistantParams(name: $name, pin: ****)';
 }

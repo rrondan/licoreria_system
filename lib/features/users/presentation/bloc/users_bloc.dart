@@ -73,7 +73,13 @@ class UsersBloc extends Bloc<UsersEvent, UsersState> {
   Future<void> _onPinChanged(UsersPinChanged event, Emitter<UsersState> emit) =>
       _run(
         emit,
-        () => _changePin(ChangePinParams(userId: event.userId, pin: event.pin)),
+        () => _changePin(
+          ChangePinParams(
+            userId: event.userId,
+            pin: event.pin,
+            currentPin: event.currentPin,
+          ),
+        ),
         notice: UsersStrings.pinChanged,
       );
 

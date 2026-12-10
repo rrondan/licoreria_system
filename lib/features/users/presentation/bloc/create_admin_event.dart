@@ -11,4 +11,10 @@ sealed class CreateAdminEvent with _$CreateAdminEvent {
   /// "Ya lo anoté" — only now is she signed in.
   const factory CreateAdminEvent.codeAcknowledged() =
       CreateAdminCodeAcknowledged;
+
+  const CreateAdminEvent._();
+
+  /// The event's name only — no PIN in a log (PR #5 review S9).
+  @override
+  String toString() => '$runtimeType';
 }

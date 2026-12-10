@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_first_admin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/create_admin_bloc.dart';
 import 'package:licoreria_system/features/users/presentation/pages/create_admin_page.dart';
 import 'package:mocktail/mocktail.dart';
@@ -40,7 +41,10 @@ void main() {
           const CreateFirstAdminParams(name: 'Rosa', pin: '1234'),
         ),
       ).thenAnswer((_) async => Success(issued));
-      final bloc = CreateAdminBloc(createFirstAdmin, currentUser);
+      final bloc = CreateAdminBloc(
+        createFirstAdmin,
+        StartSessionUseCase(currentUser),
+      );
       addTearDown(bloc.close);
       await pumpHosted(
         tester,
