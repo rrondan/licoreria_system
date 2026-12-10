@@ -9,6 +9,7 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 
 part 'catalog_bloc.freezed.dart';
 part 'catalog_event.dart';
@@ -16,18 +17,20 @@ part 'catalog_state.dart';
 
 /// The catalog screen's state machine.
 ///
-/// It talks to the **repository directly and has no use cases**, and that is the
-/// rule rather than a shortcut: ADR-0007 rule 4 and prohibition 8 say a use case has
-/// to validate, orchestrate or apply a business rule, and that a body reading
+/// It **reads the repository directly**, and that is the rule rather than a
+/// shortcut: ADR-0007 rule 4 and prohibition 8 say a use case has to validate,
+/// orchestrate or apply a business rule, and that a body reading
 /// `return _repository.x(params.y)` is not one. Listing and filtering do neither.
-/// The first real use cases arrive with Phase 1's write path.
+/// Its one command, deactivating a product, goes through
+/// [SetProductActiveUseCase], which checks the role (BR-113, PR #5 review B1).
 ///
 /// Registered as a **factory** (ADR-0005 rule 3), so reopening the screen never
 /// inherits the previous instance's state — the hardest bug to diagnose in a
 /// register app.
 @injectable
 class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
-  CatalogBloc(this._repository) : super(const CatalogState.loading()) {
+  CatalogBloc(this._repository, this._setProductActive)
+    : super(const CatalogState.loading()) {
     // Typed handlers — ADR-0002 rule 3. A single `on<CatalogEvent>` with an
     // `event.when(...)` inside is forbidden; two BLoCs in the reference project did
     // that and the two styles coexisted from then on.
@@ -44,6 +47,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   }
 
   final CatalogRepository _repository;
+  final SetProductActiveUseCase _setProductActive;
 
   StreamSubscription<List<ProductWithPackagings>>? _subscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
@@ -226,9 +230,11 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     CatalogProductActiveToggled event,
     Emitter<CatalogState> emit,
   ) async {
-    final result = await _repository.setProductActive(
-      event.productId,
-      isActive: event.isActive,
+    final result = await _setProductActive(
+      SetProductActiveParams(
+        productId: event.productId,
+        isActive: event.isActive,
+      ),
     );
     // On success, nothing to do here: watchCatalog's own stream re-emits the
     // updated row (ADR-0022) — the same reason this BLoC has no reload event

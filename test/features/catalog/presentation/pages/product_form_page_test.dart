@@ -9,12 +9,14 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -81,8 +83,11 @@ void main() {
       ..physicalSize = const Size(1366, 768)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final bloc = ProductFormBloc(repository, saveProduct)
-      ..add(const ProductFormEvent.opened('prod-crate'));
+    final bloc = ProductFormBloc(
+      repository,
+      saveProduct,
+      SetPackagingActiveUseCase(repository, signedInAdmin()),
+    )..add(const ProductFormEvent.opened('prod-crate'));
     addTearDown(bloc.close);
     // A saved form goes back to the catalog with `context.go('/')`.
     final router = GoRouter(

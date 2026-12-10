@@ -11,6 +11,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 
 part 'product_form_bloc.freezed.dart';
 part 'product_form_event.dart';
@@ -49,7 +50,7 @@ part 'product_form_state.dart';
 /// S2); the page only forwards the result.
 @injectable
 class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
-  ProductFormBloc(this._repository, this._saveProduct)
+  ProductFormBloc(this._repository, this._saveProduct, this._setPackagingActive)
     : super(const ProductFormState.loading()) {
     on<ProductFormOpened>(_onOpened);
     on<ProductFormCatalogUpdated>(_onCatalogUpdated);
@@ -68,6 +69,7 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
 
   final CatalogRepository _repository;
   final SaveProductUseCase _saveProduct;
+  final SetPackagingActiveUseCase _setPackagingActive;
 
   StreamSubscription<List<ProductWithPackagings>>? _catalogSubscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
@@ -336,9 +338,11 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
     });
     if (!storedFlagChanged) return;
 
-    final result = await _repository.setPackagingActive(
-      incoming.id,
-      isActive: incoming.isActive,
+    final result = await _setPackagingActive(
+      SetPackagingActiveParams(
+        packagingId: incoming.id,
+        isActive: incoming.isActive,
+      ),
     );
 
     // On success, nothing to patch here on purpose (2026-08-16 decision,

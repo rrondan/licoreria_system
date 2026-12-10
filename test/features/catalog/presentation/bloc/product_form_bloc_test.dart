@@ -8,10 +8,12 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -53,7 +55,11 @@ void main() {
         .thenAnswer((_) async => const Success([]));
   });
 
-  ProductFormBloc build() => ProductFormBloc(repository, saveProduct);
+  ProductFormBloc build() => ProductFormBloc(
+    repository,
+    saveProduct,
+    SetPackagingActiveUseCase(repository, signedInAdmin()),
+  );
 
   group('opened', () {
     blocTest<ProductFormBloc, ProductFormState>(

@@ -8,12 +8,14 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -55,7 +57,10 @@ void main() {
       ..physicalSize = const Size(1366, 768)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final bloc = CatalogBloc(repository)..add(const CatalogEvent.opened());
+    final bloc = CatalogBloc(
+      repository,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
     await tester.pumpWidget(wrap(bloc, canEdit: canEdit));
     await tester.pumpAndSettle();

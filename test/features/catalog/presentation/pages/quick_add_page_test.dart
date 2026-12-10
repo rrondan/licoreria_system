@@ -5,11 +5,13 @@ import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 import '../../../../support/widget_host.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
@@ -32,10 +34,14 @@ void main() {
           buildCategory(id: 'cat-$i', name: 'Categoría $i', sortOrder: i),
       ]),
     );
-    final bloc = QuickAddBloc(repository, _MockQuickAddProductUseCase())
-      ..add(
-        const QuickAddEvent.opened(barcode: '7750000000999', chained: false),
-      );
+    final bloc =
+        QuickAddBloc(
+          repository,
+          _MockQuickAddProductUseCase(),
+          SetProductActiveUseCase(repository, signedInAdmin()),
+        )..add(
+          const QuickAddEvent.opened(barcode: '7750000000999', chained: false),
+        );
     addTearDown(bloc.close);
     tester.view
       ..physicalSize = storeScreen

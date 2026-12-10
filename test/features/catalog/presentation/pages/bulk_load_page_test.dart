@@ -6,11 +6,13 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/bulk_load_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 import '../../../../support/widget_host.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
@@ -51,8 +53,11 @@ void main() {
         ),
       );
     });
-    final bloc = QuickAddBloc(repository, quickAdd)
-      ..add(const QuickAddEvent.opened(barcode: null, chained: true));
+    final bloc = QuickAddBloc(
+      repository,
+      quickAdd,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const QuickAddEvent.opened(barcode: null, chained: true));
     addTearDown(bloc.close);
     tester.view
       ..physicalSize = storeScreen

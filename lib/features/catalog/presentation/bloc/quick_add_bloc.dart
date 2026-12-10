@@ -10,6 +10,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/category.dart'
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 
 part 'quick_add_bloc.freezed.dart';
 part 'quick_add_event.dart';
@@ -38,7 +39,7 @@ part 'quick_add_state.dart';
 /// accomplish. Flagged for review in the session report.
 @injectable
 class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
-  QuickAddBloc(this._repository, this._quickAddProduct)
+  QuickAddBloc(this._repository, this._quickAddProduct, this._setProductActive)
     : super(const QuickAddState.loading()) {
     on<QuickAddOpened>(_onOpened);
     on<QuickAddCategoriesUpdated>(_onCategoriesUpdated);
@@ -54,6 +55,7 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
 
   final CatalogRepository _repository;
   final QuickAddProductUseCase _quickAddProduct;
+  final SetProductActiveUseCase _setProductActive;
 
   StreamSubscription<List<Category>>? _categoriesSubscription;
 
@@ -221,7 +223,9 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
     if (current is! QuickAddReady || !current.canUndo) return;
     final undoId = current.lastAddedProductId!;
 
-    final result = await _repository.setProductActive(undoId, isActive: false);
+    final result = await _setProductActive(
+      SetProductActiveParams(productId: undoId, isActive: false),
+    );
 
     // Read again, for the same reason as in `_onSubmitted`: a save that
     // finished during the await must not be overwritten. Only the undone
