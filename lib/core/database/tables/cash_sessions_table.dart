@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/users_table.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 
 /// The period between opening and closing the register — F6.
 ///
@@ -21,6 +23,7 @@ import 'package:licoreria_system/core/database/tables/users_table.dart';
 /// these columns existed the amount was computed and then lost, with no way to know
 /// whether the Boleta was ever issued. They are nullable because a day with no
 /// undocumented sales produces none.
+@UseRowClass(CashSession, generateInsertable: true)
 @TableIndex.sql('''
   CREATE UNIQUE INDEX idx_cash_session_open
     ON cash_sessions(status)
@@ -47,7 +50,7 @@ class CashSessionsTable extends Table with AuditedTable {
   /// corrected** (BR-72). The system does not adjust numbers.
   IntColumn get variance => integer().nullable()();
 
-  TextColumn get status => text()();
+  TextColumn get status => textEnum<CashSessionStatus>()();
 
   TextColumn get notes => text().nullable()();
 

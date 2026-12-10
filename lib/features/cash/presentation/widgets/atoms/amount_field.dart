@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// A money input in soles: digits and one decimal separator. What she typed is
+/// turned into céntimos with `Money.parse` by whoever reads it.
+///
+/// A form field (ADR-0039): its [validator]'s message is written under it.
+class AmountField extends StatelessWidget {
+  const AmountField({
+    required this.controller,
+    required this.label,
+    this.validator,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final FormFieldValidator<String>? validator;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      autofocus: autofocus,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
+      decoration: InputDecoration(labelText: label),
+      validator: validator,
+      onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
+    );
+  }
+}

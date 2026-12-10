@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
+import 'package:licoreria_system/core/database/converters/cash_movement_type_converter.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/cash_sessions_table.dart';
 import 'package:licoreria_system/core/database/tables/sales_table.dart';
 import 'package:licoreria_system/core/database/tables/users_table.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 
 /// **Cash** movements only.
 ///
@@ -18,13 +20,14 @@ import 'package:licoreria_system/core/database/tables/users_table.dart';
 /// leaves or enters without a sale, and therefore the ways a shortfall could be
 /// covered. Taking cash out to pay a supplier is a `withdrawal` with a reason, not a
 /// discrepancy — and the difference between those two is the reason field.
+@UseRowClass(CashMovement, generateInsertable: true)
 class CashMovementsTable extends Table with AuditedTable {
   @override
   String get tableName => 'cash_movements';
 
   TextColumn get cashSessionId => text().references(CashSessionsTable, #id)();
 
-  TextColumn get type => text()();
+  TextColumn get type => text().map(const CashMovementTypeConverter())();
 
   /// Céntimos, **signed**: positive in, negative out.
   IntColumn get amount => integer()();

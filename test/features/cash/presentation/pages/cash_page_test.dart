@@ -1,0 +1,246 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/presentation/bloc/cash_session_bloc.dart';
+import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/cash_fixtures.dart';
+import '../../../../support/cash_mocks.dart';
+import '../../../../support/widget_host.dart';
+
+void main() {
+  late MockCashSessionBloc bloc;
+
+  setUpAll(
+    () => registerFallbackValue(const CashSessionEvent.openingSubmitted(0)),
+  );
+
+  setUp(() => bloc = MockCashSessionBloc());
+
+  Future<void> pumpPage(
+    WidgetTester tester,
+    CashSessionState state, {
+    DateTime? now,
+  }) async {
+    when(() => bloc.state).thenReturn(state);
+    whenListen(
+      bloc,
+      const Stream<CashSessionState>.empty(),
+      initialState: state,
+    );
+    await pumpHosted(
+      tester,
+      BlocProvider<CashSessionBloc>.value(
+        value: bloc,
+        child: CashPageBody(now: () => now ?? DateTime(2026, 12, 10, 12)),
+      ),
+    );
+  }
+
+  final open = buildOpenSession(
+    movements: [
+      buildCashMovement(id: 'm1', type: CashMovementType.sale, amount: 2500),
+      buildCashMovement(
+        id: 'm2',
+        type: CashMovementType.withdrawal,
+        amount: -1000,
+        reason: 'Pago al proveedor',
+        userId: 'user-assistant',
+      ),
+    ],
+    userNames: {'user-admin': 'Rosa', 'user-assistant': 'Luis'},
+  );
+
+  group('no session', () {
+    testWidgets('should offer to open it', (tester) async {
+      // Act
+      await pumpPage(tester, const CashSessionState.ready(session: null));
+
+      // Assert
+      expect(find.text(CashStrings.sessionClosed), findsOneWidget);
+      expect(find.text(CashStrings.openSession), findsOneWidget);
+    });
+
+    testWidgets('should open it with the float she types', (tester) async {
+      // Arrange
+      await pumpPage(tester, const CashSessionState.ready(session: null));
+
+      // Act
+      await tester.tap(find.text(CashStrings.openSession));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '80');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, CashStrings.openSession),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      verify(() => bloc.add(const CashSessionEvent.openingSubmitted(8000)))
+          .called(1);
+    });
+  });
+
+  group('open session', () {
+    testWidgets('should show who opened it, the summary and the hand-typed '
+        'movements with who did them', (tester) async {
+      // Act
+      await pumpPage(tester, CashSessionState.ready(session: open));
+
+      // Assert
+      expect(find.text(CashStrings.sessionOpen), findsOneWidget);
+      expect(find.text('Abierta a las 10:00 por Rosa'), findsOneWidget);
+      // 50.00 + 25.00 − 10.00
+      expect(find.text('S/ 65.00'), findsOneWidget);
+      expect(find.text('Pago al proveedor · Luis'), findsOneWidget);
+      // A sale is in the summary, not in the hand-typed list.
+      expect(find.text(CashStrings.typeSale), findsNothing);
+    });
+
+    testWidgets('should record a withdrawal through its dialog', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(tester, CashSessionState.ready(session: open));
+
+      // Act
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, CashStrings.recordWithdrawal),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, CashStrings.amountLabel),
+        '20',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, CashStrings.reasonLabel),
+        'Hielo',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, CashStrings.save));
+      await tester.pumpAndSettle();
+
+      // Assert
+      verify(
+        () => bloc.add(
+          const CashSessionEvent.movementSubmitted(
+            type: CashMovementType.withdrawal,
+            amount: 2000,
+            reason: 'Hielo',
+            allowOverdraw: false,
+          ),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('should close with the count', (tester) async {
+      // Arrange
+      await pumpPage(tester, CashSessionState.ready(session: open));
+
+      // Act
+      await tester.tap(find.text(CashStrings.closeSession));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, CashStrings.countedLabel),
+        '65',
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, CashStrings.closeSession),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      verify(
+        () => bloc.add(
+          const CashSessionEvent.closingSubmitted(
+            countedAmount: 6500,
+            notes: null,
+          ),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('should say there are no movements yet', (tester) async {
+      // Act
+      await pumpPage(
+        tester,
+        CashSessionState.ready(session: buildOpenSession()),
+      );
+
+      // Assert
+      expect(find.text(CashStrings.noMovements), findsOneWidget);
+    });
+  });
+
+  testWidgets('BR-76: an earlier-day session can only be closed', (
+    tester,
+  ) async {
+    // Act
+    await pumpPage(
+      tester,
+      CashSessionState.ready(session: open),
+      now: DateTime(2026, 12, 11, 9),
+    );
+
+    // Assert
+    expect(find.text(CashStrings.sessionFromEarlierDay), findsOneWidget);
+    expect(find.text(CashStrings.earlierDayHelp), findsOneWidget);
+    expect(find.textContaining('Abierta el '), findsOneWidget);
+    final withdrawal = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, CashStrings.recordWithdrawal),
+    );
+    expect(withdrawal.onPressed, isNull);
+    final close = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, CashStrings.closeSession),
+    );
+    expect(close.onPressed, isNotNull);
+  });
+
+  testWidgets('should show what went wrong', (tester) async {
+    // Act
+    await pumpPage(
+      tester,
+      const CashSessionState.ready(
+        session: null,
+        errorMessage: CashStrings.noOpenSession,
+      ),
+    );
+
+    // Assert
+    expect(find.text(CashStrings.noOpenSession), findsOneWidget);
+  });
+
+  testWidgets('should show a failed read', (tester) async {
+    // Act
+    await pumpPage(
+      tester,
+      const CashSessionState.failed(CashStrings.loadFailed),
+    );
+
+    // Assert
+    expect(find.text(CashStrings.loadFailed), findsOneWidget);
+  });
+
+  testWidgets('should lock the buttons while saving', (tester) async {
+    // Act
+    await pumpPage(
+      tester,
+      CashSessionState.ready(session: open, isSaving: true),
+    );
+
+    // Assert
+    final deposit = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, CashStrings.recordDeposit),
+    );
+    expect(deposit.onPressed, isNull);
+    expect(find.text(CashStrings.saving), findsOneWidget);
+  });
+}

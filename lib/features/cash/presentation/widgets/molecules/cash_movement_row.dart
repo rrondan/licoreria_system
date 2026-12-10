@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+
+/// One movement of the session: when, what, why, who, and how much (BR-112).
+class CashMovementRow extends StatelessWidget {
+  const CashMovementRow({
+    required this.movement,
+    required this.userName,
+    super.key,
+  });
+
+  final CashMovement movement;
+  final String userName;
+
+  static String labelOf(CashMovementType type) => switch (type) {
+    CashMovementType.sale => CashStrings.typeSale,
+    CashMovementType.voidSale => CashStrings.typeVoid,
+    CashMovementType.withdrawal => CashStrings.typeWithdrawal,
+    CashMovementType.cashDeposit => CashStrings.typeDeposit,
+    CashMovementType.tabPayment => CashStrings.typeTabPayment,
+    CashMovementType.returnableRefund => CashStrings.typeReturnableRefund,
+    CashMovementType.externalWithdrawal => CashStrings.typeExternalWithdrawal,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final time = DateFormat.Hm().format(
+      DateTime.fromMillisecondsSinceEpoch(movement.occurredAt),
+    );
+    final isOut = movement.amount < 0;
+    return Padding(
+      padding: AppSpacing.listRowPadding,
+      child: Row(
+        children: [
+          SizedBox(
+            width: AppSpacing.compactColumnWidth,
+            child: Text(time, style: AppTextStyles.bodySecondary),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(labelOf(movement.type), style: AppTextStyles.bodyStrong),
+                Text(
+                  [
+                    if (movement.reason case final reason?) reason,
+                    userName,
+                  ].join(' · '),
+                  style: AppTextStyles.caption,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            Money.format(movement.amount),
+            style: AppTextStyles.price.copyWith(
+              color: isOut ? AppColors.danger : AppColors.success,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

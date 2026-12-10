@@ -4,6 +4,7 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
 import 'generated/schema.dart';
@@ -892,7 +893,7 @@ Future<void> _insertOpenSession(AppDatabase database, String id) => database
         id: Value(id),
         openedAt: 1,
         openingFloat: 10000,
-        status: 'open',
+        status: CashSessionStatus.open,
         openedByUserId: 'user-1',
         createdAt: 1,
         updatedAt: 1,

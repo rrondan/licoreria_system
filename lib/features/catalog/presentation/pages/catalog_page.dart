@@ -19,11 +19,20 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 /// one place allowed to touch the container, and everything else receives its
 /// dependencies through a constructor.
 class CatalogPage extends StatelessWidget {
-  const CatalogPage({required this.canEdit, this.userMenu, super.key});
+  const CatalogPage({
+    required this.canEdit,
+    this.cashStatus,
+    this.userMenu,
+    super.key,
+  });
 
   /// Whether the signed-in user may edit the catalog (BR-110). The router
   /// decides; the page only draws, or does not draw, the ways into the editor.
   final bool canEdit;
+
+  /// The cash session chip, from the `cash` feature by way of the router —
+  /// the catalog does not import it (features never import each other).
+  final Widget? cashStatus;
 
   /// Who is at the counter and "Cambiar usuario", from `core/navigation`.
   final Widget? userMenu;
@@ -32,7 +41,11 @@ class CatalogPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<CatalogBloc>()..add(const CatalogEvent.opened()),
-      child: CatalogPageBody(canEdit: canEdit, userMenu: userMenu),
+      child: CatalogPageBody(
+        canEdit: canEdit,
+        cashStatus: cashStatus,
+        userMenu: userMenu,
+      ),
     );
   }
 }
@@ -48,12 +61,18 @@ class CatalogPage extends StatelessWidget {
 /// right. The three ways out of the screen are labelled buttons in the bar,
 /// not icons she has to hover to decode.
 class CatalogPageBody extends StatelessWidget {
-  const CatalogPageBody({required this.canEdit, this.userMenu, super.key});
+  const CatalogPageBody({
+    required this.canEdit,
+    this.cashStatus,
+    this.userMenu,
+    super.key,
+  });
 
   /// `false` for the assistant: the catalog is read-only — list, stock and
   /// prices, but not Nuevo producto, Editar, Carga masiva, Categorías or
   /// Desactivar (decided 2026-12-09, BR-110, BR-113).
   final bool canEdit;
+  final Widget? cashStatus;
   final Widget? userMenu;
 
   void _open(BuildContext context, String productId) {
@@ -84,6 +103,7 @@ class CatalogPageBody extends StatelessWidget {
             ),
             AppSpacing.horizontalLg,
           ],
+          if (cashStatus case final cash?) ...[cash, AppSpacing.horizontalLg],
           if (userMenu case final menu?) menu,
           AppSpacing.horizontalXl,
         ],
