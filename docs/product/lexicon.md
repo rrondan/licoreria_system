@@ -81,7 +81,10 @@ how they land in the code without losing anything.
 | Usuario | User | `User` |
 | Administrador | Administrator | `UserRole.admin` |
 | Asistente | Assistant | `UserRole.assistant` |
-| PIN | PIN | `pin` |
+| PIN | PIN | `pin` / `users.pin_hash` |
+| Quién atiende | Current user | `CurrentUser` |
+| Cambiar usuario | Switch user | `CurrentUser.signOut` |
+| Permiso | Permission | `Permission` |
 | Pendiente de revisión | Pending review | `pendingReview` / `products.pending_review` (BR-114) |
 | Código de recuperación | Recovery code | `recoveryCode` / `users.recovery_hash` (BR-116) |
 | Fiado | Tab | `Tab` |
@@ -298,7 +301,7 @@ The obvious ones follow the lexicon. These are worth pinning down.
 **`packagings.type`**
 `compra` → `purchase` · `venta` → `sale` · `ambas` → `both`
 
-**`users.role`** *(planned for Phase 2, ADR-0036)*
+**`users.role`** *(schema v3, ADR-0036)*
 `administrador` → `admin` · `asistente` → `assistant`
 
 **`cash_sessions.status`**

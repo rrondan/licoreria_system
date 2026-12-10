@@ -1,8 +1,15 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
+import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
+import 'package:mocktail/mocktail.dart';
 
-/// `appRouter` — ADR-0013.
+import '../../support/user_fixtures.dart';
+
+/// `buildAppRouter` — ADR-0013, and since Phase 2 the sign-in redirect of
+/// BR-111.
 ///
 /// Asserts the route *tree*, not the pages: with `context.go`, the page stack
 /// is built from the matched routes, so a sub-screen declared as a sibling of
@@ -11,7 +18,9 @@ import 'package:licoreria_system/core/navigation/app_router.dart';
 /// walkthrough, 2026-12-08). Matching against the real configuration catches it
 /// without mounting pages that resolve their BLoCs from the DI container.
 void main() {
-  List<String> matchedPaths(String location) => appRouter.configuration
+  final router = buildAppRouter(CurrentUser());
+
+  List<String> matchedPaths(String location) => router.configuration
       .findMatch(Uri.parse(location))
       .matches
       .map((match) => (match.route as GoRoute).path)
@@ -39,11 +48,88 @@ void main() {
     }
   });
 
+  _redirectTests();
+  _restrictedTests();
+
   test('should match the catalog alone at the root', () {
     // Act
     final paths = matchedPaths('/');
 
     // Assert
     expect(paths, ['/']);
+  });
+}
+
+void _redirectTests() {
+  group('BR-111: nothing opens until someone signs in', () {
+    test('should send a signed-out user from the catalog to sign-in', () {
+      expect(appRedirect(CurrentUser(), '/'), '/sign-in');
+      expect(appRedirect(CurrentUser(), '/products/new'), '/sign-in');
+      expect(appRedirect(CurrentUser(), '/users'), '/sign-in');
+    });
+
+    test('should let a signed-out user reach the three signed-out screens', () {
+      for (final location in signedOutLocations) {
+        expect(appRedirect(CurrentUser(), location), isNull);
+      }
+    });
+
+    test(
+      'should send a signed-in user away from sign-in, setup and recover',
+      () {
+        final currentUser = signedInAdmin();
+        for (final location in signedOutLocations) {
+          expect(appRedirect(currentUser, location), '/');
+        }
+        expect(appRedirect(currentUser, '/categories'), isNull);
+      },
+    );
+  });
+}
+
+class _MockBuildContext extends Mock implements BuildContext {}
+
+class _MockRouterState extends Mock implements GoRouterState {}
+
+void _restrictedTests() {
+  group('BR-113: a screen reserved for the administrator', () {
+    const reserved = [
+      '/products/new',
+      '/products/p1/edit',
+      '/categories',
+      '/bulk-load',
+      '/users',
+    ];
+
+    // The route's own builder, called directly: mounting the stack would
+    // build the catalog underneath, which resolves its BLoC from `getIt`.
+    Widget pageAt(CurrentUser currentUser, String location) {
+      final router = buildAppRouter(currentUser);
+      final route =
+          router.configuration.findMatch(Uri.parse(location)).matches.last.route
+              as GoRoute;
+      final state = _MockRouterState();
+      when(() => state.uri).thenReturn(Uri.parse(location));
+      when(() => state.pathParameters).thenReturn({'id': 'p1'});
+      return route.builder!(_MockBuildContext(), state);
+    }
+
+    for (final location in reserved) {
+      test('should tell the assistant $location needs the administrator', () {
+        // Act
+        final page = pageAt(signedInAssistant(), location);
+
+        // Assert
+        expect(page, isA<NeedsAdministratorScreen>());
+      });
+
+      test('should open $location for the administrator', () {
+        // Act
+        final page = pageAt(signedInAdmin(), location);
+
+        // Assert
+        expect(page, isNot(isA<NeedsAdministratorScreen>()));
+      });
+    }
   });
 }

@@ -246,6 +246,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             reorderLevel: Value(product.reorderLevel),
             isReturnable: Value(product.isReturnable),
             isChillable: Value(product.isChillable),
+            // BR-114: the administrator saving it is what clears the mark.
+            // The use case decides the value; the creator is never rewritten.
+            pendingReview: Value(product.pendingReview),
             updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
           ),
         );

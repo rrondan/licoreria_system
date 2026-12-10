@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
@@ -10,6 +11,7 @@ import 'package:licoreria_system/features/catalog/domain/usecases/save_product_u
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -18,6 +20,7 @@ class _MockCatalogRepository extends Mock implements CatalogRepository {}
 /// path in the system (2026-08-16 decision).
 void main() {
   late _MockCatalogRepository repository;
+  late CurrentUser currentUser;
   late QuickAddProductUseCase useCase;
 
   setUpAll(() {
@@ -28,7 +31,12 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
-    useCase = QuickAddProductUseCase(repository, SaveProductUseCase(repository));
+    currentUser = signedInAdmin();
+    useCase = QuickAddProductUseCase(
+      repository,
+      SaveProductUseCase(repository, currentUser),
+      currentUser,
+    );
     // No existing match by default — every test below exercises the
     // create-new path unless it stubs findByBarcode itself.
     when(
@@ -208,7 +216,8 @@ void main() {
     final repository = _MockCatalogRepository();
     final failingUseCase = QuickAddProductUseCase(
       repository,
-      SaveProductUseCase(repository),
+      SaveProductUseCase(repository, currentUser),
+      currentUser,
     );
     when(
       () => repository.findByBarcode(any()),
@@ -414,6 +423,88 @@ void main() {
             named: 'returnableLinksByPackagingId',
           ),
         ),
+      );
+    });
+  });
+
+  group('BR-114: who created it, and whether it waits for review', () {
+    const params = QuickAddProductParams(
+      barcode: '7750182001019',
+      name: 'Gaseosa Inca Kola 500ml',
+      categoryId: 'cat-1',
+      price: 350,
+      isChillable: false,
+    );
+
+    Product saved() =>
+        verify(
+              () => repository.saveProduct(
+                product: captureAny(named: 'product'),
+                isNew: true,
+                packagings: any(named: 'packagings'),
+                returnableLinksByPackagingId: {},
+              ),
+            ).captured.single
+            as Product;
+
+    test('BR-114: a product the assistant creates is pending review and '
+        'records the assistant', () async {
+      // Arrange
+      final assistant = signedInAssistant();
+      final assistantUseCase = QuickAddProductUseCase(
+        repository,
+        SaveProductUseCase(repository, assistant),
+        assistant,
+      );
+
+      // Act
+      final result = await assistantUseCase(params);
+
+      // Assert
+      expect(result, isA<Success<Object?, AppError>>());
+      final product = saved();
+      expect(product.pendingReview, isTrue);
+      expect(product.createdByUserId, 'user-assistant');
+    });
+
+    test('a product the administrator creates is not pending review',
+        () async {
+      // Act
+      await useCase(params);
+
+      // Assert
+      final product = saved();
+      expect(product.pendingReview, isFalse);
+      expect(product.createdByUserId, 'user-admin');
+    });
+
+    test('BR-113: the assistant cannot reactivate a deactivated product — '
+        'that is an edit, not a creation', () async {
+      // Arrange
+      final assistant = signedInAssistant();
+      final assistantUseCase = QuickAddProductUseCase(
+        repository,
+        SaveProductUseCase(repository, assistant),
+        assistant,
+      );
+      when(() => repository.findByBarcode('7750182001019')).thenAnswer(
+        (_) async => Success(
+          buildEntry(
+            product: buildProduct(id: 'prod-undone', isActive: false),
+            packagings: [
+              buildPackaging(productId: 'prod-undone', barcode: '7750182001019'),
+            ],
+          ),
+        ),
+      );
+
+      // Act
+      final result = await assistantUseCase(params);
+
+      // Assert
+      expect(result.errorOrNull?.code, 'BR-113');
+      verifyNever(
+        () => repository.setProductActive(any(), isActive: any(named: 'isActive')),
       );
     });
   });

@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -41,24 +43,55 @@ part 'save_product_usecase.freezed.dart';
 /// `returnableProductId` is actually a returnable. That needs a live query
 /// against `products`, which only the repository can do without duplicating
 /// the read.
+///
+/// **Who may save — BR-110, BR-113, BR-114.** The administrator may save
+/// anything, and saving clears the pending-review mark: that is how she
+/// confirms a product the assistant created. The assistant may only *create* a
+/// product, and only one marked pending review — the mid-sale path that
+/// `QuickAddProductUseCase` takes. Anything else is refused here even if a
+/// stale screen let it through. A new product records who created it.
 @injectable
 class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductParams> {
-  const SaveProductUseCase(this._repository);
+  const SaveProductUseCase(this._repository, this._currentUser);
 
   final CatalogRepository _repository;
+  final CurrentUser _currentUser;
 
   @override
   Future<Result<ProductWithPackagings, AppError>> call(
     SaveProductParams params,
   ) async {
+    final canEdit = _currentUser.can(Permission.editCatalog);
+    final isPendingCreation = params.isNew && params.product.pendingReview;
+    if (!canEdit && !isPendingCreation) {
+      return Error(
+        _currentUser.deny(
+          Permission.editCatalog,
+          context: 'SaveProductUseCase',
+        )!,
+      );
+    }
+
     final error = _validate(params.product, params.packagings);
     if (error != null) return Error(error);
 
     return _repository.saveProduct(
-      product: params.product,
+      product: _stamped(params, canEdit: canEdit),
       isNew: params.isNew,
       packagings: params.packagings,
       returnableLinksByPackagingId: params.returnableLinksByPackagingId,
+    );
+  }
+
+  /// The product as it should be stored: reviewed when the administrator
+  /// saves it, and with its creator on the way in.
+  Product _stamped(SaveProductParams params, {required bool canEdit}) {
+    final product = params.product;
+    return product.copyWith(
+      pendingReview: canEdit ? false : product.pendingReview,
+      createdByUserId: params.isNew
+          ? product.createdByUserId ?? _currentUser.value?.id
+          : product.createdByUserId,
     );
   }
 

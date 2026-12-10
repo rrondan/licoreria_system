@@ -18,6 +18,26 @@ abstract final class AppStrings {
   static const String retry = 'Reintentar';
   static const String search = 'Buscar';
 
+  // ------------------------------------------------------------------- Users
+  //
+  // Shared by every feature that hides something from the assistant (BR-113):
+  // the router's guard and the use cases that check the role.
+
+  static const String needsAdministrator =
+      'Esta acción necesita al administrador. Pídele que ingrese con su PIN.';
+
+  static const String needsAdministratorTitle = 'Necesita al administrador';
+
+  static const String backToStart = 'Volver al inicio';
+
+  static const String switchUser = 'Cambiar usuario';
+
+  static const String manageUsers = 'Usuarios';
+
+  static const String roleAdmin = 'Administrador';
+
+  static const String roleAssistant = 'Asistente';
+
   // ------------------------------------------------------------------- Units
 
   /// The sol's symbol. Here rather than inline in a formatter because it is text

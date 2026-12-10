@@ -16,8 +16,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **497 passing, 0 failing**, across 50 test files (2026-12-09, on Windows, on
-  `design/cusco-visual-identity` after answering the PR #3 review; 433 before it, 418 before the
+- `flutter test`: **618 passing, 0 failing**, across 69 test files (2026-12-09, on Windows, on
+  `phase-2/users-and-pin` with the users slice written and not yet committed; 497 after answering
+  the PR #3 review on `design/cusco-visual-identity`, 433 before it, 418 before the
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
@@ -26,8 +27,13 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **2** — 19 tables (unchanged), plus a fifth partial unique index
-  (`idx_packaging_returnable`, INV-08's second clause). Dumped to `drift_schemas/drift_schema_v2.json`.
+- Database `schemaVersion`: **3** since 2026-12-09 (commit 0a9d474 on `phase-2/users-and-pin`) —
+  20 tables: `users` added, and the "who did it" columns on `sales`, `cash_sessions`,
+  `cash_movements`, `purchases` and `products` (ADR-0036). Dumped to
+  `drift_schemas/drift_schema_v3.json`. The step was dry-run on a copy of a v2 development database
+  (20 products, `integrity_check` ok). Before that: **2** — 19 tables, plus a fifth partial unique
+  index (`idx_packaging_returnable`, INV-08's second clause), dumped to
+  `drift_schemas/drift_schema_v2.json`.
 - Runs on macOS: **PASS** on the canonical check (build, launch, still alive after 5s), verified
   three times across the session, most recently after every fix in this closing round
 - Compiles on Windows: **PASS** in CI (run 31960605197, 2026-08-16) and, since 2026-12-08,
@@ -82,6 +88,23 @@ Genuinely finished, not merely created:
   of gap (real code, no test) and it was closed this session — see Decisions made."
 - ~~**W4, a flaky logger test**~~ — **fixed 2026-12-08**, see the table below. Original text: "Not a
   code gap in the app; a test that sleeps instead of awaiting."
+
+- **The users and PIN slice (Phase 2, ADR-0036) is approved by the owner and in review as a pull
+  request** (2026-12-09). On `phase-2/users-and-pin`: schema v3 (0a9d474), then `core/auth/`, the
+  `users` feature, the router's sign-in redirect and restricted routes, the read-only catalog for
+  the assistant, the demo users. Analyze clean, 618 tests green. The owner walked it in the running
+  app with the demo seed the same day; the one finding (the recovery code field did not add its
+  dashes as she typed) was fixed before the commit. What it does **not** do yet:
+  - **BR-114's review side.** An assistant's quick add creates the product marked
+    `pending_review`, and an administrator's save clears the mark, but the catalog list does not
+    show the mark yet and there is no "pending review" filter.
+  - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
+    spot.
+  - **The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
+    assistant in the UI, and the route guard covers the other screens, but no use case checks
+    the role on that one command.
+  - ~~**No manual walkthrough** of the four new screens in the running app.~~ **Closed
+    2026-12-09:** the owner used them with the demo seed and approved the slice.
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -397,6 +420,29 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09. The count was updated 2026-12-09; it had said 33, then
 36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-09 — Phase 2 starts with users and PIN: four design questions answered
+
+Asked before writing the slice, answered by the owner the same day:
+
+1. **The first administrator** is created on a minimal "Crear administrador" screen, shown when
+   there are no users: name, the PIN twice, then the recovery code shown once. The Phase 3
+   first-run wizard absorbs it later. The demo seed creates one administrator and one assistant
+   with known PINs (`03-test-data.md`, "Users").
+2. **Signing in** is picking a name from buttons, then typing the 4-digit PIN. PINs need not be
+   unique, since the name identifies the user, and a PIN is never shown back.
+3. **The "who did it" columns are `NOT NULL`**, added by rebuilding the tables in the v3 step. That
+   was safe because the tables they go on were empty in every database that existed (the step
+   checks this and refuses otherwise), except `products`, where the column is nullable on purpose.
+4. **The assistant sees the catalog read-only.** "Nuevo producto", "Editar", "Carga masiva",
+   "Categorías" and "Desactivar" are hidden; a route reached anyway shows "Necesita al
+   administrador" (BR-113). Quick add from an unknown barcode during a sale stays open to her
+   (BR-114): the use case already allows it and marks the product for review, but the sale
+   screen that will offer it does not exist yet.
+
+The slice was then walked by the owner in the running app and approved the same day, with one
+finding: **the recovery code field now masks the code as she types** (`RECU` → `RECU-P`), so the
+screen matches the paper. Dashes typed by hand are accepted too, and the use case still strips them.
 
 ### 2026-12-09 — PR #3 review answered: two blockers fixed, twelve suggestions taken
 

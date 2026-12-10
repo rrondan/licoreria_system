@@ -56,6 +56,10 @@ class FactoryReset {
       await database.delete(database.categoriesTable).go();
       await database.delete(database.customersTable).go();
       await database.delete(database.suppliersTable).go();
+      // After everything that names a user: sales, cash, purchases and products
+      // all point at `users`. The demo users go too — the shopkeeper creates her
+      // own administrator on the next launch.
+      await database.delete(database.usersTable).go();
 
       // Local and ephemeral: a queued receipt for a sale that no longer exists is
       // worse than no receipt, and an outbox entry for a deleted row would be

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 
 import '../../../support/test_database.dart';
 
@@ -13,7 +14,7 @@ import '../../../support/test_database.dart';
 /// code. Today that means nothing stops it from seeding a product without its
 /// factor-1 packaging (INV-02) or a returnable whose deposit is null (INV-07).
 ///
-/// The second group below therefore asserts the seeded dataset against **all 23
+/// The second group below therefore asserts the seeded dataset against **all 25
 /// invariants**, including the ones with no enforcing code yet. It is a temporary net
 /// with a permanent second use: it exercises the real indexes and `CHECK`s against
 /// realistic data instead of against hand-built cases.
@@ -33,6 +34,68 @@ void main() {
   tearDown(() => db.close());
 
   group('what the seed loads', () {
+    test('should load the administrator and the assistant of the document',
+        () async {
+      // Arrange & Act
+      final users = await db.select(db.usersTable).get();
+
+      // Assert
+      expect(
+        users.map((u) => (u.name, u.role)),
+        unorderedEquals([
+          (DemoSeed.demoAdminName, 'admin'),
+          (DemoSeed.demoAssistantName, 'assistant'),
+        ]),
+      );
+    });
+
+    test('BR-111, BR-116: the documented demo PINs and recovery code verify '
+        'against the precomputed hashes', () async {
+      // Arrange
+      final users = await db.select(db.usersTable).get();
+      final admin = users.singleWhere((u) => u.role == 'admin');
+      final assistant = users.singleWhere((u) => u.role == 'assistant');
+      final hasher = CredentialHasher();
+
+      // Act & Assert
+      // The real hasher at the real cost: if the constants drift from the
+      // algorithm, the demo cannot be signed in to, and this is where it shows.
+      expect(
+        await hasher.verify(DemoSeed.demoAdminPin, (
+          hash: admin.pinHash,
+          salt: admin.pinSalt,
+        )),
+        isTrue,
+      );
+      expect(
+        await hasher.verify(
+          DemoSeed.demoRecoveryCode.replaceAll('-', ''),
+          (hash: admin.recoveryHash!, salt: admin.recoverySalt!),
+        ),
+        isTrue,
+      );
+      expect(
+        await hasher.verify(DemoSeed.demoAssistantPin, (
+          hash: assistant.pinHash,
+          salt: assistant.pinSalt,
+        )),
+        isTrue,
+      );
+    });
+
+    test('should add the users to a database seeded before Phase 2', () async {
+      // Arrange
+      await db.delete(db.usersTable).go();
+
+      // Act
+      final seeded = await DemoSeed.apply(db);
+
+      // Assert
+      // The catalog is there and stays as it was; the users come back.
+      expect(seeded, isTrue);
+      expect(await db.select(db.usersTable).get(), hasLength(2));
+    });
+
     test('should load the twelve products of the document', () async {
       // Arrange & Act
       final products = await db.select(db.productsTable).get();
@@ -163,7 +226,7 @@ void main() {
     });
   });
 
-  group('seeded demo data satisfies all 23 invariants', () {
+  group('seeded demo data satisfies all 25 invariants', () {
     test('INV-01: exactly one default packaging per active product', () async {
       // Arrange & Act
       final packagings = await db.select(db.packagingsTable).get();
@@ -529,6 +592,32 @@ void main() {
             JOIN sales s ON s.id = p.sale_id
             WHERE p.method = 'tab' AND s.customer_id IS NULL
           ''')
+          .get();
+
+      // Assert
+      expect(violations, isEmpty);
+    });
+
+    test('INV-24: at least one active administrator exists', () async {
+      // Arrange & Act
+      final admins = await db
+          .customSelect(
+            "SELECT id FROM users WHERE role = 'admin' "
+            'AND is_active = 1 AND deleted_at IS NULL',
+          )
+          .get();
+
+      // Assert
+      expect(admins, isNotEmpty);
+    });
+
+    test('INV-25: no assistant holds a recovery code', () async {
+      // Arrange & Act
+      final violations = await db
+          .customSelect(
+            "SELECT id FROM users WHERE role = 'assistant' "
+            'AND (recovery_hash IS NOT NULL OR recovery_salt IS NOT NULL)',
+          )
           .get();
 
       // Assert

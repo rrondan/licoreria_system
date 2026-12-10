@@ -25,12 +25,15 @@ void main() {
   test('should empty every business table', () async {
     // Arrange
     expect(await db.select(db.productsTable).get(), isNotEmpty);
+    expect(await db.select(db.usersTable).get(), isNotEmpty);
 
     // Act
     await reset.run();
 
     // Assert
     expect(await db.select(db.storeTable).get(), isEmpty);
+    // The demo users go: the shopkeeper creates her own administrator.
+    expect(await db.select(db.usersTable).get(), isEmpty);
     expect(await db.select(db.categoriesTable).get(), isEmpty);
     expect(await db.select(db.productsTable).get(), isEmpty);
     expect(await db.select(db.packagingsTable).get(), isEmpty);

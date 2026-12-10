@@ -34,7 +34,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 ///
 /// Because it writes with raw companions, nothing stops it from seeding a product
 /// without its factor-1 packaging — INV-02 is Phase 1 and has no enforcing code yet.
-/// `test/core/database/seeds/demo_seed_test.dart` asserts the output against **all 23
+/// `test/core/database/seeds/demo_seed_test.dart` asserts the output against **all 25
 /// invariants**, including the ones with no code behind them. That is the only net
 /// until Phase 1 brings the write path.
 ///
@@ -51,7 +51,7 @@ abstract final class DemoSeed {
 
   /// Loads the demo data, unless the database already holds some.
   ///
-  /// Returns `true` if it seeded. Idempotent in the practical sense
+  /// Returns `true` if it seeded anything: the two users, the catalog, or both. Idempotent in the practical sense
   /// (`03-test-data.md`): if there is data, it does not seed and says so, rather
   /// than duplicating a catalog or failing on a unique index.
   ///
@@ -59,12 +59,17 @@ abstract final class DemoSeed {
   /// produces different data — which is fine, and keeps anything from depending on
   /// a literal id.
   static Future<bool> apply(AppDatabase database) async {
-    final existing = await database.select(database.productsTable).get();
-    if (existing.isNotEmpty) return false;
-
     // Relative to the execution date, never absolute. A seed with fixed dates ages
     // and stops testing the business day.
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+
+    // Users first, and on their own condition: a database seeded before Phase 2
+    // has a catalog and no users, and without this it would never get the two
+    // demo users that let it be opened at all.
+    final seededUsers = await _seedUsers(database, now);
+
+    final existing = await database.select(database.productsTable).get();
+    if (existing.isNotEmpty) return seededUsers;
 
     await database.transaction(() async {
       await _seedStore(database, now);
@@ -84,6 +89,58 @@ abstract final class DemoSeed {
 
     return true;
   }
+
+  /// The administrator and the assistant — ADR-0036, `03-test-data.md`.
+  ///
+  /// Their PINs are **1234** and **5678**, and the administrator's recovery
+  /// code is **RECU-PERA-2345**: fictional, and written down in the test-data
+  /// document because a demo nobody can sign in to is no demo.
+  ///
+  /// The hashes are precomputed with the real algorithm and the default cost,
+  /// with fixed salts, so seeding does not spend a second of PBKDF2 every time a
+  /// test loads it. `demo_seed_test.dart` proves each one verifies against its
+  /// PIN. Fixed salts are acceptable here and nowhere else: the PINs are public.
+  static Future<bool> _seedUsers(AppDatabase database, int now) async {
+    final existing = await database.usersTable.count().getSingle();
+    if (existing > 0) return false;
+
+    await database.batch(
+      (batch) => batch.insertAll(database.usersTable, [
+        UsersTableCompanion.insert(
+          name: demoAdminName,
+          role: 'admin',
+          pinHash: _adminPinHash,
+          pinSalt: 'ZGVtby1hZG1pbi1waW4hIQ==',
+          recoveryHash: const Value(_adminRecoveryHash),
+          recoverySalt: const Value('ZGVtby1hZG1pbi1yZWNvdg=='),
+          createdAt: now,
+          updatedAt: now,
+        ),
+        UsersTableCompanion.insert(
+          name: demoAssistantName,
+          role: 'assistant',
+          pinHash: _assistantPinHash,
+          pinSalt: 'ZGVtby1hc3Npc3QtcGluIQ==',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]),
+    );
+    return true;
+  }
+
+  static const String demoAdminName = 'Dueña Demo';
+  static const String demoAssistantName = 'Asistente Demo';
+  static const String demoAdminPin = '1234';
+  static const String demoAssistantPin = '5678';
+  static const String demoRecoveryCode = 'RECU-PERA-2345';
+
+  static const String _adminPinHash =
+      r'pbkdf2-sha256$120000$aNxKxVryAAnUXrxMPdZwRafKfEbeuQF9v4TYS63DHr0=';
+  static const String _adminRecoveryHash =
+      r'pbkdf2-sha256$120000$ZRtggA6YCFlchup6h4n4RQie3WhJld1pPnmFYgdGwlY=';
+  static const String _assistantPinHash =
+      r'pbkdf2-sha256$120000$TdvQDFPxUu7bVkS2rNonXtz0H4na+lkjIIaQxpgFgFY=';
 
   static Future<void> _seedStore(AppDatabase database, int now) {
     return database
