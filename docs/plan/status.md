@@ -8,9 +8,9 @@ and the design canvas's layouts for the five Phase 1 screens at 1366×768 (ADR-0
 accepted when it merged. **Phase 2 started 2026-12-09 with users and PIN (ADR-0036)**, on
 `phase-2/users-and-pin` (PR #5): schema v3, sign-in, the two roles, the read-only catalog for the
 assistant. The PR #5 review was answered on 2026-12-09, which brought schema v4 (the PIN wait,
-BR-117). PR #5 was merged on 2026-12-10. **The cash session is walked and in review as a pull request** from
-`phase-2/cash-session` (2026-12-10): open with a float, withdrawals and cash
-deposits, close with the count, and the start-of-day question (BR-70 to BR-78).
+BR-117). PR #5 was merged on 2026-12-10. **The cash session (PR #6) was merged on 2026-12-10**
+(`073a138`): open with a float, withdrawals and cash deposits, close with the count, and the
+start-of-day question (BR-70 to BR-78), with ADR-0039's form validation.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -22,7 +22,7 @@ session, which will probably have no context at all.
 
 - `flutter analyze`: **No issues found!**
 - `flutter test`: **846 passing, 0 failing**, across 107 test files (2026-12-10, on Windows, on
-  `phase-2/cash-session` with the cash slice committed and the PR #6 review answered; 839 across 106 after the
+  `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
@@ -122,8 +122,8 @@ Genuinely finished, not merely created:
   - ~~**No manual walkthrough** of the four new screens in the running app.~~ **Closed
     2026-12-09:** the owner used them with the demo seed and approved the slice.
 
-- **The cash session slice (Phase 2, F6) is walked and in review as a pull request**
-  (2026-12-10, on `phase-2/cash-session`, committed and pushed). No schema change: the tables existed
+- **The cash session slice (Phase 2, F6) is merged** (PR #6, `073a138`, 2026-12-10). It stays in
+  this section for what it does not do yet. No schema change: the tables existed
   since v1 and gained their "who" columns in v3; this slice maps them to Freezed entities
   (`@UseRowClass`) and adds a converter for `cash_movements.type`, whose stored values are
   snake_case. The SQL is identical, checked against the v4 dump. What it does: the cash screen at
@@ -467,11 +467,14 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the cash session pull request** (`phase-2/cash-session`), then mark ADR-0039
-`Accepted`. After it, the forms pull request (D9, ADR-0039), the shared outbox write (D11), then the
-sales screen (F1), which writes the `sale` cash movement and adds the index of D10. Until
-2026-12-10 this paragraph went straight from the cash pull request to the sales screen; D9 was put
-between them that day, and D11 after the PR #6 review.
+**The forms pull request (D9, ADR-0039)**, then the shared outbox write (D11), then the sales
+screen (F1), which writes the `sale` cash movement and adds the index of D10. Until 2026-12-10 this
+paragraph went straight from the cash pull request to the sales screen; D9 was put between them
+that day, and D11 after the PR #6 review.
+
+**Done 2026-12-10:** the step this section asked for before, "review and merge the cash session
+pull request, then mark ADR-0039 `Accepted`". PR #6 was merged into `main` as `073a138`, its
+branch was deleted locally and on origin, and ADR-0039 was marked `Accepted`.
 
 **Done 2026-12-10:** the step this section asked for before, "the owner reviews the cash session
 slice on `phase-2/cash-session`, walks it in the running app, and it goes up as a pull request".
@@ -549,10 +552,9 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 ## Decisions made
 
 All design-phase decisions are recorded as ADRs. Of the 39, two are superseded (ADR-0008 by
-ADR-0023, ADR-0032 by ADR-0035), ADR-0039 is `Proposed` until the cash-session pull request merges,
-and the rest are `Accepted`; ADR-0010 stays accepted with its
+ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
-#3 was approved and merged on 2026-12-09. The count was updated 2026-12-10; it had said 33, then
+#3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 

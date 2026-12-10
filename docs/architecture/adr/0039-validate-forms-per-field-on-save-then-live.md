@@ -1,10 +1,11 @@
 # ADR-0039: Validate forms per field, on Save, then live while she fixes them
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-10
-Exit condition: `Accepted` when the pull request of the cash session (Phase 2) is approved and merged
-into `main`. The forms of Phase 1 and of the users slice follow in their own pull request; that
-migration is tracked in `docs/plan/status.md`, and it does not hold this ADR back.
+Accepted: 2026-12-10, when PR #6 (the cash session) was approved and merged into `main` (`073a138`).
+Proposed until then, with that exit condition. The forms of Phase 1 and of the users slice follow
+in their own pull request; that migration is D9 in `docs/plan/status.md`, and it did not hold this
+ADR back.
 
 > **Scope.** How every form of the app checks what was typed and shows what is wrong: where the
 > message goes, when it appears, when it goes away, and what the Save button does. Business
