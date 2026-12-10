@@ -21,9 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **880 passing, 0 failing**, across 112 test files (2026-12-10, on Windows, on
-  `forms/adr-0039-migration` with every form on ADR-0039; 846 across 107 on `main` after PR #6
-  merged, the same as its branch with the review answered; 839 across 106 after the
+- `flutter test`: **893 passing, 0 failing**, across 114 test files (2026-12-10, on Windows, on
+  `forms/adr-0039-migration` after answering the PR #8 review; 880 across 112 before it; 846
+  across 107 on `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
@@ -364,7 +364,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. **Narrowed again 2026-12-10 (PR #8 review, S13):** `PackagingDialog` has `packaging_dialog_test.dart` (the S1, S3 and S4 fixes). Still without a file of their own, found that day by listing `lib/` against `test/`: `InfoChip`, `CatalogDetailPane`, `CatalogNotice`, `CatalogSearchField` and `PackagingCard` in catalog; `CredentialPanel`, `PinDots`, `PinField`, `PinKey`, `RecoveryCodeText`, `PinEntryPanel`, `PinFormDialog`, `RecoveryCodePanel` and `UserPicker` in users. Whether their pages cover them was not checked. |
 | Users widgets with no test of their own | **Closed 2026-12-09** | Raised by the PR #5 review (S10, S11): `RecoverPinPage`, `UserMenu`, `NeedsAdministratorScreen`, `PinPad`, `UserRow`, `UserRole`, `User` and `UserInputRules` had no mirrored test. Each has one now, and the users page gained tests for the last active administrator and for BR-118. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
@@ -575,6 +575,42 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — The PR #8 review: thirteen suggestions, twelve taken in the PR
+
+The review council approved PR #8 with no blocking issue. Two claims marked blocking were checked,
+found real but older than the PR, and downgraded. Every suggestion was checked against the code.
+The developer approved this split on 2026-12-10:
+
+- **Fixed in the PR:**
+  - **S1:** a packaging of S/ 1,000 or more could not be saved untouched. The dialog filled the
+    price with the grouped `1,250.00`, which `Money.parse` refuses. `Money.formatBare`, whose only
+    use was that dialog, became `Money.formatForInput`, which writes no grouping. A test checks
+    that it reads back for every amount up to the cap.
+  - **S3:** removing a returnable link handed its product and quantity to the next row, so Save
+    stored a value she did not see. The rows are keyed by the link now. The test fails without the
+    key.
+  - **S4:** the whole-number fields accepted `+3`, `0x10` and any size. They take digits only, up
+    to 6 (BR-119), and the validator refuses anything else.
+  - **S5, S6:** `SaveProductUseCase` refuses a blank packaging name too, and stores names trimmed.
+  - **S7:** when quick add's first error is the category, the keyboard goes to the first category
+    button. `validateAndFocusFirstError` falls back to the first focusable control of a field with
+    no text input.
+  - **S8:** ADR-0039 decision 4 described a narrower behaviour than Flutter's. The wording was
+    amended to match.
+  - **S9a, S9b:** the product form saves nothing if its form is not built, and a wrong comment
+    about disabled fields was corrected.
+  - **S10:** `ProductNameRule` holds the name rule once. The validators and the use case read it,
+    and `QuickAddBloc` calls the same validators instead of a copy.
+  - **S11, S12:** ADR-0039's accepted cost is marked resolved, and a Spanish word in a comment
+    became the glossary term.
+  - **S13:** tests for no red before Save, an error clearing as she types, the 61st character
+    refused, and the S1, S3 and S4 fixes in a new `packaging_dialog_test.dart`.
+- **Two rules decided by the developer** (written into BR-119): a name already longer than the
+  limit is cut by the field when she edits it (S2), and whole numbers take at most 6 digits (S4).
+- **Not taken:** S9c. A double click on "Guardar categoría" shows "name required" on the second
+  click. **Reason:** the first click already created the category and cleared the field, so the
+  message is true of the empty field and nothing is duplicated.
 
 ### 2026-12-10 — The users and catalog forms follow ADR-0039 (D9 closed, D12 half closed)
 

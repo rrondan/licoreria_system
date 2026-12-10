@@ -401,7 +401,7 @@ void main() {
       );
 
       // Act
-      await tester.enterText(level, '-3');
+      await tester.enterText(level, '');
       await tester.tap(find.text(CatalogStrings.saveProduct));
       await tester.pumpAndSettle();
 

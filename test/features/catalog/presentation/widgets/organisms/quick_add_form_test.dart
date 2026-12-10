@@ -237,5 +237,67 @@ void main() {
       // Assert
       expect(fieldEditor(tester, 'quick_add_name').focusNode.hasFocus, isTrue);
     });
+
+    testWidgets('PR #8 review S7: should move the keyboard to the first '
+        'category when only the category is missing', (tester) async {
+      // Arrange
+      await pumpEmpty(tester);
+      await tester.enterText(find.byKey(const ValueKey('quick_add_name')), 'X');
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_price')),
+        '5',
+      );
+
+      // Act
+      await tester.tap(find.byKey(const ValueKey('quick_add_submit')));
+      await tester.pumpAndSettle();
+
+      // Assert
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        find.ancestor(
+          of: find.byElementPredicate((element) => element == focused),
+          matching: find.byKey(const ValueKey('quick_add_category_cat-1')),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('PR #8 review S13: should show nothing red before the first '
+        'Save', (tester) async {
+      // Arrange
+      await pumpEmpty(tester);
+      final name = find.byKey(const ValueKey('quick_add_name'));
+
+      // Act — typing and erasing is not a press of Save.
+      await tester.enterText(name, 'X');
+      await tester.enterText(name, '');
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(CatalogStrings.validationNameRequired), findsNothing);
+    });
+
+    testWidgets('PR #8 review S13: should clear an error the moment it is '
+        'fixed', (tester) async {
+      // Arrange
+      await pumpEmpty(tester);
+      await tester.tap(find.byKey(const ValueKey('quick_add_submit')));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_name')),
+        'Pisco Quebranta',
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(CatalogStrings.validationNameRequired), findsNothing);
+      expect(
+        find.text(CatalogStrings.validationCategoryRequired),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -57,7 +57,10 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
   final _formKey = GlobalKey<FormState>();
 
   void _save(ProductFormBloc bloc) {
-    if (!(_formKey.currentState?.validateAndFocusFirstError() ?? true)) return;
+    // No form built means nothing checked, so nothing is saved (PR #8 review,
+    // S9).
+    final form = _formKey.currentState;
+    if (form == null || !form.validateAndFocusFirstError()) return;
     bloc.add(const ProductFormEvent.submitted());
   }
 
@@ -327,6 +330,7 @@ class _ProductFields extends StatelessWidget {
             TextFormField(
               initialValue: '${state.product.reorderLevel}',
               keyboardType: TextInputType.number,
+              inputFormatters: TextLimits.wholeNumber,
               decoration: const InputDecoration(
                 labelText: CatalogStrings.reorderLevelFieldLabel,
               ),

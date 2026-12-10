@@ -80,6 +80,26 @@ void main() {
     expect(submitted, isEmpty);
   });
 
+  testWidgets('BR-119: the name should stop at 60 characters, with the '
+      'counter showing', (tester) async {
+    // Arrange
+    await pump(tester);
+
+    // Act
+    await tester.enterText(field(UsersStrings.nameLabel), 'a' * 61);
+    await tester.pump();
+
+    // Assert
+    final editor = tester.widget<EditableText>(
+      find.descendant(
+        of: field(UsersStrings.nameLabel),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(editor.controller.text.length, 60);
+    expect(find.text('60/60'), findsOneWidget);
+  });
+
   testWidgets('should send what she typed once every field is right', (
     tester,
   ) async {

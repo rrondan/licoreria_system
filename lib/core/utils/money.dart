@@ -76,9 +76,19 @@ abstract final class Money {
     return '$sign${AppStrings.currencySymbol} ${_amount.format(centimos.abs() / 100)}';
   }
 
-  /// The same amount without the symbol, for columns that carry it in the header.
-  /// Always two decimals, so a column of prices aligns on the point.
-  static String formatBare(int centimos) => _amount.format(centimos / 100);
+  /// An amount written back into a field she can edit: two decimals, no symbol
+  /// and **no grouping**, so [parse] reads it back as the same céntimos.
+  ///
+  /// Until 2026-12-10 the packaging dialog filled its fields with a grouped
+  /// `1,250.00`, which [parse] reads as `1.250.00` and refuses: a packaging of
+  /// S/ 1,000 or more could not be saved untouched (PR #8 review, S1). Integer
+  /// arithmetic, so no `double` is involved.
+  static String formatForInput(int centimos) {
+    final sign = centimos < 0 ? '-' : '';
+    final value = centimos.abs();
+    final cents = (value % 100).toString().padLeft(2, '0');
+    return '$sign${value ~/ 100}.$cents';
+  }
 
   /// Quantities are whole base units — prohibition 4 of `CLAUDE.md`. Grouped so a
   /// four-digit stock figure stays readable, and signed, because negative stock is

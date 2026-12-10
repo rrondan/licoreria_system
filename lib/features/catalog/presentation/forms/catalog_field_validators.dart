@@ -1,21 +1,22 @@
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/category_name_rule.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/product_name_rule.dart';
 
 /// The validators of the catalog forms' fields (ADR-0039). Each returns the
 /// message to write under the field, or `null` when it is fine.
 ///
-/// A category name reuses [CategoryNameRule], the use cases' own rule. The
-/// rest guard what the use cases receive already typed (an `int`, céntimos),
-/// so the check of what she typed can only live here; the use cases keep their
+/// Names reuse the use cases' own rules, [ProductNameRule] and
+/// [CategoryNameRule]. The rest guard what the use cases receive already typed
+/// (an `int`, céntimos), so the check of what she typed can only live here;
+/// `QuickAddBloc` calls these same validators, and the use cases keep their
 /// invariant checks (`SaveProductUseCase`).
 abstract final class CatalogFieldValidators {
   static const String _context = 'CatalogForm';
 
   /// A product or packaging name: not blank.
-  static String? name(String? text) => (text ?? '').trim().isEmpty
-      ? CatalogStrings.validationNameRequired
-      : null;
+  static String? name(String? text) =>
+      ProductNameRule.check(text ?? '', context: _context).error?.message;
 
   static String? categoryName(String? text) =>
       CategoryNameRule.check(text ?? '', context: _context).error?.message;
@@ -56,15 +57,22 @@ abstract final class CatalogFieldValidators {
   static String? reorderLevel(String? text) =>
       _wholeAtLeast(text, 0, CatalogStrings.validationReorderLevelInvalid);
 
-  /// How many envases a packaging carries: a whole number, 1 or more.
+  /// How many returnables a packaging carries: a whole number, 1 or more.
   static String? returnableQuantity(String? text) => _wholeAtLeast(
     text,
     1,
     CatalogStrings.validationReturnableQuantityInvalid,
   );
 
+  /// Digits only: `int.tryParse` alone also reads `+3` and `0x10` (PR #8
+  /// review, S4). The fields filter to digits as she types; this catches the
+  /// rest.
+  static final RegExp _digits = RegExp(r'^\d+$');
+
   static String? _wholeAtLeast(String? text, int minimum, String message) {
-    final value = int.tryParse((text ?? '').trim());
+    final typed = (text ?? '').trim();
+    if (!_digits.hasMatch(typed)) return message;
+    final value = int.tryParse(typed);
     return value == null || value < minimum ? message : null;
   }
 }

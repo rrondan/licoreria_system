@@ -88,12 +88,14 @@ class _PackagingDialogState extends State<_PackagingDialog> {
     _factor = TextEditingController(text: '${existing?.factor ?? 1}');
     _barcode = TextEditingController(text: existing?.barcode ?? '');
     _price = TextEditingController(
-      text: existing?.price == null ? '' : Money.formatBare(existing!.price!),
+      text: existing?.price == null
+          ? ''
+          : Money.formatForInput(existing!.price!),
     );
     _surcharge = TextEditingController(
       text: existing?.chilledSurcharge == null
           ? ''
-          : Money.formatBare(existing!.chilledSurcharge!),
+          : Money.formatForInput(existing!.chilledSurcharge!),
     );
     _type = existing?.type ?? PackagingType.both;
     _isDefault = existing?.isDefault ?? false;
@@ -206,11 +208,12 @@ class _PackagingDialogState extends State<_PackagingDialog> {
                 controller: _factor,
                 enabled: !widget.isBasePackaging,
                 keyboardType: TextInputType.number,
+                inputFormatters: TextLimits.wholeNumber,
                 decoration: const InputDecoration(
                   labelText: CatalogStrings.factorLabel,
                 ),
                 // The base packaging's factor is 1 and the field is disabled
-                // (INV-02); a disabled field is not validated.
+                // (INV-02). A disabled field is still validated, and "1" passes.
                 validator: CatalogFieldValidators.factor,
               ),
               AppSpacing.verticalMd,
@@ -317,6 +320,9 @@ class _PackagingDialogState extends State<_PackagingDialog> {
               AppSpacing.verticalSm,
               for (final link in _links)
                 Padding(
+                  // Keyed by the link, so removing one row does not hand its
+                  // product and quantity to the next (PR #8 review, S3).
+                  key: ValueKey(link.id),
                   padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: Row(
                     children: [
@@ -354,6 +360,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
                         child: TextFormField(
                           initialValue: '${link.quantity}',
                           keyboardType: TextInputType.number,
+                          inputFormatters: TextLimits.wholeNumber,
                           decoration: const InputDecoration(
                             labelText: CatalogStrings.returnableQuantityLabel,
                           ),

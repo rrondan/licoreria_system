@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 
@@ -17,6 +18,19 @@ abstract final class TextLimits {
   /// A barcode as scanned or typed. GTIN-14 is the longest standard one; the
   /// rest is room for a store's own codes.
   static const int barcode = 32;
+
+  /// The most digits a whole-number field takes (a factor, a reorder level, a
+  /// quantity): up to 999,999. Not a business limit, a guard against a held
+  /// key, the same as `Money.maxCentimos` for amounts (BR-119; PR #8 review,
+  /// S4).
+  static const int _wholeNumberDigits = 6;
+
+  /// The `inputFormatters` of a whole-number field: digits only, so `+3`,
+  /// `-3` and `0x10` cannot be typed, and at most [_wholeNumberDigits].
+  static final List<TextInputFormatter> wholeNumber = [
+    FilteringTextInputFormatter.digitsOnly,
+    LengthLimitingTextInputFormatter(_wholeNumberDigits),
+  ];
 
   /// From this share of the limit on, the counter shows.
   static const double _counterFrom = 0.8;

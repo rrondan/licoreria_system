@@ -47,8 +47,13 @@ a 1366×768 screen, and a keyboard-first counter where Enter saves.
 3. **Save checks every field at once.** All the errors appear together, and the keyboard moves to
    the first field that failed.
 4. **After that, a field that showed an error is checked again as she types**, and its message
-   disappears the moment the value is right. A field that never failed stays quiet until the next
-   Save.
+   disappears the moment the value is right. **Amended 2026-12-10 (PR #8 review, S8):** this said
+   "a field that never failed stays quiet until the next Save". That is not what
+   `onUserInteractionIfError` does: while any error is on screen, every keystroke re-checks the
+   whole form, so a field that passed shows its error at once if she breaks it. That is accepted.
+   Every field was already checked on Save, so nothing turns red that she has not seen checked, and
+   matching the old wording would need a custom mode for no gain to her. Once the last error is
+   fixed, the form goes quiet again until the next Save.
 5. **The Save button stays enabled.** It is disabled only while saving.
 6. **An error that belongs to no field** — "Ya hay una caja abierta", a failure to write — goes in
    one line above the buttons, as before.
@@ -94,12 +99,15 @@ date, for forms of two to four fields.
 
 ### Negative and accepted costs
 
-- The forms of Phase 1 (quick add, product form, packaging, categories) and of the users slice
+- ~~The forms of Phase 1 (quick add, product form, packaging, categories) and of the users slice
   (first administrator, PIN dialog, PIN recovery) still use the old pattern until their own pull
-  request. Until then the app has two behaviours.
+  request. Until then the app has two behaviours.~~ **Resolved 2026-12-10 (D9, PR #8):** every
+  form follows this ADR.
 - Forms whose fields are checked in the BLoC (quick add, the first administrator) need their
   validators in the widget as well. The use case keeps its checks, so a rule is checked twice; the
   rule itself is written once (decision 8).
 - `validateAndFocusFirstError` finds the field's text input by walking its element subtree. That
   relies on a `TextFormField` building one `EditableText`, which is how Flutter builds it; its test
-  fails if that ever changes.
+  fails if that ever changes. A field with no text input (quick add's category buttons, a
+  `FormField` of choices) gets the keyboard on its first focusable control instead (added
+  2026-12-10, PR #8 review, S7).

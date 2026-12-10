@@ -19,18 +19,44 @@ extension ValidatedSubmit on FormState {
     // which is the order they were built: the first one is the topmost.
     final invalid = validateGranularly();
     if (invalid.isEmpty) return true;
-    _editableTextIn(invalid.first.context)?.focusNode.requestFocus();
+    final field = invalid.first.context;
+    final focusNode =
+        _editableTextIn(field)?.focusNode ?? _firstFocusableIn(field);
+    focusNode?.requestFocus();
     return false;
   }
 
   /// The text input inside a form field. A `TextFormField` builds exactly
-  /// one; a field without one (a dropdown, a checkbox) is left alone.
+  /// one.
   static EditableText? _editableTextIn(BuildContext context) {
     EditableText? found;
     void visit(Element element) {
       if (found != null) return;
       if (element.widget case final EditableText editable) {
         found = editable;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  /// The first control that can take the keyboard inside a field with no
+  /// text input, such as quick add's category buttons (PR #8 review, S7).
+  /// A field with nothing focusable (a lone checkbox list) is left alone.
+  static FocusNode? _firstFocusableIn(BuildContext context) {
+    final outside = Focus.maybeOf(context, createDependency: false);
+    FocusNode? found;
+    void visit(Element element) {
+      if (found != null) return;
+      final node = Focus.maybeOf(element, createDependency: false);
+      if (node != null &&
+          node != outside &&
+          node.canRequestFocus &&
+          !node.skipTraversal) {
+        found = node;
         return;
       }
       element.visitChildElements(visit);
