@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
@@ -46,10 +48,15 @@ part 'quick_add_product_usecase.freezed.dart';
 @injectable
 class QuickAddProductUseCase
     implements UseCase<ProductWithPackagings, QuickAddProductParams> {
-  const QuickAddProductUseCase(this._repository, this._saveProduct);
+  const QuickAddProductUseCase(
+    this._repository,
+    this._saveProduct,
+    this._currentUser,
+  );
 
   final CatalogRepository _repository;
   final SaveProductUseCase _saveProduct;
+  final CurrentUser _currentUser;
 
   @override
   Future<Result<ProductWithPackagings, AppError>> call(
@@ -83,6 +90,17 @@ class QuickAddProductUseCase
     ProductWithPackagings existing,
     String barcode,
   ) async {
+    // Reactivating is a catalog edit, not a creation: BR-114 lets the
+    // assistant create, and nothing more.
+    final denied = _currentUser.deny(
+      Permission.editCatalog,
+      context: 'QuickAddProductUseCase',
+    );
+    final needsWrite =
+        !existing.product.isActive ||
+        existing.packagings.any((p) => p.barcode == barcode && !p.isActive);
+    if (denied != null && needsWrite) return Error(denied);
+
     if (!existing.product.isActive) {
       final result = await _repository.setProductActive(
         existing.product.id,
@@ -135,6 +153,9 @@ class QuickAddProductUseCase
       isReturnable: false,
       isChillable: params.isChillable,
       isActive: true,
+      // BR-114: what the assistant creates waits for the administrator.
+      pendingReview: !_currentUser.can(Permission.editCatalog),
+      createdByUserId: _currentUser.value?.id,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,

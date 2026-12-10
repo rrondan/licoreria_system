@@ -363,6 +363,24 @@ Decided by the shopkeeper on 2026-12-09.
 
 No internet and no support call is needed, because the system is offline (vision).
 
+**BR-117 — After five wrong PINs in a row, a user waits before the next try.**
+Decided by the shopkeeper on 2026-12-09 (PR #5 review, question 1). Without it, anyone at the
+counter could try the administrator's PIN over and over, unseen.
+- After the **fifth** wrong PIN in a row for a user, the next try for that user is accepted only
+  after **30 seconds**. Each further wrong PIN **doubles** the wait, up to 15 minutes.
+- The count and the wait are kept in the database, so restarting the app does not skip them.
+- A right PIN, a PIN recovered with the code (BR-116), or a PIN set by the administrator puts the
+  count back to zero.
+- It never locks anyone out for good: after the wait, the next try is checked as usual.
+
+**BR-118 — Changing an administrator's PIN asks for her current PIN.**
+Decided by the shopkeeper on 2026-12-09 (PR #5 review, question 2). If she steps away while
+signed in, the assistant must not be able to set her PIN and keep administrator access.
+- Changing an **administrator's** PIN from the users screen asks for that administrator's current
+  PIN first. A wrong one counts towards BR-117.
+- If she forgot it, the way is "Olvidé mi PIN" with the recovery code (BR-116).
+- Changing an **assistant's** PIN needs no current PIN: the administrator sets it (BR-110).
+
 ---
 
 ## Rules not yet decided
@@ -375,7 +393,8 @@ No internet and no support call is needed, because the system is offline (vision
 3. Can a sale from an already-closed business day be voided, and with what authorization?
 4. ~~Is a PIN or separate users needed if her assistant serves customers?~~ **Decided
    2026-12-09: separate users, each with a PIN, and one shared cash session.** See §13,
-   BR-110 to BR-116, and ADR-0036.
+   BR-110 to BR-116, and ADR-0036. BR-117 and BR-118 were added the same day, from the PR #5
+   review.
 5. Are returnables tracked as lent per customer, or only as global stock?
 6. ~~Are the crate deposit and the bottle deposit quoted separately or as a single amount? Affects
    the UI only, not the schema.~~ **Decided 2026-12-09: separately.** See BR-35.

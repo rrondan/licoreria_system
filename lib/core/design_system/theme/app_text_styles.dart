@@ -182,6 +182,28 @@ abstract final class AppTextStyles {
 
   /// The one figure a stat tile exists to show: stock, stock minimum
   /// (24/800 in the design).
+  /// A digit on the PIN pad.
+  static const TextStyle pinKey = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// The recovery code, shown once to be copied onto paper (BR-116). Wide
+  /// letter spacing so each character is read on its own.
+  static const TextStyle recoveryCode = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+    letterSpacing: 3,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
   static const TextStyle statFigure = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 24,

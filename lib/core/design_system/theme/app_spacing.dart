@@ -147,6 +147,17 @@ abstract final class AppSpacing {
   /// taller than [tableRowHeight] so a button fits with room around it.
   static const double formRowHeight = 48;
 
+  /// The sign-in, first-administrator and recovery panels: one centred column,
+  /// narrow enough to read as a single card on a 1366 px screen.
+  static const double credentialPanelWidth = 440;
+
+  /// A key of the PIN pad. Large enough to hit with a thumb on a touch screen
+  /// and with a mouse without aiming.
+  static const double pinKeySize = 72;
+
+  /// One of the four dots that show how many digits have been typed.
+  static const double pinDotSize = 16;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;

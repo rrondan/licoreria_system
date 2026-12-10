@@ -4,11 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/create_category_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/rename_category_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/reorder_categories_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/category_management_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/category_management_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 import '../../../../support/widget_host.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
@@ -38,8 +42,12 @@ void main() {
         ),
       ]),
     );
-    final bloc = CategoryManagementBloc(repository)
-      ..add(const CategoryManagementEvent.opened());
+    final bloc = CategoryManagementBloc(
+      repository,
+      CreateCategoryUseCase(repository, signedInAdmin()),
+      RenameCategoryUseCase(repository, signedInAdmin()),
+      ReorderCategoriesUseCase(repository, signedInAdmin()),
+    )..add(const CategoryManagementEvent.opened());
     addTearDown(bloc.close);
     tester.view
       ..physicalSize = storeScreen

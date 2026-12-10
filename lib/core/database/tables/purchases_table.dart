@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/suppliers_table.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 
 /// Merchandise intake from a supplier — F5.
 ///
@@ -25,6 +26,14 @@ class PurchasesTable extends Table with AuditedTable {
   IntColumn get total => integer()();
 
   TextColumn get notes => text().nullable()();
+
+  /// Who recorded the purchase (BR-115). Added in v3 by rebuilding the table.
+  TextColumn get userId => text().references(UsersTable, #id)();
+
+  /// The administrator who typed her PIN so an assistant could record it (BR-115).
+  /// Null when the administrator recorded it herself.
+  TextColumn get authorizedByUserId =>
+      text().nullable().references(UsersTable, #id)();
 
   @override
   List<String> get customConstraints => const [

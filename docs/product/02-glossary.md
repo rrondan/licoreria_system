@@ -214,13 +214,40 @@ corrects it, and saving it in the product form clears the mark.
 → `products.pending_review`
 
 **Recovery code** — *"código de recuperación"*
-The one-time code the first-run wizard shows the shopkeeper, on paper, so a forgotten
-administrator PIN can be reset (BR-116). Stored only as a salted hash.
-→ `users.recovery_hash`
+The one-time code shown to the shopkeeper when her administrator user is created, for her to
+write on paper, so a forgotten administrator PIN can be reset (BR-116). Until the Phase 3
+first-run wizard exists, the "Crear administrador" screen shows it. Resetting the PIN issues a new
+code. Stored only as a salted hash.
+→ `recoveryCode` / `users.recovery_hash`
 
 **PIN** — *"PIN"*
-The 4-digit code a user types to sign in. Stored only as a salted hash.
-→ `pin`
+The 4-digit code a user types to sign in. Stored only as a salted hash. Two users may have the
+same PIN: the user is picked by name first, so the PIN never identifies anyone (decided
+2026-12-09).
+→ `pin` / `users.pin_hash`
+
+**PIN wait** — *"espera tras PIN incorrectos"*
+After five wrong PINs in a row, the user waits before the next try: 30 seconds, doubling with every
+further wrong PIN up to 15 minutes (BR-117). A wait, never a lock-out: after it, the next PIN is
+checked as usual, and a right one clears the count. Kept in the user's row so closing the app does
+not clear it. Not a sync concern: both columns are local state.
+→ `PinAttemptRules` / `users.failed_pin_attempts`, `users.pin_locked_until`
+
+**Current user** — *"quién atiende"*
+The user signed in right now: the person at the counter. Held in memory only, never in the
+database, and forgotten on "Cambiar usuario" or when the app closes (ADR-0036 rule 3). What
+someone records is stamped with this user's id.
+→ `CurrentUser` (service in `core/auth/`)
+
+**Switch user** — *"Cambiar usuario"*
+Signing the current user out so the other can sign in, without closing the app or the cash
+session (ADR-0036 rule 3).
+→ `CurrentUser.signOut`
+
+**Permission** — *"permiso"*
+Something only some roles may do. A fixed list in code, derived from the role alone (ADR-0036
+rule 2). Not a table and not configurable.
+→ `Permission` (`editCatalog`, `viewReports`, `recordPurchases`, `manageUsers`)
 
 **Supplier** — *"proveedor"*
 Who supplies the merchandise.

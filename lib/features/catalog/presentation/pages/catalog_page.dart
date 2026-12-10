@@ -19,13 +19,20 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 /// one place allowed to touch the container, and everything else receives its
 /// dependencies through a constructor.
 class CatalogPage extends StatelessWidget {
-  const CatalogPage({super.key});
+  const CatalogPage({required this.canEdit, this.userMenu, super.key});
+
+  /// Whether the signed-in user may edit the catalog (BR-110). The router
+  /// decides; the page only draws, or does not draw, the ways into the editor.
+  final bool canEdit;
+
+  /// Who is at the counter and "Cambiar usuario", from `core/navigation`.
+  final Widget? userMenu;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<CatalogBloc>()..add(const CatalogEvent.opened()),
-      child: const CatalogPageBody(),
+      child: CatalogPageBody(canEdit: canEdit, userMenu: userMenu),
     );
   }
 }
@@ -41,10 +48,17 @@ class CatalogPage extends StatelessWidget {
 /// right. The three ways out of the screen are labelled buttons in the bar,
 /// not icons she has to hover to decode.
 class CatalogPageBody extends StatelessWidget {
-  const CatalogPageBody({super.key});
+  const CatalogPageBody({required this.canEdit, this.userMenu, super.key});
 
-  void _open(BuildContext context, String productId) =>
-      context.go('/products/$productId/edit');
+  /// `false` for the assistant: the catalog is read-only — list, stock and
+  /// prices, but not Nuevo producto, Editar, Carga masiva, Categorías or
+  /// Desactivar (decided 2026-12-09, BR-110, BR-113).
+  final bool canEdit;
+  final Widget? userMenu;
+
+  void _open(BuildContext context, String productId) {
+    if (canEdit) context.go('/products/$productId/edit');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,21 +66,25 @@ class CatalogPageBody extends StatelessWidget {
       appBar: AppBar(
         title: const Text(CatalogStrings.pageTitle),
         actions: [
-          OutlinedButton(
-            onPressed: () => context.go('/bulk-load'),
-            child: const Text(CatalogStrings.bulkLoad),
-          ),
-          AppSpacing.horizontalSm,
-          OutlinedButton(
-            onPressed: () => context.go('/categories'),
-            child: const Text(CatalogStrings.manageCategories),
-          ),
-          AppSpacing.horizontalSm,
-          FilledButton.icon(
-            onPressed: () => context.go('/products/new'),
-            icon: const Icon(Icons.add),
-            label: const Text(CatalogStrings.newProduct),
-          ),
+          if (canEdit) ...[
+            OutlinedButton(
+              onPressed: () => context.go('/bulk-load'),
+              child: const Text(CatalogStrings.bulkLoad),
+            ),
+            AppSpacing.horizontalSm,
+            OutlinedButton(
+              onPressed: () => context.go('/categories'),
+              child: const Text(CatalogStrings.manageCategories),
+            ),
+            AppSpacing.horizontalSm,
+            FilledButton.icon(
+              onPressed: () => context.go('/products/new'),
+              icon: const Icon(Icons.add),
+              label: const Text(CatalogStrings.newProduct),
+            ),
+            AppSpacing.horizontalLg,
+          ],
+          if (userMenu case final menu?) menu,
           AppSpacing.horizontalXl,
         ],
       ),
@@ -108,18 +126,18 @@ class CatalogPageBody extends StatelessWidget {
                         message: notice,
                         // BR-93: an unknown barcode offers to create the
                         // product, with the code already loaded.
-                        actionLabel: notFoundBarcode == null
+                        actionLabel: notFoundBarcode == null || !canEdit
                             ? null
                             : CatalogStrings.newProduct,
-                        onAction: notFoundBarcode == null
+                        onAction: notFoundBarcode == null || !canEdit
                             ? null
                             : () => context.go(
                                 '/products/new?barcode=$notFoundBarcode',
                               ),
                       ),
                       AppSpacing.verticalMd,
-                    ] else if (state.creatableBarcode
-                        case final typedBarcode?) ...[
+                    ] else if (state.creatableBarcode case final typedBarcode?
+                        when canEdit) ...[
                       // BR-93 without Enter: a code typed by hand is offered
                       // the same way a scanned one is.
                       CatalogNotice(
@@ -158,18 +176,24 @@ class CatalogPageBody extends StatelessWidget {
                   categoryName: selected == null
                       ? ''
                       : state.categoryNameOf(selected.product.categoryId),
-                  onEdit: () {
-                    if (selected != null) _open(context, selected.product.id);
-                  },
-                  onToggleActive: (isActive) {
-                    if (selected == null) return;
-                    bloc.add(
-                      CatalogEvent.productActiveToggled(
-                        selected.product.id,
-                        isActive,
-                      ),
-                    );
-                  },
+                  onEdit: !canEdit
+                      ? null
+                      : () {
+                          if (selected != null) {
+                            _open(context, selected.product.id);
+                          }
+                        },
+                  onToggleActive: !canEdit
+                      ? null
+                      : (isActive) {
+                          if (selected == null) return;
+                          bloc.add(
+                            CatalogEvent.productActiveToggled(
+                              selected.product.id,
+                              isActive,
+                            ),
+                          );
+                        },
                 ),
             ],
           );

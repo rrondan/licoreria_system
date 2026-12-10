@@ -8,12 +8,14 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -39,19 +41,28 @@ void main() {
         .thenAnswer((_) => Stream.value(const <Category>[]));
   });
 
-  Widget wrap(CatalogBloc bloc) => MaterialApp(
+  Widget wrap(CatalogBloc bloc, {required bool canEdit}) => MaterialApp(
     theme: AppTheme.lightTheme,
-    home: BlocProvider.value(value: bloc, child: const CatalogPageBody()),
+    home: BlocProvider.value(
+      value: bloc,
+      child: CatalogPageBody(canEdit: canEdit),
+    ),
   );
 
-  Future<CatalogBloc> pumpCatalog(WidgetTester tester) async {
+  Future<CatalogBloc> pumpCatalog(
+    WidgetTester tester, {
+    bool canEdit = true,
+  }) async {
     tester.view
       ..physicalSize = const Size(1366, 768)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final bloc = CatalogBloc(repository)..add(const CatalogEvent.opened());
+    final bloc = CatalogBloc(
+      repository,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
-    await tester.pumpWidget(wrap(bloc));
+    await tester.pumpWidget(wrap(bloc, canEdit: canEdit));
     await tester.pumpAndSettle();
     return bloc;
   }
@@ -426,5 +437,29 @@ void main() {
     expect(find.text('La base de datos está ocupada.'), findsOneWidget);
     expect(find.byType(CatalogNotice), findsOneWidget);
     expect(inTable(find.text('Cerveza Pilsen 650ml')), findsOneWidget);
+  });
+
+  testWidgets('BR-113: should show the catalog read-only to the assistant', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(product: buildProduct(name: 'Ron Cartavio 750ml')),
+      ]),
+    );
+
+    // Act
+    await pumpCatalog(tester, canEdit: false);
+
+    // Assert
+    // She still sees every product and its price; she only loses the ways to
+    // change them (decided 2026-12-09).
+    expect(inPane(find.text('Ron Cartavio 750ml')), findsOneWidget);
+    expect(find.text(CatalogStrings.newProduct), findsNothing);
+    expect(find.text(CatalogStrings.bulkLoad), findsNothing);
+    expect(find.text(CatalogStrings.manageCategories), findsNothing);
+    expect(find.text(CatalogStrings.editProduct), findsNothing);
+    expect(find.text(CatalogStrings.deactivateProduct), findsNothing);
   });
 }

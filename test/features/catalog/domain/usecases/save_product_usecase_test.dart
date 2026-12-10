@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -15,11 +18,13 @@ class _MockCatalogRepository extends Mock implements CatalogRepository {}
 /// opens a transaction (ADR-0004 rule 2).
 void main() {
   late _MockCatalogRepository repository;
+  late CurrentUser currentUser;
   late SaveProductUseCase useCase;
 
   setUp(() {
     repository = _MockCatalogRepository();
-    useCase = SaveProductUseCase(repository);
+    currentUser = signedInAdmin();
+    useCase = SaveProductUseCase(repository, currentUser);
     registerFallbackValue(buildProduct());
   });
 
@@ -165,12 +170,13 @@ void main() {
   test('should delegate to the repository once every invariant holds',
       () async {
     // Arrange
+    // A new product reaches the repository stamped with who created it.
     final product = buildProduct();
     final packagings = [buildPackaging(factor: 1, isDefault: true)];
     final entry = buildEntry(product: product, packagings: packagings);
     when(
       () => repository.saveProduct(
-        product: product,
+        product: product.copyWith(createdByUserId: 'user-admin'),
         isNew: true,
         packagings: packagings,
         returnableLinksByPackagingId: const {},
@@ -223,5 +229,117 @@ void main() {
 
     // Assert
     expect(result.errorOrNull, same(error));
+  });
+
+  group('who may save — BR-110, BR-113, BR-114', () {
+    final packagings = [buildPackaging(factor: 1, isDefault: true)];
+
+    void stubSave() => when(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    ).thenAnswer(
+      (_) async => Success(buildEntry(packagings: packagings)),
+    );
+
+    Product savedProduct() =>
+        verify(
+              () => repository.saveProduct(
+                product: captureAny(named: 'product'),
+                isNew: any(named: 'isNew'),
+                packagings: any(named: 'packagings'),
+                returnableLinksByPackagingId: any(
+                  named: 'returnableLinksByPackagingId',
+                ),
+              ),
+            ).captured.single
+            as Product;
+
+    test('BR-113: refuses an assistant editing an existing product, even '
+        'from a stale screen', () async {
+      // Arrange
+      final assistantUseCase = SaveProductUseCase(
+        repository,
+        signedInAssistant(),
+      );
+
+      // Act
+      final result = await assistantUseCase(
+        SaveProductParams(
+          product: buildProduct(),
+          isNew: false,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
+        ),
+      );
+
+      // Assert
+      expect(result.errorOrNull?.code, 'BR-113');
+      verifyNever(
+        () => repository.saveProduct(
+          product: any(named: 'product'),
+          isNew: any(named: 'isNew'),
+          packagings: any(named: 'packagings'),
+          returnableLinksByPackagingId: any(
+            named: 'returnableLinksByPackagingId',
+          ),
+        ),
+      );
+    });
+
+    test('BR-114: lets an assistant create a product pending review, and '
+        'records who created it', () async {
+      // Arrange
+      stubSave();
+      final assistantUseCase = SaveProductUseCase(
+        repository,
+        signedInAssistant(),
+      );
+
+      // Act
+      final result = await assistantUseCase(
+        SaveProductParams(
+          product: buildProduct(pendingReview: true),
+          isNew: true,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
+        ),
+      );
+
+      // Assert
+      expect(result, isA<Success<Object?, AppError>>());
+      final saved = savedProduct();
+      expect(saved.pendingReview, isTrue);
+      expect(saved.createdByUserId, 'user-assistant');
+    });
+
+    test('BR-114: the administrator saving a pending product clears the mark '
+        'and keeps its creator', () async {
+      // Arrange
+      stubSave();
+
+      // Act
+      await useCase(
+        SaveProductParams(
+          product: buildProduct(
+            pendingReview: true,
+            createdByUserId: 'user-assistant',
+          ),
+          isNew: false,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
+        ),
+      );
+
+      // Assert
+      final saved = savedProduct();
+      expect(saved.pendingReview, isFalse);
+      expect(saved.createdByUserId, 'user-assistant');
+    });
   });
 }

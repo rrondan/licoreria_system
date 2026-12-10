@@ -22,6 +22,8 @@ abstract final class CatalogOutboxSerializer {
     'isReturnable': product.isReturnable,
     'isChillable': product.isChillable,
     'isActive': product.isActive,
+    'pendingReview': product.pendingReview,
+    'createdByUserId': product.createdByUserId,
     'createdAt': product.createdAt,
     'updatedAt': product.updatedAt,
     'deletedAt': product.deletedAt,

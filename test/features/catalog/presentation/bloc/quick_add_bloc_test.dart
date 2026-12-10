@@ -6,10 +6,12 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -39,7 +41,11 @@ void main() {
         .thenAnswer((_) => Stream.value([buildCategory()]));
   });
 
-  QuickAddBloc build() => QuickAddBloc(repository, quickAddProduct);
+  QuickAddBloc build() => QuickAddBloc(
+    repository,
+    quickAddProduct,
+    SetProductActiveUseCase(repository, signedInAdmin()),
+  );
 
   group('opened', () {
     blocTest<QuickAddBloc, QuickAddState>(

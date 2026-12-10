@@ -1,0 +1,36 @@
+import 'package:licoreria_system/core/auth/user_role.dart';
+
+/// What a role may do — ADR-0036 decision 2: a fixed list in code, not a table.
+///
+/// Only the denied areas are listed. Everything not here — selling, voiding a sale
+/// of the current session, withdrawals and deposits, opening and closing the cash
+/// session — is open to both roles (BR-110), so it needs no permission to check.
+enum Permission {
+  /// The catalog editor: products, packagings, prices, categories, bulk load,
+  /// deactivating. BR-114's mid-sale creation is the exception and is not gated by
+  /// this permission.
+  editCatalog,
+
+  /// Reports, costs and margins.
+  viewReports,
+
+  /// Recording a purchase without the administrator typing her PIN on the spot
+  /// (BR-115).
+  recordPurchases,
+
+  /// Adding users, changing PINs, deactivating.
+  manageUsers,
+}
+
+/// The whole permission model, as a pure function of the role.
+extension RolePermissions on UserRole {
+  bool can(Permission permission) => switch (this) {
+    UserRole.admin => true,
+    UserRole.assistant => switch (permission) {
+      Permission.editCatalog => false,
+      Permission.viewReports => false,
+      Permission.recordPurchases => false,
+      Permission.manageUsers => false,
+    },
+  };
+}

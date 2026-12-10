@@ -7,10 +7,12 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -34,7 +36,10 @@ void main() {
         .thenAnswer((_) => Stream.value(const <Category>[]));
   });
 
-  CatalogBloc build() => CatalogBloc(repository);
+  CatalogBloc build() => CatalogBloc(
+    repository,
+    SetProductActiveUseCase(repository, signedInAdmin()),
+  );
 
   /// Opens the BLoC and waits for the catalog to arrive, so each case below
   /// starts from a ready screen.

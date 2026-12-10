@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
@@ -29,7 +31,9 @@ Future<void> main() async {
         FlutterError.presentError(details);
       };
 
-      runApp(const LicoreriaApp());
+      // The router needs the signed-in user, and `main()` is the composition
+      // root: the one place that may resolve it from the container.
+      runApp(LicoreriaApp(router: buildAppRouter(getIt<CurrentUser>())));
     },
     (error, stackTrace) => _report(error.toString(), stackTrace),
   );
@@ -58,7 +62,9 @@ void _report(String message, StackTrace? stackTrace) {
 /// that the concrete visual shell (sidebar, top menu, tabs) is a Phase 2 decision
 /// and does not block adopting the router now.
 class LicoreriaApp extends StatelessWidget {
-  const LicoreriaApp({super.key});
+  const LicoreriaApp({required this.router, super.key});
+
+  final GoRouter router;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +72,7 @@ class LicoreriaApp extends StatelessWidget {
       title: CatalogStrings.pageTitle,
       theme: AppTheme.lightTheme,
       debugShowCheckedModeBanner: false,
-      routerConfig: appRouter,
+      routerConfig: router,
     );
   }
 }

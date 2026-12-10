@@ -19,6 +19,7 @@ import 'package:licoreria_system/core/database/tables/store_table.dart';
 import 'package:licoreria_system/core/database/tables/suppliers_table.dart';
 import 'package:licoreria_system/core/database/tables/sync_outbox_table.dart';
 import 'package:licoreria_system/core/database/tables/tab_movements_table.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 // Everything a table definition *mentions* has to be imported here as well, not
 // only in the file that declares the table. `app_database.g.dart` is a `part` of
 // this library, so it resolves names against these imports — the table files' own
@@ -41,7 +42,7 @@ part 'app_database.g.dart';
 
 /// The single database — **the only source of truth in this system**.
 ///
-/// One schema, one `schemaVersion`, one `MigrationStrategy` for all nineteen tables.
+/// One schema, one `schemaVersion`, one `MigrationStrategy` for all twenty tables.
 /// They are not split per feature, and that is deliberate: a migration is atomic over
 /// the whole database, not over one slice, so a per-feature schema could not be
 /// versioned as a unit.
@@ -60,6 +61,8 @@ part 'app_database.g.dart';
     // Store and configuration
     StoreTable,
     ParametersTable,
+    // Users — ADR-0036, schema v3
+    UsersTable,
     // Catalog
     CategoriesTable,
     ProductsTable,
@@ -91,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 2;
+  static const int latestSchemaVersion = 4;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -125,6 +128,107 @@ class AppDatabase extends _$AppDatabase {
           ),
         );
       }
+      // Guarded on `to` as well: the migration tests stop at an intermediate
+      // version, and a step must not run past the version it was asked for.
+      if (from < 3 && to >= 3) {
+        // v2 → v3 — users and "who did it" (ADR-0036, BR-112), decided 2026-12-09.
+        //
+        // One transaction for the whole step: if any part fails, nothing of v3 is
+        // left behind, the file stays at v2, and the next launch retries from a
+        // clean v2. That is what makes the step safe to run again.
+        //
+        // Foreign keys off for the rebuild, as SQLite's table-rebuild procedure
+        // requires. alterTable would do it itself, but the pragma is a no-op inside
+        // a transaction, so it has to happen here. beforeOpen turns them back on,
+        // and the foreign_key_check at the end is what proves nothing dangles.
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await transaction(() async {
+          // The table as v3 defined it, frozen. `m.createTable(usersTable)` reads
+          // the *current* class, so once v4 added two columns it built a v4 table
+          // here and the v4 step then failed on a duplicate column. Same rows,
+          // same checks, as every v3 database got (fixed 2026-12-09, before v3
+          // shipped anywhere but development). A later change to `sales`,
+          // `cash_sessions`, `cash_movements` or `purchases` must freeze the
+          // `alterTable` calls below the same way.
+          await customStatement(_usersTableV3);
+
+          // Nullable and defaulted columns: plain ALTER TABLE ADD COLUMN, so the
+          // catalog rows are untouched. Products that predate users keep a null
+          // creator and are not pending review.
+          await m.addColumn(productsTable, productsTable.pendingReview);
+          await m.addColumn(productsTable, productsTable.createdByUserId);
+
+          // `NOT NULL` with no default cannot be added by ALTER TABLE, so these
+          // four are rebuilt. That is only sound because they are empty: Phase 2
+          // is the phase that starts writing them. If one is not, the step stops
+          // here and rolls back rather than inventing who made a sale.
+          //
+          // The `NULL` transformers say the same thing a second time: on an empty
+          // table they copy nothing, and on a non-empty one SQLite would reject
+          // the copy on the NOT NULL constraint.
+          for (final table in <TableInfo<Table, Object?>>[
+            salesTable,
+            cashSessionsTable,
+            cashMovementsTable,
+            purchasesTable,
+          ]) {
+            await _requireEmptyBeforeRebuild(table);
+          }
+          await m.alterTable(
+            TableMigration(
+              salesTable,
+              newColumns: [salesTable.userId, salesTable.voidedByUserId],
+              columnTransformer: {salesTable.userId: _noUser},
+            ),
+          );
+          await m.alterTable(
+            TableMigration(
+              cashSessionsTable,
+              newColumns: [
+                cashSessionsTable.openedByUserId,
+                cashSessionsTable.closedByUserId,
+              ],
+              columnTransformer: {cashSessionsTable.openedByUserId: _noUser},
+            ),
+          );
+          await m.alterTable(
+            TableMigration(
+              cashMovementsTable,
+              newColumns: [cashMovementsTable.userId],
+              columnTransformer: {cashMovementsTable.userId: _noUser},
+            ),
+          );
+          await m.alterTable(
+            TableMigration(
+              purchasesTable,
+              newColumns: [
+                purchasesTable.userId,
+                purchasesTable.authorizedByUserId,
+              ],
+              columnTransformer: {purchasesTable.userId: _noUser},
+            ),
+          );
+
+          final dangling = await customSelect('PRAGMA foreign_key_check').get();
+          if (dangling.isNotEmpty) {
+            throw StateError(
+              'Schema v3 left ${dangling.length} rows pointing at nothing; '
+              'rolled back.',
+            );
+          }
+        });
+      }
+      if (from < 4 && to >= 4) {
+        // v3 → v4 — the wait after wrong PINs (BR-117), decided 2026-12-09 from
+        // the PR #5 review. Two plain ADD COLUMNs, one defaulted and one
+        // nullable: existing users start with no failed tries and no wait, which
+        // is the truth, since nothing was counted before. No rebuild, no
+        // backfill.
+        await transaction(() async {
+          await m.addColumn(usersTable, usersTable.failedPinAttempts);
+          await m.addColumn(usersTable, usersTable.pinLockedUntil);
+        });
+      }
     },
     beforeOpen: (details) async {
       // SQLite has foreign keys **off by default**, per connection. Without this
@@ -133,4 +237,40 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// `users` exactly as schema v3 created it — `drift_schemas/drift_schema_v3.json`.
+  /// The migration tests compare it against that dump.
+  static const String _usersTableV3 =
+      'CREATE TABLE "users" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, '
+      '"updated_at" INTEGER NOT NULL, "deleted_at" INTEGER NULL, '
+      '"name" TEXT NOT NULL, "role" TEXT NOT NULL, "pin_hash" TEXT NOT NULL, '
+      '"pin_salt" TEXT NOT NULL, "recovery_hash" TEXT NULL, '
+      '"recovery_salt" TEXT NULL, '
+      '"is_active" INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)), '
+      'PRIMARY KEY(id), '
+      "CHECK(role IN ('admin', 'assistant')), "
+      "CHECK(role = 'admin' OR(recovery_hash IS NULL AND recovery_salt IS NULL)), "
+      'CHECK((recovery_hash IS NULL)=(recovery_salt IS NULL)))';
+
+  /// What the v3 rebuild copies into a "who did it" column: nothing, because there
+  /// is no one to name. See the step for why that is safe.
+  static const Expression<String> _noUser = CustomExpression<String>('NULL');
+
+  /// The guard on the v3 rebuild: a table about to gain a `NOT NULL` column with
+  /// no value to fill it must have no rows to fill.
+  Future<void> _requireEmptyBeforeRebuild(
+    TableInfo<Table, Object?> table,
+  ) async {
+    final count = await customSelect(
+      'SELECT COUNT(*) AS c FROM ${table.actualTableName}',
+    ).getSingle();
+    final rows = count.read<int>('c');
+    if (rows > 0) {
+      throw StateError(
+        'Schema v3 cannot add "who did it" to ${table.actualTableName}: it holds '
+        '$rows rows and there is no record of who created them. Nothing was '
+        'changed; the backup taken before opening is intact.',
+      );
+    }
+  }
 }

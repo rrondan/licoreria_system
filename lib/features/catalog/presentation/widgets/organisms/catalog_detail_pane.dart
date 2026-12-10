@@ -23,16 +23,18 @@ class CatalogDetailPane extends StatelessWidget {
   const CatalogDetailPane({
     required this.entry,
     required this.categoryName,
-    required this.onEdit,
-    required this.onToggleActive,
+    this.onEdit,
+    this.onToggleActive,
     super.key,
   });
 
   /// `null` when the table is empty.
   final ProductWithPackagings? entry;
   final String categoryName;
-  final VoidCallback onEdit;
-  final ValueChanged<bool> onToggleActive;
+  /// Both `null` for a user who cannot edit the catalog (BR-113): the two
+  /// buttons are not drawn at all, rather than drawn disabled.
+  final VoidCallback? onEdit;
+  final ValueChanged<bool>? onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -76,8 +78,8 @@ class _Detail extends StatelessWidget {
 
   final ProductWithPackagings entry;
   final String categoryName;
-  final VoidCallback onEdit;
-  final ValueChanged<bool> onToggleActive;
+  final VoidCallback? onEdit;
+  final ValueChanged<bool>? onToggleActive;
 
   @override
   Widget build(BuildContext context) {
@@ -129,29 +131,34 @@ class _Detail extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(),
-        Padding(
-          padding: AppSpacing.paddingLg,
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: onEdit,
-                  child: const Text(CatalogStrings.editProduct),
-                ),
-              ),
-              AppSpacing.horizontalMd,
-              OutlinedButton(
-                onPressed: () => onToggleActive(!product.isActive),
-                child: Text(
-                  product.isActive
-                      ? CatalogStrings.deactivateProduct
-                      : CatalogStrings.reactivateProduct,
-                ),
-              ),
-            ],
+        if (onEdit != null || onToggleActive != null) ...[
+          const Divider(),
+          Padding(
+            padding: AppSpacing.paddingLg,
+            child: Row(
+              children: [
+                if (onEdit case final edit?)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: edit,
+                      child: const Text(CatalogStrings.editProduct),
+                    ),
+                  ),
+                if (onEdit != null && onToggleActive != null)
+                  AppSpacing.horizontalMd,
+                if (onToggleActive case final toggle?)
+                  OutlinedButton(
+                    onPressed: () => toggle(!product.isActive),
+                    child: Text(
+                      product.isActive
+                          ? CatalogStrings.deactivateProduct
+                          : CatalogStrings.reactivateProduct,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

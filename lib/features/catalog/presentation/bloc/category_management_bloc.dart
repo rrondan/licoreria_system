@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
-import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/core/utils/result.dart';
-import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/create_category_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/rename_category_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/reorder_categories_usecase.dart';
 
 part 'category_management_bloc.freezed.dart';
 part 'category_management_event.dart';
@@ -20,15 +21,19 @@ part 'category_management_state.dart';
 /// removing one shows up, it is a schema decision (`/drift-migration`) made
 /// with evidence, not built speculatively now.
 ///
-/// Talks to the repository directly, same as `CatalogBloc` (Phase 0's
-/// precedent): none of these three operations validate or orchestrate beyond
-/// what the repository already does, so a use case here would be exactly the
-/// one-line forward prohibition 8 forbids.
+/// Reads the repository directly; its three commands go through use cases.
+/// Until 2026-12-09 they went to the repository too, since none of them
+/// validated beyond it. With ADR-0036 each one checks the role (BR-113), and
+/// the name check moved into the use cases with it (PR #5 review B1).
 @injectable
 class CategoryManagementBloc
     extends Bloc<CategoryManagementEvent, CategoryManagementState> {
-  CategoryManagementBloc(this._repository)
-    : super(const CategoryManagementState.loading()) {
+  CategoryManagementBloc(
+    this._repository,
+    this._createCategory,
+    this._renameCategory,
+    this._reorderCategories,
+  ) : super(const CategoryManagementState.loading()) {
     on<CategoryManagementOpened>(_onOpened);
     on<CategoryManagementCategoriesUpdated>(_onCategoriesUpdated);
     on<CategoryManagementCatalogUpdated>(_onCatalogUpdated);
@@ -38,6 +43,9 @@ class CategoryManagementBloc
   }
 
   final CatalogRepository _repository;
+  final CreateCategoryUseCase _createCategory;
+  final RenameCategoryUseCase _renameCategory;
+  final ReorderCategoriesUseCase _reorderCategories;
 
   StreamSubscription<List<Category>>? _subscription;
   StreamSubscription<List<ProductWithPackagings>>? _catalogSubscription;
@@ -95,28 +103,12 @@ class CategoryManagementBloc
     final current = state;
     if (current is! CategoryManagementReady) return;
 
-    // A blank name used to reach the database as-is (PR #1 review).
-    final name = event.name.trim();
-    if (name.isEmpty) {
-      emit(
-        current.copyWith(
-          errorMessage: CatalogStrings.categoryValidationNameRequired,
-        ),
-      );
-      return;
-    }
-
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final category = Category(
-      id: IdGenerator.newId(),
-      name: name,
-      sortOrder: current.categories.length,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
+    final result = await _createCategory(
+      CreateCategoryParams(
+        name: event.name,
+        sortOrder: current.categories.length,
+      ),
     );
-
-    final result = await _repository.createCategory(category);
     switch (result) {
       case Success():
         emit(
@@ -137,17 +129,9 @@ class CategoryManagementBloc
     final current = state;
     if (current is! CategoryManagementReady) return;
 
-    final name = event.name.trim();
-    if (name.isEmpty) {
-      emit(
-        current.copyWith(
-          errorMessage: CatalogStrings.categoryValidationNameRequired,
-        ),
-      );
-      return;
-    }
-
-    final result = await _repository.renameCategory(event.id, name);
+    final result = await _renameCategory(
+      RenameCategoryParams(categoryId: event.id, name: event.name),
+    );
     switch (result) {
       case Success():
         emit(
@@ -168,7 +152,9 @@ class CategoryManagementBloc
     final current = state;
     if (current is! CategoryManagementReady) return;
 
-    final result = await _repository.reorderCategories(event.orderedIds);
+    final result = await _reorderCategories(
+      ReorderCategoriesParams(orderedIds: event.orderedIds),
+    );
     if (result case Error(:final error)) {
       emit(current.copyWith(errorMessage: error.message));
     }

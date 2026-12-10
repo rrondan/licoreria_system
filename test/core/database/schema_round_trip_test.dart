@@ -33,7 +33,12 @@ import '../../support/test_database.dart';
 void main() {
   late AppDatabase db;
 
-  setUp(() => db = openTestDatabase());
+  // Two users exist before every test, because since v3 a sale, a session, a
+  // cash movement and a purchase all name who made them, and foreign keys are on.
+  setUp(() async {
+    db = openTestDatabase();
+    await _insertUsers(db);
+  });
   tearDown(() => db.close());
 
   // Timestamps are epoch milliseconds UTC. Distinct values so that a mapper
@@ -75,6 +80,8 @@ void main() {
         isReturnable: false,
         isChillable: true,
         isActive: true,
+        pendingReview: true,
+        createdByUserId: 'user-assistant',
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -102,6 +109,8 @@ void main() {
         isReturnable: true,
         isChillable: false,
         isActive: false,
+        pendingReview: false,
+        createdByUserId: null,
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: 1_755_500_000_000,
@@ -210,6 +219,44 @@ void main() {
     });
   });
 
+  group('users table', () {
+    test(
+      'users should round-trip every column, recovery pair included',
+      () async {
+        // Arrange
+        const user = UsersTableData(
+          id: 'user-former',
+          name: 'Ex ayudante',
+          role: 'assistant',
+          pinHash: 'pbkdf2-sha256\$120000\$Zm9ybWVy',
+          pinSalt: 'c2FsdC1mb3JtZXI=',
+          recoveryHash: null,
+          recoverySalt: null,
+          isActive: false,
+          failedPinAttempts: 6,
+          pinLockedUntil: 1_765_000_060_000,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          deletedAt: 1_755_500_000_000,
+        );
+
+        // Act
+        await db.into(db.usersTable).insert(user);
+        final read = await (db.select(
+          db.usersTable,
+        )..where((u) => u.id.isIn(['user-former', 'user-admin']))).get();
+
+        // Assert
+        // The administrator from setUp carries the recovery pair; the former
+        // assistant carries nulls there and a soft-deleted timestamp.
+        expect(read.singleWhere((u) => u.id == 'user-former'), user);
+        final admin = read.singleWhere((u) => u.id == 'user-admin');
+        expect(admin.recoveryHash, isNotNull);
+        expect(admin.recoverySalt, isNotNull);
+      },
+    );
+  });
+
   group('configuration tables', () {
     test('store should round-trip every column', () async {
       // Arrange
@@ -291,6 +338,8 @@ void main() {
         documentNumber: '001-000123',
         total: 125000,
         notes: 'Compra de prueba',
+        userId: 'user-assistant',
+        authorizedByUserId: 'user-admin',
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -356,6 +405,8 @@ void main() {
         status: 'completed',
         voidReason: null,
         voidedAt: null,
+        userId: 'user-assistant',
+        voidedByUserId: null,
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -432,36 +483,40 @@ void main() {
   });
 
   group('cash tables', () {
-    test('cash_sessions should round-trip every column of a closed session',
-        () async {
-      // Arrange
-      const session = CashSessionsTableData(
-        id: 'sess-closed',
-        openedAt: occurredAt,
-        openingFloat: 10000,
-        closedAt: 1_755_500_000_000,
-        expectedAmount: 45300,
-        countedAmount: 45000,
-        variance: -300,
-        status: 'closed',
-        notes: 'Faltaron 3 soles',
-        consolidatedBoletaSeries: 'B001',
-        consolidatedBoletaNumber: '0000099',
-        consolidatedBoletaAmount: 32000,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-        deletedAt: null,
-      );
+    test(
+      'cash_sessions should round-trip every column of a closed session',
+      () async {
+        // Arrange
+        const session = CashSessionsTableData(
+          id: 'sess-closed',
+          openedAt: occurredAt,
+          openingFloat: 10000,
+          closedAt: 1_755_500_000_000,
+          expectedAmount: 45300,
+          countedAmount: 45000,
+          variance: -300,
+          status: 'closed',
+          notes: 'Faltaron 3 soles',
+          consolidatedBoletaSeries: 'B001',
+          consolidatedBoletaNumber: '0000099',
+          consolidatedBoletaAmount: 32000,
+          openedByUserId: 'user-assistant',
+          closedByUserId: 'user-admin',
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          deletedAt: null,
+        );
 
-      // Act
-      await db.into(db.cashSessionsTable).insert(session);
-      final read = await db.select(db.cashSessionsTable).getSingle();
+        // Act
+        await db.into(db.cashSessionsTable).insert(session);
+        final read = await db.select(db.cashSessionsTable).getSingle();
 
-      // Assert
-      // A negative variance survives: it is recorded, not corrected (BR-72).
-      expect(read, session);
-      expect(read.variance, -300);
-    });
+        // Assert
+        // A negative variance survives: it is recorded, not corrected (BR-72).
+        expect(read, session);
+        expect(read.variance, -300);
+      },
+    );
 
     test('cash_movements should round-trip every column', () async {
       // Arrange
@@ -474,6 +529,7 @@ void main() {
         saleId: null,
         reason: 'Pago al proveedor',
         occurredAt: occurredAt,
+        userId: 'user-assistant',
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -572,8 +628,7 @@ void main() {
   });
 
   group('local infrastructure tables', () {
-    test('print_queue should round-trip every column, payload included',
-        () async {
+    test('print_queue should round-trip every column, payload included', () async {
       // Arrange
       final payload = Uint8List.fromList([0x1B, 0x40, 0x0A, 0xFF, 0x00]);
       final job = PrintQueueTableData(
@@ -658,6 +713,8 @@ Future<void> _insertProduct(AppDatabase db) => db
         isReturnable: false,
         isChillable: true,
         isActive: true,
+        pendingReview: false,
+        createdByUserId: null,
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
@@ -677,6 +734,8 @@ Future<void> _insertReturnableProduct(AppDatabase db) => db
         isReturnable: true,
         isChillable: false,
         isActive: true,
+        pendingReview: false,
+        createdByUserId: null,
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
@@ -729,6 +788,8 @@ Future<void> _insertPurchase(AppDatabase db) => db
         documentNumber: null,
         total: 0,
         notes: null,
+        userId: 'user-admin',
+        authorizedByUserId: null,
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
@@ -751,6 +812,8 @@ Future<void> _insertCashSession(AppDatabase db) => db
         consolidatedBoletaSeries: null,
         consolidatedBoletaNumber: null,
         consolidatedBoletaAmount: null,
+        openedByUserId: 'user-admin',
+        closedByUserId: null,
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
@@ -794,8 +857,49 @@ Future<void> _insertSale(AppDatabase db) => db
         status: 'completed',
         voidReason: null,
         voidedAt: null,
+        userId: 'user-admin',
+        voidedByUserId: null,
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
       ),
     );
+
+/// The two users every test starts with: the administrator and the assistant.
+///
+/// The hashes are placeholders, not real PBKDF2 output — the schema stores text
+/// and does not care what produced it.
+Future<void> _insertUsers(AppDatabase db) => db.batch(
+  (batch) => batch.insertAll(db.usersTable, const [
+    UsersTableData(
+      id: 'user-admin',
+      name: 'Rosa',
+      role: 'admin',
+      pinHash: 'pbkdf2-sha256\$1\$YWRtaW4=',
+      pinSalt: 'c2FsdC1hZG1pbg==',
+      recoveryHash: 'pbkdf2-sha256\$1\$cmVjb3Zlcnk=',
+      recoverySalt: 'c2FsdC1yZWNvdmVyeQ==',
+      isActive: true,
+      failedPinAttempts: 0,
+      pinLockedUntil: null,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    ),
+    UsersTableData(
+      id: 'user-assistant',
+      name: 'Luis',
+      role: 'assistant',
+      pinHash: 'pbkdf2-sha256\$1\$YXNzaXN0YW50',
+      pinSalt: 'c2FsdC1hc3Npc3RhbnQ=',
+      recoveryHash: null,
+      recoverySalt: null,
+      isActive: true,
+      failedPinAttempts: 0,
+      pinLockedUntil: null,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    ),
+  ]),
+);

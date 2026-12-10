@@ -19,6 +19,7 @@ recorded here so the document never describes data the code does not produce.
 | Block | Phase | Why |
 |---|---|---|
 | `store`, `parameters`, categories, products, packagings, `packaging_returnables`, customers, suppliers, `opening_stock` movements | **0** | Everything `catalog` reads, plus the eight regulatory rows Phase 0's exit criteria require. |
+| `users` — one administrator and one assistant, see "Users" below | **2** (added 2026-12-09) | Nothing opens without signing in from Phase 2 on (BR-111), so a demo without users is a demo that cannot be used. |
 | The 200 sales, the 45 cash sessions, the 6 purchases, and the shrinkage / own-use / external-withdrawal movements | **2** | Deferred, for two reasons below. |
 
 **Why the history is deferred.** The invariants that protect it — INV-10 (payments sum to the
@@ -32,9 +33,9 @@ in Phase 0 reads a sale. `catalog` lists products.
 transactional methods — never through raw drift companions. That way the invariants that exist by
 then protect the seeded history, and seeding doubles as an exercise of the path that records a sale.
 
-**What the Phase 0 seed owes in the meantime.** Its output must satisfy **all 23 invariants** of
-`04-invariants.md`, including the ones with no enforcing code yet, and there is a test that asserts
-exactly that. Phase 0 seeds *do* write with raw companions, so nothing else would stop a seeded
+**What the Phase 0 seed owes in the meantime.** Its output must satisfy **all 25 invariants** of
+`04-invariants.md` (23 when this was written; INV-24 and INV-25 came with `users` in schema v3),
+including the ones with no enforcing code yet, and there is a test that asserts exactly that. Phase 0 seeds *do* write with raw companions, so nothing else would stop a seeded
 product from lacking its factor-1 packaging.
 
 ---
@@ -123,6 +124,36 @@ and not per product.
 
 ---
 
+## Users
+
+Added 2026-12-09 with schema v3 (ADR-0036). The PINs and the code are public on purpose: they are
+in this document and in the source, and a demo database is never the store's.
+
+| Name | Role | PIN | Recovery code |
+|---|---|---|---|
+| Dueña Demo | administrator | `1234` | `RECU-PERA-2345` |
+| Asistente Demo | assistant | `5678` | — (INV-25: an assistant has none) |
+
+Two of them, one per role, so the demo shows both the full catalog and the read-only one (BR-113),
+and the sign-in screen shows its list of names rather than going straight to the PIN.
+
+**Seeded on their own condition.** The users go in whenever the `users` table is empty, even if the
+catalog is already there. A development database from before Phase 2 gains them on its next
+`SEED=demo` run; without that it would open on "Crear administrador" with its catalog behind it.
+
+**Only into a demo database.** Decided by the shopkeeper on 2026-12-09 (PR #5 review, question 3).
+The users go in only when the database is empty, or when its store is the demo store
+(`Licorería Demo`). A `SEED=demo` build launched by mistake on the store's PC must never add an
+administrator with a public PIN beside her real catalog. For the same reason the catalog goes in
+only when the database is empty: a store set up by the wizard with no products yet is hers, and
+the seed leaves it alone.
+
+**The hashes are precomputed constants with fixed salts**, so seeding does not spend PBKDF2 time on
+every run or test. That is acceptable for these PINs and nowhere else, because they are public.
+`demo_seed_test.dart` proves each hash verifies against the PIN and code in the table above.
+
+---
+
 ## Seeded history
 
 > **Phase 2.** Everything in this section is deferred, and is written through the repositories
@@ -169,6 +200,8 @@ Command available from settings, protected by typed confirmation.
 2. Drops all business tables.
 3. Keeps `parameters` (regulatory thresholds are not business data).
 4. Leaves `store` empty, so restarting launches the first-run wizard.
+5. Empties `users` too (from schema v3), so restarting asks for a new administrator. Until the
+   Phase 3 wizard exists, that is the "Crear administrador" screen on its own.
 
 It is the step before handover: develop and demo with seeds, reset, and the store starts clean.
 

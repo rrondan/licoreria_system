@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/cash_sessions_table.dart';
 import 'package:licoreria_system/core/database/tables/sales_table.dart';
+import 'package:licoreria_system/core/database/tables/users_table.dart';
 
 /// **Cash** movements only.
 ///
@@ -33,6 +34,9 @@ class CashMovementsTable extends Table with AuditedTable {
   TextColumn get reason => text().nullable()();
 
   IntColumn get occurredAt => integer()();
+
+  /// Who recorded the movement (BR-112). Added in v3 by rebuilding the table.
+  TextColumn get userId => text().references(UsersTable, #id)();
 
   @override
   List<String> get customConstraints => const [
