@@ -68,4 +68,22 @@ void main() {
 
     expect(renamed, isEmpty);
   });
+
+  testWidgets('ADR-0039: a blank name stays open with its error under the '
+      'field', (tester) async {
+    final renamed = await pump(tester);
+
+    await tester.tap(find.text(CatalogStrings.renameCategory));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.tap(find.text(CatalogStrings.saveCategory));
+    await tester.pump();
+
+    expect(renamed, isEmpty);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      find.text(CatalogStrings.categoryValidationNameRequired),
+      findsOneWidget,
+    );
+  });
 }

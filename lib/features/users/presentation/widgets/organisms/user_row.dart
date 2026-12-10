@@ -63,7 +63,7 @@ class UserRow extends StatelessWidget {
                       else
                         AppStrings.roleAssistant,
                       if (muted) UsersStrings.inactive,
-                    ].join(' · '),
+                    ].join(AppStrings.detailSeparator),
                     style: AppTextStyles.caption,
                   ),
                 ],

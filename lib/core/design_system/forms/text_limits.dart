@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+
+/// How much she can type in a free-text field — BR-119, decided 2026-12-10.
+///
+/// The field stops taking characters at the limit rather than refusing the
+/// save, so there is no error to show. The counter appears only near the
+/// limit ([counter]); a "3/60" under every field would be noise.
+abstract final class TextLimits {
+  /// A product, category, packaging or user name.
+  static const int name = 60;
+
+  /// The reason of a cash movement, the note of a close.
+  static const int reason = 200;
+
+  /// A barcode as scanned or typed. GTIN-14 is the longest standard one; the
+  /// rest is room for a store's own codes.
+  static const int barcode = 32;
+
+  /// From this share of the limit on, the counter shows.
+  static const double _counterFrom = 0.8;
+
+  /// The `buildCounter` of every limited field: nothing until she is close
+  /// to the limit, then "55/60".
+  static Widget? counter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    if (maxLength == null || currentLength < maxLength * _counterFrom) {
+      return null;
+    }
+    return Text(
+      AppStrings.replace(AppStrings.characterCount, {
+        'current': '$currentLength',
+        'max': '$maxLength',
+      }),
+      style: AppTextStyles.caption,
+    );
+  }
+}

@@ -1,0 +1,105 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
+
+void main() {
+  test('name should be required', () {
+    expect(
+      CatalogFieldValidators.name('  '),
+      CatalogStrings.validationNameRequired,
+    );
+    expect(CatalogFieldValidators.name('Pisco Quebranta'), isNull);
+  });
+
+  test('categoryName should reuse the use cases rule', () {
+    expect(
+      CatalogFieldValidators.categoryName(' '),
+      CatalogStrings.categoryValidationNameRequired,
+    );
+    expect(CatalogFieldValidators.categoryName('Piscos'), isNull);
+  });
+
+  test('category should be chosen — BR-93', () {
+    expect(
+      CatalogFieldValidators.category(null),
+      CatalogStrings.validationCategoryRequired,
+    );
+    expect(CatalogFieldValidators.category('category-id'), isNull);
+  });
+
+  test('price should be a valid amount', () {
+    expect(
+      CatalogFieldValidators.price(''),
+      CatalogStrings.validationPriceInvalid,
+    );
+    expect(
+      CatalogFieldValidators.price('abc'),
+      CatalogStrings.validationPriceInvalid,
+    );
+    expect(CatalogFieldValidators.price('12.50'), isNull);
+  });
+
+  group('packagingPrice', () {
+    test('should be required when the packaging is sold', () {
+      expect(
+        CatalogFieldValidators.packagingPrice('', requiresPrice: true),
+        CatalogStrings.validationPriceRequiredForSale,
+      );
+    });
+
+    test('may be left blank when the packaging is not sold', () {
+      expect(
+        CatalogFieldValidators.packagingPrice('', requiresPrice: false),
+        isNull,
+      );
+    });
+
+    test('should be valid whenever something is typed', () {
+      expect(
+        CatalogFieldValidators.packagingPrice('x', requiresPrice: false),
+        CatalogStrings.validationPriceInvalid,
+      );
+    });
+  });
+
+  test('surcharge should be optional but valid when typed', () {
+    expect(CatalogFieldValidators.surcharge(''), isNull);
+    expect(CatalogFieldValidators.surcharge('1.00'), isNull);
+    expect(
+      CatalogFieldValidators.surcharge('-1'),
+      CatalogStrings.validationSurchargeInvalid,
+    );
+  });
+
+  test('factor should be a whole number, 1 or more', () {
+    expect(
+      CatalogFieldValidators.factor('0'),
+      CatalogStrings.validationFactorInvalid,
+    );
+    expect(
+      CatalogFieldValidators.factor('1.5'),
+      CatalogStrings.validationFactorInvalid,
+    );
+    expect(CatalogFieldValidators.factor('12'), isNull);
+  });
+
+  test('reorderLevel should be a whole number, 0 or more', () {
+    expect(
+      CatalogFieldValidators.reorderLevel('-1'),
+      CatalogStrings.validationReorderLevelInvalid,
+    );
+    expect(
+      CatalogFieldValidators.reorderLevel(''),
+      CatalogStrings.validationReorderLevelInvalid,
+    );
+    expect(CatalogFieldValidators.reorderLevel('0'), isNull);
+  });
+
+  test('returnableQuantity should be a whole number, 1 or more', () {
+    expect(
+      CatalogFieldValidators.returnableQuantity('0'),
+      CatalogStrings.validationReturnableQuantityInvalid,
+    );
+    expect(CatalogFieldValidators.returnableQuantity('6'), isNull);
+  });
+}

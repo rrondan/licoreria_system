@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
@@ -9,6 +11,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 /// Add or edit one packaging — a cancellable overlay over the product form
 /// (ADR-0013 rule 4), not a route: it does not change context, and its result
@@ -75,7 +78,7 @@ class _PackagingDialogState extends State<_PackagingDialog> {
   late bool _isDefault;
   late bool _isActive;
   late List<PackagingReturnable> _links;
-  String? _error;
+  final _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -130,22 +133,17 @@ class _PackagingDialogState extends State<_PackagingDialog> {
     setState(() => _links = _links.where((l) => l.id != id).toList());
   }
 
+  /// Every field is checked at once, each error under its field (ADR-0039).
+  /// Until 2026-12-10 one message covered "name and factor" together, and a
+  /// mistyped surcharge or quantity was dropped without a word.
   void _submit() {
+    if (!_formKey.currentState!.validateAndFocusFirstError()) return;
     final name = _name.text.trim();
-    final factor = widget.isBasePackaging ? 1 : int.tryParse(_factor.text);
+    final factor = widget.isBasePackaging ? 1 : int.parse(_factor.text.trim());
     final price = Money.parse(_price.text);
     final surcharge = widget.productIsChillable
         ? Money.parse(_surcharge.text)
         : null;
-
-    if (name.isEmpty || factor == null || factor < 1) {
-      setState(() => _error = CatalogStrings.validationPackagingFieldsInvalid);
-      return;
-    }
-    if (_type.requiresPrice && price == null) {
-      setState(() => _error = CatalogStrings.validationPriceRequiredForSale);
-      return;
-    }
 
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
     final id = widget.existing?.id ?? IdGenerator.newId();
@@ -179,200 +177,219 @@ class _PackagingDialogState extends State<_PackagingDialog> {
             : CatalogStrings.editPackagingTitle,
       ),
       content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_error != null) ...[
-              Text(_error!, style: AppTextStyles.error),
-              AppSpacing.verticalMd,
-            ],
-            if (widget.isBasePackaging) ...[
-              Text(
-                CatalogStrings.basePackagingHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              AppSpacing.verticalMd,
-            ],
-            TextField(
-              controller: _name,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.packagingNameLabel,
-              ),
-            ),
-            AppSpacing.verticalMd,
-            TextField(
-              controller: _factor,
-              enabled: !widget.isBasePackaging,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.factorLabel,
-              ),
-            ),
-            AppSpacing.verticalMd,
-            TextField(
-              controller: _barcode,
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.barcodeLabel,
-              ),
-            ),
-            AppSpacing.verticalMd,
-            DropdownButtonFormField<PackagingType>(
-              initialValue: _type,
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.typeLabel,
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: PackagingType.purchase,
-                  child: Text(CatalogStrings.typePurchase),
+        child: Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.isBasePackaging) ...[
+                Text(
+                  CatalogStrings.basePackagingHint,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                DropdownMenuItem(
-                  value: PackagingType.sale,
-                  child: Text(CatalogStrings.typeSale),
-                ),
-                DropdownMenuItem(
-                  value: PackagingType.both,
-                  child: Text(CatalogStrings.typeBoth),
-                ),
+                AppSpacing.verticalMd,
               ],
-              onChanged: (value) {
-                if (value != null) setState(() => _type = value);
-              },
-            ),
-            AppSpacing.verticalMd,
-            TextField(
-              controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              TextFormField(
+                controller: _name,
+                autofocus: true,
+                maxLength: TextLimits.name,
+                buildCounter: TextLimits.counter,
+                decoration: const InputDecoration(
+                  labelText: CatalogStrings.packagingNameLabel,
+                ),
+                validator: CatalogFieldValidators.name,
               ),
-              decoration: const InputDecoration(
-                labelText: CatalogStrings.priceLabel,
-                prefixText: '${AppStrings.currencySymbol} ',
-              ),
-            ),
-            if (widget.productIsChillable) ...[
               AppSpacing.verticalMd,
-              TextField(
-                controller: _surcharge,
+              TextFormField(
+                controller: _factor,
+                enabled: !widget.isBasePackaging,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: CatalogStrings.factorLabel,
+                ),
+                // The base packaging's factor is 1 and the field is disabled
+                // (INV-02); a disabled field is not validated.
+                validator: CatalogFieldValidators.factor,
+              ),
+              AppSpacing.verticalMd,
+              TextFormField(
+                controller: _barcode,
+                maxLength: TextLimits.barcode,
+                buildCounter: TextLimits.counter,
+                decoration: const InputDecoration(
+                  labelText: CatalogStrings.barcodeLabel,
+                ),
+              ),
+              AppSpacing.verticalMd,
+              DropdownButtonFormField<PackagingType>(
+                initialValue: _type,
+                decoration: const InputDecoration(
+                  labelText: CatalogStrings.typeLabel,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: PackagingType.purchase,
+                    child: Text(CatalogStrings.typePurchase),
+                  ),
+                  DropdownMenuItem(
+                    value: PackagingType.sale,
+                    child: Text(CatalogStrings.typeSale),
+                  ),
+                  DropdownMenuItem(
+                    value: PackagingType.both,
+                    child: Text(CatalogStrings.typeBoth),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _type = value);
+                },
+              ),
+              AppSpacing.verticalMd,
+              TextFormField(
+                controller: _price,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: CatalogStrings.chilledSurchargeLabel,
+                  labelText: CatalogStrings.priceLabel,
                   prefixText: '${AppStrings.currencySymbol} ',
                 ),
+                // Read at validation time: the type above decides whether a
+                // price is required.
+                validator: (text) => CatalogFieldValidators.packagingPrice(
+                  text,
+                  requiresPrice: _type.requiresPrice,
+                ),
               ),
-            ],
-            AppSpacing.verticalMd,
-            // INV-01: the default is an active packaging, so an inactive one
-            // cannot be ticked, and switching one off un-ticks it.
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(CatalogStrings.isDefaultPackagingLabel),
-              value: _isDefault,
-              onChanged: _isActive
-                  ? (value) => setState(() => _isDefault = value ?? false)
-                  : null,
-            ),
-            // Only a packaging that exists can be set aside; a new one starts
-            // active. The base one never can be (INV-02), and the switch says
-            // so rather than disappearing.
-            if (widget.existing != null)
-              SwitchListTile(
+              if (widget.productIsChillable) ...[
+                AppSpacing.verticalMd,
+                TextFormField(
+                  controller: _surcharge,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: CatalogStrings.chilledSurchargeLabel,
+                    prefixText: '${AppStrings.currencySymbol} ',
+                  ),
+                  validator: CatalogFieldValidators.surcharge,
+                ),
+              ],
+              AppSpacing.verticalMd,
+              // INV-01: the default is an active packaging, so an inactive one
+              // cannot be ticked, and switching one off un-ticks it.
+              CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(CatalogStrings.isActivePackagingLabel),
-                subtitle: Text(
-                  widget.isBasePackaging
-                      ? CatalogStrings.basePackagingAlwaysActive
-                      : CatalogStrings.isActivePackagingHelp,
-                  style: AppTextStyles.caption,
+                title: const Text(CatalogStrings.isDefaultPackagingLabel),
+                value: _isDefault,
+                onChanged: _isActive
+                    ? (value) => setState(() => _isDefault = value ?? false)
+                    : null,
+              ),
+              // Only a packaging that exists can be set aside; a new one starts
+              // active. The base one never can be (INV-02), and the switch says
+              // so rather than disappearing.
+              if (widget.existing != null)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(CatalogStrings.isActivePackagingLabel),
+                  subtitle: Text(
+                    widget.isBasePackaging
+                        ? CatalogStrings.basePackagingAlwaysActive
+                        : CatalogStrings.isActivePackagingHelp,
+                    style: AppTextStyles.caption,
+                  ),
+                  value: _isActive,
+                  onChanged: widget.isBasePackaging
+                      ? null
+                      : (value) => setState(() {
+                          _isActive = value;
+                          if (!value) _isDefault = false;
+                        }),
                 ),
-                value: _isActive,
-                onChanged: widget.isBasePackaging
-                    ? null
-                    : (value) => setState(() {
-                        _isActive = value;
-                        if (!value) _isDefault = false;
-                      }),
+              AppSpacing.verticalLg,
+              Text(
+                CatalogStrings.returnablesSectionTitle,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            AppSpacing.verticalLg,
-            Text(
-              CatalogStrings.returnablesSectionTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            AppSpacing.verticalSm,
-            for (final link in _links)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: link.returnableProductId,
-                        decoration: const InputDecoration(
-                          labelText: CatalogStrings.returnableProductLabel,
+              AppSpacing.verticalSm,
+              for (final link in _links)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: link.returnableProductId,
+                          decoration: const InputDecoration(
+                            labelText: CatalogStrings.returnableProductLabel,
+                          ),
+                          items: [
+                            for (final product in widget.returnableProducts)
+                              DropdownMenuItem(
+                                value: product.id,
+                                child: Text(product.name),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() {
+                              _links = [
+                                for (final l in _links)
+                                  if (l.id == link.id)
+                                    l.copyWith(returnableProductId: value)
+                                  else
+                                    l,
+                              ];
+                            });
+                          },
                         ),
-                        items: [
-                          for (final product in widget.returnableProducts)
-                            DropdownMenuItem(
-                              value: product.id,
-                              child: Text(product.name),
-                            ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() {
-                            _links = [
-                              for (final l in _links)
-                                if (l.id == link.id)
-                                  l.copyWith(returnableProductId: value)
-                                else
-                                  l,
-                            ];
-                          });
-                        },
                       ),
-                    ),
-                    AppSpacing.horizontalSm,
-                    Expanded(
-                      flex: 1,
-                      child: TextFormField(
-                        initialValue: '${link.quantity}',
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: CatalogStrings.returnableQuantityLabel,
+                      AppSpacing.horizontalSm,
+                      Expanded(
+                        flex: 1,
+                        child: TextFormField(
+                          initialValue: '${link.quantity}',
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: CatalogStrings.returnableQuantityLabel,
+                          ),
+                          validator: CatalogFieldValidators.returnableQuantity,
+                          onChanged: (value) {
+                            // Only a valid quantity is kept; an invalid one is
+                            // reported under the field on Save.
+                            final quantity =
+                                int.tryParse(value) ?? link.quantity;
+                            setState(() {
+                              _links = [
+                                for (final l in _links)
+                                  if (l.id == link.id)
+                                    l.copyWith(quantity: quantity)
+                                  else
+                                    l,
+                              ];
+                            });
+                          },
                         ),
-                        onChanged: (value) {
-                          final quantity = int.tryParse(value) ?? link.quantity;
-                          setState(() {
-                            _links = [
-                              for (final l in _links)
-                                if (l.id == link.id)
-                                  l.copyWith(quantity: quantity)
-                                else
-                                  l,
-                            ];
-                          });
-                        },
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () => _removeLink(link.id),
-                    ),
-                  ],
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => _removeLink(link.id),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            if (widget.returnableProducts.isNotEmpty)
-              TextButton.icon(
-                onPressed: _addLink,
-                icon: const Icon(Icons.add),
-                label: const Text(CatalogStrings.addReturnableLink),
-              ),
-          ],
+              if (widget.returnableProducts.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _addLink,
+                  icon: const Icon(Icons.add),
+                  label: const Text(CatalogStrings.addReturnableLink),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [

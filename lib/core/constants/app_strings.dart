@@ -18,10 +18,13 @@ abstract final class AppStrings {
   static const String retry = 'Reintentar';
   static const String search = 'Buscar';
 
-  /// Between the facts on one line of a row: a reason and who, a factor and a
-  /// price. One separator for the whole app; the catalog and users rows move
-  /// to it with D9 (PR #6 review, S7).
+  /// Between the facts on one line of a row: a reason and who, a product and
+  /// its packaging, a role and "inactiva". One separator for the whole app
+  /// (PR #6 review, S7; the catalog and users rows joined with D9).
   static const String detailSeparator = ' · ';
+
+  /// Under a field near its length limit (BR-119): "55/60".
+  static const String characterCount = '{current}/{max}';
 
   // ------------------------------------------------------------------- Users
   //

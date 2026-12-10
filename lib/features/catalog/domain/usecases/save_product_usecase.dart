@@ -96,6 +96,16 @@ class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductPa
   }
 
   AppError? _validate(Product product, List<Packaging> packagings) {
+    // The form refuses a blank name under its field (ADR-0039); this is the
+    // check behind it, which a caller skipping the form would otherwise pass.
+    if (product.name.trim().isEmpty) {
+      return const AppError.validation(
+        message: CatalogStrings.validationNameRequired,
+        code: 'name',
+        context: 'SaveProductUseCase',
+      );
+    }
+
     final baseCandidates = packagings.where((p) => p.factor == 1).toList();
     if (baseCandidates.isEmpty) {
       return const AppError.validation(

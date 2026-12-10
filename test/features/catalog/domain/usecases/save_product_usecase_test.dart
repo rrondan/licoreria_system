@@ -28,6 +28,32 @@ void main() {
     registerFallbackValue(buildProduct());
   });
 
+  test('ADR-0039: rejects a blank name, the check behind the form', () async {
+    // Arrange
+    final params = SaveProductParams(
+      product: buildProduct().copyWith(name: '   '),
+      isNew: false,
+      packagings: [buildPackaging(isDefault: true)],
+      returnableLinksByPackagingId: const {},
+    );
+
+    // Act
+    final result = await useCase(params);
+
+    // Assert
+    expect(result.errorOrNull?.code, 'name');
+    verifyNever(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    );
+  });
+
   test('INV-02: rejects a product with no factor-1 packaging', () async {
     // Arrange
     final params = SaveProductParams(

@@ -263,18 +263,18 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
 
   String? _validate(QuickAddReady ready) {
     if (ready.name.trim().isEmpty) {
-      return CatalogStrings.quickAddValidationNameRequired;
+      return CatalogStrings.validationNameRequired;
     }
     if (ready.categoryId == null) {
-      return CatalogStrings.quickAddValidationCategoryRequired;
+      return CatalogStrings.validationCategoryRequired;
     }
     if (Money.parse(ready.priceInput) == null) {
-      return CatalogStrings.quickAddValidationPriceInvalid;
+      return CatalogStrings.validationPriceInvalid;
     }
     if (ready.isChillable &&
         ready.surchargeInput.trim().isNotEmpty &&
         Money.parse(ready.surchargeInput) == null) {
-      return CatalogStrings.quickAddValidationSurchargeInvalid;
+      return CatalogStrings.validationSurchargeInvalid;
     }
     return null;
   }

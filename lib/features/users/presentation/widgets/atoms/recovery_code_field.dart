@@ -13,6 +13,7 @@ class RecoveryCodeField extends StatelessWidget {
     required this.controller,
     required this.label,
     required this.hint,
+    this.validator,
     this.autofocus = false,
     this.onSubmitted,
     super.key,
@@ -21,12 +22,13 @@ class RecoveryCodeField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String hint;
+  final FormFieldValidator<String>? validator;
   final bool autofocus;
   final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextFormField(
       controller: controller,
       autofocus: autofocus,
       autocorrect: false,
@@ -34,7 +36,8 @@ class RecoveryCodeField extends StatelessWidget {
       textCapitalization: TextCapitalization.characters,
       inputFormatters: [RecoveryCodeInputFormatter()],
       decoration: InputDecoration(labelText: label, hintText: hint),
-      onSubmitted: onSubmitted,
+      validator: validator,
+      onFieldSubmitted: onSubmitted,
     );
   }
 }

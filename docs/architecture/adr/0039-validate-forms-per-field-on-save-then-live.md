@@ -5,7 +5,8 @@ Date: 2026-12-10
 Accepted: 2026-12-10, when PR #6 (the cash session) was approved and merged into `main` (`073a138`).
 Proposed until then, with that exit condition. The forms of Phase 1 and of the users slice follow
 in their own pull request; that migration is D9 in `docs/plan/status.md`, and it did not hold this
-ADR back.
+ADR back. D9 was closed on 2026-12-10 on `forms/adr-0039-migration`: since then every form of the
+app follows this ADR.
 
 > **Scope.** How every form of the app checks what was typed and shows what is wrong: where the
 > message goes, when it appears, when it goes away, and what the Save button does. Business

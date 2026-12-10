@@ -21,8 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **846 passing, 0 failing**, across 107 test files (2026-12-10, on Windows, on
-  `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
+- `flutter test`: **880 passing, 0 failing**, across 112 test files (2026-12-10, on Windows, on
+  `forms/adr-0039-migration` with every form on ADR-0039; 846 across 107 on `main` after PR #6
+  merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
@@ -340,11 +341,12 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D9
-(opened 2026-12-10 by ADR-0039) and D10 to D12 (opened 2026-12-10 by the PR #6 review). The count
-said five until 2026-12-10, then six. D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review) and D10
+to D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed). D9 was opened by ADR-0039 and
+closed the same day by the forms pull request. The count said five until 2026-12-10, then six,
+then nine. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -405,7 +407,11 @@ someone who is signed in is refused already (she cannot deactivate herself, BR-1
 **Why not now:** no screen can trigger it yet. **Closes:** when a user can be renamed or a role
 changed, `CurrentUser` should follow `watchUsers()` for the signed-in id.
 
-### D9 — Seven forms still validate the old way — opened 2026-12-10
+### ~~D9 — Seven forms still validate the old way~~ — opened 2026-12-10, closed 2026-12-10
+
+**Closed 2026-12-10** on `forms/adr-0039-migration`: all seven forms below follow ADR-0039, and the
+two separators moved to `AppStrings.detailSeparator`. See Decisions made, "The users and catalog
+forms follow ADR-0039". The record as it was opened:
 
 ADR-0039 is applied to the cash dialogs only. These still show one message, the first failure, at
 the end of the form:
@@ -451,8 +457,11 @@ datasource is written, so it starts from the shared version instead of a fourth 
 
 ### D12 — Two minor gaps from the PR #6 review — opened 2026-12-10
 
-- **No length limit on free text.** `reason` and `notes` (cash), like every text field in the app,
-  have no `maxLength`. Project-wide, not new in cash. **Closes:** with D9, which touches every form.
+- ~~**No length limit on free text.** `reason` and `notes` (cash), like every text field in the app,
+  have no `maxLength`. Project-wide, not new in cash. **Closes:** with D9, which touches every form.~~
+  **Closed 2026-12-10** with D9: BR-119 sets names to 60, reasons and notes to 200, barcodes to 32,
+  with a counter from 80% of the limit (`TextLimits`). The limits were the developer's choice. See
+  Decisions made, "The users and catalog forms follow ADR-0039". The item below stays open.
 - **INV-15's index ignores `deleted_at`.** `idx_cash_session_open` is on `status = 'open'` alone. A
   soft-deleted open session would still block the next one. Nothing soft-deletes a session today,
   and none is planned. **Closes:** if a session can ever be deleted, the index gains
@@ -467,10 +476,13 @@ governs it directly.
 
 ## Next concrete step
 
-**The forms pull request (D9, ADR-0039)**, then the shared outbox write (D11), then the sales
-screen (F1), which writes the `sale` cash movement and adds the index of D10. Until 2026-12-10 this
-paragraph went straight from the cash pull request to the sales screen; D9 was put between them
-that day, and D11 after the PR #6 review.
+**Review and merge the forms pull request (`forms/adr-0039-migration`)**, then the shared outbox
+write (D11), then the sales screen (F1), which writes the `sale` cash movement and adds the index of
+D10. Until 2026-12-10 this paragraph went straight from the cash pull request to the sales screen;
+D9 was put between them that day, and D11 after the PR #6 review.
+
+**Done 2026-12-10:** the step this section asked for before, "the forms pull request (D9,
+ADR-0039)". Every users and catalog form follows ADR-0039; it waits for review as a pull request.
 
 **Done 2026-12-10:** the step this section asked for before, "review and merge the cash session
 pull request, then mark ADR-0039 `Accepted`". PR #6 was merged into `main` as `073a138`, its
@@ -557,6 +569,36 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — The users and catalog forms follow ADR-0039 (D9 closed, D12 half closed)
+
+On `forms/adr-0039-migration`, the seven forms of D9 moved to ADR-0039: quick add and bulk load,
+the product form, the packaging dialog, the category create field and its rename, the first
+administrator, the PIN dialog, and PIN recovery. Each error now sits under its field, all of them
+show on one press of Save, and the keyboard moves to the first one. The validators reuse the use
+cases' rules (`UserInputRules`, `CategoryNameRule`) and live in
+`presentation/forms/{user,catalog}_field_validators.dart`; the BLoCs keep their checks behind them.
+
+Four inputs used to be **dropped without a word**, and are now reported under their field:
+
+- a blank category name (creating it did nothing, renaming it closed the field and kept the old
+  name);
+- a mistyped reorder level (the product kept the old one);
+- a mistyped chilled surcharge or link quantity in the packaging dialog (kept the old value).
+
+Also: `SaveProductUseCase` refuses a blank product name (code `name`), the check behind the form,
+and the packaging dialog's single "name and factor" message became one message per field. The
+quick add form's category buttons carry their error through a `FormField`. The form sits outside
+the `KeyedSubtree` that resets the entry after a chained save, because a `GlobalKey` form inside it
+would be moved, not rebuilt, and would keep the previous product's text.
+
+**Text limits (BR-119, D12's first item):** the developer chose the recommended option: names 60,
+reasons and notes 200, barcode 32, with a counter only from 80% of the limit. **Reason:** the limits are
+there to stop a held key or a paste, not to restrict what she normally types; the counter stays
+hidden until it is useful, so short fields look as they did.
+
+The separators of D9's PR #6 addition moved to `AppStrings.detailSeparator`, and
+`CatalogStrings.detailSeparator` was removed.
 
 ### 2026-12-10 — The PR #6 review: eight suggestions, six taken in the PR
 
