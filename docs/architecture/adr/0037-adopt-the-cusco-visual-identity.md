@@ -1,7 +1,8 @@
 # ADR-0037: Adopt the Cusco visual identity
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-09
+Accepted: 2026-12-09, when PR #3 was approved and merged into `main` (`2b91f0a`). Proposed until then.
 
 > **Scope.** This ADR replaces the **values** of ADR-0010's palette and typography. It does not touch
 > ADR-0010's **API**: token names, the `AppColors` / `AppTextStyles` / `AppSpacing` split, the const

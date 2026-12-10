@@ -3,9 +3,9 @@
 Last updated: 2026-12-09
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
-same day. On top of `main`, `design/cusco-visual-identity` (PR #3) applies the Cusco visual identity
-(ADR-0037, proposed): tokens, the Archivo font and the tocapu stripe, and the design canvas's layouts
-for the five Phase 1 screens at 1366×768 (ADR-0038, proposed).
+same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
+and the design canvas's layouts for the five Phase 1 screens at 1366×768 (ADR-0038), both
+accepted when it merged. **Next: Phase 2, starting with the cash session.**
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -327,16 +327,16 @@ governs it directly.
 
 ## Next concrete step
 
-**Approve PR #3 (`design/cusco-visual-identity`) and mark ADR-0037 and ADR-0038 `Accepted`.**
-PR #2 was merged into `main` on 2026-12-09 and PR #3 was rebased onto it. The owner walked the
-five screens in the running app the same day, and every finding of the council audit posted on
-PR #3 (B1, B2, S1 to S12) was answered on the branch; see Decisions made. What is left is the
-owner's approval. The step the 2026-12-08
-version of this section asked for is done: `phase-1/catalog-crud` was merged into `main` on
-2026-12-09 (PR #1), with both workflows green.
+**Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74): it
+does not depend on the printer.
 
-Then **Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74):
-it does not depend on the printer. Before the sales screen itself, get answers to open questions 1
+**Done 2026-12-09:** the step this section asked for before, "approve PR #3 and mark ADR-0037 and
+ADR-0038 `Accepted`". The owner walked the five screens in the running app, every finding of the
+council audit (B1, B2, S1 to S12) was answered, and the owner approved PR #3. It was merged into
+`main` as `2b91f0a`, and both ADRs were marked `Accepted`. The step before that one is done too:
+`phase-1/catalog-crud` was merged into `main` on 2026-12-09 (PR #1), with both workflows green.
+
+Within Phase 2, before the sales screen itself, get an answer to open question 1
 (ESC/POS vs TSPL — the PowerShell test in `docs/hardware/escpos-printer.md`). Questions 2 (the
 assistant) and the two rules in 3 (BR-19, question 6) were answered 2026-12-09. W4, listed here as a
 side task when this section was first written, was fixed the same day because it failed PR #1's CI.
@@ -391,10 +391,11 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 38, ADR-0037 and ADR-0038 are `Proposed`
-until their pull request (#3) is approved, two are superseded (ADR-0008 by ADR-0023, ADR-0032 by ADR-0035), and the rest
-are `Accepted`; ADR-0010 stays accepted with its palette and typography values amended by ADR-0037.
-The count was updated 2026-12-09; it had said 33, then 36, then 37. Modelling decisions worth revisiting
+All design-phase decisions are recorded as ADRs. Of the 38, two are superseded (ADR-0008 by
+ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
+palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
+#3 was approved and merged on 2026-12-09. The count was updated 2026-12-09; it had said 33, then
+36, then 37. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
 ### 2026-12-09 — PR #3 review answered: two blockers fixed, twelve suggestions taken
