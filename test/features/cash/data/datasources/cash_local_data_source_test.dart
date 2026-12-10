@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -15,13 +16,28 @@ import '../../../../support/test_database.dart';
 Matcher _refusedWith(String code) =>
     throwsA(isA<AppError>().having((e) => e.code, 'code', code));
 
+/// SQLite's extended result codes, so an invariant test fails if a *different*
+/// constraint is what refused the row (PR #6 review, S4).
+const int _uniqueViolation = 2067; // SQLITE_CONSTRAINT_UNIQUE
+const int _checkViolation = 275; // SQLITE_CONSTRAINT_CHECK
+
+Matcher _violates(int extendedResultCode) => throwsA(
+  isA<SqliteException>().having(
+    (e) => e.extendedResultCode,
+    'extendedResultCode',
+    extendedResultCode,
+  ),
+);
+
 void main() {
   late AppDatabase db;
   late CashLocalDataSource dataSource;
+  late FakeClock clock;
 
   setUp(() async {
     db = openTestDatabase();
-    dataSource = CashLocalDataSource(db);
+    clock = FakeClock();
+    dataSource = CashLocalDataSource(db, clock);
     await insertTestUser(db);
     await insertTestUser(
       db,
@@ -81,8 +97,10 @@ void main() {
       expect(open, _refusedWith('BR-70'));
     });
 
-    test('INV-15: the index refuses a second open row written around the '
-        'check', () async {
+    // Written around the datasource's own check, straight to the table: what
+    // refuses it is the partial unique index alone. A valid float, so no
+    // other constraint can be what refuses it.
+    test('INV-15: rejects opening a session while another is open', () async {
       // Arrange
       await open();
 
@@ -93,15 +111,60 @@ void main() {
             .insert(
               CashSessionsTableCompanion.insert(
                 openedAt: morning,
-                openingFloat: 0,
+                openingFloat: 5000,
                 status: CashSessionStatus.open,
                 openedByUserId: 'user-admin',
                 createdAt: morning,
                 updatedAt: morning,
               ),
             ),
-        throwsA(anything),
+        _violates(_uniqueViolation),
       );
+    });
+  });
+
+  group('recordMovement — BR-76, a session from an earlier day', () {
+    test('should refuse a movement once the business day has changed, and '
+        'write nothing', () async {
+      // Arrange — opened at 10:00; the next morning is another business day.
+      await open();
+      clock.current = DateTime(2026, 12, 11, 9);
+
+      // Act / Assert
+      await expectLater(
+        () => record(CashMovementType.cashDeposit, 1000),
+        _refusedWith('BR-76'),
+      );
+      expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+    });
+
+    test('should still accept a movement after midnight, before the '
+        'cutoff', () async {
+      // Arrange — 04:59 belongs to the day before (ADR-0030).
+      await open();
+      clock.current = DateTime(2026, 12, 11, 4, 59);
+
+      // Act
+      await record(CashMovementType.cashDeposit, 1000);
+
+      // Assert
+      expect(await db.select(db.cashMovementsTable).get(), hasLength(1));
+    });
+
+    test('should still let her close it', () async {
+      // Arrange
+      await open();
+      clock.current = DateTime(2026, 12, 11, 9);
+
+      // Act
+      final closed = await dataSource.closeSession(
+        countedAmount: 5000,
+        notes: null,
+        userId: 'user-admin',
+      );
+
+      // Assert
+      expect(closed.status, CashSessionStatus.closed);
     });
   });
 
@@ -184,8 +247,7 @@ void main() {
       expect(movement.amount, -9000);
     });
 
-    test('INV-16: a withdrawal without a reason is refused by the '
-        'table', () async {
+    test('INV-16: rejects a withdrawal without a reason', () async {
       // Arrange
       await open();
       final session = await db.select(db.cashSessionsTable).getSingle();
@@ -205,7 +267,7 @@ void main() {
                 updatedAt: morning,
               ),
             ),
-        throwsA(anything),
+        _violates(_checkViolation),
       );
     });
   });
@@ -272,23 +334,29 @@ void main() {
       );
     });
 
-    test('INV-17: a closed row without its count is refused by the '
-        'table', () async {
-      // Arrange
-      await open();
+    test(
+      'INV-17: rejects closing a session without a counted amount',
+      () async {
+        // Arrange
+        await open();
 
-      // Act / Assert
-      await expectLater(
-        db
-            .update(db.cashSessionsTable)
-            .write(
-              const CashSessionsTableCompanion(
-                status: Value(CashSessionStatus.closed),
+        // Act / Assert — closed, with who and when, but no count.
+        await expectLater(
+          db
+              .update(db.cashSessionsTable)
+              .write(
+                CashSessionsTableCompanion(
+                  status: const Value(CashSessionStatus.closed),
+                  closedAt: Value(morning),
+                  closedByUserId: const Value('user-admin'),
+                  expectedAmount: const Value(5000),
+                  variance: const Value(0),
+                ),
               ),
-            ),
-        throwsA(anything),
-      );
-    });
+          _violates(_checkViolation),
+        );
+      },
+    );
   });
 
   group('watchOpenSession', () {

@@ -331,6 +331,12 @@ Cash leaving or entering that is not a sale: paying a supplier, bringing small c
 a reason.
 → `withdrawal`, `cashDeposit`
 
+**Overdraw** — *"retirar más de lo que hay"*
+A withdrawal larger than the expected amount. Allowed, because the drawer may hold more than the
+system knows, but only after she confirms; the difference then shows in the count at close
+(BR-77). Added 2026-12-10, after the PR #6 review found the term in the code and not here.
+→ `allowOverdraw`
+
 **Cash drawer** — *"gaveta"*, *"cajón"*
 The physical drawer, opened by a pulse from the receipt printer. Only opens on cash payments
 (BR-94).

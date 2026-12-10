@@ -111,6 +111,7 @@ how they land in the code without losing anything.
 | Diferencia | Variance | `variance` |
 | Retiro | Withdrawal | `withdrawal` |
 | Ingreso (de efectivo) | Cash deposit | `cashDeposit` |
+| Retirar más de lo que hay | Overdraw | `allowOverdraw` |
 | Gaveta / cajón | Cash drawer | `openCashDrawer` |
 
 > `Ingreso` → `cashDeposit` and not `deposit`, which is reserved for the returnable deposit.

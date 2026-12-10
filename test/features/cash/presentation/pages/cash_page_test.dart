@@ -2,10 +2,12 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/presentation/bloc/cash_session_bloc.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
+import 'package:licoreria_system/features/cash/presentation/widgets/organisms/cash_status_chip.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/cash_fixtures.dart';
@@ -242,5 +244,30 @@ void main() {
     );
     expect(deposit.onPressed, isNull);
     expect(find.text(CashStrings.saving), findsOneWidget);
+  });
+
+  // The chip the router hands the catalog (ADR-0013). It builds its own BLoC
+  // from the container and starts it (PR #6 review).
+  group('CashStatusEntry', () {
+    setUp(() {
+      when(() => bloc.state).thenReturn(const CashSessionState.loading());
+      whenListen(
+        bloc,
+        const Stream<CashSessionState>.empty(),
+        initialState: const CashSessionState.loading(),
+      );
+      getIt.registerFactory<CashSessionBloc>(() => bloc);
+    });
+
+    tearDown(() => getIt.unregister<CashSessionBloc>());
+
+    testWidgets('should start its own BLoC and show the chip', (tester) async {
+      // Act
+      await pumpHosted(tester, const CashStatusEntry());
+
+      // Assert
+      verify(() => bloc.add(const CashSessionEvent.opened())).called(1);
+      expect(find.byType(CashStatusChip), findsOneWidget);
+    });
   });
 }

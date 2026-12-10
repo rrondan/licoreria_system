@@ -12,6 +12,11 @@ abstract final class CashStrings {
       'La caja del día anterior sigue abierta. Ciérrala con su arqueo antes '
       'de vender.';
 
+  /// BR-76, a movement refused because the session is from an earlier day.
+  static const String earlierDayRefused =
+      'Esta caja es de un día anterior y ya no acepta movimientos. Ciérrala '
+      'con su arqueo y abre la de hoy.';
+
   /// `{time}`, `{name}`.
   static const String openedBy = 'Abierta a las {time} por {name}';
 

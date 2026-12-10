@@ -18,6 +18,11 @@ abstract final class AppStrings {
   static const String retry = 'Reintentar';
   static const String search = 'Buscar';
 
+  /// Between the facts on one line of a row: a reason and who, a factor and a
+  /// price. One separator for the whole app; the catalog and users rows move
+  /// to it with D9 (PR #6 review, S7).
+  static const String detailSeparator = ' · ';
+
   // ------------------------------------------------------------------- Users
   //
   // Shared by every feature that hides something from the assistant (BR-113):

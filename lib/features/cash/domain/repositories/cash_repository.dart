@@ -22,8 +22,13 @@ abstract interface class CashRepository {
   /// Records a hand-entered movement in the open session. [amount] is signed:
   /// negative for a withdrawal.
   ///
+  /// Refused with code `BR-76` when the open session belongs to an earlier
+  /// business day: only its close is accepted.
+  ///
   /// A withdrawal larger than the expected cash is refused with code `BR-77`
-  /// unless [allowOverdraw] says she confirmed it.
+  /// unless [allowOverdraw] says she confirmed it. The dialog asks her before
+  /// sending, against the expected cash it showed; this refusal is the guard
+  /// for the figure having dropped in between, and its message says so.
   Future<Result<CashMovement, AppError>> recordMovement({
     required CashMovementType type,
     required int amount,
