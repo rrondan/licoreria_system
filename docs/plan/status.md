@@ -21,8 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **846 passing, 0 failing**, across 107 test files (2026-12-10, on Windows, on
-  `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
+- `flutter test`: **893 passing, 0 failing**, across 114 test files (2026-12-10, on Windows, on
+  `forms/adr-0039-migration` after answering the PR #8 review; 880 across 112 before it; 846
+  across 107 on `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
   written and not yet committed; 497 after answering
@@ -30,6 +31,10 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
+  every migrated form with the demo seed (errors under each field, focus, live clearing, the text
+  limits and their counter) and everything worked. The first administrator's form was not walked:
+  it shows only on an empty database.
 - Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **done.** The owner
   used all five ADR-0038 screens in the running app with the demo seed, at 1366×768, and accepted
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
@@ -340,11 +345,12 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D9
-(opened 2026-12-10 by ADR-0039) and D10 to D12 (opened 2026-12-10 by the PR #6 review). The count
-said five until 2026-12-10, then six. D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review) and D10
+to D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed). D9 was opened by ADR-0039 and
+closed the same day by the forms pull request. The count said five until 2026-12-10, then six,
+then nine. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -358,7 +364,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_location.dart` | Phase 3 | Unchanged — still needs the store's real PC. |
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
-| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. |
+| Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. **Narrowed again 2026-12-10 (PR #8 review, S13):** `PackagingDialog` has `packaging_dialog_test.dart` (the S1, S3 and S4 fixes). Still without a file of their own, found that day by listing `lib/` against `test/`: `InfoChip`, `CatalogDetailPane`, `CatalogNotice`, `CatalogSearchField` and `PackagingCard` in catalog; `CredentialPanel`, `PinDots`, `PinField`, `PinKey`, `RecoveryCodeText`, `PinEntryPanel`, `PinFormDialog`, `RecoveryCodePanel` and `UserPicker` in users. Whether their pages cover them was not checked. |
 | Users widgets with no test of their own | **Closed 2026-12-09** | Raised by the PR #5 review (S10, S11): `RecoverPinPage`, `UserMenu`, `NeedsAdministratorScreen`, `PinPad`, `UserRow`, `UserRole`, `User` and `UserInputRules` had no mirrored test. Each has one now, and the users page gained tests for the last active administrator and for BR-118. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
@@ -405,7 +411,11 @@ someone who is signed in is refused already (she cannot deactivate herself, BR-1
 **Why not now:** no screen can trigger it yet. **Closes:** when a user can be renamed or a role
 changed, `CurrentUser` should follow `watchUsers()` for the signed-in id.
 
-### D9 — Seven forms still validate the old way — opened 2026-12-10
+### ~~D9 — Seven forms still validate the old way~~ — opened 2026-12-10, closed 2026-12-10
+
+**Closed 2026-12-10** on `forms/adr-0039-migration`: all seven forms below follow ADR-0039, and the
+two separators moved to `AppStrings.detailSeparator`. See Decisions made, "The users and catalog
+forms follow ADR-0039". The record as it was opened:
 
 ADR-0039 is applied to the cash dialogs only. These still show one message, the first failure, at
 the end of the form:
@@ -451,8 +461,11 @@ datasource is written, so it starts from the shared version instead of a fourth 
 
 ### D12 — Two minor gaps from the PR #6 review — opened 2026-12-10
 
-- **No length limit on free text.** `reason` and `notes` (cash), like every text field in the app,
-  have no `maxLength`. Project-wide, not new in cash. **Closes:** with D9, which touches every form.
+- ~~**No length limit on free text.** `reason` and `notes` (cash), like every text field in the app,
+  have no `maxLength`. Project-wide, not new in cash. **Closes:** with D9, which touches every form.~~
+  **Closed 2026-12-10** with D9: BR-119 sets names to 60, reasons and notes to 200, barcodes to 32,
+  with a counter from 80% of the limit (`TextLimits`). The limits were the developer's choice. See
+  Decisions made, "The users and catalog forms follow ADR-0039". The item below stays open.
 - **INV-15's index ignores `deleted_at`.** `idx_cash_session_open` is on `status = 'open'` alone. A
   soft-deleted open session would still block the next one. Nothing soft-deletes a session today,
   and none is planned. **Closes:** if a session can ever be deleted, the index gains
@@ -467,10 +480,15 @@ governs it directly.
 
 ## Next concrete step
 
-**The forms pull request (D9, ADR-0039)**, then the shared outbox write (D11), then the sales
-screen (F1), which writes the `sale` cash movement and adds the index of D10. Until 2026-12-10 this
-paragraph went straight from the cash pull request to the sales screen; D9 was put between them
-that day, and D11 after the PR #6 review.
+**Review and merge the forms pull request (`forms/adr-0039-migration`)**, then the shared outbox
+write (D11), then the sales screen (F1), which writes the `sale` cash movement and adds the index of
+D10. Until 2026-12-10 this paragraph went straight from the cash pull request to the sales screen;
+D9 was put between them that day, and D11 after the PR #6 review.
+
+**Done 2026-12-10:** the step this section asked for before, "the forms pull request (D9,
+ADR-0039)". Every users and catalog form follows ADR-0039, and it went up as PR #8. The owner
+walked every form in the running app with the demo seed on 2026-12-10 and found nothing to fix. The
+first administrator's form only shows on an empty database, so it was covered by its tests alone.
 
 **Done 2026-12-10:** the step this section asked for before, "review and merge the cash session
 pull request, then mark ADR-0039 `Accepted`". PR #6 was merged into `main` as `073a138`, its
@@ -557,6 +575,72 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — The PR #8 review: thirteen suggestions, twelve taken in the PR
+
+The review council approved PR #8 with no blocking issue. Two claims marked blocking were checked,
+found real but older than the PR, and downgraded. Every suggestion was checked against the code.
+The developer approved this split on 2026-12-10:
+
+- **Fixed in the PR:**
+  - **S1:** a packaging of S/ 1,000 or more could not be saved untouched. The dialog filled the
+    price with the grouped `1,250.00`, which `Money.parse` refuses. `Money.formatBare`, whose only
+    use was that dialog, became `Money.formatForInput`, which writes no grouping. A test checks
+    that it reads back for every amount up to the cap.
+  - **S3:** removing a returnable link handed its product and quantity to the next row, so Save
+    stored a value she did not see. The rows are keyed by the link now. The test fails without the
+    key.
+  - **S4:** the whole-number fields accepted `+3`, `0x10` and any size. They take digits only, up
+    to 6 (BR-119), and the validator refuses anything else.
+  - **S5, S6:** `SaveProductUseCase` refuses a blank packaging name too, and stores names trimmed.
+  - **S7:** when quick add's first error is the category, the keyboard goes to the first category
+    button. `validateAndFocusFirstError` falls back to the first focusable control of a field with
+    no text input.
+  - **S8:** ADR-0039 decision 4 described a narrower behaviour than Flutter's. The wording was
+    amended to match.
+  - **S9a, S9b:** the product form saves nothing if its form is not built, and a wrong comment
+    about disabled fields was corrected.
+  - **S10:** `ProductNameRule` holds the name rule once. The validators and the use case read it,
+    and `QuickAddBloc` calls the same validators instead of a copy.
+  - **S11, S12:** ADR-0039's accepted cost is marked resolved, and a Spanish word in a comment
+    became the glossary term.
+  - **S13:** tests for no red before Save, an error clearing as she types, the 61st character
+    refused, and the S1, S3 and S4 fixes in a new `packaging_dialog_test.dart`.
+- **Two rules decided by the developer** (written into BR-119): a name already longer than the
+  limit is cut by the field when she edits it (S2), and whole numbers take at most 6 digits (S4).
+- **Not taken:** S9c. A double click on "Guardar categoría" shows "name required" on the second
+  click. **Reason:** the first click already created the category and cleared the field, so the
+  message is true of the empty field and nothing is duplicated.
+
+### 2026-12-10 — The users and catalog forms follow ADR-0039 (D9 closed, D12 half closed)
+
+On `forms/adr-0039-migration`, the seven forms of D9 moved to ADR-0039: quick add and bulk load,
+the product form, the packaging dialog, the category create field and its rename, the first
+administrator, the PIN dialog, and PIN recovery. Each error now sits under its field, all of them
+show on one press of Save, and the keyboard moves to the first one. The validators reuse the use
+cases' rules (`UserInputRules`, `CategoryNameRule`) and live in
+`presentation/forms/{user,catalog}_field_validators.dart`; the BLoCs keep their checks behind them.
+
+Four inputs used to be **dropped without a word**, and are now reported under their field:
+
+- a blank category name (creating it did nothing, renaming it closed the field and kept the old
+  name);
+- a mistyped reorder level (the product kept the old one);
+- a mistyped chilled surcharge or link quantity in the packaging dialog (kept the old value).
+
+Also: `SaveProductUseCase` refuses a blank product name (code `name`), the check behind the form,
+and the packaging dialog's single "name and factor" message became one message per field. The
+quick add form's category buttons carry their error through a `FormField`. The form sits outside
+the `KeyedSubtree` that resets the entry after a chained save, because a `GlobalKey` form inside it
+would be moved, not rebuilt, and would keep the previous product's text.
+
+**Text limits (BR-119, D12's first item):** the developer chose the recommended option: names 60,
+reasons and notes 200, barcode 32, with a counter only from 80% of the limit. **Reason:** the limits are
+there to stop a held key or a paste, not to restrict what she normally types; the counter stays
+hidden until it is useful, so short fields look as they did.
+
+The separators of D9's PR #6 addition moved to `AppStrings.detailSeparator`, and
+`CatalogStrings.detailSeparator` was removed.
 
 ### 2026-12-10 — The PR #6 review: eight suggestions, six taken in the PR
 

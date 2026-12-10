@@ -5,12 +5,12 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
-import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
+import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 part 'quick_add_bloc.freezed.dart';
 part 'quick_add_event.dart';
@@ -261,23 +261,16 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
     emit(transform(current).copyWith(errorMessage: null));
   }
 
-  String? _validate(QuickAddReady ready) {
-    if (ready.name.trim().isEmpty) {
-      return CatalogStrings.quickAddValidationNameRequired;
-    }
-    if (ready.categoryId == null) {
-      return CatalogStrings.quickAddValidationCategoryRequired;
-    }
-    if (Money.parse(ready.priceInput) == null) {
-      return CatalogStrings.quickAddValidationPriceInvalid;
-    }
-    if (ready.isChillable &&
-        ready.surchargeInput.trim().isNotEmpty &&
-        Money.parse(ready.surchargeInput) == null) {
-      return CatalogStrings.quickAddValidationSurchargeInvalid;
-    }
-    return null;
-  }
+  /// The same validators the form runs (ADR-0039, decision 8; PR #8 review,
+  /// S10): the form has already shown these under their fields, so this only
+  /// guards an event that did not come from it.
+  String? _validate(QuickAddReady ready) =>
+      CatalogFieldValidators.name(ready.name) ??
+      CatalogFieldValidators.category(ready.categoryId) ??
+      CatalogFieldValidators.price(ready.priceInput) ??
+      (ready.isChillable
+          ? CatalogFieldValidators.surcharge(ready.surchargeInput)
+          : null);
 
   String? _firstCategoryId(List<Category> categories) =>
       categories.isEmpty ? null : categories.first.id;

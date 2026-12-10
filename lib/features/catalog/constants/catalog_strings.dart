@@ -39,9 +39,6 @@ abstract final class CatalogStrings {
 
   static const String clearSearch = 'Limpiar búsqueda';
 
-  /// Between the facts on one line of a packaging row: factor, price, code.
-  static const String detailSeparator = ' · ';
-
   static const String categoryValidationNameRequired =
       'Escribe el nombre de la categoría.';
 
@@ -267,8 +264,18 @@ abstract final class CatalogStrings {
 
   static const String columnDefault = 'POR DEFECTO';
 
-  static const String validationPackagingFieldsInvalid =
-      'Revisa el nombre y el factor de la presentación.';
+  // Field errors, written under each field (ADR-0039). The four
+  // `validation…Required/Invalid` of name, category, price and surcharge are
+  // with quick add below, where they started; every catalog form uses them.
+
+  static const String validationFactorInvalid =
+      'El factor es un número entero, 1 o más.';
+
+  static const String validationReorderLevelInvalid =
+      'Escribe un número entero, 0 o más.';
+
+  static const String validationReturnableQuantityInvalid =
+      'Escribe una cantidad entera, 1 o más.';
 
   static const String validationPriceRequiredForSale =
       'Las presentaciones de venta necesitan un precio.';
@@ -356,16 +363,13 @@ abstract final class CatalogStrings {
       'Solo se pide lo mínimo para vender. Las presentaciones, el stock mínimo '
       'y los envases se completan después en el catálogo.';
 
-  static const String quickAddValidationNameRequired = 'Escribe un nombre.';
+  static const String validationNameRequired = 'Escribe un nombre.';
 
-  static const String quickAddValidationCategoryRequired =
-      'Elige una categoría.';
+  static const String validationCategoryRequired = 'Elige una categoría.';
 
-  static const String quickAddValidationPriceInvalid =
-      'Escribe un precio válido.';
+  static const String validationPriceInvalid = 'Escribe un precio válido.';
 
-  static const String quickAddValidationSurchargeInvalid =
-      'Escribe un recargo válido.';
+  static const String validationSurchargeInvalid = 'Escribe un recargo válido.';
 
   /// `{name}` is replaced with the product that already owns this barcode.
   /// Shown instead of the raw persistence-duplicate message so she can tell
@@ -410,7 +414,8 @@ abstract final class CatalogStrings {
 
   static const String bulkLoadUndo = 'Deshacer último';
 
-  static const String bulkLoadUndone = 'Se deshizo el último producto agregado.';
+  static const String bulkLoadUndone =
+      'Se deshizo el último producto agregado.';
 
   static const String bulkLoadExit = 'Salir';
 

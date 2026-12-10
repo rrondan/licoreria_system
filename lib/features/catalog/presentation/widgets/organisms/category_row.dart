@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 /// One category in the reorderable list: handle, name, how many products it
 /// holds, and "Renombrar", which turns the row itself into the field
@@ -34,6 +37,7 @@ class CategoryRow extends StatefulWidget {
 }
 
 class _CategoryRowState extends State<CategoryRow> {
+  final _formKey = GlobalKey<FormState>();
   TextEditingController? _editing;
 
   @override
@@ -51,11 +55,12 @@ class _CategoryRowState extends State<CategoryRow> {
     _editing = null;
   });
 
+  /// A blank name is written under the field (ADR-0039); it used to close
+  /// the field as if nothing had been typed. "Cancelar" is the way out.
   void _save() {
+    if (!_formKey.currentState!.validateAndFocusFirstError()) return;
     final name = _editing?.text.trim() ?? '';
-    if (name.isNotEmpty && name != widget.category.name) {
-      widget.onRenamed(name);
-    }
+    if (name != widget.category.name) widget.onRenamed(name);
     _stopEditing();
   }
 
@@ -99,14 +104,21 @@ class _CategoryRowState extends State<CategoryRow> {
             ),
           ] else ...[
             Expanded(
-              child: TextField(
-                controller: editing,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: CatalogStrings.categoryNameLabel,
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                child: TextFormField(
+                  controller: editing,
+                  autofocus: true,
+                  maxLength: TextLimits.name,
+                  buildCounter: TextLimits.counter,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: CatalogStrings.categoryNameLabel,
+                  ),
+                  validator: CatalogFieldValidators.categoryName,
+                  onFieldSubmitted: (_) => _save(),
                 ),
-                onSubmitted: (_) => _save(),
               ),
             ),
             AppSpacing.horizontalMd,

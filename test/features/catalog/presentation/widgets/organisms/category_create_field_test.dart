@@ -20,7 +20,8 @@ void main() {
     expect(find.text('  Vinos '), findsNothing);
   });
 
-  testWidgets('should submit nothing for a blank name', (tester) async {
+  testWidgets('ADR-0039: should submit nothing for a blank name, and say so '
+      'under the field', (tester) async {
     final created = <String>[];
     await pumpHosted(tester, CategoryCreateField(onSubmitted: created.add));
 
@@ -29,5 +30,12 @@ void main() {
     await tester.pump();
 
     expect(created, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byType(TextFormField),
+        matching: find.text(CatalogStrings.categoryValidationNameRequired),
+      ),
+      findsOneWidget,
+    );
   });
 }

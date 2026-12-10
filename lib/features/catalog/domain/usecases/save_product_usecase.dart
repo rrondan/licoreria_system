@@ -12,6 +12,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/product_name_rule.dart';
 
 part 'save_product_usecase.freezed.dart';
 
@@ -29,6 +30,8 @@ part 'save_product_usecase.freezed.dart';
 /// together, which this class has and the database schema cannot see across
 /// as a single `CHECK`:
 ///
+/// - **Names** — the product's and every packaging's are trimmed and not
+///   blank ([ProductNameRule]), and stored trimmed.
 /// - **INV-02** — at least one packaging has `factor == 1`. The row `CHECK`s
 ///   in `packagings` cannot express "at least one row exists"; only code can.
 /// - **INV-01** — exactly one *active* packaging is the default. The partial
@@ -72,24 +75,46 @@ class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductPa
       );
     }
 
-    final error = _validate(params.product, params.packagings);
+    // The forms refuse a blank name under its field (ADR-0039); this is the
+    // check behind them, which a caller skipping a form would otherwise pass.
+    // Names are stored trimmed, the product's as much as each packaging's.
+    final productName = ProductNameRule.check(
+      params.product.name,
+      context: _context,
+    );
+    if (productName.error case final error?) return Error(error);
+    final product = params.product.copyWith(name: productName.name!);
+
+    final packagings = <Packaging>[];
+    for (final packaging in params.packagings) {
+      final checked = ProductNameRule.check(packaging.name, context: _context);
+      if (checked.error case final error?) return Error(error);
+      packagings.add(packaging.copyWith(name: checked.name!));
+    }
+
+    final error = _validate(product, packagings);
     if (error != null) return Error(error);
 
     return _repository.saveProduct(
-      product: _stamped(params, canEdit: canEdit),
+      product: _stamped(product, isNew: params.isNew, canEdit: canEdit),
       isNew: params.isNew,
-      packagings: params.packagings,
+      packagings: packagings,
       returnableLinksByPackagingId: params.returnableLinksByPackagingId,
     );
   }
 
+  static const String _context = 'SaveProductUseCase';
+
   /// The product as it should be stored: reviewed when the administrator
   /// saves it, and with its creator on the way in.
-  Product _stamped(SaveProductParams params, {required bool canEdit}) {
-    final product = params.product;
+  Product _stamped(
+    Product product, {
+    required bool isNew,
+    required bool canEdit,
+  }) {
     return product.copyWith(
       pendingReview: canEdit ? false : product.pendingReview,
-      createdByUserId: params.isNew
+      createdByUserId: isNew
           ? product.createdByUserId ?? _currentUser.value?.id
           : product.createdByUserId,
     );

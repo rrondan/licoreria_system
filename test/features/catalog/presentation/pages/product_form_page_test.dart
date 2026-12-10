@@ -389,4 +389,87 @@ void main() {
       );
     });
   });
+
+  group('Guardar with mistakes — ADR-0039', () {
+    testWidgets('should say under the reorder level what is wrong, and save '
+        'nothing', (tester) async {
+      // Arrange
+      await pumpForm(tester);
+      final level = find.widgetWithText(
+        TextFormField,
+        CatalogStrings.reorderLevelFieldLabel,
+      );
+
+      // Act
+      await tester.enterText(level, '');
+      await tester.tap(find.text(CatalogStrings.saveProduct));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.descendant(
+          of: level,
+          matching: find.text(CatalogStrings.validationReorderLevelInvalid),
+        ),
+        findsOneWidget,
+      );
+      verifyNever(() => saveProduct(any()));
+    });
+
+    testWidgets('should keep the packaging dialog open with each error under '
+        'its field', (tester) async {
+      // Arrange
+      when(() => repository.watchCatalog()).thenAnswer(
+        (_) => Stream.value([
+          crate.copyWith(
+            packagings: [
+              ...crate.packagings,
+              buildPackaging(
+                id: 'p-crate-6',
+                productId: 'prod-crate',
+                name: 'Pack x6',
+                factor: 6,
+                isDefault: false,
+              ),
+            ],
+          ),
+        ]),
+      );
+      await pumpForm(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PackagingsTable),
+          matching: find.text('Pack x6'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder inDialog(String label) => find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextFormField, label),
+      );
+
+      // Act
+      await tester.enterText(inDialog(CatalogStrings.packagingNameLabel), ' ');
+      await tester.enterText(inDialog(CatalogStrings.factorLabel), '0');
+      await tester.tap(find.text(CatalogStrings.savePackaging));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.descendant(
+          of: inDialog(CatalogStrings.packagingNameLabel),
+          matching: find.text(CatalogStrings.validationNameRequired),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: inDialog(CatalogStrings.factorLabel),
+          matching: find.text(CatalogStrings.validationFactorInvalid),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(CatalogStrings.editPackagingTitle), findsOneWidget);
+    });
+  });
 }

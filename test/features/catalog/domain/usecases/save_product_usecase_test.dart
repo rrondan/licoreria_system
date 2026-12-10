@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
@@ -26,6 +27,99 @@ void main() {
     currentUser = signedInAdmin();
     useCase = SaveProductUseCase(repository, currentUser);
     registerFallbackValue(buildProduct());
+  });
+
+  test('ADR-0039: rejects a blank name, the check behind the form', () async {
+    // Arrange
+    final params = SaveProductParams(
+      product: buildProduct().copyWith(name: '   '),
+      isNew: false,
+      packagings: [buildPackaging(isDefault: true)],
+      returnableLinksByPackagingId: const {},
+    );
+
+    // Act
+    final result = await useCase(params);
+
+    // Assert
+    expect(result.errorOrNull?.code, 'name');
+    verifyNever(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    );
+  });
+
+  test('PR #8 review S5: rejects a blank packaging name', () async {
+    // Arrange
+    final params = SaveProductParams(
+      product: buildProduct(),
+      isNew: false,
+      packagings: [
+        buildPackaging(id: 'p1', isDefault: true),
+        buildPackaging(id: 'p2', name: '  ', factor: 12, isDefault: false),
+      ],
+      returnableLinksByPackagingId: const {},
+    );
+
+    // Act
+    final result = await useCase(params);
+
+    // Assert
+    expect(result.errorOrNull?.code, 'name');
+    verifyNever(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    );
+  });
+
+  test('PR #8 review S6: stores the product and packaging names '
+      'trimmed', () async {
+    // Arrange
+    when(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    ).thenAnswer((_) async => Success(buildEntry()));
+    final params = SaveProductParams(
+      product: buildProduct().copyWith(name: '  Pisco Quebranta  '),
+      isNew: false,
+      packagings: [buildPackaging(name: ' Unidad ', isDefault: true)],
+      returnableLinksByPackagingId: const {},
+    );
+
+    // Act
+    await useCase(params);
+
+    // Assert
+    final captured = verify(
+      () => repository.saveProduct(
+        product: captureAny(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: captureAny(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    ).captured;
+    expect((captured[0] as Product).name, 'Pisco Quebranta');
+    expect((captured[1] as List<Packaging>).single.name, 'Unidad');
   });
 
   test('INV-02: rejects a product with no factor-1 packaging', () async {

@@ -420,6 +420,29 @@ signed in, the assistant must not be able to set her PIN and keep administrator 
 
 ---
 
+## 14. Text input
+
+**BR-119 — Free text has a length limit.**
+Chosen by the developer on 2026-12-10 (PR #6 review, D12). Without a limit, a key held down or a
+paste could store a name that breaks every list and receipt it appears in.
+- A **name** (product, packaging, category, user) takes up to **60** characters.
+- A **reason or a note** (a cash withdrawal's or deposit's reason, the close's notes) takes up to
+  **200**.
+- A **barcode** takes up to **32**.
+- The field stops accepting characters at the limit. A counter (`48/60`) appears only from 80% of
+  the limit, so a short field shows nothing extra.
+- The limit lives in the form field (`TextLimits`). Neither the use cases nor the database check
+  it, so text written by another path (the Phase 6 sync, a bulk import) is not cut.
+- **A name already longer than the limit** (written by such a path) is cut to the limit by the
+  field when she edits it, and the field shows red until then. Chosen by the developer on
+  2026-12-10 (PR #8 review, S2): no such name exists today, and only the Phase 6 sync could write
+  one.
+- A **whole number** (a factor, a reorder level, a quantity of returnables) takes digits only, up
+  to **6** (999,999). Like the cap on amounts, it guards against a held key and is not a business
+  limit. Chosen by the developer on 2026-12-10 (PR #8 review, S4).
+
+---
+
 ## Rules not yet decided
 
 **Do not resolve these on your own.**

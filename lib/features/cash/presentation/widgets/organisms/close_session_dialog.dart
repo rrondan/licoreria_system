@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
@@ -142,6 +143,8 @@ class _CloseSessionDialogState extends State<_CloseSessionDialog> {
                 AppSpacing.verticalMd,
                 TextFormField(
                   controller: _notes,
+                  maxLength: TextLimits.reason,
+                  buildCounter: TextLimits.counter,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: CashStrings.notesLabel,

@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:licoreria_system/features/users/domain/usecases/user_input_rules.dart';
 
 /// A text field for a 4-digit PIN: digits only, four at most, hidden as typed.
+/// A form field (ADR-0039): its [validator]'s message is written under it.
 class PinField extends StatelessWidget {
   const PinField({
     required this.controller,
     required this.label,
+    this.validator,
     this.autofocus = false,
     this.onSubmitted,
     super.key,
@@ -14,6 +16,7 @@ class PinField extends StatelessWidget {
 
   final TextEditingController controller;
   final String label;
+  final FormFieldValidator<String>? validator;
   final bool autofocus;
   final ValueChanged<String>? onSubmitted;
 
@@ -21,7 +24,7 @@ class PinField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextFormField(
       controller: controller,
       autofocus: autofocus,
       obscureText: true,
@@ -31,7 +34,8 @@ class PinField extends StatelessWidget {
         LengthLimitingTextInputFormatter(_length),
       ],
       decoration: InputDecoration(labelText: label, counterText: ''),
-      onSubmitted: onSubmitted,
+      validator: validator,
+      onFieldSubmitted: onSubmitted,
     );
   }
 }

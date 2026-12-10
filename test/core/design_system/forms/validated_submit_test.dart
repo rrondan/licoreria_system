@@ -126,4 +126,46 @@ void main() {
     expect(results(), [true]);
     expect(find.text(firstError), findsNothing);
   });
+
+  testWidgets('PR #8 review S7: should focus the first button of a field with '
+      'no text input', (tester) async {
+    // Arrange — a choice made with buttons, like quick add's categories.
+    final key = GlobalKey<FormState>();
+    final firstChoice = FocusNode();
+    addTearDown(firstChoice.dispose);
+    await pumpHosted(
+      tester,
+      Form(
+        key: key,
+        child: Column(
+          children: [
+            FormField<String>(
+              validator: (_) => firstError,
+              builder: (_) => Row(
+                children: [
+                  OutlinedButton(
+                    focusNode: firstChoice,
+                    onPressed: () {},
+                    child: const Text('Uno'),
+                  ),
+                  OutlinedButton(onPressed: () {}, child: const Text('Dos')),
+                ],
+              ),
+            ),
+            FilledButton(
+              onPressed: () => key.currentState!.validateAndFocusFirstError(),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // Act
+    await tester.tap(find.text('Guardar'));
+    await tester.pump();
+
+    // Assert
+    expect(firstChoice.hasFocus, isTrue);
+  });
 }

@@ -45,12 +45,22 @@ void main() {
     });
   });
 
-  group('Money.formatBare', () {
-    test('should omit the symbol and keep two decimals so a column aligns', () {
+  group('Money.formatForInput', () {
+    test('should keep two decimals, with no symbol and no grouping', () {
       // Arrange & Act & Assert
-      expect(Money.formatBare(400), '4.00');
-      expect(Money.formatBare(450), '4.50');
-      expect(Money.formatBare(800000), '8,000.00');
+      expect(Money.formatForInput(400), '4.00');
+      expect(Money.formatForInput(5), '0.05');
+      expect(Money.formatForInput(125000), '1250.00');
+    });
+
+    test('PR #8 review S1: should read back as the same céntimos', () {
+      // Arrange
+      const amounts = [0, 5, 450, 99999, 125000, Money.maxCentimos];
+
+      // Act & Assert
+      for (final centimos in amounts) {
+        expect(Money.parse(Money.formatForInput(centimos)), centimos);
+      }
     });
   });
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
@@ -10,6 +12,7 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
 /// The full product editor — **existing products only**. Creation is always
@@ -39,8 +42,27 @@ class ProductFormPage extends StatelessWidget {
 
 /// The form itself, without the `BlocProvider` above it — public for the same
 /// reason as `CatalogPageBody`: widget tests mount it with a BLoC they built.
-class ProductFormPageBody extends StatelessWidget {
+class ProductFormPageBody extends StatefulWidget {
   const ProductFormPageBody({super.key});
+
+  @override
+  State<ProductFormPageBody> createState() => _ProductFormPageBodyState();
+}
+
+/// Holds the `Form` of the product's own fields: Save, in the bar, checks
+/// them first and writes each error under its field (ADR-0039). What the
+/// BLoC reports that belongs to no field (an invariant, a failed save) stays
+/// in the notice at the top of the page, right under the Save button.
+class _ProductFormPageBodyState extends State<ProductFormPageBody> {
+  final _formKey = GlobalKey<FormState>();
+
+  void _save(ProductFormBloc bloc) {
+    // No form built means nothing checked, so nothing is saved (PR #8 review,
+    // S9).
+    final form = _formKey.currentState;
+    if (form == null || !form.validateAndFocusFirstError()) return;
+    bloc.add(const ProductFormEvent.submitted());
+  }
 
   Future<void> _openPackagingDialog(
     BuildContext context,
@@ -77,7 +99,7 @@ class ProductFormPageBody extends StatelessWidget {
     final labels = [
       for (final entry in linking)
         for (final packaging in entry.packagings)
-          '${entry.product.name}${CatalogStrings.detailSeparator}'
+          '${entry.product.name}${AppStrings.detailSeparator}'
               '${packaging.name}',
     ];
     final confirmed = await showDialog<bool>(
@@ -152,9 +174,7 @@ class ProductFormPageBody extends StatelessWidget {
                 Padding(
                   padding: AppSpacing.horizontalPaddingLg,
                   child: FilledButton(
-                    onPressed: state.isSaving
-                        ? null
-                        : () => bloc.add(const ProductFormEvent.submitted()),
+                    onPressed: state.isSaving ? null : () => _save(bloc),
                     child: Text(
                       state.isSaving
                           ? CatalogStrings.loading
@@ -203,7 +223,12 @@ class ProductFormPageBody extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: AppSpacing.formColumnWidth,
-                          child: _ProductFields(state: state),
+                          child: Form(
+                            key: _formKey,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteractionIfError,
+                            child: _ProductFields(state: state),
+                          ),
                         ),
                         AppSpacing.horizontalLg,
                         Expanded(
@@ -273,9 +298,12 @@ class _ProductFields extends StatelessWidget {
           children: [
             TextFormField(
               initialValue: state.product.name,
+              maxLength: TextLimits.name,
+              buildCounter: TextLimits.counter,
               decoration: const InputDecoration(
                 labelText: CatalogStrings.nameLabel,
               ),
+              validator: CatalogFieldValidators.name,
               onChanged: (value) =>
                   bloc.add(ProductFormEvent.nameChanged(value)),
             ),
@@ -302,9 +330,13 @@ class _ProductFields extends StatelessWidget {
             TextFormField(
               initialValue: '${state.product.reorderLevel}',
               keyboardType: TextInputType.number,
+              inputFormatters: TextLimits.wholeNumber,
               decoration: const InputDecoration(
                 labelText: CatalogStrings.reorderLevelFieldLabel,
               ),
+              // Until 2026-12-10 a mistyped level kept the old one without a
+              // word; now it is reported under the field on Save (ADR-0039).
+              validator: CatalogFieldValidators.reorderLevel,
               onChanged: (value) => bloc.add(
                 ProductFormEvent.reorderLevelChanged(
                   int.tryParse(value) ?? state.product.reorderLevel,
