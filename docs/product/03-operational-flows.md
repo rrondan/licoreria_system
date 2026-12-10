@@ -124,8 +124,16 @@ you discover a product is being sold at nearly cost.
 
 ### Opening
 
-1. On starting the system, if there is no open session, it asks for the opening float.
+1. After signing in, if there is no open session, it asks for the opening float. She can answer
+   "Ahora no" and use the rest of the app (BR-75).
 2. No open session, no selling (BR-20).
+3. If the open session is from an earlier business day, it leads her to close that one first,
+   with its count (BR-76).
+
+### During the day
+
+1. Withdrawals and cash deposits are recorded with a reason (BR-73).
+2. A withdrawal larger than the expected cash asks for confirmation (BR-77).
 
 ### Closing
 
@@ -141,8 +149,9 @@ you discover a product is being sold at nearly cost.
    `cash_sessions.consolidated_boleta_*`. A sale documented individually stores
    `issued_document = 'boleta'` instead (BR-41).
 4. She counts the drawer and types the counted amount.
-5. The system shows the variance. If it does not balance, it is stored as-is with an optional note
-   (BR-72). **The system does not adjust numbers.**
+5. The system shows the variance. If it does not balance, it shows the difference once more and
+   asks her to confirm; then it is stored as-is with an optional note (BR-72). **The system does
+   not adjust numbers.**
 6. It prints the closing summary (BR-74).
 
 ---

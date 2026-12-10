@@ -299,8 +299,15 @@ The moment a new business day begins. Configurable in `store`.
 The period between opening and closing the register. Every sale belongs to one.
 → `CashSession`
 
+**Earlier-day session** — *"caja de un día anterior"*
+A cash session still open whose opening falls in a business day before the current one: nobody
+closed the drawer last night. It must be closed with its count before selling; it is never closed
+on its own (BR-76).
+→ `isFromEarlierDay`
+
 **Cash count** — *"arqueo"*
-The act of counting physical cash and comparing it with the expected amount. Happens at close.
+The act of counting physical cash and comparing it with the expected amount. Happens at close, and
+is one total, not a count by denomination (BR-78).
 → `CashCount`
 
 **Opening float** — *"monto inicial"*

@@ -100,6 +100,7 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Sesión de caja | Cash session | `CashSession` |
+| Caja de un día anterior | Earlier-day session | `isFromEarlierDay` |
 | Arqueo | Cash count | `CashCount` |
 | Movimiento de caja | Cash movement | `CashMovement` |
 | Apertura de caja | Open session | `openSession` |
