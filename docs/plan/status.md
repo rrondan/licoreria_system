@@ -5,7 +5,9 @@ Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** It
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
 and the design canvas's layouts for the five Phase 1 screens at 1366×768 (ADR-0038), both
-accepted when it merged. **Next: Phase 2, starting with the cash session.**
+accepted when it merged. **Phase 2 started 2026-12-09 with users and PIN (ADR-0036)**, on
+`phase-2/users-and-pin` (PR #5): schema v3, sign-in, the two roles, the read-only catalog for the
+assistant. The cash session comes next.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -350,8 +352,10 @@ governs it directly.
 
 ## Next concrete step
 
-**Phase 2, starting with the cash session** (open with a float, close with a count, BR-70–74): it
-does not depend on the printer.
+**Merge PR #5 (users and PIN), then the cash session** (open with a float, close with a count,
+BR-70–74): it does not depend on the printer, and with users in place each session can record who
+opened and closed it (BR-112). Until 2026-12-09 this section said "Phase 2, starting with the cash
+session"; users came first because the cash session's `opened_by_user_id` needs them.
 
 **Done 2026-12-09:** the step this section asked for before, "approve PR #3 and mark ADR-0037 and
 ADR-0038 `Accepted`". The owner walked the five screens in the running app, every finding of the
