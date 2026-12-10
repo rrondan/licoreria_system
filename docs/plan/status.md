@@ -31,6 +31,10 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
+  every migrated form with the demo seed (errors under each field, focus, live clearing, the text
+  limits and their counter) and everything worked. The first administrator's form was not walked:
+  it shows only on an empty database.
 - Visual walkthrough of `design/cusco-visual-identity` on Windows (2026-12-09): **done.** The owner
   used all five ADR-0038 screens in the running app with the demo seed, at 1366×768, and accepted
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
@@ -482,7 +486,9 @@ D10. Until 2026-12-10 this paragraph went straight from the cash pull request to
 D9 was put between them that day, and D11 after the PR #6 review.
 
 **Done 2026-12-10:** the step this section asked for before, "the forms pull request (D9,
-ADR-0039)". Every users and catalog form follows ADR-0039; it waits for review as a pull request.
+ADR-0039)". Every users and catalog form follows ADR-0039, and it went up as PR #8. The owner
+walked every form in the running app with the demo seed on 2026-12-10 and found nothing to fix. The
+first administrator's form only shows on an empty database, so it was covered by its tests alone.
 
 **Done 2026-12-10:** the step this section asked for before, "review and merge the cash session
 pull request, then mark ADR-0039 `Accepted`". PR #6 was merged into `main` as `073a138`, its
