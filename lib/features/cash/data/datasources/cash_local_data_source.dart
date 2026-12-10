@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
@@ -29,10 +28,13 @@ import 'package:licoreria_system/features/cash/domain/entities/open_cash_session
 /// same transaction.
 @lazySingleton
 class CashLocalDataSource extends BaseLocalDataSource {
-  const CashLocalDataSource(super.database, this._clock);
+  const CashLocalDataSource(super.database, this._clock, this._outbox);
 
   /// What time it is — BR-76 depends on it, and the timestamps come from it.
   final Clock _clock;
+
+  /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
+  final OutboxWriter _outbox;
 
   /// The open session with its movements, or `null`.
   ///
@@ -165,7 +167,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
             updatedAt: now,
           ),
         );
-    await _writeOutbox(
+    await _outbox.write(
       entity: 'cash_movements',
       entityId: movement.id,
       operation: 'insert',
@@ -275,7 +277,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
   }
 
   Future<void> _writeSessionOutbox(CashSession session, String operation) =>
-      _writeOutbox(
+      _outbox.write(
         entity: 'cash_sessions',
         entityId: session.id,
         operation: operation,
@@ -298,23 +300,6 @@ class CashLocalDataSource extends BaseLocalDataSource {
           'updatedAt': session.updatedAt,
           'deletedAt': session.deletedAt,
         },
-      );
-
-  Future<void> _writeOutbox({
-    required String entity,
-    required String entityId,
-    required String operation,
-    required Map<String, Object?> payload,
-  }) => database
-      .into(database.syncOutboxTable)
-      .insert(
-        SyncOutboxTableCompanion.insert(
-          entity: entity,
-          entityId: entityId,
-          operation: operation,
-          payload: jsonEncode(payload),
-          createdAt: _now(),
-        ),
       );
 
   int _now() => _clock.now().millisecondsSinceEpoch;

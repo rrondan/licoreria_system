@@ -1,26 +1,17 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
-import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 
-/// 2026-12-10 10:00 local — a business-day morning, well past the 05:00 cutoff.
-final int morning = DateTime(2026, 12, 10, 10).millisecondsSinceEpoch;
+import 'fake_clock.dart';
 
-/// A clock the test sets by hand, so BR-76 can be tested at any hour.
-class FakeClock implements Clock {
-  FakeClock([DateTime? current])
-    : current = current ?? DateTime.fromMillisecondsSinceEpoch(morning);
-
-  DateTime current;
-
-  @override
-  DateTime now() => current;
-}
+/// 2026-12-10 10:00 local, the time `FakeClock` starts at — a business-day
+/// morning, well past the 05:00 cutoff.
+final int morning = tenAm.millisecondsSinceEpoch;
 
 /// An open session with sensible defaults, overridable one field at a time.
 CashSession buildCashSession({

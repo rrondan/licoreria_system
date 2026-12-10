@@ -20,6 +20,12 @@ not, or vice versa. Any failure there produces silent divergence between local a
    Remote stock is derived from the movements.
 4. A sync failure **never** blocks or delays a sale, and its errors do not use the same UI channel
    as cash errors.
+5. **`OutboxWriter` (`lib/core/database/outbox_writer.dart`) is the only code that writes to
+   `sync_outbox`.** A datasource injects it and calls it inside its own transaction; it never
+   inserts into the table itself. The payload is a map the writer encodes, and the time comes from
+   the injected `Clock`. *Added 2026-12-10 (D11, PR #9 review S6)*: until then each of the cash,
+   catalog and users datasources had its own copy, and the copies had already drifted apart.
+   `/review-architecture` treats any other insert into `sync_outbox` as a finding.
 
 ## Alternatives considered
 

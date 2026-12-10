@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -11,6 +12,7 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 
 import '../../../../support/cash_fixtures.dart';
+import '../../../../support/fake_clock.dart';
 import '../../../../support/test_database.dart';
 
 Matcher _refusedWith(String code) =>
@@ -37,7 +39,7 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     clock = FakeClock();
-    dataSource = CashLocalDataSource(db, clock);
+    dataSource = CashLocalDataSource(db, clock, OutboxWriter(db, clock));
     await insertTestUser(db);
     await insertTestUser(
       db,
@@ -87,6 +89,15 @@ void main() {
         (jsonDecode(rows.single.payload) as Map<String, Object?>)['status'],
         'open',
       );
+    });
+
+    test('PR #9 review S2: should stamp the outbox entry with the injected '
+        'clock', () async {
+      // Act
+      await open();
+
+      // Assert
+      expect((await outbox()).single.createdAt, morning);
     });
 
     test('should refuse a second open session', () async {

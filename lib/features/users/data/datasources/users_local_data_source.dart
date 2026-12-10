@@ -1,13 +1,13 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rules.dart';
@@ -27,7 +27,13 @@ import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rule
 /// place to guarantee it is the only place that writes the payload.
 @lazySingleton
 class UsersLocalDataSource extends BaseLocalDataSource {
-  const UsersLocalDataSource(super.database);
+  const UsersLocalDataSource(super.database, this._clock, this._outbox);
+
+  /// What time it is; every timestamp written here comes from it.
+  final Clock _clock;
+
+  /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
+  final OutboxWriter _outbox;
 
   Stream<List<User>> watchUsers() {
     final users = database.usersTable;
@@ -298,25 +304,20 @@ class UsersLocalDataSource extends BaseLocalDataSource {
   /// The payload carries what a remote copy could need — never the hashes.
   Future<void> _writeOutbox(String userId, String operation) async {
     final row = await _byId(userId);
-    await database
-        .into(database.syncOutboxTable)
-        .insert(
-          SyncOutboxTableCompanion.insert(
-            entity: 'users',
-            entityId: userId,
-            operation: operation,
-            payload: jsonEncode({
-              'id': row.id,
-              'name': row.name,
-              'role': row.role,
-              'isActive': row.isActive,
-              'createdAt': row.createdAt,
-              'updatedAt': row.updatedAt,
-              'deletedAt': row.deletedAt,
-            }),
-            createdAt: _now(),
-          ),
-        );
+    await _outbox.write(
+      entity: 'users',
+      entityId: userId,
+      operation: operation,
+      payload: {
+        'id': row.id,
+        'name': row.name,
+        'role': row.role,
+        'isActive': row.isActive,
+        'createdAt': row.createdAt,
+        'updatedAt': row.updatedAt,
+        'deletedAt': row.deletedAt,
+      },
+    );
   }
 
   static AppError _missing(String context) =>
@@ -325,7 +326,7 @@ class UsersLocalDataSource extends BaseLocalDataSource {
         context: context,
       );
 
-  static int _now() => DateTime.now().toUtc().millisecondsSinceEpoch;
+  int _now() => _clock.now().millisecondsSinceEpoch;
 
   static User _toUser(UsersTableData row) => User(
     id: row.id,
