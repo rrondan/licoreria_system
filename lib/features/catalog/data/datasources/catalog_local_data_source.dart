@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_outbox_serializer.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
@@ -19,7 +21,13 @@ import 'package:licoreria_system/features/catalog/domain/entities/product_with_p
 /// datasource broke while also abandoning the pattern entirely.
 @lazySingleton
 class CatalogLocalDataSource extends BaseLocalDataSource {
-  const CatalogLocalDataSource(super.database);
+  const CatalogLocalDataSource(super.database, this._clock, this._outbox);
+
+  /// What time it is; every timestamp written here comes from it.
+  final Clock _clock;
+
+  /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
+  final OutboxWriter _outbox;
 
   /// Live products with their live packagings.
   ///
@@ -249,14 +257,14 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             // BR-114: the administrator saving it is what clears the mark.
             // The use case decides the value; the creator is never rewritten.
             pendingReview: Value(product.pendingReview),
-            updatedAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
+            updatedAt: Value(_now()),
           ),
         );
         stored = await (database.select(
           database.productsTable,
         )..where((row) => row.id.equals(product.id))).getSingle();
       }
-      await _writeOutbox(
+      await _outbox.write(
         entity: 'products',
         entityId: product.id,
         operation: isNew ? 'insert' : 'update',
@@ -282,7 +290,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             packaging.toInsertable(),
           );
         }
-        await _writeOutbox(
+        await _outbox.write(
           entity: 'packagings',
           entityId: packaging.id,
           operation: packagingIsNew ? 'insert' : 'update',
@@ -376,11 +384,11 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         ))
         .go();
     for (final link in linked) {
-      await _writeOutbox(
+      await _outbox.write(
         entity: 'packaging_returnables',
         entityId: link.id,
         operation: 'delete',
-        payload: '{"id":"${link.id}"}',
+        payload: {'id': link.id},
       );
     }
   }
@@ -408,11 +416,11 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       await (database.delete(
         database.packagingReturnablesTable,
       )..where((row) => row.id.equals(id))).go();
-      await _writeOutbox(
+      await _outbox.write(
         entity: 'packaging_returnables',
         entityId: id,
         operation: 'delete',
-        payload: '{"id":"$id"}',
+        payload: {'id': id},
       );
     }
 
@@ -427,7 +435,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
           link.toInsertable(),
         );
       }
-      await _writeOutbox(
+      await _outbox.write(
         entity: 'packaging_returnables',
         entityId: link.id,
         operation: linkIsNew ? 'insert' : 'update',
@@ -440,7 +448,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
   /// product has no "default" for a hidden one to leave behind.
   Future<void> setProductActive(String productId, {required bool isActive}) {
     return transaction(() async {
-      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final now = _now();
       await (database.update(
         database.productsTable,
       )..where((row) => row.id.equals(productId))).write(
@@ -492,7 +500,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         }
       }
 
-      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final now = _now();
       final loseDefault = !isActive && packaging.isDefault;
       await (database.update(
         database.packagingsTable,
@@ -550,7 +558,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       await database.into(database.categoriesTable).insert(
         category.toInsertable(),
       );
-      await _writeOutbox(
+      await _outbox.write(
         entity: 'categories',
         entityId: category.id,
         operation: 'insert',
@@ -562,7 +570,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
   Future<void> renameCategory(String id, String name) {
     return transaction(() async {
-      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final now = _now();
       await (database.update(
         database.categoriesTable,
       )..where((row) => row.id.equals(id))).write(
@@ -577,7 +585,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
   /// caller computes independently.
   Future<void> reorderCategories(List<String> orderedIds) {
     return transaction(() async {
-      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final now = _now();
       for (var index = 0; index < orderedIds.length; index++) {
         final id = orderedIds[index];
         await (database.update(
@@ -597,22 +605,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     }, context: 'reorderCategories');
   }
 
-  Future<void> _writeOutbox({
-    required String entity,
-    required String entityId,
-    required String operation,
-    required String payload,
-  }) {
-    return database.into(database.syncOutboxTable).insert(
-      SyncOutboxTableCompanion.insert(
-        entity: entity,
-        entityId: entityId,
-        operation: operation,
-        payload: payload,
-        createdAt: DateTime.now().toUtc().millisecondsSinceEpoch,
-      ),
-    );
-  }
+  int _now() => _clock.now().millisecondsSinceEpoch;
 
   /// Writes an outbox row for an update that touched only a couple of
   /// columns — cheaper than re-reading the whole row just to serialize it.
@@ -621,11 +614,11 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     required String entityId,
     required String operation,
   }) {
-    return _writeOutbox(
+    return _outbox.write(
       entity: entity,
       entityId: entityId,
       operation: operation,
-      payload: '{"id":"$entityId"}',
+      payload: {'id': entityId},
     );
   }
 

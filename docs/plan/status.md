@@ -21,8 +21,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **893 passing, 0 failing**, across 114 test files (2026-12-10, on Windows, on
-  `forms/adr-0039-migration` after answering the PR #8 review; 880 across 112 before it; 846
+- `flutter test`: **901 passing, 0 failing**, across 116 test files (2026-12-10, on Windows, on
+  `refactor/shared-outbox-write`, D11; 893 across 114 on `forms/adr-0039-migration` after
+  answering the PR #8 review, the same as `main` after PR #8 merged; 880 across 112 before it; 846
   across 107 on `main` after PR #6 merged, the same as its branch with the review answered; 839 across 106 after the
   walkthrough's three fixes; 818 across 104 before them; 713 across 84 on
   `phase-2/users-and-pin` after answering the PR #5 review; 618 across 69 with the users slice
@@ -347,10 +348,10 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review) and D10
-to D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed). D9 was opened by ADR-0039 and
-closed the same day by the forms pull request. The count said five until 2026-12-10, then six,
-then nine. D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D10
+and D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed) and D13 (opened 2026-12-10
+while closing D11). D9 and D11 were opened and closed on 2026-12-10, by the forms and the outbox
+pull requests. The count said five until 2026-12-10, then six, then nine, then eight. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -382,7 +383,7 @@ suggestions. Both blockers and six suggestions were fixed in the PR — see Deci
 | D6.5 | `QuickAddUndoRequested` and `QuickAddSubmitted` can run concurrently. | The fix is a sequential event transformer, i.e. `bloc_concurrency` — a new dependency, worth deciding once for every BLoC. | Phase 2 start |
 | D6.6 | Log line injection in `AppLogger._format` (`\n` not escaped). | Low impact while nothing user-typed is logged; the reviewer's own suggestion. | Phase 2 business log (ADR-0020 rule 5) |
 | D6.7 | Route paths hard-coded in presentation; accent-folding map could move to `core/utils`. | Refactors with no defect behind them. | When a second feature routes, or folds text |
-| D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: Phase 2 start. The rest: with D4. |
+| D6.8 | No mirrored test for `catalog_outbox_serializer.dart`, `database_location.dart`, `log_location.dart`, `app_config.dart`, nor for four pages and four organisms. Pages and the dialog were already D4; **the serializer and the three core files were not recorded anywhere** until this row. | The serializer is the riskiest (it produces sync payloads) and should not wait for Phase 6. | Serializer: **closed 2026-12-10** with D11: `catalog_outbox_serializer_test.dart` checks that each payload carries every column of its table. The three core files: with D4, still open. |
 
 ### D7 — PR #2 review items that need the shopkeeper's decision — opened 2026-12-09
 
@@ -449,7 +450,14 @@ cash screen's. Without an index each is a full scan.
 change (v5) that goes through `/drift-migration`. **Closes:** with the sales screen (F1), which
 writes one `sale` movement per cash sale and is when the scan starts to cost.
 
-### D11 — The outbox write and the clock are copied in three datasources — opened 2026-12-10
+### ~~D11 — The outbox write and the clock are copied in three datasources~~ — opened 2026-12-10, closed 2026-12-10
+
+**Closed 2026-12-10** on `refactor/shared-outbox-write`, **not as written below**: the developer
+chose on 2026-12-10 a separate `OutboxWriter` service (`core/database/outbox_writer.dart`)
+instead of `BaseLocalDataSource`, because ADR-0009 keeps that class to error mapping and
+transactions. The three datasources inject `OutboxWriter` and `Clock`, and every timestamp they
+write comes from the clock. See Decisions made, "One outbox writer, beside the base class". What
+it left uncovered is D13. The record as it was opened:
 
 Raised by the PR #6 review (S8). `_writeOutbox` exists in the cash, catalog and users datasources,
 and the copies already differ in signature; `_now()` is in users and catalog, while cash now reads
@@ -471,6 +479,23 @@ datasource is written, so it starts from the shared version instead of a fourth 
   and none is planned. **Closes:** if a session can ever be deleted, the index gains
   `AND deleted_at IS NULL` through `/drift-migration`.
 
+### D13 — Five places still read `DateTime.now()` for a stored time — opened 2026-12-10
+
+Found while closing D11, which covered only the three datasources it named. These still read the
+wall clock directly instead of `Clock`:
+
+- `InventoryLocalDataSource` (`core/datasources/`), twice;
+- `CreateCategoryUseCase` and `QuickAddProductUseCase`, for the new row's timestamps;
+- `packaging_dialog.dart`, for a new packaging's timestamps.
+
+(`DemoSeed`, `FactoryReset`, the backup's file name and the logger read it too, but no rule or test
+depends on their time.)
+
+**Why not now:** no rule depends on the time these write, so no test is wrong because of it, and
+two of them are in `domain/`, where injecting `Clock` changes the use cases' constructors and their
+tests. **Closes:** when a rule depends on one of these times, or when the sales slice touches
+`InventoryLocalDataSource` (stock movements), whichever comes first.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -480,10 +505,15 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the forms pull request (`forms/adr-0039-migration`)**, then the shared outbox
-write (D11), then the sales screen (F1), which writes the `sale` cash movement and adds the index of
-D10. Until 2026-12-10 this paragraph went straight from the cash pull request to the sales screen;
-D9 was put between them that day, and D11 after the PR #6 review.
+**Review and merge the outbox pull request (`refactor/shared-outbox-write`, D11)**, then the sales
+screen (F1), which writes the `sale` cash movement, adds the index of D10, and starts its
+datasource from `OutboxWriter` and `Clock`. Until 2026-12-10 this paragraph went straight from the
+cash pull request to the sales screen; D9 was put between them that day, and D11 after the PR #6
+review.
+
+**Done 2026-12-10:** the step this section asked for before, "review and merge the forms pull
+request". PR #8 was merged into `main` as `6950a22` after its review was answered, and its branch
+was deleted locally and on origin.
 
 **Done 2026-12-10:** the step this section asked for before, "the forms pull request (D9,
 ADR-0039)". Every users and catalog form follows ADR-0039, and it went up as PR #8. The owner
@@ -575,6 +605,29 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-10 — One outbox writer, beside the base class (D11 closed)
+
+D11, from the PR #6 review, said to move the three copies of `_writeOutbox` and the clock into
+`BaseLocalDataSource`. ADR-0009 says that class "must be kept bounded to error mapping and
+transactions", so the two disagreed. Asked on 2026-12-10, the developer chose a **separate
+service**:
+
+- `OutboxWriter` (`core/database/outbox_writer.dart`, `@lazySingleton`) writes the `sync_outbox`
+  row and encodes the payload, with the time from `Clock`. Called inside the datasource's
+  transaction, the row commits or rolls back with the change (ADR-0029). A test makes a transaction
+  fail after the row is written, and checks that the row is gone.
+- The cash, catalog and users datasources inject `OutboxWriter` and `Clock`. Their private copies
+  are gone, and so is every `DateTime.now()` in them. Users keeps a small `_writeOutbox` of its own,
+  because only it may build the user payload, which leaves out the credential columns.
+- `CatalogOutboxSerializer` returns maps instead of JSON strings, and the `{"id":…}` payloads are
+  maps too, so one place encodes them. Its first test closes the serializer part of D6.8.
+
+**Reason:** ADR-0009 already weighed composition against inheritance and chose inheritance only
+for error mapping, because a `catch` in every method had to cost nothing. An outbox write is one
+call per syncable write, so a constructor dependency costs little, and the base class stays what
+the ADR says it is. No ADR changes. The cost: each datasource gains two constructor parameters,
+and tests build them with `OutboxWriter(db, clock)`.
 
 ### 2026-12-10 — The PR #8 review: thirteen suggestions, twelve taken in the PR
 

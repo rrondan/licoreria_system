@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
@@ -22,7 +24,11 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    dataSource = CatalogLocalDataSource(db);
+    dataSource = CatalogLocalDataSource(
+      db,
+      const Clock(),
+      OutboxWriter(db, const Clock()),
+    );
     await db.into(db.categoriesTable).insert(
       const Category(
         id: 'cat-1',
@@ -280,7 +286,11 @@ void main() {
     Future<String> seededPilsenId() async {
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(db);
+      dataSource = CatalogLocalDataSource(
+        db,
+        const Clock(),
+        OutboxWriter(db, const Clock()),
+      );
       await DemoSeed.apply(db);
       final pilsen = await dataSource.findByBarcode('7750182001019');
       return pilsen!.product.id;
@@ -368,7 +378,11 @@ void main() {
     Future<ProductWithPackagings> seededEnvase(String name) async {
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(db);
+      dataSource = CatalogLocalDataSource(
+        db,
+        const Clock(),
+        OutboxWriter(db, const Clock()),
+      );
       await DemoSeed.apply(db);
       final catalog = await dataSource.watchCatalog().first;
       return catalog.firstWhere((entry) => entry.product.name == name);
@@ -647,7 +661,11 @@ void main() {
       // Arrange
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(db);
+      dataSource = CatalogLocalDataSource(
+        db,
+        const Clock(),
+        OutboxWriter(db, const Clock()),
+      );
       await DemoSeed.apply(db);
 
       // Act
@@ -673,7 +691,11 @@ void main() {
       // Arrange
       await db.close();
       db = openTestDatabase();
-      dataSource = CatalogLocalDataSource(db);
+      dataSource = CatalogLocalDataSource(
+        db,
+        const Clock(),
+        OutboxWriter(db, const Clock()),
+      );
       await DemoSeed.apply(db);
 
       // Act

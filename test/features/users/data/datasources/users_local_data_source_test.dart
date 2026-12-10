@@ -5,7 +5,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
@@ -21,6 +23,15 @@ Future<bool> Function(HashedSecret) _is(HashedSecret secret) =>
 
 Future<bool> _never(HashedSecret stored) async => false;
 
+class _FixedClock implements Clock {
+  const _FixedClock(this.current);
+
+  final DateTime current;
+
+  @override
+  DateTime now() => current;
+}
+
 Matcher _refusedWith(String code) =>
     throwsA(isA<AppError>().having((e) => e.code, 'code', code));
 
@@ -30,7 +41,11 @@ void main() {
 
   setUp(() {
     db = openTestDatabase();
-    dataSource = UsersLocalDataSource(db);
+    dataSource = UsersLocalDataSource(
+      db,
+      const Clock(),
+      OutboxWriter(db, const Clock()),
+    );
   });
 
   tearDown(() => db.close());
@@ -43,6 +58,27 @@ void main() {
     pin: _pin,
     recovery: _recovery,
   )).id;
+
+  test('D11: should stamp the row and its outbox entry with the injected '
+      'clock', () async {
+    // Arrange
+    final tenAm = DateTime(2026, 12, 10, 10);
+    final clock = _FixedClock(tenAm);
+    final timed = UsersLocalDataSource(db, clock, OutboxWriter(db, clock));
+
+    // Act
+    final admin = await timed.insertFirstAdmin(
+      name: 'Rosa',
+      pin: _pin,
+      recovery: _recovery,
+    );
+
+    // Assert
+    expect((await row(admin.id)).createdAt, tenAm.millisecondsSinceEpoch);
+    final entry = await db.select(db.syncOutboxTable).getSingle();
+    expect(entry.entityId, admin.id);
+    expect(entry.createdAt, tenAm.millisecondsSinceEpoch);
+  });
 
   group('the first administrator', () {
     test(
