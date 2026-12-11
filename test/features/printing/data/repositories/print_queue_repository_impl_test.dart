@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/printing/data/datasources/print_queue_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/data/repositories/print_queue_repository_impl.dart';
+import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_type.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -109,6 +110,46 @@ void main() {
         bytes: any(named: 'bytes'),
       ),
     );
+  });
+
+  test('every queue command reaches the table, and a failure comes back as '
+      'it is', () async {
+    // Arrange
+    const failure = AppError.persistence(
+      message: 'db',
+      code: null,
+      context: null,
+    );
+    const next = QueuedPrint(id: 3, attempts: 1, bytes: [1]);
+    when(local.nextPending).thenAnswer((_) async => next);
+    when(() => local.markPrinted(3)).thenAnswer((_) async {});
+    when(() => local.markAttemptFailed(3, 'x')).thenAnswer((_) async {});
+    when(local.retryFailed).thenAnswer((_) async {});
+    when(() => local.discard(3)).thenAnswer((_) async {});
+    when(local.tidyAtStart).thenThrow(failure);
+
+    // Act & Assert
+    expect(
+      await repository.nextPending(),
+      const Success<QueuedPrint?, AppError>(next),
+    );
+    const done = Success<void, AppError>(null);
+    expect(await repository.markPrinted(3), done);
+    expect(await repository.markAttemptFailed(3, 'x'), done);
+    expect(await repository.retryFailed(), done);
+    expect(await repository.discard(3), done);
+    expect(
+      await repository.tidyAtStart(),
+      const Error<void, AppError>(failure),
+    );
+    verifyInOrder([
+      local.nextPending,
+      () => local.markPrinted(3),
+      () => local.markAttemptFailed(3, 'x'),
+      local.retryFailed,
+      () => local.discard(3),
+      local.tidyAtStart,
+    ]);
   });
 
   test('ADR-0033: the unprinted list is deduplicated', () async {

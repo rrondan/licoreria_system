@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
-import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
-import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/bar_alert_chip.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/presentation/bloc/print_queue_bloc.dart';
-import 'package:licoreria_system/features/printing/presentation/widgets/atoms/bar_alert_chip.dart';
 import 'package:licoreria_system/features/printing/presentation/widgets/organisms/print_queue_dialog.dart';
 
 /// The print queue on the shell's dark bar (decided 2026-12-11): nothing at
@@ -26,7 +24,7 @@ class PrintStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<PrintQueueBloc, PrintQueueState>(
       builder: (context, state) {
-        final style = AppTextStyles.badge.copyWith(color: AppColors.n900);
+        final style = BarAlertChip.textStyle;
         final label = switch (state) {
           PrintQueueFailed(:final message) => message,
           _ when state.needingAttention.isNotEmpty => _labelOf(

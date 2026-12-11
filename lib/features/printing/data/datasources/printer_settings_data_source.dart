@@ -17,7 +17,7 @@ class PrinterSettingsDataSource {
   /// The selected printer's name, or `null` until one is picked.
   Future<String?> selectedPrinter() => _guard(
     () => _preferences.getString(_printerKey),
-    message: PrintingStrings.printerNotSelected,
+    message: PrintingStrings.settingsNotRead,
   );
 
   /// The selected printer's name, refused when there is none: a receipt with

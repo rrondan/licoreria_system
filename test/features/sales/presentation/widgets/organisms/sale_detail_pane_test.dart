@@ -12,6 +12,7 @@ void main() {
     WidgetTester tester, {
     String? whyCannotVoid,
     bool isVoiding = false,
+    bool isReprinting = false,
     VoidCallback? onVoid,
     VoidCallback? onReprint,
   }) => pumpHosted(
@@ -38,6 +39,7 @@ void main() {
           whyCannotVoid: whyCannotVoid,
           isVoiding: isVoiding,
           onVoid: onVoid ?? () {},
+          isReprinting: isReprinting,
           onReprint: onReprint ?? () {},
         ),
       ],
@@ -76,6 +78,20 @@ void main() {
 
     // Assert
     expect(reprinted, isTrue);
+  });
+
+  testWidgets('locks "Reimprimir ticket" while it is being queued', (
+    tester,
+  ) async {
+    // Arrange
+    var reprinted = false;
+    await pump(tester, isReprinting: true, onReprint: () => reprinted = true);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.reprintAction));
+
+    // Assert
+    expect(reprinted, isFalse);
   });
 
   testWidgets('says why she cannot void it instead of the button', (

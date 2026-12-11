@@ -1,11 +1,14 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
+import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_type.dart';
@@ -18,23 +21,29 @@ import 'package:licoreria_system/features/printing/domain/entities/receipt.dart'
 /// through `AppDatabase`, as the sales datasource reads the catalog's. And it
 /// reads the sale's snapshots only — `sale_lines` as sold, never `products`
 /// (prohibition 9): a reprint months later says what was charged then.
+///
+/// **A voided sale's ticket is out of the queue** (decided 2026-12-11): every
+/// read here leaves it out by looking at the sale, so the void itself — the
+/// sales feature's transaction — needs to know nothing of printing, and the
+/// two can never disagree.
 @lazySingleton
 class PrintQueueLocalDataSource extends BaseLocalDataSource {
   const PrintQueueLocalDataSource(super.database, this._clock);
 
   final Clock _clock;
 
-  static const String _cash = 'cash';
   static const String _boleta = 'boleta';
+  static const String _voided = 'voided';
 
   /// Pending and failed prints, oldest first, with the receipt number of the
-  /// sale each one prints.
+  /// sale each one prints. One whose sale was voided is not waiting any more.
   Stream<List<PrintJob>> watchUnprinted() => database
       .customSelect(
         'SELECT q.id, q.type, q.sale_id, q.status, q.attempts, q.last_error, '
         'q.created_at, s.receipt_number '
         'FROM print_queue q LEFT JOIN sales s ON s.id = q.sale_id '
-        "WHERE q.status <> 'printed' ORDER BY q.id",
+        "WHERE q.status <> 'printed' "
+        "AND (s.status IS NULL OR s.status <> '$_voided') ORDER BY q.id",
         readsFrom: {database.printQueueTable, database.salesTable},
       )
       .watch()
@@ -68,6 +77,15 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
       throw const AppError.business(
         message: PrintingStrings.saleNotFound,
         code: 'not-found',
+        context: 'readReceipt',
+      );
+    }
+    if (sale.status == _voided) {
+      throw AppError.business(
+        message: AppStrings.replace(PrintingStrings.saleVoided, {
+          'number': '${sale.receiptNumber}',
+        }),
+        code: 'voided',
         context: 'readReceipt',
       );
     }
@@ -111,7 +129,7 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
     final receiptPayments = [
       for (final row in payments)
         ReceiptPayment(
-          method: row.read<String>('method'),
+          method: PaymentMethod.values.byName(row.read<String>('method')),
           amount: row.read<int>('amount'),
         ),
     ];
@@ -149,7 +167,8 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
       change: change,
       isReprint: reprint,
       opensCashDrawer:
-          !reprint && receiptPayments.any((p) => p.method == _cash),
+          !reprint &&
+          receiptPayments.any((p) => p.method == PaymentMethod.cash),
     );
   }, context: 'readReceipt');
 
@@ -172,11 +191,15 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
     context: 'enqueue',
   );
 
-  /// The oldest pending print, or `null`.
+  /// The oldest pending print, or `null`. A voided sale's is passed over.
   Future<QueuedPrint?> nextPending() => guard(() async {
     final row =
         await (database.select(database.printQueueTable)
-              ..where((q) => q.status.equals(PrintJobStatus.pending.name))
+              ..where(
+                (q) =>
+                    q.status.equals(PrintJobStatus.pending.name) &
+                    _ofVoidedSale(q).not(),
+              )
               ..orderBy([(q) => OrderingTerm(expression: q.id)])
               ..limit(1))
             .getSingleOrNull();
@@ -184,6 +207,12 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
         ? null
         : QueuedPrint(id: row.id, attempts: row.attempts, bytes: row.payload);
   }, context: 'nextPending');
+
+  /// Whether [queued]'s sale was voided. `false` for a print of no sale.
+  Expression<bool> _ofVoidedSale($PrintQueueTableTable queued) => existsQuery(
+    database.select(database.salesTable)
+      ..where((s) => s.id.equalsExp(queued.saleId) & s.status.equals(_voided)),
+  );
 
   Future<void> markPrinted(int id) => guard(
     () =>
@@ -198,7 +227,8 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
     context: 'markPrinted',
   );
 
-  /// One more failed attempt; `failed` once it reaches the limit.
+  /// One more failed attempt; `failed` once it reaches the limit. The bytes
+  /// lose the drawer pulse: only the first attempt opens it (BR-94).
   Future<void> markAttemptFailed(int id, String error) => transaction(() async {
     final row = await (database.select(
       database.printQueueTable,
@@ -211,6 +241,7 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
       PrintQueueTableCompanion(
         attempts: Value(attempts),
         lastError: Value(error),
+        payload: Value(_withoutDrawerPulse(row.payload)),
         status: Value(
           attempts >= PrintJob.maxAutomaticAttempts
               ? PrintJobStatus.failed.name
@@ -240,10 +271,28 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
     context: 'discard',
   );
 
-  Future<void> purgePrinted() => guard(
-    () => (database.delete(
-      database.printQueueTable,
-    )..where((q) => q.status.equals(PrintJobStatus.printed.name))).go(),
-    context: 'purgePrinted',
-  );
+  static Uint8List _withoutDrawerPulse(Uint8List payload) =>
+      Uint8List.fromList(EscPosReceiptRenderer.withoutDrawerPulse(payload));
+
+  /// Leaves the queue as a new run of the app needs it: what was printed, and
+  /// what belongs to a voided sale, deleted; and what is still waiting with
+  /// no drawer pulse, whatever its attempts — the customer who paid is gone
+  /// (BR-94, decided 2026-12-11).
+  Future<void> tidyAtStart() => transaction(() async {
+    await (database.delete(database.printQueueTable)..where(
+          (q) =>
+              q.status.equals(PrintJobStatus.printed.name) | _ofVoidedSale(q),
+        ))
+        .go();
+    final waiting = await database.select(database.printQueueTable).get();
+    for (final row in waiting) {
+      await (database.update(
+        database.printQueueTable,
+      )..where((q) => q.id.equals(row.id))).write(
+        PrintQueueTableCompanion(
+          payload: Value(_withoutDrawerPulse(row.payload)),
+        ),
+      );
+    }
+  }, context: 'tidyAtStart');
 }

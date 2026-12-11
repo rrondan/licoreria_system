@@ -1,7 +1,10 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/data/datasources/print_queue_local_data_source.dart';
+import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_type.dart';
@@ -9,6 +12,7 @@ import 'package:licoreria_system/features/printing/domain/entities/receipt.dart'
 
 import '../../../../support/cash_fixtures.dart';
 import '../../../../support/fake_clock.dart';
+import '../../../../support/printing_fixtures.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
 
@@ -63,11 +67,23 @@ void main() {
     }
   }
 
-  Future<void> insertStore() => db.customStatement(
+  Future<void> insertStore({int cutoff = 300}) => db.customStatement(
     'INSERT INTO store (id, created_at, updated_at, trade_name, ruc, address, '
-    "nrus_category, receipt_footer) VALUES ('store', 1, 1, 'Licoreria Demo', "
-    "'00000000000', 'Calle Falsa 123', '1', 'Gracias')",
+    "nrus_category, receipt_footer, cutoff_hour) VALUES ('store', 1, 1, "
+    "'Licoreria Demo', '00000000000', 'Calle Falsa 123', '1', 'Gracias', "
+    '$cutoff)',
   );
+
+  /// The void's own write, as the sales feature's transaction leaves it.
+  Future<void> voidSale() =>
+      (db.update(db.salesTable)..where((s) => s.id.equals('sale-7'))).write(
+        SalesTableCompanion(
+          status: const Value('voided'),
+          voidedAt: Value(morning),
+          voidReason: const Value('Se equivoco'),
+          voidedByUserId: const Value('user-admin'),
+        ),
+      );
 
   group('readReceipt', () {
     test('should read the sale as sold: lines, deposits apart, payments and '
@@ -123,13 +139,85 @@ void main() {
           discount: 0,
           total: 4300,
           payments: const [
-            ReceiptPayment(method: 'cash', amount: 3000),
-            ReceiptPayment(method: 'yape', amount: 1300),
+            ReceiptPayment(method: PaymentMethod.cash, amount: 3000),
+            ReceiptPayment(method: PaymentMethod.yape, amount: 1300),
           ],
           boleta: null,
           change: 200,
           isReprint: false,
           opensCashDrawer: true,
+        ),
+      );
+    });
+
+    test('BR-100: should print the names and prices sold, whatever the '
+        'catalog says now', () async {
+      // Arrange
+      await insertSale();
+      await db.customStatement(
+        "UPDATE products SET name = 'Renombrado', deleted_at = 2",
+      );
+      await db.customStatement(
+        "UPDATE packagings SET name = 'Otra', price = 99900, "
+        'chilled_surcharge = 900 WHERE price IS NOT NULL '
+        'AND chilled_surcharge IS NOT NULL',
+      );
+
+      // Act
+      final receipt = await dataSource.readReceipt(
+        saleId: 'sale-7',
+        change: null,
+        reprint: true,
+      );
+
+      // Assert
+      expect(
+        receipt.lines.first,
+        const ReceiptLine(
+          quantity: 2,
+          description: 'Cerveza Pilsen 650ml retornable Botella',
+          amount: 900,
+          chilledSurcharge: 100,
+        ),
+      );
+      expect(receipt.lines, hasLength(2));
+      expect(receipt.deposits, hasLength(1));
+    });
+
+    test('should read the discount the sale had', () async {
+      // Arrange
+      await insertSale();
+      await db.customStatement('UPDATE sales SET discount = 300, total = 4000');
+
+      // Act
+      final receipt = await dataSource.readReceipt(
+        saleId: 'sale-7',
+        change: null,
+        reprint: true,
+      );
+
+      // Assert
+      expect(receipt.subtotal, 4300);
+      expect(receipt.discount, 300);
+      expect(receipt.total, 4000);
+    });
+
+    test('a voided sale should be refused, saying which', () async {
+      // Arrange
+      await insertSale();
+      await voidSale();
+
+      // Act & Assert
+      await expectLater(
+        () => dataSource.readReceipt(
+          saleId: 'sale-7',
+          change: null,
+          reprint: true,
+        ),
+        throwsA(
+          isA<BusinessError>()
+              .having((e) => e.code, 'code', 'voided')
+              .having((e) => e.message, 'message', contains('N° 7')),
         ),
       );
     });
@@ -185,6 +273,25 @@ void main() {
 
       // Assert
       expect(receipt.businessDay, DateTime(2026, 12, 10));
+    });
+
+    test("ADR-0030: the store's own cutoff hour decides the business "
+        'day', () async {
+      // Arrange: the day starts at 01:00, so 02:00 is already the 11th...
+      await insertStore(cutoff: 60);
+      await insertSale(
+        occurredAt: DateTime(2026, 12, 11, 2).millisecondsSinceEpoch,
+      );
+
+      // Act
+      final receipt = await dataSource.readReceipt(
+        saleId: 'sale-7',
+        change: 0,
+        reprint: false,
+      );
+
+      // Assert: ...which the default cutoff, 05:00, would call the 10th.
+      expect(receipt.businessDay, isNull);
     });
 
     test('BR-41: should read the Boleta filled in for the sale', () async {
@@ -251,8 +358,103 @@ void main() {
       // Assert
       expect(await dataSource.watchUnprinted().first, isEmpty);
       expect(await dataSource.nextPending(), isNull);
-      await dataSource.purgePrinted();
+      await dataSource.tidyAtStart();
       expect(await db.select(db.printQueueTable).get(), isEmpty);
+    });
+
+    test('BR-94: only the first attempt opens the drawer — a retry prints '
+        'without the pulse', () async {
+      // Arrange
+      const renderer = EscPosReceiptRenderer();
+      await enqueue(renderer.render(buildReceipt()));
+      final first = (await dataSource.nextPending())!;
+
+      // Act
+      await dataSource.markAttemptFailed(first.id, 'Sin papel');
+
+      // Assert
+      expect(first.bytes, renderer.render(buildReceipt()));
+      expect(
+        (await dataSource.nextPending())?.bytes,
+        renderer.render(buildReceipt(opensCashDrawer: false)),
+      );
+    });
+
+    test('BR-94: a ticket still waiting when the app closed prints without '
+        'the pulse, though it was never tried', () async {
+      // Arrange
+      const renderer = EscPosReceiptRenderer();
+      await enqueue(renderer.render(buildReceipt()));
+
+      // Act
+      await dataSource.tidyAtStart();
+
+      // Assert
+      final next = await dataSource.nextPending();
+      expect(next?.attempts, 0);
+      expect(
+        next?.bytes,
+        renderer.render(buildReceipt(opensCashDrawer: false)),
+      );
+    });
+
+    test("a voided sale's ticket leaves the queue at once (decided "
+        '2026-12-11)', () async {
+      // Arrange
+      await enqueue();
+      expect(await dataSource.watchUnprinted().first, hasLength(1));
+
+      // Act
+      await voidSale();
+
+      // Assert
+      expect(await dataSource.nextPending(), isNull);
+      expect(await dataSource.watchUnprinted().first, isEmpty);
+      await dataSource.tidyAtStart();
+      expect(await db.select(db.printQueueTable).get(), isEmpty);
+    });
+
+    test("a voided sale's failed ticket leaves the bar too", () async {
+      // Arrange
+      await enqueue();
+      final id = (await dataSource.nextPending())!.id;
+      for (var i = 0; i < PrintJob.maxAutomaticAttempts; i++) {
+        await dataSource.markAttemptFailed(id, 'Sin papel');
+      }
+      final lists = dataSource.watchUnprinted().map((jobs) => jobs.length);
+      final seen = expectLater(lists, emitsInOrder([1, 0]));
+      await pumpEventQueue();
+
+      // Act: the stream hears the sale change, not only the queue.
+      await (db.update(
+        db.salesTable,
+      )..where((s) => s.id.equals('sale-7'))).write(
+        SalesTableCompanion(
+          status: const Value('voided'),
+          voidedAt: Value(morning),
+          voidReason: const Value('Se equivocó'),
+          voidedByUserId: const Value('user-admin'),
+        ),
+      );
+
+      // Assert
+      await seen;
+    });
+
+    test('a print of no sale stays in the queue', () async {
+      // Arrange
+      await dataSource.insert(
+        type: PrintJobType.sessionClose,
+        saleId: null,
+        bytes: const [1],
+      );
+
+      // Act
+      await dataSource.tidyAtStart();
+
+      // Assert
+      expect((await dataSource.nextPending())?.bytes, [1]);
+      expect(await dataSource.watchUnprinted().first, hasLength(1));
     });
 
     test(

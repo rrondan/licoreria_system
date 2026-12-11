@@ -63,6 +63,10 @@ abstract final class PrintingStrings {
 
   // --------------------------------------------------------------- Failures
   static const String saleNotFound = 'No se encontró la venta del ticket.';
+
+  /// `{number}`.
+  static const String saleVoided =
+      'La venta N° {number} está anulada: su ticket no se imprime.';
   static const String printersNotListed =
       'Windows no pudo listar las impresoras.';
   static const String printerNotFound =
@@ -74,8 +78,12 @@ abstract final class PrintingStrings {
   static const String coverOpen = 'La tapa de la impresora está abierta.';
   static const String printerOffline =
       'La impresora está apagada o desconectada.';
+  static const String printerPaused =
+      'La impresora está en pausa en Windows. Reanúdala.';
   static const String printerError = 'La impresora reporta un error.';
   static const String fileNotWritten = 'No se pudo guardar el ticket.';
+  static const String settingsNotRead =
+      'No se pudo leer cuál es la impresora en uso.';
   static const String settingsNotSaved =
       'No se pudo guardar la impresora elegida.';
   static const String queueNotRead = 'No se pudo leer la cola de impresión.';

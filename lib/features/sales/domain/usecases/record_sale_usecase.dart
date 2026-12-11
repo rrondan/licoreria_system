@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/money.dart';
@@ -12,7 +13,6 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
@@ -60,7 +60,7 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
       payments: params.payments,
       userId: user.id,
     );
-    // BR-26's last step, after the commit and never awaited: the receipt is
+    // BR-21's last step, after the commit and never awaited: the receipt is
     // queued, and a printer out of paper does not hold the sale up
     // (prohibition 10, BR-90).
     if (result case Success(:final data)) {

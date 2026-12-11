@@ -3,9 +3,9 @@ import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_outbox_serializer.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 
 import '../../../../support/fake_clock.dart';

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
@@ -11,26 +12,30 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/printing_fixtures.dart';
 import '../../../../support/printing_mocks.dart';
 
+class _MockAppLogger extends Mock implements AppLogger {}
+
 /// Draining the queue — ADR-0027 step 5, retries decided 2026-12-11.
 void main() {
   late MockPrintQueueRepository queue;
   late MockPrinterRepository printer;
   late StreamController<List<PrintJob>> unprinted;
   late List<QueuedPrint?> pending;
+  late _MockAppLogger logger;
   late PrintQueueWorker worker;
 
   const paperOut = AppError.hardware(
     message: 'La impresora no tiene papel.',
     code: 'printer-status',
-    context: null,
+    context: 'status 0x10',
   );
+  const broken = AppError.persistence(message: 'db', code: null, context: null);
 
   setUp(() {
     queue = MockPrintQueueRepository();
     printer = MockPrinterRepository();
     unprinted = StreamController<List<PrintJob>>.broadcast();
     pending = [];
-    when(queue.purgePrinted).thenAnswer((_) async => const Success(null));
+    when(queue.tidyAtStart).thenAnswer((_) async => const Success(null));
     when(queue.watchUnprinted).thenAnswer((_) => unprinted.stream);
     // The queue as a list the test fills: each read takes the first.
     when(
@@ -53,7 +58,13 @@ void main() {
       }
       return const Success(null);
     });
-    worker = PrintQueueWorker(queue, printer, retryDelay: Duration.zero);
+    logger = _MockAppLogger();
+    worker = PrintQueueWorker(
+      queue,
+      printer,
+      logger,
+      retryDelay: Duration.zero,
+    );
   });
 
   tearDown(() async {
@@ -61,12 +72,57 @@ void main() {
     await unprinted.close();
   });
 
-  test('start should clear what was printed before watching', () async {
+  test('start should tidy the queue before watching it', () async {
     // Act
     await worker.start();
 
     // Assert
-    verifyInOrder([queue.purgePrinted, queue.watchUnprinted]);
+    verifyInOrder([queue.tidyAtStart, queue.watchUnprinted]);
+  });
+
+  test('a queue that could not be tidied is logged, and watched '
+      'anyway', () async {
+    // Arrange
+    when(queue.tidyAtStart).thenAnswer((_) async => const Error(broken));
+
+    // Act
+    await worker.start();
+
+    // Assert
+    verify(() => logger.e(any(), error: broken)).called(1);
+    verify(queue.watchUnprinted).called(1);
+  });
+
+  test('a queue that cannot be watched is logged', () async {
+    // Arrange
+    await worker.start();
+
+    // Act
+    unprinted.addError(broken);
+    await pumpEventQueue();
+
+    // Assert
+    verify(
+      () => logger.e(
+        any(),
+        error: broken,
+        stackTrace: any(named: 'stackTrace'),
+      ),
+    ).called(1);
+  });
+
+  test('BR-91: what the printer said reaches the log whole, the code and '
+      'the status bits included', () async {
+    // Arrange
+    pending.add(const QueuedPrint(id: 1, attempts: 2, bytes: [1]));
+    when(() => printer.send(any()))
+        .thenAnswer((_) async => const Error(paperOut));
+
+    // Act
+    await worker.drain();
+
+    // Assert
+    verify(() => logger.w(any(), error: paperOut)).called(1);
   });
 
   test('should send every pending print, oldest first, and mark it '
@@ -150,24 +206,23 @@ void main() {
     verify(() => queue.markPrinted(1)).called(1);
   });
 
-  test('should wait the retry delay before trying a print again', () async {
+  // A widget test for its clock: the five seconds pass when the test says so.
+  testWidgets('should wait five seconds before trying a print again', (
+    tester,
+  ) async {
     // Arrange
-    worker = PrintQueueWorker(
-      queue,
-      printer,
-      retryDelay: const Duration(milliseconds: 50),
-    );
+    worker = PrintQueueWorker(queue, printer, logger);
     pending.add(const QueuedPrint(id: 1, attempts: 1, bytes: [1]));
     when(() => printer.send(any()))
         .thenAnswer((_) async => const Success(null));
 
     // Act
-    final drained = worker.drain();
-    await pumpEventQueue();
+    unawaited(worker.drain());
+    await tester.pump(const Duration(milliseconds: 4999));
 
     // Assert
     verifyNever(() => printer.send(any()));
-    await drained;
+    await tester.pump(const Duration(milliseconds: 1));
     verify(() => printer.send(const [1])).called(1);
   });
 
@@ -178,33 +233,92 @@ void main() {
       pending.add(const QueuedPrint(id: 1, attempts: 0, bytes: [1]));
       when(() => printer.send(any()))
           .thenAnswer((_) async => const Success(null));
-      when(() => queue.markPrinted(any())).thenAnswer(
-        (_) async => const Error(
-          AppError.persistence(message: 'db', code: null, context: null),
-        ),
-      );
+      when(() => queue.markPrinted(any()))
+          .thenAnswer((_) async => const Error(broken));
 
       // Act
+      await worker.drain();
+      // The next sale wakes it, and the print is still pending in the queue.
       await worker.drain();
 
       // Assert
       verify(() => printer.send(const [1])).called(1);
+      verify(() => logger.e(any(), error: broken)).called(2);
     },
   );
 
-  test('a queue that cannot be read stops the drain', () async {
+  test('a drain asked for while one runs does not print again what could '
+      'not be marked', () async {
     // Arrange
-    when(queue.nextPending).thenAnswer(
-      (_) async => const Error(
-        AppError.persistence(message: 'db', code: null, context: null),
-      ),
-    );
+    final sending = Completer<Result<void, AppError>>();
+    pending.add(const QueuedPrint(id: 1, attempts: 0, bytes: [1]));
+    when(() => printer.send(any())).thenAnswer((_) => sending.future);
+    when(() => queue.markPrinted(any()))
+        .thenAnswer((_) async => const Error(broken));
+
+    // Act
+    final first = worker.drain();
+    await pumpEventQueue();
+    await worker.drain();
+    sending.complete(const Success(null));
+    await first;
+
+    // Assert
+    verify(() => printer.send(const [1])).called(1);
+  });
+
+  test('a print marked at the second try lets the queue go on', () async {
+    // Arrange
+    pending.addAll(const [
+      QueuedPrint(id: 1, attempts: 0, bytes: [1]),
+      QueuedPrint(id: 2, attempts: 0, bytes: [2]),
+    ]);
+    when(() => printer.send(any()))
+        .thenAnswer((_) async => const Success(null));
+    var marks = 0;
+    when(() => queue.markPrinted(any())).thenAnswer((_) async {
+      if (++marks == 1) return const Error(broken);
+      pending.removeAt(0);
+      return const Success(null);
+    });
+
+    // Act
+    await worker.drain();
+    await worker.drain();
+
+    // Assert
+    verify(() => printer.send(const [1])).called(1);
+    verify(() => printer.send(const [2])).called(1);
+    expect(pending, isEmpty);
+  });
+
+  test('an attempt the queue could not count stops the drain, and is '
+      'logged', () async {
+    // Arrange
+    pending.add(const QueuedPrint(id: 1, attempts: 0, bytes: [1]));
+    when(() => printer.send(any()))
+        .thenAnswer((_) async => const Error(paperOut));
+    when(() => queue.markAttemptFailed(any(), any()))
+        .thenAnswer((_) async => const Error(broken));
+
+    // Act
+    await worker.drain();
+
+    // Assert
+    verify(() => printer.send(const [1])).called(1);
+    verify(() => logger.e(any(), error: broken)).called(1);
+  });
+
+  test('a queue that cannot be read stops the drain, and is logged', () async {
+    // Arrange
+    when(queue.nextPending).thenAnswer((_) async => const Error(broken));
 
     // Act
     await worker.drain();
 
     // Assert
     verifyNever(() => printer.send(any()));
+    verify(() => logger.e(any(), error: broken)).called(1);
   });
 
   test('a drain asked for while one runs should look once more when it '

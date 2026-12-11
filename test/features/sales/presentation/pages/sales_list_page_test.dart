@@ -6,9 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
@@ -104,6 +104,22 @@ void main() {
     expect(find.text('N° 1'), findsOneWidget);
     expect(find.text('Venta N° 2'), findsOneWidget);
     expect(find.text(SalesStrings.voidAction), findsOneWidget);
+  });
+
+  testWidgets('ADR-0027: "Reimprimir ticket" queues the sale shown, and says '
+      'so', (tester) async {
+    // Arrange
+    when(() => printing.reprintSale(any()))
+        .thenAnswer((_) async => const Success(null));
+    await pumpPage(tester);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.reprintAction));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(() => printing.reprintSale('sale-2')).called(1);
+    expect(find.text('Ticket N° 2 enviado a imprimir.'), findsOneWidget);
   });
 
   testWidgets('a voided sale says when, who and why (INV-13), and offers no '

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
@@ -47,6 +48,24 @@ void main() {
     }
   });
 
+  group('withoutDrawerPulse — BR-94, the first attempt only', () {
+    test('should take the pulse out and leave the rest as it was', () {
+      // Act
+      final late = EscPosReceiptRenderer.withoutDrawerPulse(
+        renderer.render(buildReceipt()),
+      );
+
+      // Assert
+      expect(late, renderer.render(buildReceipt(opensCashDrawer: false)));
+    });
+
+    test('should leave bytes with no pulse alone', () {
+      final bytes = renderer.render(buildReceipt(opensCashDrawer: false));
+      expect(EscPosReceiptRenderer.withoutDrawerPulse(bytes), bytes);
+      expect(EscPosReceiptRenderer.withoutDrawerPulse(const [0x41]), [0x41]);
+    });
+  });
+
   test('should fit every line in 48 columns', () {
     // Act
     final lines = linesOf(
@@ -73,6 +92,30 @@ void main() {
     for (final line in lines) {
       expect(line.length, lessThanOrEqualTo(48), reason: line);
     }
+  });
+
+  test('a quantity of 1,000 or more should keep its line at 48 columns, the '
+      'amount at the right edge', () {
+    // Act
+    final lines = linesOf(
+      buildReceipt(
+        lines: const [
+          ReceiptLine(
+            quantity: 12000,
+            description:
+                'Whisky Escoces de Malta Unica Doce Anos Edicion Especial',
+            amount: 25000,
+            chilledSurcharge: 0,
+          ),
+        ],
+      ),
+    );
+
+    // Assert
+    final first = lines[indexOf(lines, 'Whisky')];
+    expect(first, startsWith('12000  Whisky'));
+    expect(first, endsWith(' 250.00'));
+    expect(first.length, 48);
   });
 
   test('should wrap a long description under itself, the amount at the '
@@ -164,8 +207,8 @@ void main() {
     expect(lines, isNot(contains(PrintingStrings.receiptDeposits)));
   });
 
-  test('should print the total, each payment and the change', () {
-    // Act
+  test('should print the total, the cash the customer gave and the change', () {
+    // Act: S/ 11.00 paid with S/ 24.00.
     final lines = linesOf(buildReceipt());
 
     // Assert
@@ -173,6 +216,29 @@ void main() {
     expect(lines[indexOf(lines, ' TOTAL')], endsWith('S/ 11.00'));
     expect(lines[indexOf(lines, 'Efectivo')], endsWith('S/ 24.00'));
     expect(lines[indexOf(lines, 'Vuelto')], endsWith('S/ 13.00'));
+  });
+
+  test('a reprint prints the cash the sale kept: the change was never '
+      'stored', () {
+    final lines = linesOf(buildReceipt(isReprint: true, change: null));
+    expect(lines[indexOf(lines, 'Efectivo')], endsWith('S/ 11.00'));
+  });
+
+  test('a mixed payment prints what each method paid', () {
+    // Act
+    final lines = linesOf(
+      buildReceipt(
+        change: 0,
+        payments: const [
+          ReceiptPayment(method: PaymentMethod.cash, amount: 600),
+          ReceiptPayment(method: PaymentMethod.yape, amount: 500),
+        ],
+      ),
+    );
+
+    // Assert
+    expect(lines[indexOf(lines, 'Efectivo')], endsWith('S/ 6.00'));
+    expect(lines[indexOf(lines, 'Yape')], endsWith('S/ 5.00'));
   });
 
   test('should print a discount only when there is one', () {
@@ -186,16 +252,17 @@ void main() {
     final lines = linesOf(
       buildReceipt(
         payments: const [
-          ReceiptPayment(method: 'yape', amount: 500),
-          ReceiptPayment(method: 'plin', amount: 200),
-          ReceiptPayment(method: 'card', amount: 300),
-          ReceiptPayment(method: 'tab', amount: 100),
+          ReceiptPayment(method: PaymentMethod.cash, amount: 100),
+          ReceiptPayment(method: PaymentMethod.yape, amount: 400),
+          ReceiptPayment(method: PaymentMethod.plin, amount: 200),
+          ReceiptPayment(method: PaymentMethod.card, amount: 300),
+          ReceiptPayment(method: PaymentMethod.tab, amount: 100),
         ],
       ),
     );
 
     // Assert
-    for (final label in ['Yape', 'Plin', 'Tarjeta', 'Fiado']) {
+    for (final label in ['Efectivo', 'Yape', 'Plin', 'Tarjeta', 'Fiado']) {
       expect(indexOf(lines, label), isNot(-1), reason: label);
     }
   });
@@ -250,6 +317,25 @@ void main() {
     );
     // Every printed character is ASCII.
     expect(bytes.where((b) => b > 0x7F && b != 0xFA), isEmpty);
+  });
+
+  test('should print the accents of imported brands as plain letters', () {
+    // Act
+    final lines = linesOf(
+      buildReceipt(
+        lines: const [
+          ReceiptLine(
+            quantity: 1,
+            description: 'Jägermeister Moët Curaçao Höegaarden',
+            amount: 4500,
+            chilledSurcharge: 0,
+          ),
+        ],
+      ),
+    );
+
+    // Assert
+    expect(lines, contains(contains('Jagermeister Moet Curacao Hoegaarden')));
   });
 
   test('the test page should show the 48 columns on one line', () {

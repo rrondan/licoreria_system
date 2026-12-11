@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/bar_alert_chip.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
@@ -113,14 +114,16 @@ class _CashStatusChipState extends State<CashStatusChip> {
         final content = switch (state) {
           CashSessionReady(:final session?)
               when session.isFromEarlierDay(now) =>
-            _CornChip(_earlierDayLabel(session, now)),
+            BarAlertChip(child: Text(_earlierDayLabel(session, now))),
           CashSessionReady(session: _?) => Text(
             CashStrings.barSessionToday,
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textOnDark,
             ),
           ),
-          CashSessionReady() => const _CornChip(CashStrings.barNoSession),
+          CashSessionReady() => const BarAlertChip(
+            child: Text(CashStrings.barNoSession),
+          ),
           _ => const SizedBox.shrink(),
         };
         return ExcludeFocus(
@@ -134,30 +137,6 @@ class _CashStatusChipState extends State<CashStatusChip> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Corn under n900 text, 11/700: the bar's warning (n900 on corn, 10.2:1).
-class _CornChip extends StatelessWidget {
-  const _CornChip(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: AppSpacing.chipHeight,
-      padding: AppSpacing.horizontalPaddingSm,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.corn,
-        borderRadius: AppSpacing.borderRadiusSm,
-      ),
-      child: Text(
-        label,
-        style: AppTextStyles.badge.copyWith(color: AppColors.n900),
-      ),
     );
   }
 }

@@ -22,6 +22,7 @@ class SaleDetailPane extends StatelessWidget {
     required this.whyCannotVoid,
     required this.isVoiding,
     required this.onVoid,
+    required this.isReprinting,
     required this.onReprint,
     super.key,
   });
@@ -33,6 +34,7 @@ class SaleDetailPane extends StatelessWidget {
   final String? whyCannotVoid;
   final bool isVoiding;
   final VoidCallback onVoid;
+  final bool isReprinting;
 
   /// "Reimprimir ticket", on a completed sale (ADR-0027).
   final VoidCallback onReprint;
@@ -160,7 +162,7 @@ class SaleDetailPane extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 OutlinedButton.icon(
-                  onPressed: onReprint,
+                  onPressed: isReprinting ? null : onReprint,
                   icon: const Icon(Icons.print_outlined),
                   label: const Text(SalesStrings.reprintAction),
                 ),

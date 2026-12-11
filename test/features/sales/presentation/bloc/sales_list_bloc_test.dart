@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
@@ -356,6 +356,7 @@ void main() {
               .thenAnswer((_) async => const Success(null)),
       act: (bloc) => bloc.add(SalesListEvent.reprintRequested(twelfth)),
       expect: () => [
+        ready.copyWith(errorMessage: 'old', isReprinting: true),
         ready.copyWith(
           notice: AppStrings.replace(SalesStrings.reprintQueued, {
             'number': '12',
@@ -375,7 +376,24 @@ void main() {
         ),
       ),
       act: (bloc) => bloc.add(SalesListEvent.reprintRequested(first)),
-      expect: () => [ready.copyWith(errorMessage: 'no')],
+      expect: () => [
+        ready.copyWith(isReprinting: true),
+        ready.copyWith(errorMessage: 'no'),
+      ],
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'a double press queues it once',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => printing.reprintSale(any())).thenAnswer(
+        (_) => Future.delayed(Duration.zero, () => const Success(null)),
+      ),
+      act: (bloc) => bloc
+        ..add(SalesListEvent.reprintRequested(twelfth))
+        ..add(SalesListEvent.reprintRequested(twelfth)),
+      wait: const Duration(milliseconds: 1),
+      verify: (_) => verify(() => printing.reprintSale('sale-12')).called(1),
     );
   });
 }

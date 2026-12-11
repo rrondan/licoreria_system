@@ -246,6 +246,7 @@ class _List extends StatelessWidget {
             onVoid: () {
               if (selected != null) onVoid(selected);
             },
+            isReprinting: state.isReprinting,
             onReprint: () {
               if (selected != null) {
                 bloc.add(SalesListEvent.reprintRequested(selected));

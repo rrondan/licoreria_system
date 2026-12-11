@@ -195,17 +195,22 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
     SalesListReprintRequested event,
     Emitter<SalesListState> emit,
   ) async {
+    final current = state;
+    if (current is! SalesListReady || current.isReprinting) return;
+    emit(current.copyWith(isReprinting: true));
     final result = await _printing.reprintSale(event.sale.id);
     _update(
       emit,
       (s) => switch (result) {
         Success() => s.copyWith(
+          isReprinting: false,
           errorMessage: null,
           notice: AppStrings.replace(SalesStrings.reprintQueued, {
             'number': '${event.sale.receiptNumber}',
           }),
         ),
         Error(:final error) => s.copyWith(
+          isReprinting: false,
           errorMessage: error.message,
           notice: null,
         ),

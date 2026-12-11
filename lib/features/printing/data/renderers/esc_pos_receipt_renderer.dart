@@ -1,6 +1,8 @@
 import 'package:injectable/injectable.dart';
 import 'package:intl/intl.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
@@ -9,7 +11,9 @@ import 'package:licoreria_system/features/printing/domain/entities/receipt.dart'
 /// "Receipt layout".
 ///
 /// Rendered **once, when the receipt is queued** (ADR-0027): what is stored in
-/// `print_queue` is what prints, however many retries it takes.
+/// `print_queue` is what prints, however many retries it takes. The one
+/// exception is the drawer pulse, which only the first attempt carries: see
+/// [withoutDrawerPulse].
 ///
 /// **Not yet checked on the store's printer** (open question 1, 2026-12-27):
 /// whether it speaks ESC/POS at all, and its code page. Hence the text is ASCII
@@ -22,7 +26,8 @@ class EscPosReceiptRenderer {
   /// Font A on an 80 mm roll: 576 dots ÷ 12.
   static const int _columns = 48;
 
-  /// The quantity column, and the indent of every line under it.
+  /// The quantity column, and the indent of every line under it. A quantity
+  /// of 1,000 or more takes the room it needs from the description.
   static const int _quantityWidth = 3;
   static const int _indent = _quantityWidth + 2;
 
@@ -130,7 +135,12 @@ class EscPosReceiptRenderer {
       ..add(_boldOff)
       ..line(_rule('-'));
     for (final payment in receipt.payments) {
-      out.line(_pair(_methodLabel(payment.method), _money(payment.amount)));
+      // A payment is what it adds to the sale (INV-10), change left out. The
+      // customer handed over more: what they gave is the two together.
+      final given = payment.method == PaymentMethod.cash
+          ? payment.amount + (receipt.change ?? 0)
+          : payment.amount;
+      out.line(_pair(_methodLabel(payment.method), _money(given)));
     }
     if (receipt.change case final change? when change > 0) {
       out.line(_pair(PrintingStrings.receiptChange, _money(change)));
@@ -154,6 +164,20 @@ class EscPosReceiptRenderer {
           ..feed(_feedBeforeCut)
           ..add(_cut))
         .bytes;
+  }
+
+  /// [bytes] as [render] made them, the drawer pulse taken out.
+  ///
+  /// The drawer opens at checkout or not at all (BR-94, decided 2026-12-11):
+  /// a ticket printed later, after paper was loaded or the app was reopened,
+  /// must not open it with nobody paying.
+  static List<int> withoutDrawerPulse(List<int> bytes) {
+    const start = [..._init, ..._openDrawer];
+    if (bytes.length < start.length) return bytes;
+    for (var i = 0; i < start.length; i++) {
+      if (bytes[i] != start[i]) return bytes;
+    }
+    return [..._init, ...bytes.skip(start.length)];
   }
 
   /// A page to check the printer from the Impresora screen: the width ruler
@@ -189,12 +213,10 @@ class EscPosReceiptRenderer {
   /// when it does not fit, and the chilled surcharge indented beneath.
   void _item(_Output out, ReceiptLine line) {
     final amount = _amount(line.amount);
-    final room = _columns - _indent - amount.length - 1;
-    final words = _wrap(_ascii(line.description), room);
     final quantity = '${line.quantity}'.padLeft(_quantityWidth);
-    out.line(
-      '$quantity  ${words.first.padRight(room)} $amount'.padLeft(_columns),
-    );
+    final room = _columns - quantity.length - 2 - amount.length - 1;
+    final words = _wrap(_ascii(line.description), room);
+    out.line('$quantity  ${words.first.padRight(room)} $amount');
     for (final rest in words.skip(1)) {
       out.line('${' ' * _indent}$rest');
     }
@@ -206,13 +228,12 @@ class EscPosReceiptRenderer {
     }
   }
 
-  static String _methodLabel(String method) => switch (method) {
-    'cash' => PrintingStrings.receiptCash,
-    'yape' => PrintingStrings.receiptYape,
-    'plin' => PrintingStrings.receiptPlin,
-    'card' => PrintingStrings.receiptCard,
-    'tab' => PrintingStrings.receiptTab,
-    _ => method,
+  static String _methodLabel(PaymentMethod method) => switch (method) {
+    PaymentMethod.cash => PrintingStrings.receiptCash,
+    PaymentMethod.yape => PrintingStrings.receiptYape,
+    PaymentMethod.plin => PrintingStrings.receiptPlin,
+    PaymentMethod.card => PrintingStrings.receiptCard,
+    PaymentMethod.tab => PrintingStrings.receiptTab,
   };
 
   static String _rule(String char) => char * _columns;
@@ -227,12 +248,8 @@ class EscPosReceiptRenderer {
   static String _total(String label, String amount) =>
       '$label ${amount.padLeft(_amountWidth)}'.padLeft(_columns);
 
-  /// `8700` becomes `87.00`: integer arithmetic, no grouping.
-  static String _amount(int centimos) {
-    final sign = centimos < 0 ? '-' : '';
-    final value = centimos.abs();
-    return '$sign${value ~/ 100}.${(value % 100).toString().padLeft(2, '0')}';
-  }
+  /// `8700` becomes `87.00`: no symbol and no grouping.
+  static String _amount(int centimos) => Money.formatForInput(centimos);
 
   static String _money(int centimos) =>
       '${PrintingStrings.receiptCurrency} ${_amount(centimos)}';
@@ -280,6 +297,50 @@ class EscPosReceiptRenderer {
     'Ú': 'U',
     'Ü': 'U',
     'Ñ': 'N',
+    // Imported brands: Jägermeister, Moët, Curaçao.
+    'À': 'A',
+    'Â': 'A',
+    'Ã': 'A',
+    'Ä': 'A',
+    'Å': 'A',
+    'Æ': 'AE',
+    'Ç': 'C',
+    'È': 'E',
+    'Ê': 'E',
+    'Ë': 'E',
+    'Ì': 'I',
+    'Î': 'I',
+    'Ï': 'I',
+    'Ò': 'O',
+    'Ô': 'O',
+    'Õ': 'O',
+    'Ö': 'O',
+    'Ø': 'O',
+    'Ù': 'U',
+    'Û': 'U',
+    'ß': 'ss',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
+    'æ': 'ae',
+    'ç': 'c',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ø': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'Œ': 'OE',
+    'œ': 'oe',
     '°': 'o',
     'º': 'o',
     'ª': 'a',

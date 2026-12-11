@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
@@ -32,18 +33,28 @@ Future<void> main() async {
         FlutterError.presentError(details);
       };
 
-      // The print queue drains from here on, whoever is signed in (ADR-0027):
-      // receipts left over from a crash, or from a printer that was off, print
-      // now. It never throws: a queue that cannot be read shows on the dark
-      // bar, it does not keep the app from opening.
-      await getIt<PrintQueueWorker>().start();
-
-      // The router needs the signed-in user, and `main()` is the composition
-      // root: the one place that may resolve it from the container.
-      runApp(LicoreriaApp(router: buildAppRouter(getIt<CurrentUser>())));
+      runApp(await startApp(getIt));
     },
     (error, stackTrace) => _report(error.toString(), stackTrace),
   );
+}
+
+/// The app as [container] wires it, with the print queue already draining.
+///
+/// Apart from `main()` so a test can check that the worker is started: without
+/// it every ticket would stay in the queue and nothing else would fail (PR #12
+/// review, 7).
+@visibleForTesting
+Future<LicoreriaApp> startApp(GetIt container) async {
+  // The print queue drains from here on, whoever is signed in (ADR-0027):
+  // receipts left over from a crash, or from a printer that was off, print
+  // now. It never throws: a queue that cannot be read shows on the dark
+  // bar, it does not keep the app from opening.
+  await container<PrintQueueWorker>().start();
+
+  // The router needs the signed-in user, and this is the composition root:
+  // the one place that may resolve it from the container.
+  return LicoreriaApp(router: buildAppRouter(container<CurrentUser>()));
 }
 
 /// Writes an uncaught error to the log, falling back to `stderr` if it fires

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/data/datasources/printer_settings_data_source.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,20 @@ void main() {
   test('BR-90: with no printer picked, a print is refused and waits', () {
     when(() => preferences.getString(any())).thenAnswer((_) async => null);
     expect(dataSource.requireSelectedPrinter, throwsA(isA<HardwareError>()));
+  });
+
+  test('ADR-0021: a choice that cannot be read is not "none chosen"', () {
+    when(() => preferences.getString(any())).thenThrow(Exception('io'));
+    expect(
+      dataSource.selectedPrinter,
+      throwsA(
+        isA<PersistenceError>().having(
+          (e) => e.message,
+          'message',
+          PrintingStrings.settingsNotRead,
+        ),
+      ),
+    );
   });
 
   test('a plugin failure should become an AppError', () {

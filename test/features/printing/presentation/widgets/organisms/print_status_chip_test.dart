@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/design_system/widgets/bar_alert_chip.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
 import 'package:licoreria_system/features/printing/presentation/bloc/print_queue_bloc.dart';

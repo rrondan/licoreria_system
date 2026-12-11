@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 
 part 'receipt.freezed.dart';
 
@@ -47,8 +48,8 @@ sealed class Receipt with _$Receipt {
     /// Printed again from the Ventas tab: the receipt says so.
     required bool isReprint,
 
-    /// Open the cash drawer before printing: a sale paid partly in cash, and
-    /// not a reprint (BR-94).
+    /// Open the cash drawer on the first attempt: a sale paid partly in cash,
+    /// and not a reprint (BR-94).
     required bool opensCashDrawer,
   }) = _Receipt;
 }
@@ -81,9 +82,12 @@ sealed class ReceiptLine with _$ReceiptLine {
   }) = _ReceiptLine;
 }
 
-/// One payment: its stored method (`cash`, `yape`…) and its amount.
+/// One payment, as `sale_payments` stores it: [amount] is what it adds to the
+/// sale (INV-10), without the change given back.
 @freezed
 sealed class ReceiptPayment with _$ReceiptPayment {
-  const factory ReceiptPayment({required String method, required int amount}) =
-      _ReceiptPayment;
+  const factory ReceiptPayment({
+    required PaymentMethod method,
+    required int amount,
+  }) = _ReceiptPayment;
 }

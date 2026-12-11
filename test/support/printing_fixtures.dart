@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/data/datasources/file_printer_data_source.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
@@ -15,7 +16,12 @@ const ReceiptStore testStore = ReceiptStore(
   footer: 'Gracias por su compra',
 );
 
-/// A two-bottle Pilsen receipt, chilled, with its deposits, paid in cash.
+/// A two-bottle Pilsen receipt, chilled, with its deposits: S/ 11.00, paid
+/// with S/ 24.00 in cash.
+///
+/// The payments add up to the total, as INV-10 makes every stored sale do; the
+/// change is apart. They did not until the PR #12 review (B1), and a receipt
+/// that printed the wrong cash passed every test.
 Receipt buildReceipt({
   ReceiptStore? store = testStore,
   int receiptNumber = 123,
@@ -56,7 +62,9 @@ Receipt buildReceipt({
   subtotal: 1100,
   discount: discount,
   total: 1100 - discount,
-  payments: payments ?? const [ReceiptPayment(method: 'cash', amount: 2400)],
+  payments:
+      payments ??
+      [ReceiptPayment(method: PaymentMethod.cash, amount: 1100 - discount)],
   boleta: boleta,
   change: change,
   isReprint: isReprint,

@@ -58,5 +58,5 @@ class PrintQueueRepositoryImpl extends BaseRepository
       guard(() => _local.discard(id));
 
   @override
-  Future<Result<void, AppError>> purgePrinted() => guard(_local.purgePrinted);
+  Future<Result<void, AppError>> tidyAtStart() => guard(_local.tidyAtStart);
 }
