@@ -174,7 +174,8 @@ you discover a product is being sold at nearly cost.
    `status = 'voided'`. A cash refund larger than the expected cash asks to confirm first, as a
    withdrawal does (BR-77); if the drawer changed while the dialog was open, it opens again with
    the reason kept.
-5. The receipt number is not reused (BR-25).
+5. The receipt number is not reused (BR-25). A receipt still waiting for the printer leaves the
+   queue, and "Reimprimir ticket" is no longer offered (BR-24).
 
 ---
 

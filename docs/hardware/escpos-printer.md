@@ -208,15 +208,21 @@ Template rules:
   (`Boleta: B001-000045`).
 - `DESCUENTO` is printed between the subtotal and the total only when the sale had one.
 - The business day is printed when it differs from the calendar date (sales after midnight).
+- `Efectivo` is **what the customer handed over**: the cash the sale kept plus the change, as in the
+  example. `sale_payments.amount` holds only what the sale kept (INV-10), and printing that alone
+  gave a receipt that did not add up (PR #12 review, B1).
 - `Vuelto` is printed when there was change. A reprint says `*** REIMPRESION ***` under the header
-  and prints no change: it is known only at checkout and never stored (BR-22).
+  and prints no change: it is known only at checkout and never stored (BR-22). Its `Efectivo` is
+  therefore what the sale kept.
 - **The whole receipt is ASCII.** The printer's code page is not known until the unit is at hand
   (open question 1), so the renderer transliterates (`ñ` → `n`, `á` → `a`) and selects no code
   page; anything it cannot transliterate prints as `?`. `N°` became `Nro.` for the same reason.
   Revisit once the store's printer has been tested: if `ESC t` with CP850 prints accents cleanly,
   the transliteration can go.
 - **The cash drawer opens before the receipt prints** (BR-94), on a sale with a cash payment and
-  never on a reprint: she counts the change while the paper comes out.
+  never on a reprint: she counts the change while the paper comes out. **Only the first attempt
+  carries the pulse** (decided 2026-12-11): the queue takes it out of the stored bytes when an
+  attempt fails, and out of everything still waiting when the app starts.
 
 ---
 
@@ -238,7 +244,10 @@ as "Archivo (sin impresora)".
 
 **Printer status** (BR-91): before writing, the datasource reads the spooler's `PRINTER_INFO_2`
 status and refuses the job with a message she can act on — out of paper, cover open, off or
-disconnected — instead of leaving it in Windows' own queue. **Unverified on the store's unit:**
+disconnected, paused in Windows — instead of leaving it in Windows' own queue.
+`WindowsPrinterStatus` maps the bits, apart from the FFI. The status bits and the Win32 error code go
+to the log with every failed attempt: read `app.log` first on 2026-12-27. **Unverified on the
+store's unit:**
 many USB receipt drivers report none of this to the spooler, and then a job is accepted and the
 failure only shows on paper. Check on 2026-12-27.
 
@@ -247,13 +256,16 @@ printers installed in Windows, keeps the one picked in `shared_preferences` (an 
 never domain data), and prints a test page with a 48-column ruler on it.
 
 **Lifecycle:** open and close the handle **per operation**, with `try/finally`. A handle left open
-all day dies if the USB is unplugged and never recovers.
+all day dies if the USB is unplugged and never recovers. A job written only in part is dropped with
+`AbortPrinter`, so a retry does not print after half a receipt. The calls run in an isolate of their
+own: an unreachable network printer blocks them for seconds, and the window must not freeze.
 
 **Queue** (ADR-0027): printing never blocks a sale. The receipt is rendered to bytes, stored in
 `print_queue`, and a worker drains it with retries: three automatic attempts five seconds apart,
 then `failed` until she presses "Reintentar" (decided 2026-12-11). The dark bar says nothing while
 every receipt prints, and "N tickets sin imprimir · Reintentar" once one does not; the count opens
-the queue, where each one says why and can be discarded.
+the queue, where each one says why and can be discarded. A voided sale's receipt leaves the queue
+(BR-24).
 
 ---
 
