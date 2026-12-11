@@ -1,8 +1,8 @@
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 
 /// The words the sales screen builds from its data: a method's name, how many

@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
@@ -27,8 +28,12 @@ part 'sales_list_state.dart';
 @injectable
 class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
     with SellingStatusWatch<SalesListEvent, SalesListState> {
-  SalesListBloc(this._repository, this._voidSale, this._currentUser)
-    : super(const SalesListState.loading()) {
+  SalesListBloc(
+    this._repository,
+    this._voidSale,
+    this._currentUser,
+    this._printing,
+  ) : super(const SalesListState.loading()) {
     on<SalesListStarted>(_onStarted);
     on<SalesListSalesUpdated>(_onSalesUpdated);
     on<SalesListSellingStatusUpdated>(_onSellingStatusUpdated);
@@ -37,6 +42,7 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
     on<SalesListSaleSelected>(_onSaleSelected);
     on<SalesListSelectionMoved>(_onSelectionMoved);
     on<SalesListVoidSubmitted>(_onVoidSubmitted);
+    on<SalesListReprintRequested>(_onReprintRequested);
     on<SalesListOverdrawRetryShown>(_onOverdrawRetryShown);
     on<SalesListMessageDismissed>(_onMessageDismissed);
   }
@@ -44,6 +50,7 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
   final SalesRepository _repository;
   final VoidSaleUseCase _voidSale;
   final CurrentUser _currentUser;
+  final ReceiptPrinting _printing;
 
   StreamSubscription<SessionSales?>? _sales;
 
@@ -180,6 +187,35 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
         rewatchSellingStatusAfter(error);
         emit(after.copyWith(isVoiding: false, errorMessage: error.message));
     }
+  }
+
+  /// "Reimprimir ticket": queued, never printed here (ADR-0027). A printer
+  /// that then fails shows on the dark bar, not on this screen.
+  Future<void> _onReprintRequested(
+    SalesListReprintRequested event,
+    Emitter<SalesListState> emit,
+  ) async {
+    final current = state;
+    if (current is! SalesListReady || current.isReprinting) return;
+    emit(current.copyWith(isReprinting: true));
+    final result = await _printing.reprintSale(event.sale.id);
+    _update(
+      emit,
+      (s) => switch (result) {
+        Success() => s.copyWith(
+          isReprinting: false,
+          errorMessage: null,
+          notice: AppStrings.replace(SalesStrings.reprintQueued, {
+            'number': '${event.sale.receiptNumber}',
+          }),
+        ),
+        Error(:final error) => s.copyWith(
+          isReprinting: false,
+          errorMessage: error.message,
+          notice: null,
+        ),
+      },
+    );
   }
 
   void _onOverdrawRetryShown(

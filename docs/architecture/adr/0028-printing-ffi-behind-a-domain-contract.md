@@ -18,7 +18,7 @@ On top of that, development will probably not happen on Windows.
 ## Decision
 
 The implementation lives in
-`features/printing/data/datasources/windows_printer_datasource.dart`, behind a contract in
+`features/printing/data/datasources/windows_printer_data_source.dart`, behind a contract in
 `domain/repositories/`. It uses `package:win32` with `dart:ffi`.
 
 A `FakePrinter` writes the bytes to a file, injected by GetIt when the platform is not Windows or

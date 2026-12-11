@@ -14,10 +14,11 @@ start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The for
 (PR #8, D9) and the shared outbox writer (PR #9, D11) were merged the same day (`c9bf17a`).
 **The sales screen (F1 to F3) was merged on 2026-12-11** (PR #10, `6cf1622`, its review
 answered the same day): the cart, returnables and checkout, schema v5 (D10), laid out as the design
-canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) is
-walked by the owner and up for review as a pull request** (PR #11, on `phase-2/sales-list`,
-2026-12-11): a fourth tab, Ventas. Its review was answered the same day, which brought schema v6
-(three indexes for the sales list); see "What is half-finished".
+canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) was
+merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a fourth tab,
+Ventas, and schema v6 (three indexes for the sales list). **The printing layer is in review** on
+`phase-2/printing` (2026-12-11): written, walked through by the owner on Windows, and up as a pull
+request.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -28,7 +29,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1217 passing, 0 failing**, across 143 test files (2026-12-11, on Windows, on
+- `flutter test`: **1354 passing, 0 failing**, across 164 test files (2026-12-11, on Windows, on
+  `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
+  the printing layer walked through by the owner; 1217 across 143 on
   `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
   1185 before the Caja UX review; 1120 across 134 on
   `main` after PR #10 merged, the same as its branch with the review answered; 1063 across 130
@@ -204,8 +207,7 @@ Genuinely finished, not merely created:
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
-- **The sales list with voiding (Phase 2, F7) is walked by the owner and in review as a pull
-  request** (PR #11, 2026-12-11, on `phase-2/sales-list`). `sales` had its void columns, and
+- **The sales list with voiding (Phase 2, F7) was merged on 2026-12-11** (PR #11, `5df6fad`). `sales` had its void columns, and
   `stock_movements` and `cash_movements` their `void` type, since v1; the review added schema v6,
   three indexes and no column. What it does:
   - the Ventas tab (`/sales`), the shell's fourth (ADR-0013, amended): the open session's sales,
@@ -438,15 +440,16 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Seven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
-(opened 2026-12-10 by the PR #6 review, half closed) and D13 (opened 2026-12-10 while closing
-D11, narrowed the same day by the sales screen). D4 gained a row on 2026-12-11 (the sales widgets,
+(opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
+D11, narrowed the same day by the sales screen) and D15 (opened 2026-12-11 by the PR #11 re-audit,
+a test name). D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven. D1 and
+then seven, then eight. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -622,6 +625,18 @@ syncs. Today only `DemoSeed` calls it, so no real movement is missing from the o
 sales slice's design. **Closes:** when the sales slice makes `InventoryLocalDataSource` record real
 movements. It then injects `OutboxWriter` (ADR-0029 rule 5), in the same change that closes D13.
 
+### D15 — INV-13's named test does not exist by that name — opened 2026-12-11
+
+The PR #11 re-audit (`50c7529`, approved) left one nit. `04-invariants.md` names
+`INV-13: rejects voiding without a reason` as INV-13's mandatory test, and no test has that exact
+name. The invariant is covered by `INV-13: a blank reason is refused, whatever the caller checked`
+(`sales_local_data_source_test.dart`) and `INV-13: a void without a reason is refused`
+(`void_sale_usecase_test.dart`). The developer chose to note it and approve the pull request as it
+is. **Closes:** rename one of those tests to the documented name, or update the **Test:** line in
+`04-invariants.md`.
+
+This entry was lost for part of 2026-12-11; see the incident log.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -631,9 +646,28 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the sales list and voiding pull request (`phase-2/sales-list`).** After it,
-the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket, the print queue
-and the drawer), then the Boleta in a pull request of its own, then the tab (F9).
+**Review and merge the printing layer's pull request** (`phase-2/printing`, see Decisions made):
+- the sale receipt, rendered to ESC/POS bytes behind its contract with the `FakePrinter`;
+- the persistent queue, with its retries and its state in the shell bar;
+- the cash drawer;
+- reprinting from Ventas;
+- the administrator's "Impresora" screen.
+
+Then the closing summary (BR-74) in the next pull request, then the Boleta, then the tab (F9).
+Checking the layer on the store's printer waits for 2026-12-27 (open question 1).
+
+**Done 2026-12-11:** the step this section asked for before, "walk the printing layer on Windows,
+then open its pull request". The owner walked the demo build with "Archivo (sin impresora)": a sale
+with no printer chosen waiting in the queue and showing on the bar, discarding and retrying, the
+test page with its 48-column ruler, a cash receipt with the drawer pulse first and the `DEPOSITOS`
+block, a reprint with no pulse, and the assistant with no "Impresora". Reading the files found one
+defect, fixed the same day: the date line was padded with trailing spaces when there was no
+business day to print. The engine's `accessibility_bridge … AXTree` lines in the console are Flutter
+Windows noise, not the app.
+
+**Done 2026-12-11:** the step this section asked for before, "review and merge the sales list and
+voiding pull request". PR #11 was merged into `main` as `5df6fad` after its review and re-audit,
+and its branch was deleted locally and on origin. The re-audit's one nit is D15.
 
 **Done 2026-12-11:** the step this section asked for before, "the owner walks the sales list and
 voiding in the running app, then it goes up as a pull request". The owner walked it; the one
@@ -751,6 +785,97 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The printing layer: four questions answered before writing it
+
+The docs leave four things open about printing. The developer answered each before any code; the
+store's printer is not at hand until 2026-12-27 (open question 1), and the layer is written for
+ESC/POS behind its contract, as decided on 2026-12-10.
+
+1. **What this pull request covers.** The sale receipt, the persistent queue (ADR-0027) with its
+   retries and visible state, the cash drawer on cash payments (BR-94), and reprinting a sale from
+   Ventas. The closing summary (BR-74) is the next pull request.
+2. **Which Windows printer.** F10's first-run wizard does not exist yet. An administrator-only
+   "Impresora" screen lists the printers installed in Windows, keeps the chosen one as an app
+   preference in `shared_preferences` (it is not domain data), and prints a test receipt (F10
+   steps 2 and 3).
+3. **Where the queue's state is seen (BR-91).** In the shell's dark bar, always visible: nothing
+   when every receipt printed, the count of receipts not printed and a way to retry when one
+   failed. A click shows the queue.
+4. **Retries.** Automatic, every few seconds, three times; after the third failure the receipt is
+   `failed` and waits for her to retry by hand (after loading paper, say).
+
+A fifth question came up while writing the renderer, because the template contradicted the data:
+
+5. **Where the deposits print.** `escpos-printer.md` put each deposit indented under its product,
+   but a deposit line in `sale_lines` is not linked to the product that charged it (one line per
+   returnable type, BR-35), so the receipt cannot know where it came from. Asked, the developer
+   answered **a `DEPOSITOS` block of its own, after the merchandise**. The template rule was
+   corrected, not deleted: it says what it used to say and why it changed.
+
+Three smaller choices were made in writing it and are recorded in the template rules of
+`escpos-printer.md`, so they can be undone once the printer is at hand: the receipt is **ASCII**
+(`N°` became `Nro.`; accents are transliterated), because the code page is unknown; `DESCUENTO`
+prints only when the sale had one; and the drawer opens before the receipt prints. A sale's
+"Reimprimir ticket" stays offered on completed sales only — a voided sale is not reprinted.
+
+The architecture review of the layer raised two questions, answered by the developer the same day:
+
+- **`PrintJob` and `QueuedPrint` were not in the glossary.** Added to it and to the lexicon, under
+  "Local infrastructure".
+- **Three failures are not reported where they happen.** All three were accepted as written,
+  because each still reaches her (prohibition 5 is about an error nobody sees): the worker ignores
+  an error reading the queue's stream, which the dark bar's bloc shows from the same stream; it
+  stops draining when the queue cannot be read, until the queue next changes; and when the spooler
+  will not give the printer's status, the print is attempted anyway and fails, or not, on its own.
+  **Corrected the same day by the PR #12 review (suggestion 3): the second did not reach her.** A
+  ticket never tried yet shows nothing on the bar, so a queue that could not be read stopped in
+  silence. Both of the worker's failures are now logged.
+
+### 2026-12-11 — The PR #12 review: one blocking bug, thirteen suggestions, all taken
+
+The review council asked for changes on PR #12 at `168ab73`. Each claim was checked against the code
+and held. It left three questions, and the generated macOS file raised a fourth. The developer
+answered all four:
+
+1. **The cash drawer (BR-94): only on the first attempt.** A receipt printed later, after paper was
+   loaded or the app was reopened, does not open it. The pulse is taken out of the stored bytes when
+   an attempt fails, and out of everything still waiting when the app starts.
+2. **A sale voided while its receipt waits (BR-24): the receipt leaves the queue.**
+3. **Discarding a receipt (BR-110): both roles, with no record of who.** As it was; now written down.
+4. **`macos/Flutter/GeneratedPluginRegistrant.swift`: committed this once**, for the registration of
+   `shared_preferences`: the tracked copy was behind the plugins in use. The file stays out of every
+   other commit, as before.
+
+**B1, the blocking one.** A cash receipt with change printed the sale's total as the cash received:
+S/ 32.00 paid with S/ 50.00 read `Efectivo 32.00`, `Vuelto 18.00`. `sale_payments.amount` is what
+the sale kept (INV-10, BR-22), and the renderer took it for what the customer gave. It now prints
+the two together. **Why nothing caught it:** the test fixture had cash of 2400 on a total of 1100,
+which no stored sale can have; and the walkthrough's cash sale was paid exactly. The fixture now
+balances, and `test/core/printing/receipt_printing_test.dart` goes from a sale recorded through
+`RecordSaleUseCase` to the file the printer writes, with every real piece between.
+
+What the suggestions changed:
+
+- **3 and 4, the worker.** Every failure is logged whole, the Win32 code and the status bits
+  included. A receipt that printed but could not be marked is never sent again in that run.
+- **5, the spooler.** A list that fails is no longer read as "no printers"; a job written in part is
+  aborted instead of ended; a printer paused in Windows is refused with its reason; and the calls run
+  in an isolate, so an unreachable network printer does not freeze the window. Listing was run on the
+  development PC. **Nothing was sent to a printer**: that still waits for 2026-12-27.
+- **6, the text.** `ä ö ë ç` and the rest of the Latin letters of imported brands are
+  transliterated, and a quantity of 1,000 or more keeps its line aligned.
+- **7 and 8, tests.** Besides the one above: the app starts the worker (`startApp`, split from
+  `main()` so it can be checked), a reprint after the catalog changed, a discount, the store's own
+  cutoff hour, every queue command, the page's reprint button, and the status bits, now apart from
+  the FFI in `WindowsPrinterStatus`. The worker's retry delay is tested on a fake clock.
+- **9.** The "Impresora" screen no longer undoes a choice made during a test print, and pressing
+  "Reimprimir ticket" twice queues one.
+- **10.** `SelectPrinterUseCase` and `PrintTestPageUseCase` check the role behind the hidden screen.
+- **11.** A choice that cannot be read says so and keeps the printer list on screen.
+- **12.** `BarAlertChip` and `PaymentMethod` moved to `core/`, each shared by two features, and the
+  receipt's amounts use `Money`.
+- **13.** D15 restored (see the incident log); ADR-0027, ADR-0028 and ADR-0036 brought up to date.
 
 ### 2026-12-11 — The PR #11 review: approved, ten suggestions, all taken
 
@@ -1983,6 +2108,22 @@ renumbered nowhere: D2 and D3 keep their identifiers, since they are referred to
 machine. The `BR-XX` cross-reference check used here is three lines of Python and catches both a
 broken reference and a claim about reference counts going stale. Worth folding into that command
 when Phase 0 touches it.
+
+---
+
+### 2026-12-11 — D15 was committed to a branch that had already been merged
+
+**What happened.** The PR #11 re-audit left one nit, and the developer asked for it to be noted as
+debt. The note was committed as `1318b9f` at 11:35:23. PR #11 had been merged at 11:35:12, at
+`50c7529`. The commit was on the branch and not on `main`, and the branch was then deleted. This file
+went on citing D15 with no entry behind it, and the developer had been told it was noted.
+
+**How it was caught.** The PR #12 review found the citation with nothing behind it. The commit was
+still in the local reflog, and the entry was restored from it, word for word.
+
+**What it suggests.** A branch is deleted only after checking that nothing on it is missing from
+`main`: `git diff main <branch>` must be empty. `git branch -d` refuses a branch like that one, and
+after a squash merge it refuses every branch, so the refusal alone says nothing.
 
 ---
 

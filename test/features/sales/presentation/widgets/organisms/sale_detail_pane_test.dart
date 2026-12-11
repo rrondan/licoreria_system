@@ -12,7 +12,9 @@ void main() {
     WidgetTester tester, {
     String? whyCannotVoid,
     bool isVoiding = false,
+    bool isReprinting = false,
     VoidCallback? onVoid,
+    VoidCallback? onReprint,
   }) => pumpHosted(
     tester,
     Row(
@@ -37,6 +39,8 @@ void main() {
           whyCannotVoid: whyCannotVoid,
           isVoiding: isVoiding,
           onVoid: onVoid ?? () {},
+          isReprinting: isReprinting,
+          onReprint: onReprint ?? () {},
         ),
       ],
     ),
@@ -64,6 +68,32 @@ void main() {
     expect(voided, isTrue);
   });
 
+  testWidgets('ADR-0027: "Reimprimir ticket" calls back', (tester) async {
+    // Arrange
+    var reprinted = false;
+    await pump(tester, onReprint: () => reprinted = true);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.reprintAction));
+
+    // Assert
+    expect(reprinted, isTrue);
+  });
+
+  testWidgets('locks "Reimprimir ticket" while it is being queued', (
+    tester,
+  ) async {
+    // Arrange
+    var reprinted = false;
+    await pump(tester, isReprinting: true, onReprint: () => reprinted = true);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.reprintAction));
+
+    // Assert
+    expect(reprinted, isFalse);
+  });
+
   testWidgets('says why she cannot void it instead of the button', (
     tester,
   ) async {
@@ -76,7 +106,14 @@ void main() {
     await pump(tester, isVoiding: true);
     expect(find.text(SalesStrings.voiding), findsOneWidget);
     expect(
-      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text(SalesStrings.voiding),
+              matching: find.byType(OutlinedButton),
+            ),
+          )
+          .onPressed,
       isNull,
     );
   });

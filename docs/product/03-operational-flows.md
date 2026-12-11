@@ -174,7 +174,8 @@ you discover a product is being sold at nearly cost.
    `status = 'voided'`. A cash refund larger than the expected cash asks to confirm first, as a
    withdrawal does (BR-77); if the drawer changed while the dialog was open, it opens again with
    the reason kept.
-5. The receipt number is not reused (BR-25).
+5. The receipt number is not reused (BR-25). A receipt still waiting for the printer leaves the
+   queue, and "Reimprimir ticket" is no longer offered (BR-24).
 
 ---
 
@@ -219,3 +220,10 @@ optionally recording an associated cash inflow.
 4. Backup folder configuration.
 
 These values are **never versioned in git**. They live only in the local database.
+
+Steps 2 and 3 exist since 2026-12-11 as the administrator's "Impresora" screen, reached from the
+user menu, rather than as a step of the wizard: the printer is chosen again whenever it changes, not
+only on the first run. **The printer's name is the one value here kept outside the database**: it is
+an app preference of this PC, in `shared_preferences` (CLAUDE.md, prohibition 6 — not domain data),
+decided by the developer on 2026-12-11. Until one is chosen, every receipt waits in the queue
+(BR-90).

@@ -1,11 +1,11 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
@@ -35,7 +35,7 @@ void main() {
 
   setUpAll(
     () => registerFallbackValue(
-      const RecordSaleParams(cart: Cart(), payments: []),
+      const RecordSaleParams(change: 0, cart: Cart(), payments: []),
     ),
   );
 
@@ -506,7 +506,11 @@ void main() {
       ],
       verify: (_) => verify(
         () => recordSale(
-          RecordSaleParams(cart: withRum.cart, payments: cashPayment),
+          RecordSaleParams(
+            cart: withRum.cart,
+            payments: cashPayment,
+            change: 1800,
+          ),
         ),
       ).called(1),
     );

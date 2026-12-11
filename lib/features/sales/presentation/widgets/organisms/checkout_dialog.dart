@@ -5,9 +5,9 @@ import 'package:licoreria_system/core/design_system/forms/validated_submit.dart'
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/checkout_amounts.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
@@ -182,10 +182,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       case _Mode.card:
         result = _single(PaymentMethod.card);
       case _Mode.mixed:
-        result = (
-          payments: CheckoutAmounts.mixedPayments(_amounts),
-          change: 0,
-        );
+        result = (payments: CheckoutAmounts.mixedPayments(_amounts), change: 0);
     }
     Navigator.of(context).pop(result);
   }

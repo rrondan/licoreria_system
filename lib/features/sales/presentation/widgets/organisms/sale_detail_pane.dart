@@ -13,14 +13,17 @@ import 'package:licoreria_system/features/sales/presentation/widgets/atoms.dart'
 import 'package:licoreria_system/features/sales/presentation/widgets/molecules.dart';
 
 /// The detail of the sale picked in the Ventas list: its lines as sold
-/// (BR-100), its payments, and "Anular venta" — or why she cannot (BR-110,
-/// BR-76). A voided sale says when, by whom and why (INV-13).
+/// (BR-100), its payments, "Reimprimir ticket", and "Anular venta" — or why
+/// she cannot (BR-110, BR-76). A voided sale says when, by whom and why
+/// (INV-13).
 class SaleDetailPane extends StatelessWidget {
   const SaleDetailPane({
     required this.sale,
     required this.whyCannotVoid,
     required this.isVoiding,
     required this.onVoid,
+    required this.isReprinting,
+    required this.onReprint,
     super.key,
   });
 
@@ -31,6 +34,10 @@ class SaleDetailPane extends StatelessWidget {
   final String? whyCannotVoid;
   final bool isVoiding;
   final VoidCallback onVoid;
+  final bool isReprinting;
+
+  /// "Reimprimir ticket", on a completed sale (ADR-0027).
+  final VoidCallback onReprint;
 
   static String _time(int millis) =>
       DateFormat.Hm().format(DateTime.fromMillisecondsSinceEpoch(millis));
@@ -151,9 +158,19 @@ class SaleDetailPane extends StatelessWidget {
         if (!sale.isVoided)
           Padding(
             padding: AppSpacing.paddingXl,
-            child: reason != null
-                ? Text(reason, style: AppTextStyles.bodySecondary)
-                : OutlinedButton.icon(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: isReprinting ? null : onReprint,
+                  icon: const Icon(Icons.print_outlined),
+                  label: const Text(SalesStrings.reprintAction),
+                ),
+                AppSpacing.verticalMd,
+                if (reason != null)
+                  Text(reason, style: AppTextStyles.bodySecondary)
+                else
+                  OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.danger,
                     ),
@@ -165,6 +182,8 @@ class SaleDetailPane extends StatelessWidget {
                           : SalesStrings.voidAction,
                     ),
                   ),
+              ],
+            ),
           ),
       ],
     );

@@ -1,4 +1,4 @@
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 
 /// The arithmetic of checkout, apart from the dialog that shows it — BR-22.

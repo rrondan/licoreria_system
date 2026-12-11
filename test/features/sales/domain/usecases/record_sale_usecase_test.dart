@@ -1,21 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/user_fixtures.dart';
 
 void main() {
   late MockSalesRepository repository;
+  late MockReceiptPrinting printing;
 
   const recorded = RecordedSale(
     id: 'sale-1',
@@ -28,6 +32,9 @@ void main() {
 
   setUp(() {
     repository = MockSalesRepository();
+    printing = MockReceiptPrinting();
+    when(() => printing.printSale(any(), change: any(named: 'change')))
+        .thenAnswer((_) async {});
     when(
       () => repository.recordSale(
         cart: any(named: 'cart'),
@@ -38,7 +45,7 @@ void main() {
   });
 
   RecordSaleUseCase build([CurrentUser? user]) =>
-      RecordSaleUseCase(repository, user ?? signedInAdmin());
+      RecordSaleUseCase(repository, user ?? signedInAdmin(), printing);
 
   Future<AppError> refusal(
     RecordSaleUseCase useCase,
@@ -64,7 +71,7 @@ void main() {
 
       // Act
       final result = await build(signedInAssistant())(
-        RecordSaleParams(cart: cart, payments: payments),
+        RecordSaleParams(change: 0, cart: cart, payments: payments),
       );
 
       // Assert
@@ -85,6 +92,7 @@ void main() {
       // Act
       final result = await build()(
         RecordSaleParams(
+          change: 0,
           cart: cartOf([(rum(), 1)]),
           payments: const [
             SalePayment(method: PaymentMethod.cash, amount: 1200),
@@ -103,6 +111,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cartOf([(rum(), 1)]),
         payments: const [SalePayment(method: PaymentMethod.cash, amount: 3000)],
       ),
@@ -115,7 +124,7 @@ void main() {
   test('an empty cart is refused', () async {
     final error = await refusal(
       build(),
-      const RecordSaleParams(cart: Cart(), payments: []),
+      const RecordSaleParams(change: 0, cart: Cart(), payments: []),
     );
     expect(error.code, 'cart');
   });
@@ -124,6 +133,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cartOf([(rum(), 1)]),
         payments: const [
           SalePayment(method: PaymentMethod.cash, amount: 3200),
@@ -138,6 +148,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cartOf([(rum(), 1)]),
         payments: const [SalePayment(method: PaymentMethod.tab, amount: 3200)],
       ),
@@ -149,6 +160,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cartOf([(rum(), 1)]).setQuantity(0, 0),
         payments: const [],
       ),
@@ -165,6 +177,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cart,
         payments: [SalePayment(method: PaymentMethod.cash, amount: cart.total)],
       ),
@@ -184,6 +197,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cart,
         payments: [SalePayment(method: PaymentMethod.cash, amount: cart.total)],
       ),
@@ -202,6 +216,7 @@ void main() {
     final error = await refusal(
       build(),
       RecordSaleParams(
+        change: 0,
         cart: cart,
         payments: [SalePayment(method: PaymentMethod.cash, amount: cart.total)],
       ),
@@ -215,10 +230,71 @@ void main() {
     final error = await refusal(
       build(CurrentUser()),
       RecordSaleParams(
+        change: 0,
         cart: cartOf([(rum(), 1)]),
         payments: const [SalePayment(method: PaymentMethod.cash, amount: 3200)],
       ),
     );
     expect(error.code, 'BR-112');
+  });
+
+  group('the receipt (ADR-0027)', () {
+    test(
+      'BR-90: a recorded sale queues its receipt, with the change given',
+      () async {
+        // Act
+        await build()(
+          RecordSaleParams(
+            cart: cartOf([(rum(), 1)]),
+            payments: const [
+              SalePayment(method: PaymentMethod.cash, amount: 3200),
+            ],
+            change: 1800,
+          ),
+        );
+
+        // Assert
+        verify(() => printing.printSale('sale-1', change: 1800)).called(1);
+      },
+    );
+
+    test('prohibition 10: a receipt that never finishes queuing does not hold '
+        'the sale up', () async {
+      // Arrange
+      when(() => printing.printSale(any(), change: any(named: 'change')))
+          .thenAnswer((_) => Completer<void>().future);
+
+      // Act
+      final result = await build()(
+        RecordSaleParams(
+          cart: cartOf([(rum(), 1)]),
+          payments: const [
+            SalePayment(method: PaymentMethod.cash, amount: 3200),
+          ],
+          change: 0,
+        ),
+      );
+
+      // Assert
+      expect(result, const Success<RecordedSale, AppError>(recorded));
+    });
+
+    test('a refused sale prints nothing', () async {
+      // Act
+      await build(CurrentUser())(
+        RecordSaleParams(
+          cart: cartOf([(rum(), 1)]),
+          payments: const [
+            SalePayment(method: PaymentMethod.cash, amount: 3200),
+          ],
+          change: 0,
+        ),
+      );
+
+      // Assert
+      verifyNever(
+        () => printing.printSale(any(), change: any(named: 'change')),
+      );
+    });
   });
 }

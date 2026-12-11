@@ -1,7 +1,7 @@
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/packaging_deposit.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';

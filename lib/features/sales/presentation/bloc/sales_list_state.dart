@@ -30,6 +30,10 @@ sealed class SalesListState with _$SalesListState {
     String? selectedId,
     @Default(false) bool isVoiding,
 
+    /// A receipt is being queued again: a second press waits, so it does not
+    /// print twice.
+    @Default(false) bool isReprinting,
+
     /// A refusal or failure, until the next action.
     String? errorMessage,
 

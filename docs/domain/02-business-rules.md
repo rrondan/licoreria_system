@@ -111,6 +111,9 @@ session** can be voided.
   2026-12-11.
 - A session left open from an earlier business day refuses a void, as it refuses a sale or a
   movement (BR-76): it is closed first.
+- **Its receipt stops waiting for the printer.** If it had not printed yet, it leaves the queue with
+  the void, and it cannot be reprinted: nobody should be handed a valid-looking receipt for a voided
+  sale. Decided by the developer on 2026-12-11 (PR #12 review).
 - **A sale with a tab part is not voided yet.** Its void would have to take the debt back from the
   customer's tab as well, which waits for the tab (F9). Until then the void is refused and the list
   says why. Decided by the developer on 2026-12-11, from the PR #11 review.
@@ -370,6 +373,10 @@ practice. (Until 2026-12-10 quick add opened on the first scan; a misread code t
 form. See `docs/plan/status.md`, Decisions made.)
 
 **BR-94 — The cash drawer only opens on cash payments.**
+It opens **at checkout, on the first attempt to print the receipt**. If that attempt fails, or the app
+closes before it, the receipt prints later **without opening the drawer**: by then nobody is paying,
+and five receipts that waited for paper would open it five times. Decided by the developer on
+2026-12-11 (PR #12 review). A reprint never opens it.
 
 ---
 
@@ -405,13 +412,19 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 - edit products, packagings and prices (creating one mid-sale is the exception, BR-114);
 - see reports, costs and margins;
 - record purchases without the administrator's PIN (BR-115);
-- void a sale someone else recorded.
+- void a sale someone else recorded;
+- choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
+  Decided by the developer on 2026-12-11: it is a setting of the PC, like the users.
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
 2026-12-10: the administrator voids any sale of the current session. Both roles **see** every sale of
 the session in the Ventas list; the assistant's void button shows only on their own. Decided by the
 developer on 2026-12-11.
+
+Both roles can also retry or **discard** a receipt that did not print, whoever made the sale, and
+**no record is kept of who discarded it**: the sale is intact and the receipt can be printed again
+from Ventas. Decided by the developer on 2026-12-11 (PR #12 review).
 
 **BR-111 — Each user signs in with their own 4-digit PIN.**
 The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,

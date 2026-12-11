@@ -168,22 +168,23 @@ customers.
           RUC: <ruc>  Tel: <phone>
               <address>
 ================================================
-TICKET INTERNO N° 000123
-14/08/2026 20:35        Dia operativo: 14/08/2026
+TICKET INTERNO Nro. 000123
+14/08/2026 00:35       Dia operativo: 13/08/2026
 ------------------------------------------------
-CANT DESCRIPCION                          IMPORTE
+CANT DESCRIPCION                         IMPORTE
 ------------------------------------------------
-  2  Pilsen 650ml Unidad                     8.00
-     HELADA                                  2.00
-  1  Pilsen 650ml Jaba x12                  45.00
-     Deposito botella x12                   24.00
-     Deposito jaba x1                        8.00
+  2  Pilsen 650ml Unidad                    8.00
+     HELADA                                 2.00
+  1  Pilsen 650ml Jaba x12                 45.00
+DEPOSITOS
+ 12  Botella 650ml retornable Unidad       24.00
+  1  Jaba plastica x12 Unidad               8.00
 ------------------------------------------------
-                              SUBTOTAL      87.00
-                              TOTAL     S/  87.00
+                           SUBTOTAL        87.00
+                              TOTAL     S/ 87.00
 ------------------------------------------------
-Efectivo                              S/ 100.00
-Vuelto                                S/  13.00
+Efectivo                               S/ 100.00
+Vuelto                                  S/ 13.00
 ================================================
    ESTE DOCUMENTO NO ES COMPROBANTE DE PAGO
         Solicite su boleta si la requiere
@@ -194,10 +195,34 @@ Vuelto                                S/  13.00
 Template rules:
 
 - The "not a tax document" notice is **mandatory** (BR-40). Do not remove it or shrink it.
-- Chilled surcharge lines and returnable deposit lines are shown **indented under their product**,
-  so the customer understands where the amount comes from.
-- If the sale recorded a Boleta from the book, add a line with its series and number.
+- The chilled surcharge is shown **indented under its product** as `HELADA`, so the customer
+  understands where the amount comes from.
+- **Returnable deposits are printed in a `DEPOSITOS` block of their own, after the merchandise**,
+  one line per returnable as `sale_lines` stores it. Until 2026-12-11 this rule put each deposit
+  indented under its product, as the example above once did; a deposit line is not linked to the
+  product that charged it (one line per returnable type, BR-35), so the receipt cannot say which
+  product it came from. Decided by the shopkeeper on 2026-12-11; see `docs/plan/status.md`.
+- A line too long for its column wraps under itself; the amount stays on the first line, at the
+  right edge. A line of the header or footer wider than 48 columns wraps at a word.
+- If the sale recorded a Boleta from the book, add a line with its series and number
+  (`Boleta: B001-000045`).
+- `DESCUENTO` is printed between the subtotal and the total only when the sale had one.
 - The business day is printed when it differs from the calendar date (sales after midnight).
+- `Efectivo` is **what the customer handed over**: the cash the sale kept plus the change, as in the
+  example. `sale_payments.amount` holds only what the sale kept (INV-10), and printing that alone
+  gave a receipt that did not add up (PR #12 review, B1).
+- `Vuelto` is printed when there was change. A reprint says `*** REIMPRESION ***` under the header
+  and prints no change: it is known only at checkout and never stored (BR-22). Its `Efectivo` is
+  therefore what the sale kept.
+- **The whole receipt is ASCII.** The printer's code page is not known until the unit is at hand
+  (open question 1), so the renderer transliterates (`ñ` → `n`, `á` → `a`) and selects no code
+  page; anything it cannot transliterate prints as `?`. `N°` became `Nro.` for the same reason.
+  Revisit once the store's printer has been tested: if `ESC t` with CP850 prints accents cleanly,
+  the transliteration can go.
+- **The cash drawer opens before the receipt prints** (BR-94), on a sale with a cash payment and
+  never on a reprint: she counts the change while the paper comes out. **Only the first attempt
+  carries the pulse** (decided 2026-12-11): the queue takes it out of the stored bytes when an
+  attempt fails, and out of everything still waiting when the app starts.
 
 ---
 
@@ -210,15 +235,37 @@ Template rules:
 **Do not use the PDF path** from the `printing` package: it gives unpredictable margins at 80 mm.
 
 **Architecture** (ADR-0028): the implementation lives in
-`lib/features/printing/data/datasources/windows_printer_datasource.dart`, behind a contract in
+`lib/features/printing/data/datasources/windows_printer_data_source.dart`, behind a contract in
 `domain/`. A `FakePrinter` writes the bytes to a file, so development and testing work on any
-operating system.
+operating system. It is `FilePrinterDataSource`: each print is a `.bin` with the raw bytes and a
+readable `.txt` beside it, in `Documents\LicoreriaSystem\tickets\`. Off Windows it is the only
+printer; in the demo build on Windows (`--dart-define=SEED=demo`) it is listed beside Windows' own,
+as "Archivo (sin impresora)".
+
+**Printer status** (BR-91): before writing, the datasource reads the spooler's `PRINTER_INFO_2`
+status and refuses the job with a message she can act on — out of paper, cover open, off or
+disconnected, paused in Windows — instead of leaving it in Windows' own queue.
+`WindowsPrinterStatus` maps the bits, apart from the FFI. The status bits and the Win32 error code go
+to the log with every failed attempt: read `app.log` first on 2026-12-27. **Unverified on the
+store's unit:**
+many USB receipt drivers report none of this to the spooler, and then a job is accepted and the
+failure only shows on paper. Check on 2026-12-27.
+
+**Choosing the printer** (F10 steps 2 and 3): the administrator's "Impresora" screen lists the
+printers installed in Windows, keeps the one picked in `shared_preferences` (an app preference,
+never domain data), and prints a test page with a 48-column ruler on it.
 
 **Lifecycle:** open and close the handle **per operation**, with `try/finally`. A handle left open
-all day dies if the USB is unplugged and never recovers.
+all day dies if the USB is unplugged and never recovers. A job written only in part is dropped with
+`AbortPrinter`, so a retry does not print after half a receipt. The calls run in an isolate of their
+own: an unreachable network printer blocks them for seconds, and the window must not freeze.
 
 **Queue** (ADR-0027): printing never blocks a sale. The receipt is rendered to bytes, stored in
-`print_queue`, and a worker drains it with retries.
+`print_queue`, and a worker drains it with retries: three automatic attempts five seconds apart,
+then `failed` until she presses "Reintentar" (decided 2026-12-11). The dark bar says nothing while
+every receipt prints, and "N tickets sin imprimir · Reintentar" once one does not; the count opens
+the queue, where each one says why and can be discarded. A voided sale's receipt leaves the queue
+(BR-24).
 
 ---
 

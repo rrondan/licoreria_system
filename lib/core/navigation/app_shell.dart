@@ -7,7 +7,8 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 
 /// The persistent shell of Phase 2 — ADR-0013. A dark bar with the four
-/// sections, the cash session and who is at the counter, then the tocapu
+/// sections, the receipts not printed (when there are any), the cash session
+/// and who is at the counter, then the tocapu
 /// stripe, then the section itself.
 ///
 /// Each tab is a branch of a `StatefulShellRoute`, so it keeps its state: a
@@ -17,12 +18,17 @@ import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
+    required this.printStatus,
     required this.cashStatus,
     required this.userMenu,
     super.key,
   });
 
   final StatefulNavigationShell navigationShell;
+
+  /// The receipts not printed, from the `printing` feature by way of the
+  /// router. Empty while every receipt prints.
+  final Widget printStatus;
 
   /// The cash session, from the `cash` feature by way of the router.
   final Widget cashStatus;
@@ -43,6 +49,7 @@ class AppShell extends StatelessWidget {
               index,
               initialLocation: index == navigationShell.currentIndex,
             ),
+            printStatus: printStatus,
             cashStatus: cashStatus,
             userMenu: userMenu,
           ),
@@ -65,6 +72,7 @@ class ShellBar extends StatelessWidget {
     required this.onTabSelected,
     required this.cashStatus,
     required this.userMenu,
+    this.printStatus = const SizedBox.shrink(),
     super.key,
   });
 
@@ -78,6 +86,9 @@ class ShellBar extends StatelessWidget {
 
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
+
+  /// Draws its own gap after it when it shows: it is empty most of the time.
+  final Widget printStatus;
   final Widget cashStatus;
   final Widget userMenu;
 
@@ -100,6 +111,7 @@ class ShellBar extends StatelessWidget {
                   onTap: () => onTabSelected(index),
                 ),
               const Spacer(),
+              printStatus,
               cashStatus,
               AppSpacing.horizontalLg,
               userMenu,

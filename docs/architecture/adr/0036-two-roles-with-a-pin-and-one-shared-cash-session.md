@@ -56,6 +56,13 @@ only a sale they recorded themselves**, still within the current session (BR-24)
 voids any sale of the current session. Every sale already records its user (point 4), so the rule
 needs no schema change. BR-110 carries it.
 
+### Amendment 2026-12-11 — the receipt printer is the administrator's
+
+Decision 2 gains a fourth area: **choosing the receipt printer and printing its test page** (F10, the
+"Impresora" screen). It is a setting of the PC, like the users. `Permission.configurePrinter` hides
+the menu entry and the screen (BR-113), and `SelectPrinterUseCase` and `PrintTestPageUseCase` check
+it as well. BR-110 carries it.
+
 ## Alternatives considered
 
 - **Keep a single user and add an "admin PIN" for protected screens.** It is simpler: no

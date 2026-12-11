@@ -1,15 +1,18 @@
+import 'dart:async';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
@@ -28,10 +31,11 @@ part 'record_sale_usecase.freezed.dart';
 /// datasource.
 @injectable
 class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
-  const RecordSaleUseCase(this._repository, this._currentUser);
+  const RecordSaleUseCase(this._repository, this._currentUser, this._printing);
 
   final SalesRepository _repository;
   final CurrentUser _currentUser;
+  final ReceiptPrinting _printing;
 
   static const String _context = 'RecordSaleUseCase';
 
@@ -51,11 +55,18 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
     final invalid = _checkCart(params.cart) ?? _checkPayments(params);
     if (invalid != null) return Error(invalid);
 
-    return _repository.recordSale(
+    final result = await _repository.recordSale(
       cart: params.cart,
       payments: params.payments,
       userId: user.id,
     );
+    // BR-21's last step, after the commit and never awaited: the receipt is
+    // queued, and a printer out of paper does not hold the sale up
+    // (prohibition 10, BR-90).
+    if (result case Success(:final data)) {
+      unawaited(_printing.printSale(data.id, change: params.change));
+    }
+    return result;
   }
 
   AppError? _checkCart(Cart cart) {
@@ -140,5 +151,9 @@ sealed class RecordSaleParams with _$RecordSaleParams {
 
     /// What each method applies to the sale; their sum is the total (BR-22).
     required List<SalePayment> payments,
+
+    /// Céntimos given back from the cash. Never stored (BR-22): it is only
+    /// printed on the receipt.
+    required int change,
   }) = _RecordSaleParams;
 }

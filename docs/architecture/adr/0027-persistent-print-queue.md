@@ -24,6 +24,16 @@ Printing **never** blocks a sale. The order is:
 The queue is visible to the shopkeeper and retryable by hand. Any receipt can be reprinted from the
 sales history.
 
+### Amendment 2026-12-11 — a voided sale prints nothing, and a late receipt keeps the drawer shut
+
+Two decisions of the developer while answering the PR #12 review narrow the paragraphs above:
+
+- "Any receipt" means any receipt of a **completed** sale. A voided sale is not reprinted, and its
+  receipt leaves the queue if it was still waiting (BR-24). Every read of the queue leaves it out by
+  looking at the sale, so the void's transaction does not need to know about printing.
+- The stored bytes are what prints, however many retries it takes, **except for the drawer pulse**:
+  only the first attempt carries it (BR-94).
+
 ## Alternatives considered
 
 **Synchronous printing inside the transaction.** It guarantees that every recorded sale has a

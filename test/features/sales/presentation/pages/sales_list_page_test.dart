@@ -6,9 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
-import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
@@ -18,6 +18,7 @@ import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_blo
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/user_fixtures.dart';
@@ -28,6 +29,7 @@ import '../../../../support/widget_host.dart';
 void main() {
   late MockSalesRepository repository;
   late MockVoidSaleUseCase voidSale;
+  late MockReceiptPrinting printing;
   late SalesListBloc bloc;
 
   final mixed = buildSale(
@@ -57,6 +59,7 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     voidSale = MockVoidSaleUseCase();
+    printing = MockReceiptPrinting();
     when(() => voidSale(any())).thenAnswer((_) async => const Success(null));
   });
 
@@ -76,8 +79,12 @@ void main() {
     );
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
-    bloc = SalesListBloc(repository, voidSale, user ?? signedInAdmin())
-      ..add(const SalesListEvent.started());
+    bloc = SalesListBloc(
+      repository,
+      voidSale,
+      user ?? signedInAdmin(),
+      printing,
+    )..add(const SalesListEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
       tester,
@@ -97,6 +104,22 @@ void main() {
     expect(find.text('N° 1'), findsOneWidget);
     expect(find.text('Venta N° 2'), findsOneWidget);
     expect(find.text(SalesStrings.voidAction), findsOneWidget);
+  });
+
+  testWidgets('ADR-0027: "Reimprimir ticket" queues the sale shown, and says '
+      'so', (tester) async {
+    // Arrange
+    when(() => printing.reprintSale(any()))
+        .thenAnswer((_) async => const Success(null));
+    await pumpPage(tester);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.reprintAction));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(() => printing.reprintSale('sale-2')).called(1);
+    expect(find.text('Ticket N° 2 enviado a imprimir.'), findsOneWidget);
   });
 
   testWidgets('a voided sale says when, who and why (INV-13), and offers no '
@@ -307,7 +330,7 @@ void main() {
     when(repository.watchSessionSales).thenAnswer((_) => stream.stream);
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
-    bloc = SalesListBloc(repository, voidSale, signedInAdmin())
+    bloc = SalesListBloc(repository, voidSale, signedInAdmin(), printing)
       ..add(const SalesListEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
