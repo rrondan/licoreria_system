@@ -24,6 +24,10 @@ import 'package:licoreria_system/core/database/tables/sales_table.dart';
 /// The surcharge is stored apart rather than folded into `unit_price` (BR-18) so the
 /// store can report how much revenue comes from selling chilled alone — which is one
 /// of the six reports of BR-101.
+///
+/// **`idx_sale_line_sale`** (v6, PR #11 review): a sale's lines are read by sale,
+/// for the sales list and the void.
+@TableIndex(name: 'idx_sale_line_sale', columns: {#saleId})
 class SaleLinesTable extends Table with AuditedTable {
   @override
   String get tableName => 'sale_lines';

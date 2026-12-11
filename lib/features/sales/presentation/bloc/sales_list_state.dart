@@ -1,5 +1,10 @@
 part of 'sales_list_bloc.dart';
 
+/// A void refused because the drawer had less cash than its refund (BR-77):
+/// what she submitted, so the dialog can open again with her reason in it
+/// and let her confirm (PR #11 review, suggestion 5).
+typedef VoidRetry = ({Sale sale, String reason});
+
 @freezed
 sealed class SalesListState with _$SalesListState {
   const factory SalesListState.loading() = SalesListLoading;
@@ -9,6 +14,12 @@ sealed class SalesListState with _$SalesListState {
   const factory SalesListState.ready({
     /// `null` with no session open.
     required SessionSales? sessionSales,
+
+    /// Who is looking, and whether their role may void someone else's sale
+    /// (BR-110). Part of the state, so the button and its reason follow
+    /// from it (PR #11 review, suggestion 9). `null` with nobody signed in.
+    required String? userId,
+    required bool mayVoidOthers,
 
     /// `null` until the session has been read once.
     SellingStatus? sellingStatus,
@@ -24,6 +35,9 @@ sealed class SalesListState with _$SalesListState {
 
     /// What just happened ("Venta N° 12 anulada."), until the next action.
     String? notice,
+
+    /// Set by a BR-77 refusal, until the page reopens the dialog.
+    VoidRetry? overdrawRetry,
   }) = SalesListReady;
 }
 
@@ -45,5 +59,22 @@ extension SalesListReadyView on SalesListReady {
       if (sale.id == selectedId) return sale;
     }
     return sales.first;
+  }
+
+  /// Why [sale] cannot be voided by whoever is looking, or `null` when it
+  /// can. A voided sale has nothing to void. The page shows this in place of
+  /// the button; the transaction checks the same rules again.
+  String? whyCannotVoid(Sale sale) {
+    if (sale.isVoided) return null;
+    if (sellingStatus is SellingEarlierDaySession) {
+      return SalesStrings.cannotVoidEarlierDay;
+    }
+    final viewer = userId;
+    if (viewer == null ||
+        !sale.isVoidableBy(userId: viewer, mayVoidOthers: mayVoidOthers)) {
+      return SalesStrings.cannotVoidOthers;
+    }
+    if (sale.hasTabPart) return SalesStrings.cannotVoidTab;
+    return null;
   }
 }

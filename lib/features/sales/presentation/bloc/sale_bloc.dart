@@ -16,6 +16,7 @@ import 'package:licoreria_system/features/sales/domain/entities/selling_status.d
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/packaging_search.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
+import 'package:licoreria_system/features/sales/presentation/bloc/selling_status_watch.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_query.dart';
 
 part 'sale_bloc.freezed.dart';
@@ -29,7 +30,8 @@ part 'sale_state.dart';
 /// sale the cart empties for the next customer, with no dialog in between
 /// (F1, steps 8 and 10).
 @injectable
-class SaleBloc extends Bloc<SaleEvent, SaleState> {
+class SaleBloc extends Bloc<SaleEvent, SaleState>
+    with SellingStatusWatch<SaleEvent, SaleState> {
   SaleBloc(this._repository, this._recordSale)
     : super(const SaleState.loading()) {
     on<SaleStarted>(_onStarted);
@@ -57,7 +59,16 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
   final RecordSaleUseCase _recordSale;
 
   StreamSubscription<List<SellablePackaging>>? _catalog;
-  StreamSubscription<SellingStatus>? _status;
+
+  @override
+  SalesRepository get statusSource => _repository;
+
+  @override
+  SaleEvent statusUpdated(SellingStatus status) =>
+      SaleEvent.sellingStatusUpdated(status);
+
+  @override
+  SaleEvent statusFailed() => const SaleEvent.loadFailed();
 
   Future<void> _onStarted(SaleStarted event, Emitter<SaleState> emit) async {
     await _catalog?.cancel();
@@ -66,16 +77,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
       (catalog) => add(SaleEvent.catalogUpdated(catalog)),
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
-    _watchStatus();
-  }
-
-  /// (Re)subscribes to the session: the first emission reads it afresh.
-  void _watchStatus() {
-    unawaited(_status?.cancel());
-    _status = _repository.watchSellingStatus().listen(
-      (status) => add(SaleEvent.sellingStatusUpdated(status)),
-      onError: (Object _) => add(const SaleEvent.loadFailed()),
-    );
+    watchSellingStatus();
   }
 
   /// The cart follows the catalog: a price changed in the Catálogo tab shows
@@ -316,9 +318,8 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
         // The cart stays as it was: nothing was recorded (BR-21).
         emit(after.copyWith(isSaving: false, errorMessage: error.message));
         // The session closed, or the cutoff hour passed with the screen open:
-        // read it again, so Cobrar turns off and says why (PR #10 review,
-        // suggestion 6). The stream re-reads only when a table is written.
-        if (error.code case 'BR-20' || 'BR-76') _watchStatus();
+        // read it again, so Cobrar turns off and says why.
+        rewatchSellingStatusAfter(error);
     }
   }
 
@@ -400,7 +401,6 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
   @override
   Future<void> close() async {
     await _catalog?.cancel();
-    await _status?.cancel();
     return super.close();
   }
 }

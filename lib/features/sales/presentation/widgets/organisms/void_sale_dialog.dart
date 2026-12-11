@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
@@ -19,20 +20,39 @@ typedef VoidSaleInput = ({String reason, bool allowOverdraw});
 /// way it was paid (decided 2026-12-11): the cash leaves the drawer; Yape,
 /// Plin and card go back outside the system. A cash refund larger than
 /// [expectedCash] asks her to confirm first, as a withdrawal does (BR-77).
+///
+/// [overdrawRefused]: the transaction refused it for BR-77 after she sent it,
+/// because the drawer changed meanwhile. The dialog opens again with
+/// [initialReason] and the warning already shown, so the next press confirms
+/// (PR #11 review, suggestion 5).
 Future<VoidSaleInput?> showVoidSaleDialog(
   BuildContext context, {
   required Sale sale,
   required int expectedCash,
+  String initialReason = '',
+  bool overdrawRefused = false,
 }) => showDialog<VoidSaleInput>(
   context: context,
-  builder: (_) => _VoidSaleDialog(sale: sale, expectedCash: expectedCash),
+  builder: (_) => _VoidSaleDialog(
+    sale: sale,
+    expectedCash: expectedCash,
+    initialReason: initialReason,
+    overdrawRefused: overdrawRefused,
+  ),
 );
 
 class _VoidSaleDialog extends StatefulWidget {
-  const _VoidSaleDialog({required this.sale, required this.expectedCash});
+  const _VoidSaleDialog({
+    required this.sale,
+    required this.expectedCash,
+    required this.initialReason,
+    required this.overdrawRefused,
+  });
 
   final Sale sale;
   final int expectedCash;
+  final String initialReason;
+  final bool overdrawRefused;
 
   @override
   State<_VoidSaleDialog> createState() => _VoidSaleDialogState();
@@ -40,11 +60,22 @@ class _VoidSaleDialog extends StatefulWidget {
 
 class _VoidSaleDialogState extends State<_VoidSaleDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _reason = TextEditingController();
+  late final _reason = TextEditingController(text: widget.initialReason);
 
   /// Set when the cash refund is more than the expected cash; the next press
   /// confirms it.
   String? _overdrawWarning;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.overdrawRefused) _overdrawWarning = _warning();
+  }
+
+  String _warning() => AppStrings.replace(SalesStrings.voidOverdrawWarning, {
+    'expected': Money.format(widget.expectedCash),
+    'amount': Money.format(widget.sale.cashPart),
+  });
 
   @override
   void dispose() {
@@ -54,18 +85,16 @@ class _VoidSaleDialogState extends State<_VoidSaleDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validateAndFocusFirstError()) return;
-    final cash = widget.sale.cashPart;
-    final overdraws = cash > widget.expectedCash;
-    if (overdraws && _overdrawWarning == null) {
-      setState(() {
-        _overdrawWarning = AppStrings.replace(
-          SalesStrings.voidOverdrawWarning,
-          {
-            'expected': Money.format(widget.expectedCash),
-            'amount': Money.format(cash),
-          },
+    // A refusal from the transaction counts as an overdraw even if the
+    // amount she was shown says otherwise: the drawer it read is the newer.
+    final overdraws =
+        widget.overdrawRefused ||
+        CashOverdraw.exceeds(
+          outgoing: widget.sale.cashPart,
+          expected: widget.expectedCash,
         );
-      });
+    if (overdraws && _overdrawWarning == null) {
+      setState(() => _overdrawWarning = _warning());
       return;
     }
     Navigator.of(context)

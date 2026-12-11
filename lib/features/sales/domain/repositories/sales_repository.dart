@@ -42,14 +42,18 @@ abstract interface class SalesRepository {
   /// marked voided with [reason] and who did it (INV-13), each row with its
   /// outbox entry.
   ///
-  /// Refused with code `BR-24` when the sale is already voided or is not of
-  /// the open session, `BR-20` with no session open, `BR-76` when the open one
-  /// is from an earlier business day, and `BR-77` when its cash part is more
-  /// than the expected cash, unless [allowOverdraw].
+  /// Refused with code `INV-13` with a blank reason, `BR-110` when the sale is
+  /// someone else's and not [mayVoidOthers], `BR-24` when it is already
+  /// voided, is not of the open session or has a tab part, `BR-20` with no
+  /// session open, `BR-76` when the open one is from an earlier business day,
+  /// and `BR-77` when its cash part is more than the expected cash, unless
+  /// [allowOverdraw]. Each is checked inside the transaction, against the
+  /// stored rows (PR #11 review, suggestion 3).
   Future<Result<void, AppError>> voidSale({
     required String saleId,
     required String reason,
     required String userId,
+    required bool mayVoidOthers,
     required bool allowOverdraw,
   });
 }

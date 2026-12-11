@@ -4,7 +4,9 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/data/repositories/sales_repository_impl.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/sales_fixtures.dart';
@@ -106,5 +108,95 @@ void main() {
 
     // Assert
     expect(result, const Error<RecordedSale, AppError>(refused));
+  });
+
+  group('the sales list — PR #11 review, suggestion 10', () {
+    test('ADR-0033: should drop a re-emission of the same sales', () async {
+      // Arrange
+      SessionSales listed() =>
+          SessionSales(sales: [buildSale()], expectedCash: 8200);
+      when(dataSource.watchSessionSales).thenAnswer(
+        (_) => Stream.fromIterable([
+          listed(),
+          listed(),
+          null,
+          SessionSales(
+            sales: [buildSale(status: SaleStatus.voided)],
+            expectedCash: 5000,
+          ),
+        ]),
+      );
+
+      // Act
+      final emissions = await repository.watchSessionSales().toList();
+
+      // Assert
+      expect(emissions, hasLength(3));
+      expect(emissions[1], isNull);
+    });
+
+    test('should pass the void through with who may void what', () async {
+      // Arrange
+      when(
+        () => dataSource.voidSale(
+          saleId: any(named: 'saleId'),
+          reason: any(named: 'reason'),
+          userId: any(named: 'userId'),
+          mayVoidOthers: any(named: 'mayVoidOthers'),
+          allowOverdraw: any(named: 'allowOverdraw'),
+        ),
+      ).thenAnswer((_) async {});
+
+      // Act
+      final result = await repository.voidSale(
+        saleId: 'sale-1',
+        reason: 'Se equivocó',
+        userId: 'user-assistant',
+        mayVoidOthers: false,
+        allowOverdraw: true,
+      );
+
+      // Assert
+      expect(result, isA<Success<void, AppError>>());
+      verify(
+        () => dataSource.voidSale(
+          saleId: 'sale-1',
+          reason: 'Se equivocó',
+          userId: 'user-assistant',
+          mayVoidOthers: false,
+          allowOverdraw: true,
+        ),
+      ).called(1);
+    });
+
+    test('should re-propagate a refused void unchanged', () async {
+      // Arrange
+      const refused = AppError.business(
+        message: 'Solo puedes anular tus propias ventas.',
+        code: 'BR-110',
+        context: 'voidSale',
+      );
+      when(
+        () => dataSource.voidSale(
+          saleId: any(named: 'saleId'),
+          reason: any(named: 'reason'),
+          userId: any(named: 'userId'),
+          mayVoidOthers: any(named: 'mayVoidOthers'),
+          allowOverdraw: any(named: 'allowOverdraw'),
+        ),
+      ).thenThrow(refused);
+
+      // Act
+      final result = await repository.voidSale(
+        saleId: 'sale-1',
+        reason: 'Se equivocó',
+        userId: 'user-assistant',
+        mayVoidOthers: false,
+        allowOverdraw: false,
+      );
+
+      // Assert
+      expect(result, const Error<void, AppError>(refused));
+    });
   });
 }

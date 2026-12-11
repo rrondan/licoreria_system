@@ -99,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 5;
+  static const int latestSchemaVersion = 6;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -266,6 +266,35 @@ class AppDatabase extends _$AppDatabase {
                 'ON cash_movements (cash_session_id)',
           ),
         );
+      }
+      if (from < 6 && to >= 6) {
+        // v5 → v6 — the PR #11 review, 2026-12-11: indexes on the columns the
+        // sales list and the void read by — sales by session, lines and
+        // payments by sale. Index creations only: no row changes, and
+        // `IF NOT EXISTS` makes the step safe to run again.
+        await transaction(() async {
+          await m.createIndex(
+            Index(
+              'idx_sale_session',
+              'CREATE INDEX IF NOT EXISTS idx_sale_session '
+                  'ON sales (cash_session_id)',
+            ),
+          );
+          await m.createIndex(
+            Index(
+              'idx_sale_line_sale',
+              'CREATE INDEX IF NOT EXISTS idx_sale_line_sale '
+                  'ON sale_lines (sale_id)',
+            ),
+          );
+          await m.createIndex(
+            Index(
+              'idx_sale_payment_sale',
+              'CREATE INDEX IF NOT EXISTS idx_sale_payment_sale '
+                  'ON sale_payments (sale_id)',
+            ),
+          );
+        });
       }
     },
     beforeOpen: (details) async {

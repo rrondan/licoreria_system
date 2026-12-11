@@ -166,12 +166,14 @@ you discover a product is being sold at nearly cost.
 1. Find the sale by receipt number or from the day's list: the **Ventas** tab, which lists the
    open session's sales, newest first, for both roles.
 2. It can only be voided if it belongs to the **current cash session** (BR-24). The assistant voids
-   only a sale of their own; the administrator, any (BR-110).
+   only a sale of their own; the administrator, any (BR-110). A sale with a tab part is not voided
+   until the tab (F9) exists (BR-24).
 3. A written reason is required. The dialog says what to give back, by each way it was paid: the
    cash leaves the drawer, and Yape, Plin and card go back outside the system (BR-24).
 4. On confirm, in one transaction: reversing stock movements, reversing cash movement, and
    `status = 'voided'`. A cash refund larger than the expected cash asks to confirm first, as a
-   withdrawal does (BR-77).
+   withdrawal does (BR-77); if the drawer changed while the dialog was open, it opens again with
+   the reason kept.
 5. The receipt number is not reused (BR-25).
 
 ---

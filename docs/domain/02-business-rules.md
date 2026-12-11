@@ -111,6 +111,12 @@ session** can be voided.
   2026-12-11.
 - A session left open from an earlier business day refuses a void, as it refuses a sale or a
   movement (BR-76): it is closed first.
+- **A sale with a tab part is not voided yet.** Its void would have to take the debt back from the
+  customer's tab as well, which waits for the tab (F9). Until then the void is refused and the list
+  says why. Decided by the developer on 2026-12-11, from the PR #11 review.
+- If the drawer loses cash while the void dialog is open, the refusal at submit reopens the dialog
+  with the reason already typed and the BR-77 warning, so she confirms instead of starting over
+  (PR #11 review, 2026-12-11).
 
 **BR-25 — The receipt number is global and never reused.**
 A voided sale keeps its number. Gaps are normal and auditable.
@@ -380,7 +386,8 @@ Sales by payment method. Sales by hour. Revenue from chilled surcharge.
 
 **BR-103 — Returnable deposits are not revenue.**
 Lines with `is_returnable_line = 1` are reported apart from merchandise revenue. A deposit is
-money that may go back out.
+money that may go back out. The sales list's "N ventas · S/ X" follows this rule too: S/ X is what
+was sold, deposits left out (decided by the developer on 2026-12-11, from the PR #11 review).
 
 **BR-104 — Own use and external withdrawals are reported separately.**
 They are not sales, but they do consume stock. A product that "disappears" without a sale must be

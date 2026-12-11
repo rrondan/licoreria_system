@@ -24,5 +24,8 @@ sealed class SessionSales with _$SessionSales {
   Iterable<Sale> get completed =>
       sales.where((s) => s.status == SaleStatus.completed);
 
-  int get completedTotal => completed.fold(0, (total, s) => total + s.total);
+  /// What the completed sales sold, deposits left out: deposits are not
+  /// revenue (BR-103, decided 2026-12-11).
+  int get completedRevenue =>
+      completed.fold(0, (total, s) => total + s.merchandiseTotal);
 }

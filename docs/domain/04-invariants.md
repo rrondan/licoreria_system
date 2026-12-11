@@ -221,6 +221,11 @@ CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NUL
        AND voided_by_user_id IS NOT NULL))
 ```
 
+The `CHECK` refuses a `NULL` reason, not a blank one. The void transaction refuses a reason that
+is blank once trimmed, whatever its caller checked (PR #11 review, 2026-12-11): test
+`INV-13: a blank reason is refused, whatever the caller checked` in
+`sales_local_data_source_test.dart`.
+
 **Test:** `INV-13: rejects voiding without a reason`
 **Phase:** 2
 

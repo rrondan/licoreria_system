@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
@@ -33,12 +37,18 @@ void main() {
   );
   final ready = SalesListReady(
     sessionSales: listed,
+    userId: 'user-admin',
+    mayVoidOthers: true,
     sellingStatus: const SellingStatus.open(),
+  );
+  final assistantsView = ready.copyWith(
+    userId: 'user-assistant',
+    mayVoidOthers: false,
   );
 
   setUpAll(
     () => registerFallbackValue(
-      VoidSaleParams(sale: buildSale(), reason: '', allowOverdraw: false),
+      const VoidSaleParams(saleId: '', reason: '', allowOverdraw: false),
     ),
   );
 
@@ -84,6 +94,38 @@ void main() {
       act: (bloc) => bloc.add(const SalesListEvent.started()),
       expect: () => [const SalesListState.failed(SalesStrings.loadFailed)],
     );
+
+    final lateSales = StreamController<SessionSales?>.broadcast();
+    tearDownAll(lateSales.close);
+
+    blocTest<SalesListBloc, SalesListState>(
+      'PR #11 review, 2: a status read before the sales arrive is kept',
+      build: build,
+      setUp: () {
+        when(repository.watchSessionSales).thenAnswer((_) => lateSales.stream);
+        when(repository.watchSellingStatus).thenAnswer(
+          (_) => Stream.value(
+            SellingStatus.earlierDaySession(
+              businessDay: DateTime(2026, 12, 9),
+              daysBehind: 1,
+            ),
+          ),
+        );
+      },
+      act: (bloc) async {
+        bloc.add(const SalesListEvent.started());
+        // The status is read and handled while the state is still loading;
+        // only then do the sales come.
+        await pumpEventQueue();
+        expect(bloc.state, const SalesListState.loading());
+        lateSales.add(listed);
+      },
+      verify: (bloc) {
+        final state = bloc.state as SalesListReady;
+        expect(state.sellingStatus, isA<SellingEarlierDaySession>());
+        expect(state.whyCannotVoid(first), SalesStrings.cannotVoidEarlierDay);
+      },
+    );
   });
 
   group('finding a sale — F7 step 1', () {
@@ -119,35 +161,60 @@ void main() {
     );
   });
 
-  group('whyCannotVoid — BR-110', () {
+  group('whyCannotVoid — BR-110, from the state (PR #11 review, 9)', () {
+    blocTest<SalesListBloc, SalesListState>(
+      'the assistant\'s view carries who she is and that she may not void '
+      'others\' sales',
+      build: () => build(signedInAssistant()),
+      act: (bloc) => bloc.add(const SalesListEvent.started()),
+      verify: (bloc) => expect(bloc.state, assistantsView),
+    );
+
     test('the administrator may void any sale', () {
-      final bloc = build()..emit(ready);
-      expect(bloc.whyCannotVoid(twelfth), isNull);
-      expect(bloc.whyCannotVoid(first), isNull);
+      expect(ready.whyCannotVoid(twelfth), isNull);
+      expect(ready.whyCannotVoid(first), isNull);
     });
 
     test('the assistant may void only her own', () {
-      final bloc = build(signedInAssistant())..emit(ready);
-      expect(bloc.whyCannotVoid(twelfth), isNull);
-      expect(bloc.whyCannotVoid(first), SalesStrings.cannotVoidOthers);
+      expect(assistantsView.whyCannotVoid(twelfth), isNull);
+      expect(
+        assistantsView.whyCannotVoid(first),
+        SalesStrings.cannotVoidOthers,
+      );
+    });
+
+    test('nobody signed in voids nothing', () {
+      expect(
+        ready.copyWith(userId: null).whyCannotVoid(first),
+        SalesStrings.cannotVoidOthers,
+      );
     });
 
     test('BR-76: nobody voids in a session of an earlier day', () {
-      final bloc = build()
-        ..emit(
-          ready.copyWith(
-            sellingStatus: SellingStatus.earlierDaySession(
-              businessDay: DateTime(2026, 12, 9),
-              daysBehind: 1,
-            ),
-          ),
-        );
-      expect(bloc.whyCannotVoid(first), SalesStrings.cannotVoidEarlierDay);
+      final earlier = ready.copyWith(
+        sellingStatus: SellingStatus.earlierDaySession(
+          businessDay: DateTime(2026, 12, 9),
+          daysBehind: 1,
+        ),
+      );
+      expect(earlier.whyCannotVoid(first), SalesStrings.cannotVoidEarlierDay);
+    });
+
+    test('PR #11 review, 6: a sale with a tab part is not voided here yet', () {
+      final onTab = buildSale(
+        payments: const [
+          SalePayment(method: PaymentMethod.cash, amount: 2000),
+          SalePayment(method: PaymentMethod.tab, amount: 1200),
+        ],
+      );
+      expect(ready.whyCannotVoid(onTab), SalesStrings.cannotVoidTab);
     });
 
     test('a voided sale has nothing to explain', () {
-      final bloc = build(signedInAssistant())..emit(ready);
-      expect(bloc.whyCannotVoid(buildSale(status: SaleStatus.voided)), isNull);
+      expect(
+        assistantsView.whyCannotVoid(buildSale(status: SaleStatus.voided)),
+        isNull,
+      );
     });
   });
 
@@ -172,8 +239,8 @@ void main() {
       ],
       verify: (_) => verify(
         () => voidSale(
-          VoidSaleParams(
-            sale: twelfth,
+          const VoidSaleParams(
+            saleId: 'sale-12',
             reason: 'Se equivocó',
             allowOverdraw: true,
           ),
@@ -229,6 +296,41 @@ void main() {
         ),
       ),
       verify: (_) => verify(repository.watchSellingStatus).called(1),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'PR #11 review, 5: a BR-77 refusal asks for the dialog again, with '
+      'her reason, instead of an error',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => voidSale(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: 'Hay menos efectivo',
+            code: 'BR-77',
+            context: 'test',
+          ),
+        ),
+      ),
+      act: (bloc) => bloc.add(
+        SalesListEvent.voidSubmitted(
+          sale: first,
+          reason: 'Cobro duplicado',
+          allowOverdraw: false,
+        ),
+      ),
+      expect: () => [
+        ready.copyWith(isVoiding: true),
+        ready.copyWith(overdrawRetry: (sale: first, reason: 'Cobro duplicado')),
+      ],
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'overdrawRetryShown takes the request, so the dialog opens once',
+      build: build,
+      seed: () => ready.copyWith(overdrawRetry: (sale: first, reason: 'x')),
+      act: (bloc) => bloc.add(const SalesListEvent.overdrawRetryShown()),
+      expect: () => [ready],
     );
   });
 

@@ -14,6 +14,9 @@ void main() {
     WidgetTester tester, {
     List<SalePayment>? payments,
     ValueChanged<VoidSaleInput?>? onClosed,
+    int expectedCash = 10000,
+    String initialReason = '',
+    bool overdrawRefused = false,
   }) async {
     await pumpHosted(
       tester,
@@ -23,7 +26,9 @@ void main() {
             final input = await showVoidSaleDialog(
               context,
               sale: buildSale(payments: payments),
-              expectedCash: 10000,
+              expectedCash: expectedCash,
+              initialReason: initialReason,
+              overdrawRefused: overdrawRefused,
             );
             onClosed?.call(input);
           },
@@ -81,5 +86,78 @@ void main() {
     // Assert
     expect(closed, isTrue);
     expect(result, isNull);
+  });
+
+  group('PR #11 review, suggestion 10', () {
+    testWidgets('INV-13: a blank reason stays in the dialog with its error', (
+      tester,
+    ) async {
+      // Arrange
+      var closed = false;
+      await openDialog(tester, onClosed: (_) => closed = true);
+
+      // Act
+      await tester.enterText(find.byType(TextFormField), '   ');
+      await tester.tap(
+        find.widgetWithText(FilledButton, SalesStrings.voidAction),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(closed, isFalse);
+      expect(find.text(SalesStrings.voidReasonRequired), findsOneWidget);
+    });
+
+    testWidgets('BR-77: the first press warns; the second confirms and '
+        'says so', (tester) async {
+      // Arrange: S/ 32.00 to give back, S/ 20.00 expected.
+      VoidSaleInput? result;
+      await openDialog(
+        tester,
+        expectedCash: 2000,
+        onClosed: (input) => result = input,
+      );
+      await tester.enterText(find.byType(TextFormField), 'Error');
+
+      // Act
+      await tester.tap(
+        find.widgetWithText(FilledButton, SalesStrings.voidAction),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(result, isNull);
+      expect(find.text(SalesStrings.voidOverdrawConfirm), findsOneWidget);
+
+      // Act
+      await tester.tap(find.text(SalesStrings.voidOverdrawConfirm));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(result, (reason: 'Error', allowOverdraw: true));
+    });
+
+    testWidgets('reopened after a BR-77 refusal: her reason is in it and the '
+        'first press confirms', (tester) async {
+      // Arrange: the screen still thinks the drawer has enough.
+      VoidSaleInput? result;
+      await openDialog(
+        tester,
+        initialReason: 'Cobro duplicado',
+        overdrawRefused: true,
+        onClosed: (input) => result = input,
+      );
+
+      // Assert
+      expect(find.text('Cobro duplicado'), findsOneWidget);
+      expect(find.text(SalesStrings.voidOverdrawConfirm), findsOneWidget);
+
+      // Act
+      await tester.tap(find.text(SalesStrings.voidOverdrawConfirm));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(result, (reason: 'Cobro duplicado', allowOverdraw: true));
+    });
   });
 }

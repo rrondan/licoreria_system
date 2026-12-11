@@ -307,9 +307,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
     // Only cash reaches the drawer (BR-71): one movement for the cash part,
     // none when the sale was paid otherwise.
-    final cash = payments
-        .where((p) => p.method == PaymentMethod.cash)
-        .fold(0, (total, p) => total + p.amount);
+    final cash = SalePayment.cashPartOf(payments);
     if (cash > 0) {
       await _sessions.recordSale(
         sessionId: session.id,
@@ -556,15 +554,25 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
   // ------------------------------------------------------------------ Void
 
-  /// Voids a sale — see `SalesRepository.voidSale`. Who may void it (BR-110)
-  /// is the use case's check: a sale's author never changes, so nothing here
-  /// can make it stale.
+  /// Voids a sale — see `SalesRepository.voidSale`. Every rule is checked
+  /// here, against the stored rows, whatever the caller checked before (PR
+  /// #11 review, suggestions 3 and 4): who may void it (BR-110), that there
+  /// is a reason (INV-13, whose `CHECK` only refuses a `NULL`), and that no
+  /// part of it is on the tab.
   Future<void> voidSale({
     required String saleId,
     required String reason,
     required String userId,
+    required bool mayVoidOthers,
     required bool allowOverdraw,
   }) => transaction(() async {
+    if (reason.trim().isEmpty) {
+      throw const AppError.validation(
+        message: SalesStrings.voidReasonRequired,
+        code: 'INV-13',
+        context: 'voidSale',
+      );
+    }
     final sale =
         await (database.select(database.salesTable)
               ..where((s) => s.id.equals(saleId) & s.deletedAt.isNull()))
@@ -582,6 +590,13 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           'number': '${sale.receiptNumber}',
         }),
         code: 'BR-24',
+        context: 'voidSale',
+      );
+    }
+    if (sale.userId != userId && !mayVoidOthers) {
+      throw const AppError.business(
+        message: SalesStrings.cannotVoidOthers,
+        code: 'BR-110',
         context: 'voidSale',
       );
     }
@@ -610,18 +625,31 @@ class SalesLocalDataSource extends BaseLocalDataSource {
       );
     }
 
-    final payments = await (database.select(
-      database.salePaymentsTable,
-    )..where((p) => p.saleId.equals(saleId) & p.deletedAt.isNull())).get();
-    final cash = payments
-        .where((p) => p.method == PaymentMethod.cash.name)
-        .fold(0, (total, p) => total + p.amount);
+    final payments = [
+      for (final row in await (database.select(
+        database.salePaymentsTable,
+      )..where((p) => p.saleId.equals(saleId) & p.deletedAt.isNull())).get())
+        SalePayment(
+          method: PaymentMethod.values.byName(row.method),
+          amount: row.amount,
+        ),
+    ];
+    // A tab sale's void would have to take the debt back too (INV-22), which
+    // waits for the tab (F9). Refused until then (decided 2026-12-11).
+    if (payments.any((p) => p.method == PaymentMethod.tab)) {
+      throw const AppError.business(
+        message: SalesStrings.cannotVoidTab,
+        code: 'BR-24',
+        context: 'voidSale',
+      );
+    }
+    final cash = SalePayment.cashPartOf(payments);
     // Decided 2026-12-11: a refund larger than the expected cash is
     // confirmed first, as a withdrawal is (BR-77). The dialog asks before
     // sending; this is the guard for a drawer that changed meanwhile.
-    if (cash > 0 && !allowOverdraw) {
-      final expected = await _sessions.expectedCash(session);
-      if (cash > expected) {
+    if (!allowOverdraw) {
+      if (await _sessions.expectedCashIfShort(session, cash)
+          case final expected?) {
         throw AppError.business(
           message: AppStrings.replace(SalesStrings.voidOverdrawWarning, {
             'expected': Money.format(expected),

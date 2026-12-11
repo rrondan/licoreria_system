@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
+import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -28,7 +29,8 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 ///
 /// Rules stay with their feature: this checks nothing and raises nothing. The
 /// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20,
-/// BR-24, BR-76 and, for a void, BR-77. Called inside a caller's transaction, every write joins it.
+/// BR-24, BR-76 and, for a void, BR-77. Called inside a caller's
+/// transaction, every write joins it.
 @lazySingleton
 class CashSessionLocalDataSource extends BaseLocalDataSource {
   const CashSessionLocalDataSource(super.database, this._clock, this._outbox);
@@ -75,6 +77,17 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
             .map((row) => row.read(sum) ?? 0)
             .getSingle();
     return session.openingFloat + total;
+  }
+
+  /// BR-77: the expected cash when taking [outgoing] out would leave the
+  /// drawer short, or `null` when it fits. The caller raises its own refusal,
+  /// in its own words; the comparison is [CashOverdraw.exceeds].
+  Future<int?> expectedCashIfShort(CashSession session, int outgoing) async {
+    if (outgoing <= 0) return null;
+    final expected = await expectedCash(session);
+    return CashOverdraw.exceeds(outgoing: outgoing, expected: expected)
+        ? expected
+        : null;
   }
 
   /// Writes a movement of [amount] (signed) into session [sessionId], with its

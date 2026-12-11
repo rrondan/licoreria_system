@@ -32,5 +32,10 @@ sealed class SalesListEvent with _$SalesListEvent {
     required bool allowOverdraw,
   }) = SalesListVoidSubmitted;
 
+  /// The page reopened the void dialog for a refusal she may confirm
+  /// (BR-77): the request is taken, so it opens once.
+  const factory SalesListEvent.overdrawRetryShown() =
+      SalesListOverdrawRetryShown;
+
   const factory SalesListEvent.messageDismissed() = SalesListMessageDismissed;
 }

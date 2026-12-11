@@ -156,9 +156,9 @@ class CashLocalDataSource extends BaseLocalDataSource {
   }) => transaction(() async {
     final session = await _requireOpenSession('recordMovement');
     await _refuseEarlierDay(session, 'recordMovement');
-    if (amount < 0 && !allowOverdraw) {
-      final expected = await _sessions.expectedCash(session);
-      if (-amount > expected) {
+    if (!allowOverdraw) {
+      if (await _sessions.expectedCashIfShort(session, -amount)
+          case final expected?) {
         throw AppError.business(
           message: AppStrings.replace(CashStrings.overdrawWarning, {
             'expected': Money.format(expected),

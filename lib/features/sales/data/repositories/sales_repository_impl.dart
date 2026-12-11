@@ -44,12 +44,14 @@ class SalesRepositoryImpl extends BaseRepository implements SalesRepository {
     required String saleId,
     required String reason,
     required String userId,
+    required bool mayVoidOthers,
     required bool allowOverdraw,
   }) => guard(
     () => _dataSource.voidSale(
       saleId: saleId,
       reason: reason,
       userId: userId,
+      mayVoidOthers: mayVoidOthers,
       allowOverdraw: allowOverdraw,
     ),
   );

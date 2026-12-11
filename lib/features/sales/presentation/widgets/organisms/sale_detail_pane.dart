@@ -200,12 +200,7 @@ class _SoldLine extends StatelessWidget {
                 if (line.appliedChilledSurcharge > 0)
                   const SaleChip.chilled(label: SalesStrings.barChill),
                 if (line.isReturnableLine)
-                  const SaleChip(
-                    label: SalesStrings.depositBadge,
-                    foreground: AppColors.returnable,
-                    background: AppColors.returnableSurface,
-                    edge: AppColors.returnable,
-                  ),
+                  const SaleChip.deposit(label: SalesStrings.depositBadge),
               ],
             ),
           ),

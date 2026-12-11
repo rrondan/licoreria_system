@@ -787,13 +787,19 @@ void main() {
       return sale.id;
     }
 
-    Future<void> voidIt(String saleId, {bool allowOverdraw = false}) =>
-        dataSource.voidSale(
-          saleId: saleId,
-          reason: 'Se equivocó de producto',
-          userId: 'user-admin',
-          allowOverdraw: allowOverdraw,
-        );
+    Future<void> voidIt(
+      String saleId, {
+      bool allowOverdraw = false,
+      String userId = 'user-admin',
+      bool mayVoidOthers = true,
+      String reason = 'Se equivocó de producto',
+    }) => dataSource.voidSale(
+      saleId: saleId,
+      reason: reason,
+      userId: userId,
+      mayVoidOthers: mayVoidOthers,
+      allowOverdraw: allowOverdraw,
+    );
 
     Matcher refusedWith(String code) =>
         throwsA(isA<AppError>().having((e) => e.code, 'code', code));
@@ -1013,15 +1019,91 @@ void main() {
         "WHEN NEW.type = 'void' BEGIN SELECT RAISE(ABORT, 'failed'); END",
       );
 
+      final outboxBefore = await database
+          .select(database.syncOutboxTable)
+          .get();
+
       // Act
       await expectLater(voidIt(saleId), throwsA(isA<AppError>()));
 
-      // Assert
+      // Assert: nothing of the void is left, its reversals and their outbox
+      // rows included (PR #11 review, suggestion 10).
       expect(
         (await database.select(database.salesTable).getSingle()).status,
         'completed',
       );
       expect(await stockOf('prod-rum'), 10);
+      expect(
+        await (database.select(
+          database.stockMovementsTable,
+        )..where((m) => m.type.equals('void'))).get(),
+        isEmpty,
+      );
+      expect(
+        await database.select(database.syncOutboxTable).get(),
+        hasLength(outboxBefore.length),
+      );
+    });
+
+    test('should refuse a sale that does not exist', () async {
+      await openSalesSession(database);
+      await expectLater(voidIt('sale-gone'), refusedWith('not-found'));
+    });
+
+    group('checked against the stored row (PR #11 review, 3 and 4)', () {
+      test('BR-110: someone else\'s sale is refused without the permission, '
+          'and nothing changes', () async {
+        // Arrange: Rosa sold it; Luis, an assistant, tries.
+        await openSalesSession(database);
+        final saleId = await sell();
+
+        // Act / Assert
+        await expectLater(
+          voidIt(saleId, userId: 'user-assistant', mayVoidOthers: false),
+          refusedWith('BR-110'),
+        );
+        expect(
+          (await database.select(database.salesTable).getSingle()).status,
+          'completed',
+        );
+      });
+
+      test('BR-110: her own sale needs no permission', () async {
+        // Arrange
+        await openSalesSession(database);
+        final saleId = await sell();
+
+        // Act
+        await voidIt(saleId, mayVoidOthers: false);
+
+        // Assert
+        expect(
+          (await database.select(database.salesTable).getSingle()).status,
+          'voided',
+        );
+      });
+
+      test('INV-13: a blank reason is refused, whatever the caller '
+          'checked', () async {
+        await openSalesSession(database);
+        final saleId = await sell();
+        await expectLater(voidIt(saleId, reason: '   '), refusedWith('INV-13'));
+      });
+
+      test('a sale with a tab part is refused until the tab can take the '
+          'debt back (decided 2026-12-11)', () async {
+        // Arrange
+        await openSalesSession(database);
+        final saleId = await sell();
+        await database.customStatement(
+          "UPDATE sale_payments SET method = 'tab' WHERE sale_id = ?",
+          [saleId],
+        );
+
+        // Act / Assert
+        await expectLater(voidIt(saleId), refusedWith('BR-24'));
+        expect(await stockOf('prod-rum'), 10);
+      });
     });
   });
 }

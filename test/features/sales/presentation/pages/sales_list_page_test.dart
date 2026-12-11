@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
@@ -35,6 +36,7 @@ void main() {
     total: 6400,
     userId: 'user-assistant',
     userName: 'Luis',
+    lines: const [rumLine, rumLine],
     payments: const [
       SalePayment(method: PaymentMethod.cash, amount: 4000),
       SalePayment(method: PaymentMethod.yape, amount: 2400),
@@ -48,7 +50,7 @@ void main() {
 
   setUpAll(
     () => registerFallbackValue(
-      VoidSaleParams(sale: buildSale(), reason: '', allowOverdraw: false),
+      const VoidSaleParams(saleId: '', reason: '', allowOverdraw: false),
     ),
   );
 
@@ -189,8 +191,8 @@ void main() {
     // Assert
     verify(
       () => voidSale(
-        VoidSaleParams(
-          sale: mixed,
+        const VoidSaleParams(
+          saleId: 'sale-2',
           reason: 'Se arrepintió',
           allowOverdraw: false,
         ),
@@ -234,13 +236,66 @@ void main() {
     // Assert
     verify(
       () => voidSale(
-        VoidSaleParams(
-          sale: mixed,
+        const VoidSaleParams(
+          saleId: 'sale-2',
           reason: 'Se arrepintió',
           allowOverdraw: true,
         ),
       ),
     ).called(1);
+  });
+
+  testWidgets('PR #11 review, 5: refused for BR-77 at submit, the dialog '
+      'opens again with her reason and the warning, and she confirms', (
+    tester,
+  ) async {
+    // Arrange: the screen thought S/ 90.00 was in the drawer, so the dialog
+    // did not warn; the transaction found less.
+    when(() => voidSale(any())).thenAnswer(
+      (invocation) async =>
+          (invocation.positionalArguments.single as VoidSaleParams)
+              .allowOverdraw
+          ? const Success(null)
+          : const Error(
+              AppError.business(
+                message: 'Hay menos efectivo',
+                code: 'BR-77',
+                context: 'test',
+              ),
+            ),
+    );
+    await pumpPage(tester);
+    await tester.tap(find.text(SalesStrings.voidAction));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, SalesStrings.voidReasonLabel),
+      'Se arrepintió',
+    );
+
+    // Act
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular venta'));
+    await tester.pumpAndSettle();
+
+    // Assert: open again, her reason in it, one press from confirming.
+    expect(find.text('Se arrepintió'), findsOneWidget);
+    expect(find.text(SalesStrings.voidOverdrawConfirm), findsOneWidget);
+    expect(find.text('Hay menos efectivo'), findsNothing);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.voidOverdrawConfirm));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(
+      () => voidSale(
+        const VoidSaleParams(
+          saleId: 'sale-2',
+          reason: 'Se arrepintió',
+          allowOverdraw: true,
+        ),
+      ),
+    ).called(1);
+    expect(find.text('Venta N° 2 anulada.'), findsOneWidget);
   });
 
   testWidgets('a sale voided at the counter shows at once (ADR-0022)', (

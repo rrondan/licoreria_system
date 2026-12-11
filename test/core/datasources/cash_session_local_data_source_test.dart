@@ -192,6 +192,18 @@ void main() {
       // Act / Assert
       expect(await dataSource.expectedCash(session), 5000 - 1500 + 2000);
     });
+
+    test('BR-77: expectedCashIfShort names the expected cash only when it is '
+        'short (PR #11 review, 8)', () async {
+      // Arrange: S/ 50.00 in the drawer.
+      await openSalesSession(db);
+      final session = (await dataSource.openSession())!;
+
+      // Act / Assert
+      expect(await dataSource.expectedCashIfShort(session, 5001), 5000);
+      expect(await dataSource.expectedCashIfShort(session, 5000), isNull);
+      expect(await dataSource.expectedCashIfShort(session, 0), isNull);
+    });
   });
 
   group('recordVoid — BR-24', () {

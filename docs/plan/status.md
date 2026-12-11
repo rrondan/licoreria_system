@@ -15,8 +15,9 @@ start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The for
 **The sales screen (F1 to F3) was merged on 2026-12-11** (PR #10, `6cf1622`, its review
 answered the same day): the cart, returnables and checkout, schema v5 (D10), laid out as the design
 canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) is
-walked by the owner and up for review as a pull request** on `phase-2/sales-list` (2026-12-11): a
-fourth tab, Ventas; see "What is half-finished".
+walked by the owner and up for review as a pull request** (PR #11, on `phase-2/sales-list`,
+2026-12-11): a fourth tab, Ventas. Its review was answered the same day, which brought schema v6
+(three indexes for the sales list); see "What is half-finished".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -27,9 +28,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1191 passing, 0 failing**, across 142 test files (2026-12-11, on Windows, on
-  `phase-2/sales-list` with the sales list, voiding and the Caja UX review, in review; 1185
-  before the UX review; 1120 across 134 on
+- `flutter test`: **1217 passing, 0 failing**, across 143 test files (2026-12-11, on Windows, on
+  `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
+  1185 before the Caja UX review; 1120 across 134 on
   `main` after PR #10 merged, the same as its branch with the review answered; 1063 across 130
   at `411ca0e`, with the shell, the second sale redesign and the trigger fix; 1061 before the fix; 1035 across 127
   after the first redesign; 1024 across 126 before
@@ -204,10 +205,12 @@ Genuinely finished, not merely created:
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
 - **The sales list with voiding (Phase 2, F7) is walked by the owner and in review as a pull
-  request** (2026-12-11, on `phase-2/sales-list`). No schema change: `sales` had its void columns, and
-  `stock_movements` and `cash_movements` their `void` type, since v1. What it does:
+  request** (PR #11, 2026-12-11, on `phase-2/sales-list`). `sales` had its void columns, and
+  `stock_movements` and `cash_movements` their `void` type, since v1; the review added schema v6,
+  three indexes and no column. What it does:
   - the Ventas tab (`/sales`), the shell's fourth (ADR-0013, amended): the open session's sales,
-    newest first, revenue without the voided (BR-102), a search by receipt number and ↑/↓;
+    newest first, revenue without the voided or the deposits (BR-102, BR-103), a search by
+    receipt number and ↑/↓;
   - each sale's detail as sold (BR-100): lines, deposits, surcharges, payments, who sold it; a voided
     one says when, by whom and why (INV-13);
   - "Anular venta" with a reason: the dialog says what to give back by each way it was paid, and asks
@@ -224,6 +227,8 @@ Genuinely finished, not merely created:
   - **Sales of an earlier session.** The list is the open session's only, as F7 asks; consulting
     older sales (BR-102) belongs to reports. Voiding one stays open question 3.
   - **Reprinting the receipt of a sale.** Waits for printing.
+  - **Voiding a sale with a tab part.** Refused, and the list says why, until the tab (F9) can take
+    the debt back (PR #11 review, 2026-12-11).
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-11.** The owner walked it, asked why Caja lists voids but not sales, and the answer
     became the UX review in Decisions made; with its four changes in, everything else passed.
@@ -746,6 +751,57 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The PR #11 review: approved, ten suggestions, all taken
+
+The review council approved PR #11 at `11e914a` with no blocking issue and ten suggestions. Each
+was checked against the code. One detail was wrong: the index it asked for on
+`stock_movements(reference_id)` exists since v1, as `idx_stock_movement_reference`. It also left
+unconfirmed whether the sale's outbox payload carries the `void_*` fields; it does
+(`SalesOutboxSerializer.sale`). The developer chose to take every suggestion in the same pull
+request and answered the two questions it left:
+
+- **The total of the sales list (suggestion 7).** "N ventas · S/ X" summed each sale's total,
+  deposits included, and BR-103 says deposits are not revenue. Asked, the developer answered **what
+  was sold, deposits left out**. `SessionSales.completedRevenue` sums `Sale.merchandiseTotal`
+  (BR-103, updated).
+- **A sale with a tab part (suggestion 6).** `tab` is in the schema but cannot be sold yet. A void
+  would have treated it as Yape and left the debt on the customer. The developer chose to **refuse
+  voiding such a sale** until the tab (F9) can take the debt back. The transaction refuses it and
+  the list says why (BR-24, updated).
+- **Suggestion 1, indexes.** Schema v6 (`/drift-migration`): `idx_sale_session`,
+  `idx_sale_line_sale` and `idx_sale_payment_sale`. Index creations only, no row changes; the v5 →
+  v6 test checks a voided sale, its line, two payments and a cash movement survive, and the chained
+  test now runs v1 → v6.
+- **Suggestion 2.** A selling status read before the first sales arrived was dropped, so an
+  earlier-day session showed the void button. The bloc keeps the last status and applies it when
+  the list arrives.
+- **Suggestion 3, BR-110.** The use case no longer decides against a `Sale` its caller passes in:
+  it sends the user and `mayVoidOthers`, and the transaction compares them with the stored sale's
+  author.
+- **Suggestion 4, the reason.** The transaction refuses a reason blank once trimmed (INV-13's
+  `CHECK` only refuses `NULL`). The 200-character limit stays in the field only. BR-119 decided on
+  2026-12-10 that every free-text field stops taking characters at its limit, with no refusal at
+  save, and cash's reasons work the same way. A data-layer check only here would break that
+  consistency.
+- **Suggestion 5.** A BR-77 refusal at submit (the drawer lost cash while the dialog was open) now
+  reopens the dialog with her reason and the warning, so the next press confirms.
+- **Suggestion 8, duplication.**
+  - The cash part of a sale's payments is `SalePayment.cashPartOf`, used by the sale, the void and
+    `Sale.cashPart`.
+  - The BR-77 comparison is `CashOverdraw.exceeds` in `core/utils`: both dialogs use it, and so does
+    `CashSessionLocalDataSource.expectedCashIfShort`, which both datasources call.
+  - The status subscription and the BR-20/BR-76 re-read are the `SellingStatusWatch` mixin, shared
+    by `SaleBloc` and `SalesListBloc`.
+  - The deposit chip is `SaleChip.deposit`.
+- **Suggestion 9.** Who is looking and whether they may void others' sales are part of the list's
+  state. `whyCannotVoid` is a view of that state, asserted with `bloc_test`.
+- **Suggestion 10.** Tests added:
+  - repository tests for `watchSessionSales` (dedup) and `voidSale` (pass-through and errors);
+  - the datasource's `not-found`, BR-110, INV-13 and tab refusals;
+  - dialog tests: a blank reason, the second press sending `allowOverdraw: true`, and the reopened
+    dialog;
+  - the rollback test also checks that no `void` stock movement and no outbox row are left.
 
 ### 2026-12-11 — Caja's movement list: a UX review, the list kept, four changes taken
 

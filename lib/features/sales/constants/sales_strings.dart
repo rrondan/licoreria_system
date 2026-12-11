@@ -352,6 +352,8 @@ abstract final class SalesStrings {
       'Solo puedes anular tus propias ventas. Pídeselo al administrador.';
   static const String cannotVoidEarlierDay =
       'La caja abierta es de un día anterior: ciérrala antes de anular.';
+  static const String cannotVoidTab =
+      'Esta venta tiene una parte fiada: aún no se puede anular desde aquí.';
 
   // -------------------------------------------------------- Void dialog
 

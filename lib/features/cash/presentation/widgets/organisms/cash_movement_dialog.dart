@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -65,7 +66,9 @@ class _CashMovementDialogState extends State<_CashMovementDialog> {
     if (!_formKey.currentState!.validateAndFocusFirstError()) return;
     final amount = Money.parse(_amount.text)!;
     final reason = _reason.text.trim();
-    final overdraws = _isWithdrawal && amount > widget.expectedAmount;
+    final overdraws =
+        _isWithdrawal &&
+        CashOverdraw.exceeds(outgoing: amount, expected: widget.expectedAmount);
     if (overdraws && _overdrawWarning == null) {
       setState(() {
         _overdrawWarning = AppStrings.replace(CashStrings.overdrawWarning, {

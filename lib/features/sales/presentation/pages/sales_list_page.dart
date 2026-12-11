@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,12 +36,19 @@ class SalesListPage extends StatelessWidget {
 class SalesListPageBody extends StatelessWidget {
   const SalesListPageBody({super.key});
 
-  Future<void> _void(BuildContext context, Sale sale, int expectedCash) async {
+  Future<void> _void(
+    BuildContext context,
+    Sale sale,
+    int expectedCash, {
+    VoidRetry? retry,
+  }) async {
     final bloc = context.read<SalesListBloc>();
     final input = await showVoidSaleDialog(
       context,
       sale: sale,
       expectedCash: expectedCash,
+      initialReason: retry?.reason ?? '',
+      overdrawRefused: retry != null,
     );
     if (input == null) return;
     bloc.add(
@@ -51,11 +60,33 @@ class SalesListPageBody extends StatelessWidget {
     );
   }
 
+  /// BR-77 refused the void at submit: the dialog opens again with her
+  /// reason and the warning, so she confirms instead of starting over (PR
+  /// #11 review, suggestion 5).
+  void _reopenForOverdraw(BuildContext context, SalesListState state) {
+    if (state is! SalesListReady) return;
+    final retry = state.overdrawRetry;
+    final sessionSales = state.sessionSales;
+    if (retry == null || sessionSales == null) return;
+    context.read<SalesListBloc>().add(
+      const SalesListEvent.overdrawRetryShown(),
+    );
+    unawaited(
+      _void(context, retry.sale, sessionSales.expectedCash, retry: retry),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // No bar of its own: the shell's dark bar names the tab (ADR-0013).
-      body: BlocBuilder<SalesListBloc, SalesListState>(
+      body: BlocConsumer<SalesListBloc, SalesListState>(
+        listenWhen: (before, after) =>
+            after is SalesListReady &&
+            after.overdrawRetry != null &&
+            (before is! SalesListReady ||
+                before.overdrawRetry != after.overdrawRetry),
+        listener: _reopenForOverdraw,
         builder: (context, state) => switch (state) {
           SalesListLoading() => const SizedBox.shrink(),
           SalesListFailed(:final message) => Center(
@@ -210,7 +241,7 @@ class _List extends StatelessWidget {
             sale: selected,
             whyCannotVoid: selected == null
                 ? null
-                : bloc.whyCannotVoid(selected),
+                : state.whyCannotVoid(selected),
             isVoiding: state.isVoiding,
             onVoid: () {
               if (selected != null) onVoid(selected);
@@ -222,10 +253,10 @@ class _List extends StatelessWidget {
   }
 
   /// "12 ventas · S/ 340.00 · 1 anulada": revenue leaves the voided out
-  /// (BR-102), and says how many there are.
+  /// (BR-102) and the deposits (BR-103), and says how many were voided.
   static String _summary(SessionSales sessionSales) {
     final count = sessionSales.completed.length;
-    final total = Money.format(sessionSales.completedTotal);
+    final total = Money.format(sessionSales.completedRevenue);
     final voided = sessionSales.sales.length - count;
     return [
       if (count == 1)
