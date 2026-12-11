@@ -161,6 +161,8 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Cola de impresión | Print queue | `PrintQueue` |
+| Ticket sin imprimir / ticket en cola | Print job | `PrintJob` |
+| — (not seen by her) | Queued print | `QueuedPrint` |
 | Parámetros | Parameters | `Parameter` |
 | Respaldo | Backup | `backup` |
 | Sembrado / seeds | Seed | `seed` |

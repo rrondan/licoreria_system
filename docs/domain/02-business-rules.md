@@ -405,7 +405,9 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 - edit products, packagings and prices (creating one mid-sale is the exception, BR-114);
 - see reports, costs and margins;
 - record purchases without the administrator's PIN (BR-115);
-- void a sale someone else recorded.
+- void a sale someone else recorded;
+- choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
+  Decided by the developer on 2026-12-11: it is a setting of the PC, like the users.
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
