@@ -38,7 +38,7 @@ void main() {
 
   setUpAll(
     () => registerFallbackValue(
-      const RecordSaleParams(cart: Cart(), payments: []),
+      const RecordSaleParams(change: 0, cart: Cart(), payments: []),
     ),
   );
 

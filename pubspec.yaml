@@ -96,6 +96,19 @@ dependencies:
   crypto: ^3.0.6
   go_router: ^17.5.0
 
+  # The receipt printer, raw ESC/POS through the Windows spooler (ADR-0028,
+  # docs/hardware/escpos-printer.md): `OpenPrinter` → `WritePrinter` →
+  # `ClosePrinter`. Pure Dart over `dart:ffi`, no plugin and no native build
+  # step, so macOS still compiles: nothing loads winspool until a print is sent,
+  # and off Windows the container never builds the class that would.
+  win32: ^6.4.0
+  ffi: ^2.2.0
+
+  # The receipt printer's name — an app preference of this PC, never domain data
+  # (CLAUDE.md, prohibition 6). The async API: the legacy cached one is being
+  # retired upstream.
+  shared_preferences: ^2.5.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

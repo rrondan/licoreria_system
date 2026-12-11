@@ -348,6 +348,10 @@ abstract final class SalesStrings {
   static const String depositBadge = 'Depósito';
   static const String detailPayments = 'Pagos';
   static const String voidAction = 'Anular venta';
+  static const String reprintAction = 'Reimprimir ticket';
+
+  /// `{number}`.
+  static const String reprintQueued = 'Ticket N° {number} enviado a imprimir.';
   static const String cannotVoidOthers =
       'Solo puedes anular tus propias ventas. Pídeselo al administrador.';
   static const String cannotVoidEarlierDay =

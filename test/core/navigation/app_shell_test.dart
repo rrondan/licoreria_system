@@ -113,6 +113,7 @@ void main() {
           StatefulShellRoute.indexedStack(
             builder: (context, state, navigationShell) => AppShell(
               navigationShell: navigationShell,
+              printStatus: const SizedBox.shrink(),
               cashStatus: cashStatus,
               userMenu: userMenu,
             ),

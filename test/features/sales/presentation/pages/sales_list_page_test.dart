@@ -18,6 +18,7 @@ import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_blo
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/user_fixtures.dart';
@@ -28,6 +29,7 @@ import '../../../../support/widget_host.dart';
 void main() {
   late MockSalesRepository repository;
   late MockVoidSaleUseCase voidSale;
+  late MockReceiptPrinting printing;
   late SalesListBloc bloc;
 
   final mixed = buildSale(
@@ -57,6 +59,7 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     voidSale = MockVoidSaleUseCase();
+    printing = MockReceiptPrinting();
     when(() => voidSale(any())).thenAnswer((_) async => const Success(null));
   });
 
@@ -76,8 +79,12 @@ void main() {
     );
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
-    bloc = SalesListBloc(repository, voidSale, user ?? signedInAdmin())
-      ..add(const SalesListEvent.started());
+    bloc = SalesListBloc(
+      repository,
+      voidSale,
+      user ?? signedInAdmin(),
+      printing,
+    )..add(const SalesListEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
       tester,
@@ -307,7 +314,7 @@ void main() {
     when(repository.watchSessionSales).thenAnswer((_) => stream.stream);
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
-    bloc = SalesListBloc(repository, voidSale, signedInAdmin())
+    bloc = SalesListBloc(repository, voidSale, signedInAdmin(), printing)
       ..add(const SalesListEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
