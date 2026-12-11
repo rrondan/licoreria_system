@@ -46,6 +46,50 @@ abstract final class AppStrings {
 
   static const String roleAssistant = 'Asistente';
 
+  // ------------------------------------------------------------------- Shell
+  //
+  // The dark bar every signed-in screen sits under (ADR-0013, 2026-12-10).
+
+  static const String brand = 'LICORERÍA';
+  static const String tabSale = 'Venta';
+  static const String tabCatalog = 'Catálogo';
+  static const String tabCash = 'Caja';
+
+  // ------------------------------------------------------------------- Dates
+
+  /// "miércoles 9 dic.": `{weekday}`, `{day}`, `{month}`.
+  static const String dayFormat = '{weekday} {day} {month}';
+
+  /// "9 dic.": `{day}`, `{month}`.
+  static const String shortDayFormat = '{day} {month}';
+
+  /// Monday first, as `DateTime.weekday` counts (1 to 7).
+  static const List<String> weekdays = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
+
+  /// January first; "set." is how Peru shortens septiembre.
+  static const List<String> monthsShort = [
+    'ene.',
+    'feb.',
+    'mar.',
+    'abr.',
+    'may.',
+    'jun.',
+    'jul.',
+    'ago.',
+    'set.',
+    'oct.',
+    'nov.',
+    'dic.',
+  ];
+
   // ------------------------------------------------------------------- Units
 
   /// The sol's symbol. Here rather than inline in a formatter because it is text
@@ -99,6 +143,12 @@ abstract final class AppStrings {
 
   static const String unknownFailure =
       'Ocurrió un error inesperado. Avisa al técnico.';
+
+  /// Ends [sentence] with a period, unless it already ends with one: "Caja del
+  /// 9 dic." must not read "9 dic..". Spanish lets an abbreviation's period
+  /// close the sentence.
+  static String endSentence(String sentence) =>
+      sentence.endsWith('.') ? sentence : '$sentence.';
 
   /// Replaces `{key}` placeholders — ADR-0012, rule 5.
   ///

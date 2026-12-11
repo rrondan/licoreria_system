@@ -20,6 +20,10 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dar
 /// leaves or enters without a sale, and therefore the ways a shortfall could be
 /// covered. Taking cash out to pay a supplier is a `withdrawal` with a reason, not a
 /// discrepancy — and the difference between those two is the reason field.
+///
+/// **`idx_cash_movement_session`** (v5, D10): the movement list and the expected
+/// amount filter by session on every write, and every cash sale adds a row.
+@TableIndex(name: 'idx_cash_movement_session', columns: {#cashSessionId})
 @UseRowClass(CashMovement, generateInsertable: true)
 class CashMovementsTable extends Table with AuditedTable {
   @override

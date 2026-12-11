@@ -2,12 +2,19 @@
 /// shopkeeper reads it; `{name}` placeholders go through `AppStrings.replace`.
 abstract final class CashStrings {
   // ------------------------------------------------------------------ Screen
-  static const String cashTitle = 'Caja';
   static const String sessionClosed = 'Caja cerrada';
   static const String sessionClosedHelp =
       'Abre la caja con el monto inicial para poder vender.';
   static const String sessionOpen = 'Caja abierta';
   static const String sessionFromEarlierDay = 'Caja de un día anterior';
+
+  // On the shell's dark bar (ADR-0013, 2026-12-10).
+  static const String barSessionToday = 'Caja abierta · hoy';
+  static const String barNoSession = 'Sin caja abierta';
+  static const String barYesterday = 'Caja de ayer';
+
+  /// A session older than yesterday. `{day}`: "7 dic.".
+  static const String barEarlierDay = 'Caja del {day}';
   static const String earlierDayHelp =
       'La caja del día anterior sigue abierta. Ciérrala con su arqueo antes '
       'de vender.';

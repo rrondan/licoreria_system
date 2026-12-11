@@ -1,0 +1,364 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
+import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/packaging_search.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
+import 'package:licoreria_system/features/sales/presentation/forms/sale_query.dart';
+
+part 'sale_bloc.freezed.dart';
+part 'sale_event.dart';
+part 'sale_state.dart';
+
+/// The counter: the cart under construction and checkout — F1 to F3.
+///
+/// The catalog and the session come in as streams (ADR-0022); the cart lives
+/// here only, and is not persisted until checkout (glossary, "Cart"). After a
+/// sale the cart empties for the next customer, with no dialog in between
+/// (F1, steps 8 and 10).
+@injectable
+class SaleBloc extends Bloc<SaleEvent, SaleState> {
+  SaleBloc(this._repository, this._recordSale)
+    : super(const SaleState.loading()) {
+    on<SaleStarted>(_onStarted);
+    on<SaleCatalogUpdated>(_onCatalogUpdated);
+    on<SaleSellingStatusUpdated>(_onSellingStatusUpdated);
+    on<SaleLoadFailed>(_onLoadFailed);
+    on<SaleQueryChanged>(_onQueryChanged);
+    on<SaleResultHighlightMoved>(_onResultHighlightMoved);
+    on<SaleBarcodeEntered>(_onBarcodeEntered);
+    on<SalePackagingPicked>(_onPackagingPicked);
+    on<SaleLineSelected>(_onLineSelected);
+    on<SaleLineSelectionMoved>(_onLineSelectionMoved);
+    on<SaleLineQuantityChanged>(_onLineQuantityChanged);
+    on<SaleLineChilledToggled>(_onLineChilledToggled);
+    on<SaleLineExchangeChanged>(_onLineExchangeChanged);
+    on<SaleLineRemoved>(_onLineRemoved);
+    on<SaleQuickAddRequested>(_onQuickAddRequested);
+    on<SaleQuickAddReturned>(_onQuickAddReturned);
+    on<SaleCheckoutConfirmed>(_onCheckoutConfirmed);
+    on<SaleMessageDismissed>(_onMessageDismissed);
+  }
+
+  final SalesRepository _repository;
+  final RecordSaleUseCase _recordSale;
+
+  StreamSubscription<List<SellablePackaging>>? _catalog;
+  StreamSubscription<SellingStatus>? _status;
+
+  Future<void> _onStarted(SaleStarted event, Emitter<SaleState> emit) async {
+    await _catalog?.cancel();
+    await _status?.cancel();
+    // A failed read is shown, not swallowed (D6.4's lesson).
+    _catalog = _repository.watchSellablePackagings().listen(
+      (catalog) => add(SaleEvent.catalogUpdated(catalog)),
+      onError: (Object _) => add(const SaleEvent.loadFailed()),
+    );
+    _status = _repository.watchSellingStatus().listen(
+      (status) => add(SaleEvent.sellingStatusUpdated(status)),
+      onError: (Object _) => add(const SaleEvent.loadFailed()),
+    );
+  }
+
+  void _onCatalogUpdated(SaleCatalogUpdated event, Emitter<SaleState> emit) {
+    final current = state;
+    final ready = current is SaleReady
+        ? current.copyWith(catalog: event.catalog)
+        : SaleState.ready(catalog: event.catalog) as SaleReady;
+    emit(_resolveAwaiting(ready));
+  }
+
+  void _onSellingStatusUpdated(
+    SaleSellingStatusUpdated event,
+    Emitter<SaleState> emit,
+  ) {
+    final current = state;
+    if (current is SaleReady) {
+      emit(current.copyWith(sellingStatus: event.status));
+    } else {
+      // The catalog has not arrived yet: hold the status until it does.
+      emit(SaleState.ready(catalog: const [], sellingStatus: event.status));
+    }
+  }
+
+  void _onLoadFailed(SaleLoadFailed event, Emitter<SaleState> emit) {
+    final current = state;
+    emit(
+      current is SaleReady
+          ? current.copyWith(errorMessage: SalesStrings.loadFailed)
+          : const SaleState.failed(SalesStrings.loadFailed),
+    );
+  }
+
+  void _onQueryChanged(SaleQueryChanged event, Emitter<SaleState> emit) {
+    _update(
+      emit,
+      (s) => s.copyWith(
+        query: event.query,
+        highlightedResult: 0,
+        // Typing over the unknown code puts the notice away.
+        unknownBarcode: event.query.trim() == s.unknownBarcode
+            ? s.unknownBarcode
+            : null,
+      ),
+    );
+  }
+
+  void _onResultHighlightMoved(
+    SaleResultHighlightMoved event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(emit, (s) {
+      final count = s.results.length;
+      if (count == 0) return s;
+      return s.copyWith(
+        highlightedResult: (s.highlightedResult + event.delta).clamp(
+          0,
+          count - 1,
+        ),
+      );
+    });
+  }
+
+  void _onBarcodeEntered(SaleBarcodeEntered event, Emitter<SaleState> emit) {
+    _update(emit, (s) {
+      final matches = PackagingSearch.byBarcode(s.catalog, event.barcode);
+      return switch (matches) {
+        // BR-93: an unknown code is said under the field first; Enter on the
+        // same code again opens quick add with it filled in. A misread scan
+        // costs one look, not a form (2026-12-10 redesign).
+        [] when s.unknownBarcode == event.barcode => _openQuickAdd(
+          s,
+          event.barcode,
+          event.quantity,
+        ),
+        [] => s.copyWith(
+          query: '',
+          errorMessage: null,
+          unknownBarcode: event.barcode,
+          unknownQuantity: event.quantity,
+        ),
+        [final packaging] => _add(s, packaging, event.quantity),
+        // BR-04: a data error, reported, never resolved by picking one.
+        _ => s.copyWith(
+          query: '',
+          errorMessage: AppStrings.replace(SalesStrings.barcodeDuplicated, {
+            'barcode': event.barcode,
+          }),
+        ),
+      };
+    });
+  }
+
+  void _onPackagingPicked(SalePackagingPicked event, Emitter<SaleState> emit) {
+    _update(emit, (s) {
+      final packaging = s.catalog
+          .where((p) => p.packagingId == event.packagingId)
+          .firstOrNull;
+      if (packaging == null) return s;
+      return _add(s, packaging, event.quantity);
+    });
+  }
+
+  void _onLineSelected(SaleLineSelected event, Emitter<SaleState> emit) {
+    _update(emit, (s) => s.copyWith(selectedLine: event.index));
+  }
+
+  void _onLineSelectionMoved(
+    SaleLineSelectionMoved event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(emit, (s) {
+      final count = s.cart.lines.length;
+      if (count == 0) return s;
+      final from = s.selectedLine ?? (event.delta > 0 ? -1 : count);
+      return s.copyWith(selectedLine: (from + event.delta).clamp(0, count - 1));
+    });
+  }
+
+  void _onLineQuantityChanged(
+    SaleLineQuantityChanged event,
+    Emitter<SaleState> emit,
+  ) {
+    if (event.quantity < 1) return;
+    _updateLine(
+      emit,
+      event.index,
+      (cart) => cart.setQuantity(event.index, event.quantity),
+    );
+  }
+
+  void _onLineChilledToggled(
+    SaleLineChilledToggled event,
+    Emitter<SaleState> emit,
+  ) {
+    _updateLine(emit, event.index, (cart) => cart.toggleChilled(event.index));
+  }
+
+  void _onLineExchangeChanged(
+    SaleLineExchangeChanged event,
+    Emitter<SaleState> emit,
+  ) {
+    _updateLine(
+      emit,
+      event.index,
+      (cart) => cart.setExchanged(event.index, event.exchanged),
+    );
+  }
+
+  void _onLineRemoved(SaleLineRemoved event, Emitter<SaleState> emit) {
+    _update(emit, (s) {
+      if (event.index < 0 || event.index >= s.cart.lines.length) return s;
+      final cart = s.cart.remove(event.index);
+      return s.copyWith(
+        cart: cart,
+        selectedLine: cart.isEmpty
+            ? null
+            : (event.index - 1).clamp(0, cart.lines.length - 1),
+      );
+    });
+  }
+
+  void _onQuickAddRequested(
+    SaleQuickAddRequested event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(emit, (s) {
+      final barcode = s.unknownBarcode;
+      if (barcode == null) return s;
+      return _openQuickAdd(s, barcode, s.unknownQuantity);
+    });
+  }
+
+  SaleReady _openQuickAdd(SaleReady s, String barcode, int quantity) =>
+      s.copyWith(
+        query: '',
+        errorMessage: null,
+        unknownBarcode: null,
+        unknownQuantity: 1,
+        quickAddBarcode: barcode,
+        quickAddQuantity: quantity,
+        quickAddToken: s.quickAddToken + 1,
+      );
+
+  void _onQuickAddReturned(
+    SaleQuickAddReturned event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(emit, (s) {
+      final cleared = s.copyWith(quickAddBarcode: null);
+      if (!event.saved) return cleared;
+      // The new product may already be in the catalog, or arrive with the
+      // next emission; either way it goes into the cart once (F1, unknown
+      // product: "on save, the product goes into the cart").
+      return _resolveAwaiting(
+        cleared.copyWith(
+          awaitingBarcode: event.barcode,
+          awaitingQuantity: event.quantity,
+        ),
+      );
+    });
+  }
+
+  Future<void> _onCheckoutConfirmed(
+    SaleCheckoutConfirmed event,
+    Emitter<SaleState> emit,
+  ) async {
+    final before = state;
+    if (before is! SaleReady || before.isSaving) return;
+    emit(before.copyWith(isSaving: true, errorMessage: null));
+
+    final result = await _recordSale(
+      RecordSaleParams(cart: before.cart, payments: event.payments),
+    );
+    // Re-read after the await: the streams may have emitted meanwhile.
+    final after = state;
+    if (after is! SaleReady) return;
+    switch (result) {
+      case Success(:final data):
+        emit(
+          after.copyWith(
+            isSaving: false,
+            cart: const Cart(),
+            selectedLine: null,
+            query: '',
+            lastSale: data,
+            lastChange: event.change,
+            lastPayments: event.payments,
+          ),
+        );
+      case Error(:final error):
+        // The cart stays as it was: nothing was recorded (BR-21).
+        emit(after.copyWith(isSaving: false, errorMessage: error.message));
+    }
+  }
+
+  void _onMessageDismissed(
+    SaleMessageDismissed event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(emit, (s) => s.copyWith(errorMessage: null));
+  }
+
+  SaleReady _add(SaleReady s, SellablePackaging packaging, int quantity) {
+    final (cart, index) = s.cart.add(packaging, quantity);
+    return s.copyWith(
+      cart: cart,
+      selectedLine: index,
+      query: '',
+      highlightedResult: 0,
+      errorMessage: null,
+      unknownBarcode: null,
+      // The last sale's card stays until the next scan.
+      lastSale: null,
+      lastChange: null,
+      lastPayments: const [],
+    );
+  }
+
+  SaleReady _resolveAwaiting(SaleReady s) {
+    final barcode = s.awaitingBarcode;
+    if (barcode == null) return s;
+    final matches = PackagingSearch.byBarcode(s.catalog, barcode);
+    if (matches.length != 1) return s;
+    return _add(
+      s.copyWith(awaitingBarcode: null),
+      matches.single,
+      s.awaitingQuantity,
+    );
+  }
+
+  void _update(Emitter<SaleState> emit, SaleReady Function(SaleReady) change) {
+    final current = state;
+    if (current is! SaleReady) return;
+    emit(change(current));
+  }
+
+  void _updateLine(
+    Emitter<SaleState> emit,
+    int index,
+    Cart Function(Cart) change,
+  ) {
+    _update(emit, (s) {
+      if (index < 0 || index >= s.cart.lines.length) return s;
+      return s.copyWith(cart: change(s.cart), selectedLine: index);
+    });
+  }
+
+  @override
+  Future<void> close() async {
+    await _catalog?.cancel();
+    await _status?.cancel();
+    return super.close();
+  }
+}

@@ -75,22 +75,32 @@ abstract final class AppSpacing {
   static const EdgeInsets paddingLg = EdgeInsets.all(lg);
   static const EdgeInsets paddingXl = EdgeInsets.all(xl);
 
-  static const EdgeInsets horizontalPaddingSm =
-      EdgeInsets.symmetric(horizontal: sm);
-  static const EdgeInsets horizontalPaddingMd =
-      EdgeInsets.symmetric(horizontal: md);
-  static const EdgeInsets horizontalPaddingLg =
-      EdgeInsets.symmetric(horizontal: lg);
+  static const EdgeInsets horizontalPaddingXs = EdgeInsets.symmetric(
+    horizontal: xs,
+  );
+  static const EdgeInsets horizontalPaddingSm = EdgeInsets.symmetric(
+    horizontal: sm,
+  );
+  static const EdgeInsets horizontalPaddingMd = EdgeInsets.symmetric(
+    horizontal: md,
+  );
+  static const EdgeInsets horizontalPaddingLg = EdgeInsets.symmetric(
+    horizontal: lg,
+  );
 
-  static const EdgeInsets verticalPaddingSm =
-      EdgeInsets.symmetric(vertical: sm);
-  static const EdgeInsets verticalPaddingMd =
-      EdgeInsets.symmetric(vertical: md);
+  static const EdgeInsets verticalPaddingSm = EdgeInsets.symmetric(
+    vertical: sm,
+  );
+  static const EdgeInsets verticalPaddingMd = EdgeInsets.symmetric(
+    vertical: md,
+  );
 
   /// A dense list row: comfortable to read, cheap in vertical space. The catalog
   /// shows 50 to 70 products and the shopkeeper scans them with her eyes.
-  static const EdgeInsets listRowPadding =
-      EdgeInsets.symmetric(horizontal: lg, vertical: md);
+  static const EdgeInsets listRowPadding = EdgeInsets.symmetric(
+    horizontal: lg,
+    vertical: md,
+  );
 
   /// The gutter around a page's content.
   static const EdgeInsets pagePadding = EdgeInsets.all(xl);
@@ -158,16 +168,70 @@ abstract final class AppSpacing {
   /// One of the four dots that show how many digits have been typed.
   static const double pinDotSize = 16;
 
+  // ------------------------------------------------- Shell (ADR-0013, 2026-12-10)
+
+  /// The dark bar every signed-in screen sits under, and each tab in it.
+  static const double tabBarHeight = 56;
+
+  /// The corn line under the active tab.
+  static const double tabIndicatorHeight = 4;
+
+  /// The tocapu stripe under the bar: the identity's one decoration
+  /// (ADR-0037).
+  static const double tocapuStripeHeight = 6;
+
+  /// The sales screen's right-hand panel: the total, the deposits and the
+  /// checkout button, beside the cart. What is left of 1366 px goes to the
+  /// cart.
+  static const double saleSummaryWidth = 360;
+
+  // ------------------------------------------- Sales screen (2026-12-10 redesign)
+
+  /// Checkout, and the dark change block inside it.
+  static const double checkoutDialogWidth = 760;
+  static const double changePanelWidth = 300;
+
+  /// The empties dialog (F4).
+  static const double exchangeDialogWidth = 600;
+
+  /// A label column beside a field or a count: the mixed payment's methods,
+  /// "trae 8 de 12", a result's stock.
+  static const double labelColumnWidth = 96;
+
+  /// The returnable's name in a cart line's empties block.
+  static const double returnableNameWidth = 196;
+
+  /// One empty, filled or ringed (returnablePip).
+  static const double pipSize = 12;
+
+  /// The bar at the left edge of the selected line, and the outline around it.
+  static const double selectionBarWidth = 4;
+  static const double selectionOutlineWidth = 2;
+
+  /// A key drawn on screen (keycap), and a chip or badge in a row.
+  static const double keyCapHeight = 20;
+  static const double chipHeight = 24;
+
+  /// The cart's column header, and the bar over the name results.
+  static const double columnHeaderHeight = 36;
+  static const double resultsHeaderHeight = 32;
+
+  /// The number field between − and + in the empties dialog.
+  static const double stepperFieldWidth = 80;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;
   static const double radiusMd = 8;
   static const double radiusLg = 12;
 
-  static const BorderRadius borderRadiusSm =
-      BorderRadius.all(Radius.circular(radiusSm));
-  static const BorderRadius borderRadiusMd =
-      BorderRadius.all(Radius.circular(radiusMd));
-  static const BorderRadius borderRadiusLg =
-      BorderRadius.all(Radius.circular(radiusLg));
+  static const BorderRadius borderRadiusSm = BorderRadius.all(
+    Radius.circular(radiusSm),
+  );
+  static const BorderRadius borderRadiusMd = BorderRadius.all(
+    Radius.circular(radiusMd),
+  );
+  static const BorderRadius borderRadiusLg = BorderRadius.all(
+    Radius.circular(radiusLg),
+  );
 }

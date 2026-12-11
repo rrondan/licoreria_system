@@ -48,8 +48,10 @@ void _row(String role, int fg, int bg, {double min = 4.5}) {
   final r = _ratio(fg, bg);
   final pass = r >= min;
   if (!pass) _failures++;
-  stdout.writeln('| $role | `${_hex(fg)}` on `${_hex(bg)}` | '
-      '${r.toStringAsFixed(2)}:1 | ${pass ? 'pass' : '**FAIL**'} (≥ $min) |');
+  stdout.writeln(
+    '| $role | `${_hex(fg)}` on `${_hex(bg)}` | '
+    '${r.toStringAsFixed(2)}:1 | ${pass ? 'pass' : '**FAIL**'} (≥ $min) |',
+  );
 }
 
 void _header(String title) {
@@ -118,18 +120,86 @@ void main() {
   _row('onDefaultBadge on defaultBadge (pill)', background, ink);
   // The outlined look: InfoChip paints its colour at 10% over the surface. The
   // inactive and the neutral chip are both n600, so one row covers both.
-  _row('inactive/neutral chip label on its 10% tint', andesita,
-      _blend(andesita, surface, 0.10));
+  _row(
+    'inactive/neutral chip label on its 10% tint',
+    andesita,
+    _blend(andesita, surface, 0.10),
+  );
   _row('focus border vs surface (non-text)', blue, surface, min: 3);
   // borderStrong (= n400) bounds inputs, outlined buttons, chips and the off
   // switch. Darkened from the design's #D3CABA (1.62:1) on review of PR #3.
   _row('borderStrong vs surface (non-text)', borderStrong, surface, min: 3);
-  _row('borderStrong vs background (non-text)', borderStrong, background,
-      min: 3);
-  _row('borderStrong vs surfaceMuted (non-text)', borderStrong, surfaceMuted,
-      min: 3);
-  _row('textDisabled (= n400) on surface — exempt, WCAG 1.4.3', disabled,
-      surface, min: 0);
+  _row(
+    'borderStrong vs background (non-text)',
+    borderStrong,
+    background,
+    min: 3,
+  );
+  _row(
+    'borderStrong vs surfaceMuted (non-text)',
+    borderStrong,
+    surfaceMuted,
+    min: 3,
+  );
+  _row(
+    'textDisabled (= n400) on surface — exempt, WCAG 1.4.3',
+    disabled,
+    surface,
+    min: 0,
+  );
+
+  // The sale screen redesign and the persistent shell (2026-12-10 amendment).
+  const n0 = DayPalette.n0, n100 = DayPalette.n100, n900 = DayPalette.n900;
+  const textOnDark = DayPalette.textOnDark;
+  _header('Light — the sale screen and the shell (2026-12-10 amendment)');
+  _row('figureXL: n0 on n900 (total, change on dark)', n0, n900);
+  _row(
+    'figureXL: n900 on successSurface (change after a sale)',
+    n900,
+    successSurface,
+  );
+  _row('textOnDark: n100 on n900 (labels on dark, tabs)', textOnDark, n900);
+  _row('brand and open tab: n0 on n900', n0, n900);
+  _row('corn chip: n900 on corn (Sin caja abierta)', n900, corn);
+  _row('tab underline: corn vs n900 (non-text)', corn, n900, min: 3);
+  _row('user chip edge: n400 vs n900 (non-text)', borderStrong, n900, min: 3);
+  _row('keycap: n900 on surfaceMuted', ink, surfaceMuted);
+  _row(
+    'keycap edge: n400 vs surfaceMuted (non-text)',
+    borderStrong,
+    surfaceMuted,
+    min: 3,
+  );
+  _row('keycap on teja: n0 on primary', white, teja);
+  _row(
+    'keycap on teja edge: primaryLight vs primary (non-text)',
+    primaryLight,
+    teja,
+    min: 3,
+  );
+  _row('keycap on dark: n0 on n900', n0, n900);
+  _row(
+    'keycap on dark edge: n400 vs n900 (non-text)',
+    borderStrong,
+    n900,
+    min: 3,
+  );
+  _row('returnablePip: success vs n0 (non-text)', success, n0, min: 3);
+  _row(
+    'returnablePip: success vs successSurface (non-text)',
+    success,
+    successSurface,
+    min: 3,
+  );
+  _row('selectionOutline: info vs n0 (non-text)', blue, n0, min: 3);
+  _row('disabled Cobrar: n600 on n100', andesita, n100);
+  _row('hint row: textMuted on background', muted, background);
+  _row(
+    'scrim: n900 at 48% over background, vs background (non-text)',
+    _blend(n900, background, 0.48),
+    background,
+    min: 0,
+  );
 
   _header('Light — in the design, not tokens in this PR');
   _row('onBar on bar', onBar, bar);
@@ -139,12 +209,24 @@ void main() {
   _row('"caja abierta" dot on bar (non-text)', openDot, bar, min: 3);
 
   _header('Light — rejected values, kept so the rejection stays measured');
-  _row('design input border #D3CABA vs surface (non-text)', 0xD3CABA, surface,
-      min: 3);
-  _row('nearest shade on white, #9D9483, vs background (non-text)', 0x9D9483,
-      background, min: 3);
-  _row('design warningBorder vs warningSurface (non-text, Phase 2)',
-      warningBorder, warningSurface, min: 3);
+  _row(
+    'design input border #D3CABA vs surface (non-text)',
+    0xD3CABA,
+    surface,
+    min: 3,
+  );
+  _row(
+    'nearest shade on white, #9D9483, vs background (non-text)',
+    0x9D9483,
+    background,
+    min: 3,
+  );
+  _row(
+    'design warningBorder vs warningSurface (non-text, Phase 2)',
+    warningBorder,
+    warningSurface,
+    min: 3,
+  );
 
   // Night — planned, not implemented.
   const nBg = 0x141512, nSurface = 0x1E1F1B, nMuted = 0x262722;

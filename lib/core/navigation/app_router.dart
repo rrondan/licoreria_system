@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
@@ -14,6 +15,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/catalog_pag
 import 'package:licoreria_system/features/catalog/presentation/pages/category_management_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/create_admin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/recover_pin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/sign_in_page.dart';
@@ -27,9 +29,13 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// **every screen is declared here, no exceptions** — starts applying from this
 /// commit on.
 ///
-/// No `StatefulShellRoute` yet: that is for the persistent sidebar/top-menu
-/// shell the ADR itself defers to Phase 2, once there is more than one section
-/// to switch between. A flat route list is the whole mechanism Phase 1 needs.
+/// **The persistent shell (Phase 2, 2026-12-10).** The `StatefulShellRoute` the
+/// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo and
+/// Caja are its branches, under [AppShell]'s dark bar. Each branch keeps its
+/// own stack and state, so leaving a half-built sale for the catalog and
+/// coming back finds the cart as it was. The catalog is still the home screen
+/// (`/`). Sign-in, setup and recovery stay outside the shell: nobody is at the
+/// counter yet.
 ///
 /// Packaging edits are **not** routes (rule 4): they are a `showDialog` over the
 /// product form, because they do not change context and must be cancellable
@@ -81,50 +87,95 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
         path: '/recover',
         builder: (context, state) => const RecoverPinPage(),
       ),
-      GoRoute(
-        path: '/',
-        builder: (context, state) => CatalogPage(
-          canEdit: currentUser.can(Permission.editCatalog),
+      // The persistent shell (ADR-0013, 2026-12-10): one branch per tab, each
+      // keeping its own stack, so a cart half built survives a trip to the
+      // catalog. Branch order is tab order: Venta, Catálogo, Caja.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => AppShell(
+          navigationShell: navigationShell,
           cashStatus: const CashStatusEntry(),
           userMenu: UserMenu(currentUser: currentUser),
         ),
-        routes: [
-          GoRoute(
-            path: 'products/new',
-            builder: (context, state) => restricted(
-              Permission.editCatalog,
-              QuickAddPage(
-                initialBarcode: state.uri.queryParameters['barcode'],
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              // Both roles sell (BR-110). Quick add from a sale is open to
+              // both too: BR-114 lets the assistant create the unknown
+              // product, and the use case marks it pending review. It is
+              // pushed over the sale and pops back to it, so the cart is
+              // still there.
+              GoRoute(
+                path: '/sale',
+                builder: (context, state) => const SalePage(),
+                routes: [
+                  GoRoute(
+                    path: 'new-product',
+                    builder: (context, state) => QuickAddPage(
+                      initialBarcode: state.uri.queryParameters['barcode'],
+                      returnsToSale: true,
+                    ),
+                  ),
+                ],
               ),
-            ),
+            ],
           ),
-          GoRoute(
-            path: 'products/:id/edit',
-            builder: (context, state) => restricted(
-              Permission.editCatalog,
-              ProductFormPage(productId: state.pathParameters['id']),
-            ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => CatalogPage(
+                  canEdit: currentUser.can(Permission.editCatalog),
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'products/new',
+                    builder: (context, state) => restricted(
+                      Permission.editCatalog,
+                      QuickAddPage(
+                        initialBarcode: state.uri.queryParameters['barcode'],
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'products/:id/edit',
+                    builder: (context, state) => restricted(
+                      Permission.editCatalog,
+                      ProductFormPage(productId: state.pathParameters['id']),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'categories',
+                    builder: (context, state) => restricted(
+                      Permission.editCatalog,
+                      const CategoryManagementPage(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'bulk-load',
+                    builder: (context, state) => restricted(
+                      Permission.editCatalog,
+                      const BulkLoadPage(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'users',
+                    builder: (context, state) => restricted(
+                      Permission.manageUsers,
+                      UsersPage(currentUserId: currentUser.value?.id),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          GoRoute(
-            path: 'categories',
-            builder: (context, state) => restricted(
-              Permission.editCatalog,
-              const CategoryManagementPage(),
-            ),
-          ),
-          GoRoute(
-            path: 'bulk-load',
-            builder: (context, state) =>
-                restricted(Permission.editCatalog, const BulkLoadPage()),
-          ),
-          // Both roles open, record and close the cash session (BR-110).
-          GoRoute(path: 'cash', builder: (context, state) => const CashPage()),
-          GoRoute(
-            path: 'users',
-            builder: (context, state) => restricted(
-              Permission.manageUsers,
-              UsersPage(currentUserId: currentUser.value?.id),
-            ),
+          StatefulShellBranch(
+            routes: [
+              // Both roles open, record and close the cash session (BR-110).
+              GoRoute(
+                path: '/cash',
+                builder: (context, state) => const CashPage(),
+              ),
+            ],
           ),
         ],
       ),

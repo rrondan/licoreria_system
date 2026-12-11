@@ -43,16 +43,14 @@ class CashLocalDataSource extends BaseLocalDataSource {
   /// emission then reads the current state. Simpler than chaining three
   /// streams, and the repository deduplicates what comes out (ADR-0033).
   Stream<OpenCashSession?> watchOpenSession() {
-    final trigger = database.customSelect(
-      'SELECT 1',
-      readsFrom: {
-        database.cashSessionsTable,
-        database.cashMovementsTable,
-        database.storeTable,
-        database.usersTable,
-      },
-    );
-    return trigger.watch().asyncMap((_) => _readOpenSession());
+    return database
+        .watchTables({
+          database.cashSessionsTable,
+          database.cashMovementsTable,
+          database.storeTable,
+          database.usersTable,
+        })
+        .asyncMap((_) => _readOpenSession());
   }
 
   /// The four reads run in one transaction, so an emission never mixes the

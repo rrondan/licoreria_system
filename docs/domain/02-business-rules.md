@@ -92,8 +92,11 @@ confirm → enqueue printing. A printer failure **never** rolls back a sale.
 The sum of `sale_payments` equals the total. Mixed payment is allowed. Change is not persisted.
 
 **BR-23 — Selling without enough stock.**
-It **warns but allows**, and stock goes negative. Negative stock indicates unrecorded goods; it is
-information, not an error to hide. It shows highlighted in inventory.
+Decided by the shopkeeper on 2026-12-10, closing undecided question 1. It **warns but allows**, and
+stock goes negative. Negative stock indicates unrecorded goods; it is information, not an error to
+hide. It shows highlighted in inventory.
+- The sale screen warns on the line whose quantity is more than the stock on hand, counting every
+  line of the same product in the cart. The warning never blocks the line or the checkout.
 
 **BR-24 — Sales are not edited or deleted, they are voided.**
 Voiding generates reversing movements and requires a reason. Only a sale from the **current cash
@@ -127,9 +130,23 @@ A crate of 12 involves 12 bottles **and** 1 crate. The relation lives in `packag
 
 | Scenario | Effect |
 |---|---|
-| Brings the empties and buys (*exchange*) | Charges the contents only. Returnable stock comes in. |
-| Brings no empties and buys | Charges contents + deposits as `is_returnable_line` lines. Returnable stock goes out. |
+| Brings the empties and buys (*exchange*) | Charges the contents only. Returnable stock comes in by the empties handed over. |
+| Brings no empties and buys | Charges contents + deposits as `is_returnable_line` lines. Returnable stock does not move. |
 | Only returns empties | No sale. Returnable stock comes in, cash goes out. |
+
+**What returnable stock counts** — decided by the shopkeeper on 2026-12-10. A returnable's stock is
+the **empties on hand** in the store. The full bottle that leaves with the customer is the contents
+product's stock, which every sale takes out; the glass is not counted a second time. So:
+- an exchange of 12 bottles is `+12` on the bottle;
+- buying with no empties moves nothing: the deposits are charged instead;
+- a partial exchange of 8 of 12 is `+8`, and 4 deposits are charged (BR-33);
+- a refund without a purchase (F4) is `+n`.
+
+Until 2026-12-10 the second row said "returnable stock goes out", which counted the same bottle
+leaving twice. The empties that come in during a sale are a `stock_movements` row of type `sale` with
+a **positive** quantity, referenced to the sale, so a later void reverses them with the rest of the
+sale's movements. That type was the developer's choice on 2026-12-10: the schema has no other type
+for it, and `returnable_refund` is the refund without a purchase.
 
 **BR-33 — Exchange can be partial.**
 If 8 of the 12 bottles come back, 4 deposits are charged. The returned amount is captured **per
@@ -319,8 +336,10 @@ If it fails, the sale completes anyway and the receipt stays in the queue, visib
 Characters less than ~50 ms apart, terminated by Enter, are a scan.
 
 **BR-93 — An unknown barcode offers to create the product.**
-It opens quick add with the barcode already filled in. This is how the catalog gets built in
-practice.
+The screen says so under the field and keeps the code there; Enter again, or "Darlo de alta",
+opens quick add with the barcode already filled in. This is how the catalog gets built in
+practice. (Until 2026-12-10 quick add opened on the first scan; a misread code threw her into a
+form. See `docs/plan/status.md`, Decisions made.)
 
 **BR-94 — The cash drawer only opens on cash payments.**
 
@@ -356,10 +375,12 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 **except**:
 - edit products, packagings and prices (creating one mid-sale is the exception, BR-114);
 - see reports, costs and margins;
-- record purchases without the administrator's PIN (BR-115).
+- record purchases without the administrator's PIN (BR-115);
+- void a sale someone else recorded.
 
-They **can** sell, void a sale of the current session (BR-24), record withdrawals and cash
-deposits, and open and close the cash session.
+They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
+and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
+2026-12-10: the administrator voids any sale of the current session.
 
 **BR-111 — Each user signs in with their own 4-digit PIN.**
 The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,
@@ -447,7 +468,8 @@ paste could store a name that breaks every list and receipt it appears in.
 
 **Do not resolve these on your own.**
 
-1. Is selling with negative stock allowed, or blocked? (BR-23 proposes allowing it)
+1. ~~Is selling with negative stock allowed, or blocked? (BR-23 proposes allowing it)~~ **Decided
+   2026-12-10: allowed, with a warning.** See BR-23.
 2. ~~Does the chilled toggle start chilled or ambient? (BR-19 assumes ambient)~~ **Decided
    2026-12-09: ambient**, the toggle is off by default. See BR-19.
 3. Can a sale from an already-closed business day be voided, and with what authorization?

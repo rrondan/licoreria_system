@@ -33,6 +33,11 @@ void main() {
     'warningSurface': (AppColors.warningSurface, DayPalette.warningSurface),
     'danger': (AppColors.danger, DayPalette.danger),
     'dangerSurface': (AppColors.dangerSurface, DayPalette.dangerSurface),
+    'n0': (AppColors.n0, DayPalette.n0),
+    'n100': (AppColors.n100, DayPalette.n100),
+    'n200': (AppColors.n200, DayPalette.n200),
+    'n900': (AppColors.n900, DayPalette.n900),
+    'textOnDark': (AppColors.textOnDark, DayPalette.textOnDark),
   };
 
   for (final MapEntry(key: token, value: (color, copy)) in pairs.entries) {

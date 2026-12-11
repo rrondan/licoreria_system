@@ -47,6 +47,33 @@ Use GoRouter as the **only** navigation mechanism, with these rules:
 7. The `errorBuilder` with hardcoded text and colors is removed: the error screen uses tokens
    (ADR-0010) and centralized strings (ADR-0012).
 
+### Amendment 2026-12-10 — the Phase 2 shell is built
+
+Rule 2's persistent layout arrived with the sale screen, as the decision anticipated. What was
+built, and why:
+
+- **A `StatefulShellRoute.indexedStack` with three branches, in tab order: Venta (`/sale`),
+  Catálogo (`/`), Caja (`/cash`).** Each branch keeps its own stack and state, so a cart half built
+  survives a trip to the catalog and back (covered by `app_shell_test.dart`). `indexedStack` rather
+  than a custom container: rule 2 exists to stop a hand-rolled `IndexedStack`.
+- **`AppShell` (`lib/core/navigation/`) draws one dark bar over every signed-in screen:** the
+  wordmark, the three tabs, the cash session's state and the user chip, then the tocapu stripe (its
+  values are ADR-0037 §10's). Sign-in, setup and recovery stay outside the shell: nobody is at the
+  counter yet.
+- **The catalog stays the home screen** (`/`). Its sub-screens and "Usuarios" are still children of
+  `/`, now inside the Catálogo branch, so they keep their back button to it. The tab roots (Venta,
+  Catálogo, Caja) have no back arrow and no white bar of their own: the tab names them. A sub-screen
+  keeps its white `AppBar`, with a plain line under it instead of the stripe.
+- **Quick add from a sale (BR-93) lives in the Venta branch** (`/sale/new-product`). It is pushed
+  over the sale and pops back to it with the cart intact.
+- **Going to another section switches tab, it does not push.** "Ir a caja" on the sale's banner is
+  `context.go('/cash')`. The sale's branch keeps its cart, so the old reason to push across sections
+  is gone.
+- **The tabs are out of the keyboard's Tab order.** The sale's one field keeps the focus (BR-92).
+  Rule 6's section shortcuts are **not** built: F1 to F12 are taken on the sale screen, and the
+  developer chose on 2026-12-10 to leave the keys open. It is an open question in
+  `docs/plan/status.md`.
+
 ## Alternatives considered
 
 **`Navigator` 1.0 with named routes and imperative `push`/`pop`.**

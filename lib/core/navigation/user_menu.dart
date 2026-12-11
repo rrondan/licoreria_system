@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 
 /// Who is at the counter, and "Cambiar usuario" — BR-111.
@@ -41,19 +43,28 @@ class UserMenu extends StatelessWidget {
           ),
         ),
       ],
-      child: Chip(
-        avatar: Icon(
-          user.isAdmin ? Icons.badge_outlined : Icons.person_outline,
+      // On the shell's dark bar: the name in n0, the role in n100, an n400
+      // edge (ADR-0037, the 2026-12-10 amendment measures all three).
+      child: Container(
+        height: AppSpacing.xxl,
+        padding: AppSpacing.horizontalPaddingMd,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: AppSpacing.borderRadiusMd,
+          border: Border.all(color: AppColors.borderStrong),
         ),
-        label: Text.rich(
+        child: Text.rich(
           TextSpan(
             text: user.name,
-            style: AppTextStyles.bodyStrong,
+            style: AppTextStyles.bodyStrong.copyWith(color: AppColors.n0),
             children: [
               TextSpan(
                 text:
-                    ' · ${user.isAdmin ? AppStrings.roleAdmin : AppStrings.roleAssistant}',
-                style: AppTextStyles.caption,
+                    '${AppStrings.detailSeparator}'
+                    '${user.isAdmin ? AppStrings.roleAdmin : AppStrings.roleAssistant}',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.textOnDark,
+                ),
               ),
             ],
           ),

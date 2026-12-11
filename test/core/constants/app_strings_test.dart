@@ -28,8 +28,7 @@ void main() {
       expect(result, 'Cusqueña no tiene stock. Revisa Cusqueña en inventario.');
     });
 
-    test('should leave the placeholder visible when the map does not cover it',
-        () {
+    test('should leave the placeholder visible when the map does not cover it', () {
       // Arrange
       const template = 'Faltan {count} unidades.';
 
@@ -64,11 +63,18 @@ void main() {
         // this a design constraint, not a nicety.
         expect(
           message.toLowerCase(),
-          isNot(anyOf(contains('sqlite'), contains('exception'), contains('null'))),
+          isNot(
+            anyOf(contains('sqlite'), contains('exception'), contains('null')),
+          ),
           reason: 'message leaks implementation detail: $message',
         );
         expect(message.trim(), isNotEmpty);
       }
     });
+  });
+
+  test('endSentence adds one period, never two', () {
+    expect(AppStrings.endSentence('Caja del 9 dic.'), 'Caja del 9 dic.');
+    expect(AppStrings.endSentence('Caja de ayer'), 'Caja de ayer.');
   });
 }

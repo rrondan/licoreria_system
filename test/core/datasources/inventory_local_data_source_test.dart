@@ -1,12 +1,15 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 
+import '../../support/fake_clock.dart';
 import '../../support/test_database.dart';
 
 /// INV-18 — `current_stock` equals the sum of movements.
@@ -22,11 +25,19 @@ import '../../support/test_database.dart';
 void main() {
   late AppDatabase database;
   late InventoryLocalDataSource dataSource;
+  late FakeClock clock;
 
   setUp(() async {
     database = openTestDatabase();
-    dataSource = InventoryLocalDataSource(database);
-    await database.into(database.categoriesTable).insert(_category.toInsertable());
+    clock = FakeClock();
+    dataSource = InventoryLocalDataSource(
+      database,
+      clock,
+      OutboxWriter(database, clock),
+    );
+    await database
+        .into(database.categoriesTable)
+        .insert(_category.toInsertable());
     await database.batch((batch) {
       batch.insertAll(database.productsTable, [
         _product('prod-1').toInsertable(),
@@ -39,22 +50,26 @@ void main() {
   tearDown(() => database.close());
 
   group('recordMovement', () {
-    test('should write the movement and update the cache in one transaction',
-        () async {
-      // Arrange & Act
-      await dataSource.recordMovement(
-        productId: 'prod-1',
-        type: 'opening_stock',
-        baseQuantity: 48,
-        occurredAt: 1,
-      );
+    test(
+      'should write the movement and update the cache in one transaction',
+      () async {
+        // Arrange & Act
+        await dataSource.recordMovement(
+          productId: 'prod-1',
+          type: 'opening_stock',
+          baseQuantity: 48,
+          occurredAt: 1,
+        );
 
-      // Assert
-      final movements = await database.select(database.stockMovementsTable).get();
-      final product = await _product1(database);
-      expect(movements, hasLength(1));
-      expect(product.currentStock, 48);
-    });
+        // Assert
+        final movements = await database
+            .select(database.stockMovementsTable)
+            .get();
+        final product = await _product1(database);
+        expect(movements, hasLength(1));
+        expect(product.currentStock, 48);
+      },
+    );
 
     test('should leave neither the movement nor the cache behind when the '
         'insert is rejected', () async {
@@ -72,7 +87,10 @@ void main() {
       // The pair is what matters. A cache updated without its movement would be a
       // number nobody can explain, and `recalculateStock` would silently revert it.
       await expectLater(reasonlessShrinkage, throwsA(anything));
-      expect(await database.select(database.stockMovementsTable).get(), isEmpty);
+      expect(
+        await database.select(database.stockMovementsTable).get(),
+        isEmpty,
+      );
       expect((await _product1(database)).currentStock, 0);
     });
 
@@ -93,73 +111,156 @@ void main() {
       // layer would erase the only signal there is.
       expect((await _product1(database)).currentStock, -5);
     });
+    test(
+      'D13: should stamp the movement and the cache with the injected clock',
+      () async {
+        // Arrange
+        clock.current = DateTime(2026, 12, 10, 23, 30);
+        final expected = clock.current.millisecondsSinceEpoch;
+
+        // Act
+        await dataSource.recordMovement(
+          productId: 'prod-1',
+          type: 'opening_stock',
+          baseQuantity: 48,
+          occurredAt: 1,
+        );
+
+        // Assert
+        final movement = await database
+            .select(database.stockMovementsTable)
+            .getSingle();
+        expect(movement.createdAt, expected);
+        expect(movement.updatedAt, expected);
+        expect((await _product1(database)).updatedAt, expected);
+      },
+    );
+
+    test('D14, ADR-0029 rule 3: should leave one outbox row per movement, '
+        'with the whole movement as its payload', () async {
+      // Act
+      await dataSource.recordMovement(
+        productId: 'prod-1',
+        type: 'sale',
+        baseQuantity: -12,
+        packagingQuantity: 1,
+        referenceType: 'sale',
+        referenceId: 'sale-1',
+        occurredAt: 7,
+      );
+
+      // Assert
+      final movement = await database
+          .select(database.stockMovementsTable)
+          .getSingle();
+      final outbox = await database
+          .select(database.syncOutboxTable)
+          .getSingle();
+      expect(outbox.entity, 'stock_movements');
+      expect(outbox.entityId, movement.id);
+      expect(outbox.operation, 'insert');
+      final payload = jsonDecode(outbox.payload) as Map<String, Object?>;
+      expect(payload['productId'], 'prod-1');
+      expect(payload['type'], 'sale');
+      expect(payload['baseQuantity'], -12);
+      expect(payload['referenceId'], 'sale-1');
+      expect(payload['occurredAt'], 7);
+    });
+
+    test(
+      'D14: should leave no outbox row when the movement is rejected',
+      () async {
+        // Act
+        final attempt = dataSource.recordMovement(
+          productId: 'prod-1',
+          type: 'shrinkage',
+          baseQuantity: -1,
+          occurredAt: 1,
+        );
+
+        // Assert
+        // INV-19: a shrinkage without a reason is refused by the CHECK, and the
+        // outbox row must go with it.
+        await expectLater(attempt, throwsA(anything));
+        expect(await database.select(database.syncOutboxTable).get(), isEmpty);
+        expect((await _product1(database)).currentStock, 0);
+      },
+    );
   });
 
   group('recalculateStock', () {
-    test('INV-18: after 100 random movements, current_stock equals the sum',
-        () async {
-      // Arrange
-      // Seeded so a failure is reproducible from the test output alone.
-      final random = Random(20260815);
-      const productIds = ['prod-1', 'prod-2', 'prod-3'];
-      final expected = {for (final id in productIds) id: 0};
+    test(
+      'INV-18: after 100 random movements, current_stock equals the sum',
+      () async {
+        // Arrange
+        // Seeded so a failure is reproducible from the test output alone.
+        final random = Random(20260815);
+        const productIds = ['prod-1', 'prod-2', 'prod-3'];
+        final expected = {for (final id in productIds) id: 0};
 
-      // Act
-      for (var i = 0; i < 100; i++) {
-        final productId = productIds[random.nextInt(productIds.length)];
-        // Mixed signs on purpose: volume is where a sign error shows, and a
-        // hundred movements that all go one way would not find one.
-        final quantity = random.nextInt(48) - 24;
-        final isInbound = quantity >= 0;
-        await dataSource.recordMovement(
-          productId: productId,
-          type: isInbound ? 'purchase' : 'sale',
-          baseQuantity: quantity,
-          baseUnitCost: isInbound ? 300 : null,
-          referenceType: isInbound ? 'purchase' : 'sale',
-          referenceId: 'ref-$i',
-          occurredAt: 1_755_000_000_000 + i,
-        );
-        expected[productId] = expected[productId]! + quantity;
-      }
+        // Act
+        for (var i = 0; i < 100; i++) {
+          final productId = productIds[random.nextInt(productIds.length)];
+          // Mixed signs on purpose: volume is where a sign error shows, and a
+          // hundred movements that all go one way would not find one.
+          final quantity = random.nextInt(48) - 24;
+          final isInbound = quantity >= 0;
+          await dataSource.recordMovement(
+            productId: productId,
+            type: isInbound ? 'purchase' : 'sale',
+            baseQuantity: quantity,
+            baseUnitCost: isInbound ? 300 : null,
+            referenceType: isInbound ? 'purchase' : 'sale',
+            referenceId: 'ref-$i',
+            occurredAt: 1_755_000_000_000 + i,
+          );
+          expected[productId] = expected[productId]! + quantity;
+        }
 
-      // Assert
-      final products = await database.select(database.productsTable).get();
-      for (final product in products) {
+        // Assert
+        final products = await database.select(database.productsTable).get();
+        for (final product in products) {
+          expect(
+            product.currentStock,
+            expected[product.id],
+            reason: 'cache diverged for ${product.id}',
+          );
+        }
+
+        // And the cache agrees with a fresh aggregation over the movements, which is
+        // the invariant stated literally.
+        final corrections = await dataSource.recalculateStock();
         expect(
-          product.currentStock,
-          expected[product.id],
-          reason: 'cache diverged for ${product.id}',
+          corrections,
+          0,
+          reason: 'recalculation had to correct something',
         );
-      }
+      },
+    );
 
-      // And the cache agrees with a fresh aggregation over the movements, which is
-      // the invariant stated literally.
-      final corrections = await dataSource.recalculateStock();
-      expect(corrections, 0, reason: 'recalculation had to correct something');
-    });
+    test(
+      'INV-18: recalculateStock repairs a manually corrupted cache',
+      () async {
+        // Arrange
+        await dataSource.recordMovement(
+          productId: 'prod-1',
+          type: 'opening_stock',
+          baseQuantity: 48,
+          occurredAt: 1,
+        );
+        // Corrupt it the way reality would: a write that bypassed the transaction.
+        await database.customStatement(
+          "UPDATE products SET current_stock = 999 WHERE id = 'prod-1'",
+        );
 
-    test('INV-18: recalculateStock repairs a manually corrupted cache',
-        () async {
-      // Arrange
-      await dataSource.recordMovement(
-        productId: 'prod-1',
-        type: 'opening_stock',
-        baseQuantity: 48,
-        occurredAt: 1,
-      );
-      // Corrupt it the way reality would: a write that bypassed the transaction.
-      await database.customStatement(
-        "UPDATE products SET current_stock = 999 WHERE id = 'prod-1'",
-      );
+        // Act
+        final corrections = await dataSource.recalculateStock();
 
-      // Act
-      final corrections = await dataSource.recalculateStock();
-
-      // Assert
-      expect(corrections, 1);
-      expect((await _product1(database)).currentStock, 48);
-    });
+        // Assert
+        expect(corrections, 1);
+        expect((await _product1(database)).currentStock, 48);
+      },
+    );
 
     test('should ignore soft-deleted movements when rebuilding', () async {
       // Arrange
@@ -213,10 +314,9 @@ void main() {
   });
 }
 
-Future<Product> _product1(AppDatabase database) =>
-    (database.select(database.productsTable)
-          ..where((t) => t.id.equals('prod-1')))
-        .getSingle();
+Future<Product> _product1(AppDatabase database) => (database.select(
+  database.productsTable,
+)..where((t) => t.id.equals('prod-1'))).getSingle();
 
 const Category _category = Category(
   id: 'cat-1',

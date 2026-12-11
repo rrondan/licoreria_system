@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdate;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
@@ -18,38 +19,40 @@ void main() {
   tearDown(() => database.close());
 
   group('schema', () {
-    test('should create all nineteen tables at the current schema version',
-        () async {
-      // Arrange & Act
-      final tables = await schemaObjectNames(database, 'table');
+    test(
+      'should create all nineteen tables at the current schema version',
+      () async {
+        // Arrange & Act
+        final tables = await schemaObjectNames(database, 'table');
 
-      // Assert
-      expect(database.schemaVersion, AppDatabase.latestSchemaVersion);
-      expect(
-        tables,
-        containsAll(<String>{
-          'store',
-          'parameters',
-          'categories',
-          'products',
-          'packagings',
-          'packaging_returnables',
-          'suppliers',
-          'purchases',
-          'purchase_lines',
-          'sales',
-          'sale_lines',
-          'sale_payments',
-          'cash_sessions',
-          'cash_movements',
-          'customers',
-          'tab_movements',
-          'stock_movements',
-          'print_queue',
-          'sync_outbox',
-        }),
-      );
-    });
+        // Assert
+        expect(database.schemaVersion, AppDatabase.latestSchemaVersion);
+        expect(
+          tables,
+          containsAll(<String>{
+            'store',
+            'parameters',
+            'categories',
+            'products',
+            'packagings',
+            'packaging_returnables',
+            'suppliers',
+            'purchases',
+            'purchase_lines',
+            'sales',
+            'sale_lines',
+            'sale_payments',
+            'cash_sessions',
+            'cash_movements',
+            'customers',
+            'tab_movements',
+            'stock_movements',
+            'print_queue',
+            'sync_outbox',
+          }),
+        );
+      },
+    );
 
     test('should keep the primary key when a table also declares custom '
         'constraints', () async {
@@ -91,26 +94,35 @@ void main() {
       );
     }
 
-    test('INV-06: products rejects a returnable that is also chillable',
-        () async {
-      await expectCheck(
-        'products',
-        'CHECK (NOT (is_returnable = 1 AND is_chillable = 1))',
-      );
-    });
+    test(
+      'INV-06: products rejects a returnable that is also chillable',
+      () async {
+        await expectCheck(
+          'products',
+          'CHECK (NOT (is_returnable = 1 AND is_chillable = 1))',
+        );
+      },
+    );
 
-    test('INV-09: packagings requires a price unless the type is purchase',
-        () async {
-      await expectCheck(
-        'packagings',
-        "CHECK (type = 'purchase' OR price IS NOT NULL)",
-      );
-    });
+    test(
+      'INV-09: packagings requires a price unless the type is purchase',
+      () async {
+        await expectCheck(
+          'packagings',
+          "CHECK (type = 'purchase' OR price IS NOT NULL)",
+        );
+      },
+    );
 
-    test('INV-13: sales requires a reason and a timestamp on a voided sale',
-        () async {
-      await expectCheck('sales', "CHECK (status = 'completed' OR (void_reason");
-    });
+    test(
+      'INV-13: sales requires a reason and a timestamp on a voided sale',
+      () async {
+        await expectCheck(
+          'sales',
+          "CHECK (status = 'completed' OR (void_reason",
+        );
+      },
+    );
 
     test('INV-16: cash_movements requires a reason on the four types that move '
         'money without a sale', () async {
@@ -178,8 +190,7 @@ void main() {
       );
     });
 
-    test('INV-15: the open-session index is unique over a constant value',
-        () async {
+    test('INV-15: the open-session index is unique over a constant value', () async {
       // Arrange & Act
       final sql = await schemaSqlFor(database, 'idx_cash_session_open');
 
@@ -188,14 +199,23 @@ void main() {
       // value is constant inside the subset, so uniqueness of that value forces
       // uniqueness of the whole subset — at most one open session, ever.
       expect(sql.replaceAll(RegExp(r'\s+'), ' '), contains('UNIQUE'));
-      expect(sql.replaceAll(RegExp(r'\s+'), ' '), contains("WHERE status = 'open'"));
+      expect(
+        sql.replaceAll(RegExp(r'\s+'), ' '),
+        contains("WHERE status = 'open'"),
+      );
     });
 
     test('should exclude soft-deleted rows from every catalog index', () async {
       // Arrange & Act
-      final defaultIndex = await schemaSqlFor(database, 'idx_packaging_default');
+      final defaultIndex = await schemaSqlFor(
+        database,
+        'idx_packaging_default',
+      );
       final factorIndex = await schemaSqlFor(database, 'idx_packaging_factor');
-      final barcodeIndex = await schemaSqlFor(database, 'idx_packaging_barcode');
+      final barcodeIndex = await schemaSqlFor(
+        database,
+        'idx_packaging_barcode',
+      );
       final returnableIndex = await schemaSqlFor(
         database,
         'idx_packaging_returnable',
@@ -204,7 +224,12 @@ void main() {
       // Assert
       // A deleted packaging must not reserve a barcode or a factor forever, and a
       // deleted returnable link must not reserve its combination forever either.
-      for (final sql in [defaultIndex, factorIndex, barcodeIndex, returnableIndex]) {
+      for (final sql in [
+        defaultIndex,
+        factorIndex,
+        barcodeIndex,
+        returnableIndex,
+      ]) {
         expect(sql, contains('deleted_at IS NULL'));
       }
     });
@@ -224,6 +249,33 @@ void main() {
           'idx_category_name',
         }),
       );
+    });
+  });
+
+  group('watchTables', () {
+    test('should give each set of tables its own trigger, so one stream does '
+        'not swallow another (2026-12-10)', () async {
+      // Arrange: the cash trigger subscribes first.
+      var cashEmissions = 0;
+      var catalogEmissions = 0;
+      final cash = database
+          .watchTables({database.cashSessionsTable})
+          .listen((_) => cashEmissions++);
+      await pumpEventQueue();
+      final catalog = database
+          .watchTables({database.productsTable})
+          .listen((_) => catalogEmissions++);
+      await pumpEventQueue();
+
+      // Act
+      database.notifyUpdates({TableUpdate.onTable(database.productsTable)});
+      await pumpEventQueue();
+
+      // Assert: the catalog heard it; the cash trigger did not.
+      expect(catalogEmissions, 2);
+      expect(cashEmissions, 1);
+      await catalog.cancel();
+      await cash.cancel();
     });
   });
 

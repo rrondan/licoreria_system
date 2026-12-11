@@ -59,12 +59,12 @@ void main() {
 
       // Act
       final resting = style.backgroundColor!.resolve(const <WidgetState>{});
-      final hovered = style.backgroundColor!.resolve(
-        const <WidgetState>{WidgetState.hovered},
-      );
-      final disabled = style.backgroundColor!.resolve(
-        const <WidgetState>{WidgetState.disabled},
-      );
+      final hovered = style.backgroundColor!.resolve(const <WidgetState>{
+        WidgetState.hovered,
+      });
+      final disabled = style.backgroundColor!.resolve(const <WidgetState>{
+        WidgetState.disabled,
+      });
 
       // Assert
       // ADR-0010 rule 4: hover is a first-class state here, not an afterthought
@@ -126,33 +126,23 @@ void main() {
       expect(off, AppColors.borderStrong);
     });
 
-    test('ADR-0037: the text caret is focus blue, not the call-to-action teja',
-        () {
-      // Arrange
-      final selection = AppTheme.lightTheme.textSelectionTheme;
+    test(
+      'ADR-0037: the text caret is focus blue, not the call-to-action teja',
+      () {
+        // Arrange
+        final selection = AppTheme.lightTheme.textSelectionTheme;
 
-      // Assert
-      expect(selection.cursorColor, AppColors.focus);
-      expect(selection.selectionColor, AppColors.selectedSurface);
-    });
+        // Assert
+        expect(selection.cursorColor, AppColors.focus);
+        expect(selection.selectionColor, AppColors.selectedSurface);
+      },
+    );
 
-    test('ADR-0037: should paint the tocapu stripe under the top bar', () {
-      // Arrange
-      final shape = AppTheme.lightTheme.appBarTheme.shape!;
-
-      // Act
-      final dimensions = shape.dimensions.resolve(TextDirection.ltr);
-
-      // Assert — the stripe takes the bar's bottom edge, the height the design
-      // draws it at, and is the only decoration in the theme.
-      expect(dimensions.bottom, AppSpacing.xs);
-      expect(dimensions.top, 0);
-      expect(AppColors.tocapuStripe, [
-        AppColors.primary,
-        AppColors.corn,
-        AppColors.info,
-        AppColors.background,
-      ]);
+    test('a sub-screen bar has a plain line, not the stripe (ADR-0013)', () {
+      expect(
+        AppTheme.lightTheme.appBarTheme.shape,
+        const Border(bottom: BorderSide(color: AppColors.divider)),
+      );
     });
   });
 
@@ -185,11 +175,11 @@ void main() {
 
     test('every money and quantity style uses tabular figures, so amounts '
         'align on the decimal point', () {
-      for (final style in [
-        AppTextStyles.price,
-        AppTextStyles.quantity,
-      ]) {
-        expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+      for (final style in [AppTextStyles.price, AppTextStyles.quantity]) {
+        expect(
+          style.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
       }
     });
   });

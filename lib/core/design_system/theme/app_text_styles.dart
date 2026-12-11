@@ -15,9 +15,9 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 ///
 /// **Archivo**, bundled as assets (ADR-0037): the app is offline-first and never
 /// fetches a font. Sizes and weights follow the Cusco design; ADR-0037 maps each
-/// size it uses onto these roles. The sale screen's totals (`totalDisplay`, 44;
-/// `changeDisplay`, 64) are specified there and are added with that screen, not
-/// before it (ADR-0034: a token with no consumer is a finding).
+/// size it uses onto these roles. The sale screen's two big figures, the total and
+/// the change, share `figureXL` (48; the 2026-12-10 amendment to ADR-0037
+/// replaced the 44 and 64 it first specified).
 abstract final class AppTextStyles {
   static const String _fontFamily = 'Archivo';
 
@@ -30,6 +30,27 @@ abstract final class AppTextStyles {
     fontWeight: FontWeight.w800,
     height: 1.2,
     color: AppColors.textPrimary,
+  );
+
+  /// "LICORERÍA" at the left of the shell's dark bar (ADR-0013). n0 on n900,
+  /// 16.56:1.
+  static const TextStyle brand = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 17,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+    letterSpacing: 0.55,
+    color: AppColors.n0,
+  );
+
+  /// A tab of the shell's bar, inactive: n100 on n900, 13.35:1. The active
+  /// one is n0 and w700.
+  static const TextStyle tab = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+    color: AppColors.textOnDark,
   );
 
   /// A section heading inside a page.
@@ -209,6 +230,28 @@ abstract final class AppTextStyles {
     fontSize: 24,
     fontWeight: FontWeight.w800,
     height: 1.2,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// The figure read from across the counter: the total to charge and the
+  /// change, on the sales screen (2026-12-10 redesign). The largest figure in
+  /// the app; white on n900, 16.56:1.
+  static const TextStyle figureXL = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 48,
+    fontWeight: FontWeight.w800,
+    height: 1.1,
+    color: AppColors.textPrimary,
+    fontFeatures: _tabularFigures,
+  );
+
+  /// The sale's total inside checkout, beside its title.
+  static const TextStyle saleTotal = TextStyle(
+    fontFamily: _fontFamily,
+    fontSize: 36,
+    fontWeight: FontWeight.w800,
+    height: 1.1,
     color: AppColors.textPrimary,
     fontFeatures: _tabularFigures,
   );

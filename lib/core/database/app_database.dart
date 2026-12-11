@@ -99,10 +99,29 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 4;
+  static const int latestSchemaVersion = 5;
 
   @override
   int get schemaVersion => latestSchemaVersion;
+
+  /// Emits on listen and again after every write to [tables]: the trigger of a
+  /// live read that spans several tables (ADR-0022). Each emission then reads
+  /// the current state.
+  ///
+  /// **The table names go into the SQL on purpose.** Drift shares one stream
+  /// between queries with the same SQL and variables, whatever their
+  /// `readsFrom`. Three datasources once watched a bare `SELECT 1`; they all
+  /// got whichever stream subscribed first. Once the shell's cash chip was
+  /// mounted first and kept alive, the sale's catalog only woke up on cash
+  /// writes, and a product created from the sale never reached its cart
+  /// (2026-12-10).
+  Stream<void> watchTables(Set<TableInfo<Table, Object?>> tables) {
+    final names = [for (final table in tables) table.actualTableName]..sort();
+    return customSelect(
+      'SELECT 1 /* ${names.join(', ')} */',
+      readsFrom: tables,
+    ).watch();
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -233,6 +252,20 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(usersTable, usersTable.failedPinAttempts);
           await m.addColumn(usersTable, usersTable.pinLockedUntil);
         });
+      }
+      if (from < 5 && to >= 5) {
+        // v4 → v5 — D10, 2026-12-10: an index on cash_movements.cash_session_id,
+        // which the expected-amount SUM and the movement list filter by, now
+        // that every cash sale writes a movement. An index creation, not a data
+        // migration: no row changes. `IF NOT EXISTS` makes the step safe to run
+        // again.
+        await m.createIndex(
+          Index(
+            'idx_cash_movement_session',
+            'CREATE INDEX IF NOT EXISTS idx_cash_movement_session '
+                'ON cash_movements (cash_session_id)',
+          ),
+        );
       }
     },
     beforeOpen: (details) async {

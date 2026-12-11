@@ -30,4 +30,11 @@ abstract final class DayPalette {
   static const int warningSurface = 0xFDF1DF;
   static const int danger = 0x8A1C2B;
   static const int dangerSurface = 0xFBE9EA;
+
+  // The shell's dark bar and the sale screen's dark blocks (2026-12-10).
+  static const int n0 = 0xFFFFFF;
+  static const int n100 = 0xEDE6DA;
+  static const int n200 = 0xE4DDD0;
+  static const int n900 = 0x1E1F1C;
+  static const int textOnDark = 0xEDE6DA;
 }

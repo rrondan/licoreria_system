@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
 /// The demo dataset — `docs/domain/03-test-data.md`.
@@ -616,7 +618,14 @@ abstract final class DemoSeed {
       'Jaba plástica x12': 20,
     };
 
-    final inventory = InventoryLocalDataSource(database);
+    // The real clock and outbox: a demo database is a working database, and its
+    // opening stock reaches the outbox like any other movement (ADR-0029).
+    const clock = Clock();
+    final inventory = InventoryLocalDataSource(
+      database,
+      clock,
+      OutboxWriter(database, clock),
+    );
     for (final entry in quantities.entries) {
       if (entry.value == 0) continue;
       await inventory.recordMovement(

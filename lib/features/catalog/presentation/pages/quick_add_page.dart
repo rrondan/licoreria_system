@@ -15,29 +15,54 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 /// an unknown scanned barcode (`/products/new?barcode=...`) and the "Nuevo
 /// producto" button on the catalog listing (`/products/new`, no query). Not
 /// chained: one save, then back to the catalog.
+///
+/// **From a sale** (`/sale/new-product?barcode=...`, BR-93, BR-114) it was
+/// pushed over the sales screen, so it pops back to it with `true` when a
+/// product was saved and `false` when she left without saving: the sale puts
+/// the new product in the cart and goes on. Both roles reach it that way; the
+/// assistant's product is marked pending review by the use case.
 class QuickAddPage extends StatelessWidget {
-  const QuickAddPage({required this.initialBarcode, super.key});
+  const QuickAddPage({
+    required this.initialBarcode,
+    this.returnsToSale = false,
+    super.key,
+  });
 
   final String? initialBarcode;
+
+  /// Opened from the sales screen: leave by popping back to it.
+  final bool returnsToSale;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<QuickAddBloc>()
         ..add(QuickAddEvent.opened(barcode: initialBarcode, chained: false)),
-      child: const QuickAddPageBody(),
+      child: QuickAddPageBody(returnsToSale: returnsToSale),
     );
   }
 }
 
 class QuickAddPageBody extends StatelessWidget {
-  const QuickAddPageBody({super.key});
+  const QuickAddPageBody({this.returnsToSale = false, super.key});
+
+  final bool returnsToSale;
+
+  /// Back to where she came from: the sale, saying whether a product was
+  /// saved, or the catalog.
+  void _leave(BuildContext context, {required bool saved}) {
+    if (returnsToSale) {
+      context.pop(saved);
+    } else {
+      context.go('/');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go('/')),
+        leading: BackButton(onPressed: () => _leave(context, saved: false)),
         title: const Text(CatalogStrings.quickAddTitle),
       ),
       body: BlocConsumer<QuickAddBloc, QuickAddState>(
@@ -50,7 +75,7 @@ class QuickAddPageBody extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text(CatalogStrings.quickAddSaved)),
             );
-            context.go('/');
+            _leave(context, saved: true);
           }
         },
         builder: (context, state) {
@@ -96,7 +121,7 @@ class QuickAddPageBody extends StatelessWidget {
                                 bloc.add(QuickAddEvent.surchargeChanged(value)),
                             onSubmitted: () =>
                                 bloc.add(const QuickAddEvent.submitted()),
-                            onCancelled: () => context.go('/'),
+                            onCancelled: () => _leave(context, saved: false),
                           ),
                         ),
                       ),

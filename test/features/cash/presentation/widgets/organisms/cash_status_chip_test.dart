@@ -122,7 +122,7 @@ void main() {
 
       // Assert
       expect(find.text(CashStrings.openTitle), findsNothing);
-      expect(find.text(CashStrings.sessionClosed), findsOneWidget);
+      expect(find.text(CashStrings.barNoSession), findsOneWidget);
       verifyNever(() => bloc.add(any()));
     });
   });
@@ -138,7 +138,7 @@ void main() {
 
     // Assert
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('${CashStrings.sessionOpen} · S/ 50.00'), findsOneWidget);
+    expect(find.text(CashStrings.barSessionToday), findsOneWidget);
   });
 
   group('BR-76 — a session left open from an earlier day', () {
@@ -169,7 +169,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert
-      expect(find.text(CashStrings.sessionFromEarlierDay), findsOneWidget);
+      expect(find.text(CashStrings.barYesterday), findsOneWidget);
       expect(find.text(_cashScreen), findsNothing);
     });
   });
@@ -196,6 +196,26 @@ void main() {
     expect(find.text(CashStrings.sessionAlreadyOpen), findsOneWidget);
   });
 
+  testWidgets('BR-76: an older session names its day rather than "ayer"', (
+    tester,
+  ) async {
+    // Arrange
+    final older = buildOpenSession(
+      session: buildCashSession(
+        openedAt: DateTime(2026, 12, 7, 18).millisecondsSinceEpoch,
+      ),
+    );
+    await pumpChip(tester, states: [CashSessionState.ready(session: older)]);
+
+    // Act
+    await tester.tap(find.text(CashStrings.notNow));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Caja del 7 dic.'), findsOneWidget);
+    expect(find.text(CashStrings.barYesterday), findsNothing);
+  });
+
   testWidgets('a tap opens the cash screen', (tester) async {
     // Arrange
     await pumpChip(
@@ -204,7 +224,7 @@ void main() {
     );
 
     // Act
-    await tester.tap(find.byType(ActionChip));
+    await tester.tap(find.text(CashStrings.barSessionToday));
     await tester.pumpAndSettle();
 
     // Assert
