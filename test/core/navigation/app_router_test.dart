@@ -61,15 +61,17 @@ void main() {
   _redirectTests();
   _restrictedTests();
 
-  // ADR-0013, 2026-12-10: Venta and Caja are tabs of the shell, not screens
+  // ADR-0013, 2026-12-10: Venta, Caja and (2026-12-11) Ventas
+  // are tabs of the shell, not screens
   // over the catalog, so each is the root of its own stack.
-  test('should put the sale and the cash screen at the root of their tabs', () {
+  test('should put the sale, the cash and the sales list at the root of their tabs', () {
     expect(matchedPaths('/sale'), ['/sale']);
     expect(matchedPaths('/cash'), ['/cash']);
+    expect(matchedPaths('/sales'), ['/sales']);
   });
 
   test('should put every signed-in screen inside the shell', () {
-    for (final location in ['/', '/sale', '/cash', '/categories']) {
+    for (final location in ['/', '/sale', '/cash', '/sales', '/categories']) {
       final matches = router.configuration
           .findMatch(Uri.parse(location))
           .matches;

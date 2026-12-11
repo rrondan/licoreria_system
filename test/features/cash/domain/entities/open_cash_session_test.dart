@@ -56,4 +56,20 @@ void main() {
     expect(session.nameOf('user-admin'), 'Rosa');
     expect(session.nameOf('user-gone'), 'user-gone');
   });
+
+  test('UX review: should count the cash sales, a voided one included', () {
+    final withVoid = buildOpenSession(
+      movements: [
+        ...session.movements,
+        buildCashMovement(
+          id: 'm5',
+          type: CashMovementType.voidSale,
+          amount: -2500,
+          reason: 'Error',
+        ),
+      ],
+    );
+    expect(session.cashSaleCount, 2);
+    expect(withVoid.cashSaleCount, 2);
+  });
 }

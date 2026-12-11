@@ -1,6 +1,11 @@
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/packaging_deposit.dart';
+import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 
 import 'cash_fixtures.dart';
@@ -143,3 +148,43 @@ Future<void> openSalesSession(AppDatabase db, {int? openedAt}) =>
       "opening_float, status, opened_by_user_id) VALUES ('session-1', 1, 1, "
       "${openedAt ?? morning}, 5000, 'open', 'user-admin')",
     );
+
+/// A rum line as the sales list reads it back.
+const SaleLine rumLine = SaleLine(
+  productName: 'Ron Cartavio 750ml',
+  packagingName: 'Botella',
+  packagingQuantity: 1,
+  unitPrice: 3200,
+  appliedChilledSurcharge: 0,
+  subtotal: 3200,
+  isReturnableLine: false,
+);
+
+/// A recorded sale of the open session, paid in cash by default, sold by
+/// Rosa, the administrator.
+Sale buildSale({
+  String id = 'sale-1',
+  int receiptNumber = 1,
+  int total = 3200,
+  String userId = 'user-admin',
+  String userName = 'Rosa',
+  List<SalePayment>? payments,
+  List<SaleLine> lines = const [rumLine],
+  SaleStatus status = SaleStatus.completed,
+  String? voidReason,
+  String? voidedByName,
+}) => Sale(
+  id: id,
+  receiptNumber: receiptNumber,
+  occurredAt: morning,
+  total: total,
+  status: status,
+  userId: userId,
+  userName: userName,
+  lines: lines,
+  payments:
+      payments ?? [SalePayment(method: PaymentMethod.cash, amount: total)],
+  voidReason: voidReason,
+  voidedAt: status == SaleStatus.voided ? morning : null,
+  voidedByName: voidedByName,
+);

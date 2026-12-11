@@ -8,6 +8,7 @@ import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.da
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
 
 @LazySingleton(as: SalesRepository)
@@ -32,5 +33,24 @@ class SalesRepositoryImpl extends BaseRepository implements SalesRepository {
   }) => guard(
     () =>
         _dataSource.recordSale(cart: cart, payments: payments, userId: userId),
+  );
+
+  @override
+  Stream<SessionSales?> watchSessionSales() =>
+      _dataSource.watchSessionSales().distinct();
+
+  @override
+  Future<Result<void, AppError>> voidSale({
+    required String saleId,
+    required String reason,
+    required String userId,
+    required bool allowOverdraw,
+  }) => guard(
+    () => _dataSource.voidSale(
+      saleId: saleId,
+      reason: reason,
+      userId: userId,
+      allowOverdraw: allowOverdraw,
+    ),
   );
 }

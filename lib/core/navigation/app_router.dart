@@ -16,6 +16,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/category_ma
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
+import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/create_admin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/recover_pin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/sign_in_page.dart';
@@ -30,12 +31,12 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// commit on.
 ///
 /// **The persistent shell (Phase 2, 2026-12-10).** The `StatefulShellRoute` the
-/// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo and
-/// Caja are its branches, under [AppShell]'s dark bar. Each branch keeps its
-/// own stack and state, so leaving a half-built sale for the catalog and
-/// coming back finds the cart as it was. The catalog is still the home screen
-/// (`/`). Sign-in, setup and recovery stay outside the shell: nobody is at the
-/// counter yet.
+/// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo, Caja
+/// and Ventas (F7, 2026-12-11) are its branches, under [AppShell]'s dark
+/// bar. Each branch keeps its own stack and state, so leaving a half-built
+/// sale for the catalog and coming back finds the cart as it was. The catalog
+/// is still the home screen (`/`). Sign-in, setup and recovery stay outside
+/// the shell: nobody is at the counter yet.
 ///
 /// Packaging edits are **not** routes (rule 4): they are a `showDialog` over the
 /// product form, because they do not change context and must be cancellable
@@ -89,7 +90,7 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
       ),
       // The persistent shell (ADR-0013, 2026-12-10): one branch per tab, each
       // keeping its own stack, so a cart half built survives a trip to the
-      // catalog. Branch order is tab order: Venta, Catálogo, Caja.
+      // catalog. Branch order is tab order: Venta, Catálogo, Caja, Ventas.
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
@@ -174,6 +175,17 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
               GoRoute(
                 path: '/cash',
                 builder: (context, state) => const CashPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              // F7. Both roles see every sale of the session and void their
+              // own; the administrator voids any (BR-110). The use case checks
+              // who, so the route needs no restriction.
+              GoRoute(
+                path: '/sales',
+                builder: (context, state) => const SalesListPage(),
               ),
             ],
           ),

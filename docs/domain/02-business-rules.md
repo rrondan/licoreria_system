@@ -101,6 +101,16 @@ hide. It shows highlighted in inventory.
 **BR-24 — Sales are not edited or deleted, they are voided.**
 Voiding generates reversing movements and requires a reason. Only a sale from the **current cash
 session** can be voided.
+- Every stock movement of the sale is reversed with a `void` movement referenced to it: the
+  merchandise comes back in, and the empties she received go back out (BR-32).
+- **Only the cash part leaves the drawer**, as a `void` cash movement with the reason. A part paid
+  by Yape, Plin or card is given back by the same means, outside the system; the void dialog says
+  how much by each. Decided by the developer on 2026-12-11.
+- **A cash refund larger than the expected cash asks to confirm first**, as a withdrawal does
+  (BR-77): the drawer may hold more than the system computes (BR-72). Decided by the developer on
+  2026-12-11.
+- A session left open from an earlier business day refuses a void, as it refuses a sale or a
+  movement (BR-76): it is closed first.
 
 **BR-25 — The receipt number is global and never reused.**
 A voided sale keeps its number. Gaps are normal and auditable.
@@ -392,7 +402,9 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
-2026-12-10: the administrator voids any sale of the current session.
+2026-12-10: the administrator voids any sale of the current session. Both roles **see** every sale of
+the session in the Ventas list; the assistant's void button shows only on their own. Decided by the
+developer on 2026-12-11.
 
 **BR-111 — Each user signs in with their own 4-digit PIN.**
 The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,

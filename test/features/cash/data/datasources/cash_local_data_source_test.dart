@@ -411,5 +411,36 @@ void main() {
       expect(withDeposit.nameOf('user-assistant'), 'Luis');
       expect(emissions.last, isNull);
     });
+
+    test('UX review: should carry the receipt number of each sale a movement '
+        'belongs to', () async {
+      // Arrange
+      await open();
+      final session = await db.select(db.cashSessionsTable).getSingle();
+      await db.customStatement(
+        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
+        "('sale-1', 1, 1, 12, 1, 3200, 3200, 'user-admin', ?)",
+        [session.id],
+      );
+      await CashSessionLocalDataSource(
+        db,
+        clock,
+        OutboxWriter(db, clock),
+      ).recordSale(
+        sessionId: session.id,
+        saleId: 'sale-1',
+        amount: 3200,
+        userId: 'user-admin',
+        occurredAt: clock.now().millisecondsSinceEpoch,
+      );
+
+      // Act
+      final withSale = await dataSource.watchOpenSession().first;
+
+      // Assert
+      expect(withSale!.receiptNumbers, {'sale-1': 12});
+      expect(withSale.cashSaleCount, 1);
+    });
   });
 }

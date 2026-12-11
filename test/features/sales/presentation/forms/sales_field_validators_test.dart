@@ -52,4 +52,12 @@ void main() {
     expect(SalesFieldValidators.amountOf(''), 0);
     expect(SalesFieldValidators.amountOf('12.5'), 1250);
   });
+
+  test('INV-13: a void needs a reason', () {
+    expect(
+      SalesFieldValidators.voidReason('  '),
+      SalesStrings.voidReasonRequired,
+    );
+    expect(SalesFieldValidators.voidReason('Se arrepintió'), isNull);
+  });
 }

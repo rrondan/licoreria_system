@@ -46,6 +46,7 @@ CashMovement buildCashMovement({
   CashMovementType type = CashMovementType.cashDeposit,
   int amount = 1000,
   String? reason = 'Sencillo',
+  String? saleId,
   int? occurredAt,
   String userId = 'user-admin',
 }) => CashMovement(
@@ -53,7 +54,7 @@ CashMovement buildCashMovement({
   cashSessionId: cashSessionId,
   type: type,
   amount: amount,
-  saleId: null,
+  saleId: saleId,
   reason: reason,
   occurredAt: occurredAt ?? morning,
   userId: userId,
@@ -68,11 +69,13 @@ OpenCashSession buildOpenSession({
   List<CashMovement> movements = const [],
   int cutoffMinutes = BusinessDay.defaultCutoffMinutes,
   Map<String, String> userNames = const {'user-admin': 'Rosa'},
+  Map<String, int> receiptNumbers = const {},
 }) => OpenCashSession(
   session: session ?? buildCashSession(),
   movements: movements,
   cutoffMinutes: cutoffMinutes,
   userNames: userNames,
+  receiptNumbers: receiptNumbers,
 );
 
 /// A user row, for the foreign keys every cash row carries (BR-112).

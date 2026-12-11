@@ -30,13 +30,23 @@ abstract final class CashStrings {
   /// BR-76, a session from an earlier day. `{date}`, `{time}`, `{name}`.
   static const String openedOnBy = 'Abierta el {date} a las {time} por {name}';
   static const String openingFloat = 'Monto inicial';
-  static const String cashSales = 'Ventas en efectivo';
+
+  /// `{count}`: the sales that brought cash in.
+  static const String cashSalesCount = 'Ventas en efectivo ({count})';
+  static const String seeSales = 'Ver ventas';
   static const String deposits = 'Ingresos';
   static const String withdrawals = 'Retiros';
+  static const String voids = 'Anulaciones';
   static const String otherMovements = 'Otros movimientos';
   static const String expectedAmount = 'Monto esperado';
   static const String movementsTitle = 'Movimientos';
-  static const String noMovements = 'Todavía no hay retiros ni ingresos.';
+
+  /// What the list holds, and where each sale is instead (UX review,
+  /// 2026-12-11).
+  static const String movementsHelp =
+      'Retiros, ingresos y anulaciones. Cada venta se ve en la pestaña Ventas.';
+  static const String noMovements =
+      'Todavía no hay retiros, ingresos ni anulaciones.';
 
   // ----------------------------------------------------------------- Actions
   static const String openSession = 'Abrir caja';
@@ -95,6 +105,9 @@ abstract final class CashStrings {
   // ------------------------------------------------------- Movement labels
   static const String typeSale = 'Venta';
   static const String typeVoid = 'Anulación';
+
+  /// `{number}`: the receipt number of the voided sale.
+  static const String typeVoidOfSale = 'Anulación · Venta N° {number}';
   static const String typeWithdrawal = 'Retiro';
   static const String typeDeposit = 'Ingreso';
   static const String typeTabPayment = 'Cobro de fiado';

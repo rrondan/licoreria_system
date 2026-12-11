@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
@@ -159,8 +160,14 @@ class CashPageBody extends StatelessWidget {
     final openedAt = DateTime.fromMillisecondsSinceEpoch(
       session.session.openedAt,
     );
+    // What was done by hand, and the voids (BR-24): each has a reason and a
+    // name. A sale's own movement is in its total, and in Ventas.
     final manual = session.movements
-        .where((m) => CashMovementType.manual.contains(m.type))
+        .where(
+          (m) =>
+              CashMovementType.manual.contains(m.type) ||
+              m.type == CashMovementType.voidSale,
+        )
         .toList();
     return [
       Text(
@@ -222,9 +229,15 @@ class CashPageBody extends StatelessWidget {
         ],
       ),
       AppSpacing.verticalLg,
-      CashSummary(session: session),
+      CashSummary(
+        session: session,
+        // The money that comes in has its own place: each sale is in Ventas.
+        onSeeSales: () => context.go('/sales'),
+      ),
       AppSpacing.verticalLg,
       const Text(CashStrings.movementsTitle, style: AppTextStyles.sectionTitle),
+      AppSpacing.verticalXxs,
+      const Text(CashStrings.movementsHelp, style: AppTextStyles.caption),
       AppSpacing.verticalSm,
       if (manual.isEmpty)
         const Text(CashStrings.noMovements, style: AppTextStyles.bodySecondary)
@@ -233,6 +246,7 @@ class CashPageBody extends StatelessWidget {
           CashMovementRow(
             movement: movement,
             userName: session.nameOf(movement.userId),
+            receiptNumber: session.receiptNumbers[movement.saleId],
           ),
           const Divider(),
         ],

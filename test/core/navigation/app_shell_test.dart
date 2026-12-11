@@ -41,7 +41,7 @@ void main() {
       return selected;
     }
 
-    testWidgets('should show the brand, the three tabs, the cash session and '
+    testWidgets('should show the brand, the four tabs, the cash session and '
         'the user, 56 px tall on n900', (tester) async {
       await pumpBar(tester);
 

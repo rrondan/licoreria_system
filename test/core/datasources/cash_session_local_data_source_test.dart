@@ -166,4 +166,61 @@ void main() {
       expect(row.amount, 3200);
     });
   });
+
+  group('expectedCash — BR-71', () {
+    test('should be the opening float plus every movement', () async {
+      // Arrange
+      await openSalesSession(db);
+      final session = (await dataSource.openSession())!;
+      await dataSource.recordMovement(
+        sessionId: 'session-1',
+        type: CashMovementType.withdrawal,
+        amount: -1500,
+        userId: 'user-admin',
+        occurredAt: morning,
+        reason: 'Hielo',
+      );
+      await dataSource.recordMovement(
+        sessionId: 'session-1',
+        type: CashMovementType.cashDeposit,
+        amount: 2000,
+        userId: 'user-admin',
+        occurredAt: morning,
+        reason: 'Sencillo',
+      );
+
+      // Act / Assert
+      expect(await dataSource.expectedCash(session), 5000 - 1500 + 2000);
+    });
+  });
+
+  group('recordVoid — BR-24', () {
+    test('should write the cash part out, negative, with the reason and '
+        'the sale', () async {
+      // Arrange
+      await openSalesSession(db);
+      await db.customStatement(
+        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
+        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
+      );
+
+      // Act
+      await dataSource.recordVoid(
+        sessionId: 'session-1',
+        saleId: 'sale-1',
+        amount: 3200,
+        reason: 'Error de cobro',
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+
+      // Assert
+      final row = await db.select(db.cashMovementsTable).getSingle();
+      expect(row.type, CashMovementType.voidSale);
+      expect(row.amount, -3200);
+      expect(row.reason, 'Error de cobro');
+      expect(row.saleId, 'sale-1');
+    });
+  });
 }
