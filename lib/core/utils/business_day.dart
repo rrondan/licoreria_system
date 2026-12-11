@@ -17,6 +17,23 @@ abstract final class BusinessDay {
     return DateTime(shifted.year, shifted.month, shifted.day);
   }
 
+  /// How many business days [earlierMs] is behind [laterMs]: 0 the same day, 1
+  /// the day before ("de ayer"), and so on.
+  static int daysBetween(
+    int earlierMs,
+    int laterMs, {
+    required int cutoffMinutes,
+  }) {
+    final earlier = of(earlierMs, cutoffMinutes: cutoffMinutes);
+    final later = of(laterMs, cutoffMinutes: cutoffMinutes);
+    // UTC, so a daylight-saving hour could never round a day away.
+    return DateTime.utc(
+      later.year,
+      later.month,
+      later.day,
+    ).difference(DateTime.utc(earlier.year, earlier.month, earlier.day)).inDays;
+  }
+
   /// Whether [earlierMs] falls in a business day before the one [laterMs] is in.
   static bool isEarlierDay(
     int earlierMs,

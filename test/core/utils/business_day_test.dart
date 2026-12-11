@@ -69,4 +69,24 @@ void main() {
       );
     });
   });
+
+  group('daysBetween', () {
+    test('should count 0 within one business day, across midnight', () {
+      expect(
+        BusinessDay.daysBetween(_at(10, 18), _at(11, 1), cutoffMinutes: cutoff),
+        0,
+      );
+    });
+
+    test('should count 1 for yesterday and 3 for three days back', () {
+      expect(
+        BusinessDay.daysBetween(_at(9, 10), _at(10, 9), cutoffMinutes: cutoff),
+        1,
+      );
+      expect(
+        BusinessDay.daysBetween(_at(7, 10), _at(10, 9), cutoffMinutes: cutoff),
+        3,
+      );
+    });
+  });
 }

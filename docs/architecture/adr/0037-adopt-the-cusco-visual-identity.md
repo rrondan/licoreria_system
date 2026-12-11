@@ -142,6 +142,9 @@ never the raw colour behind it, so the meaning survives the night set.
 
 ### 3. The tocapu stripe
 
+> **Amended 2026-12-10 (§10):** the shell draws the stripe under its dark bar; the `AppBar` no
+> longer does.
+
 A 6 px (`AppSpacing.xs`) band along the bottom edge of every `AppBar`, drawn by a private
 `ShapeBorder` in `app_theme.dart`, so no screen has to remember it. It repeats teja 14 px, corn 6 px,
 San Blas 14 px, cal 6 px: the design's `.tocapu` gradient, segment for segment. It is the only
@@ -318,6 +321,9 @@ unmeasured.
 
 ### 7. The persistent top bar is Phase 2's shell
 
+> **Built 2026-12-10 (§10, ADR-0013):** the bar's text is `n0` and `n100` and the cash state is
+> words or a corn chip, not a dot. The table below is kept as what the design first specified.
+
 The design draws a dark bar (`#1E1F1C`) with the wordmark, section tabs, the cash-session status and
 the user. That bar is the persistent layout of ADR-0013 rule 2, a `StatefulShellRoute`, and it
 arrives with the sale screen in Phase 2, together with the user chip ADR-0036 needs. Until then the
@@ -381,6 +387,68 @@ follow, and each one is an ADR-0010 violation fixed in this PR, not a new design
 The last three were found only by running the app (2026-12-09 walkthrough on Windows). Not one of
 them breaks the greps of ADR-0010 rule 5: each used a token, just the one that matched a hue rather
 than a meaning.
+
+### 10. Amendment 2026-12-10 — the sale screen and the persistent shell
+
+Added when the sale screen took the design canvas's proposal (board T, "Tokens nuevos") and the
+shell of §7 was built. ADR-0037 is amended, not superseded: everything above stands except where
+this section says it changed.
+
+**Two new values.**
+
+| Token | Value | Use |
+|---|---|---|
+| `AppTextStyles.figureXL` | Archivo 48/800, tabular figures | The total to charge and the change due, the two figures read from across the counter. It replaces the 44 (`totalDisplay`) and 64 (`changeDisplay`) of §4, which were never added. |
+| `AppColors.scrim` | `#1E1F1C` at 48 % (`0x7A1E1F1C`) | Behind every dialog, set once as the theme's `barrierColor`. It never carries text. |
+
+**New roles.** No new hex: each names a combination of existing tokens, so a widget reaches for the
+role instead of re-deriving it.
+
+| Role | Made of | Where |
+|---|---|---|
+| `textOnDark` (`AppColors.textOnDark`) | `n100` on `n900` | Labels on the dark total and change blocks, the inactive tabs, the role in the user chip. |
+| `selectionOutline` | `info` 2 px around the row, a 4 px `info` bar at its left, on `n0` | The selected cart line. **It replaces `selectedSurface` in the cart**, because `selectedSurface` = `infoSurface` = the chilled chip's background: a selected chilled line would hide its own chip. `selectedSurface` stays right for the name results, which carry no chilled chip. |
+| `keycap` | `badge` 11/700, `n900` on `surfaceMuted`, `n400` 1 px edge, `radiusSm`, 20 px tall | A key drawn on screen. Variants: on teja (`n0` text, `primaryLight` edge, no fill) inside the confirming button; on dark (`n0` text, `n400` edge). The dark variant is specified and measured but has no consumer yet (ADR-0034): it is built when a key first sits on a dark block. |
+| `returnablePip` | 12 px circle: filled `success` = brought back; a 2 px `success` ring on `n0` = deposit charged | The empties of a cart line and of the F4 dialog. |
+| tab bar | `n900`, 56 px; brand 17/800 `n0` +0.55 tracking (`AppTextStyles.brand`); tabs 15 px (`AppTextStyles.tab`), inactive `n100` w500, open `n0` w700 over a 4 px `corn` line | The shell (§7, ADR-0013). Corn is a fill, never text. |
+| cash state on the bar | today: "Caja abierta · hoy" in `n100` 13/400; otherwise a `corn` chip with `n900` 11/700 text, `radiusSm` | "Sin caja abierta", "Caja de ayer", or "Caja del 7 dic." when it is older than yesterday. |
+
+**§3 changed: where the stripe is drawn.** The tocapu stripe is no longer the `AppBar`'s shape
+border. It is `TocapuStripe` (`lib/core/design_system/widgets/`), drawn once by the shell under the
+dark bar, 6 px (`AppSpacing.tocapuStripeHeight`), same colours and same rhythm. A sub-screen's
+white `AppBar` now ends in a plain `divider` line. It is still the only decoration.
+
+**§7 changed: the bar as built.** The proposal draws the bar's text in `n0` and `n100`, not the
+`#F6F2EA` and `#CFC8BA` §7 listed, and it has no "caja abierta" dot: the state is words, and a corn
+chip when something needs doing. Both values of §7 stay in the "in the design, not tokens" table
+below, measured, as the record of what was replaced.
+
+**Measured** with `fvm dart run tool/measure_contrast.dart`, pasted unedited:
+
+#### Light — the sale screen and the shell (2026-12-10 amendment)
+
+| Pair | Colours | Ratio | Verdict |
+|---|---|---|---|
+| figureXL: n0 on n900 (total, change on dark) | `#FFFFFF` on `#1E1F1C` | 16.56:1 | pass (≥ 4.5) |
+| figureXL: n900 on successSurface (change after a sale) | `#1E1F1C` on `#E5F0E6` | 14.15:1 | pass (≥ 4.5) |
+| textOnDark: n100 on n900 (labels on dark, tabs) | `#EDE6DA` on `#1E1F1C` | 13.35:1 | pass (≥ 4.5) |
+| brand and open tab: n0 on n900 | `#FFFFFF` on `#1E1F1C` | 16.56:1 | pass (≥ 4.5) |
+| corn chip: n900 on corn (Sin caja abierta) | `#1E1F1C` on `#F6C453` | 10.20:1 | pass (≥ 4.5) |
+| tab underline: corn vs n900 (non-text) | `#F6C453` on `#1E1F1C` | 10.20:1 | pass (≥ 3.0) |
+| user chip edge: n400 vs n900 (non-text) | `#948B7A` on `#1E1F1C` | 4.92:1 | pass (≥ 3.0) |
+| keycap: n900 on surfaceMuted | `#1E1F1C` on `#FBF9F5` | 15.75:1 | pass (≥ 4.5) |
+| keycap edge: n400 vs surfaceMuted (non-text) | `#948B7A` on `#FBF9F5` | 3.20:1 | pass (≥ 3.0) |
+| keycap on teja: n0 on primary | `#FFFFFF` on `#A8471F` | 5.86:1 | pass (≥ 4.5) |
+| keycap on teja edge: primaryLight vs primary (non-text) | `#F7E7DF` on `#A8471F` | 4.87:1 | pass (≥ 3.0) |
+| keycap on dark: n0 on n900 | `#FFFFFF` on `#1E1F1C` | 16.56:1 | pass (≥ 4.5) |
+| keycap on dark edge: n400 vs n900 (non-text) | `#948B7A` on `#1E1F1C` | 4.92:1 | pass (≥ 3.0) |
+| returnablePip: success vs n0 (non-text) | `#2F6B3F` on `#FFFFFF` | 6.37:1 | pass (≥ 3.0) |
+| returnablePip: success vs successSurface (non-text) | `#2F6B3F` on `#E5F0E6` | 5.44:1 | pass (≥ 3.0) |
+| selectionOutline: info vs n0 (non-text) | `#1F4E8C` on `#FFFFFF` | 8.31:1 | pass (≥ 3.0) |
+| disabled Cobrar: n600 on n100 | `#55584F` on `#EDE6DA` | 5.85:1 | pass (≥ 4.5) |
+| hint row: textMuted on background | `#6A6C63` on `#F6F2EA` | 4.78:1 | pass (≥ 4.5) |
+| scrim: n900 at 48% over background, vs background (non-text) | `#8E8D87` on `#F6F2EA` | 2.98:1 | pass (≥ 0.0) |
+
 
 ## Alternatives considered
 

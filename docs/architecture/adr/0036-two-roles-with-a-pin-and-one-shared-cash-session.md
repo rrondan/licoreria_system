@@ -48,6 +48,14 @@ The shopkeeper's side answered on 2026-12-09:
 5. **At least one active admin always exists**, enforced in code with a test, because it cannot be
    a constraint.
 
+### Amendment 2026-12-10 — the assistant voids only their own sales
+
+Point 2 of the context said voiding was offered as a restriction and not chosen. Asked again while
+planning the sales list (the "day's list" of F7), the developer narrowed it: **the assistant voids
+only a sale they recorded themselves**, still within the current session (BR-24); the administrator
+voids any sale of the current session. Every sale already records its user (point 4), so the rule
+needs no schema change. BR-110 carries it.
+
 ## Alternatives considered
 
 - **Keep a single user and add an "admin PIN" for protected screens.** It is simpler: no

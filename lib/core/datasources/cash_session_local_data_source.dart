@@ -1,0 +1,128 @@
+import 'package:drift/drift.dart';
+import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/utils/business_day.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
+
+/// The open cash session and the movements written into it — shared by the
+/// cash and sales features.
+///
+/// **Why this sits in `core/`.** Two features write into the session: cash
+/// records withdrawals and deposits, and a sale records its `sale` movement
+/// inside its own transaction (BR-71). A feature cannot import another
+/// (CLAUDE.md, Architecture), so the sales datasource once kept a copy of the
+/// insert in raw SQL, of its outbox payload and of the open-session lookup
+/// (PR #10 review, suggestion 2) — the duplication D11 had just closed for the
+/// outbox. Same answer as [OutboxWriter] and `InventoryLocalDataSource`: one
+/// writer, here.
+///
+/// It reads the cash feature's row classes, as `AppDatabase` does: they are the
+/// tables' `@UseRowClass` types (ADR-0023). A feature still never imports
+/// another; the sales datasource only calls this.
+///
+/// Rules stay with their feature: this checks nothing and raises nothing. The
+/// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20 and
+/// BR-76. Called inside a caller's transaction, every write joins it.
+@lazySingleton
+class CashSessionLocalDataSource extends BaseLocalDataSource {
+  const CashSessionLocalDataSource(super.database, this._clock, this._outbox);
+
+  final Clock _clock;
+  final OutboxWriter _outbox;
+
+  /// The open session, or `null`. There is at most one (BR-70, INV-15).
+  Future<CashSession?> openSession() =>
+      (database.select(database.cashSessionsTable)..where(
+            (s) =>
+                s.status.equalsValue(CashSessionStatus.open) &
+                s.deletedAt.isNull(),
+          ))
+          .getSingleOrNull();
+
+  /// `store.cutoff_hour`, in minutes — ADR-0030.
+  Future<int> cutoffMinutes() async {
+    final store = await database.select(database.storeTable).getSingleOrNull();
+    return store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
+  }
+
+  /// BR-76: whether [session] belongs to an earlier business day than now.
+  Future<bool> isFromEarlierDay(CashSession session) async =>
+      BusinessDay.isEarlierDay(
+        session.openedAt,
+        _clock.now().millisecondsSinceEpoch,
+        cutoffMinutes: await cutoffMinutes(),
+      );
+
+  /// Writes a movement of [amount] (signed) into session [sessionId], with its
+  /// `sync_outbox` row (ADR-0029). [saleId] links a `sale` movement to its
+  /// sale; [reason] is required by INV-16 on the four types that move cash by
+  /// hand.
+  Future<CashMovement> recordMovement({
+    required String sessionId,
+    required CashMovementType type,
+    required int amount,
+    required String userId,
+    required int occurredAt,
+    String? reason,
+    String? saleId,
+  }) async {
+    final now = _clock.now().millisecondsSinceEpoch;
+    final movement = await database
+        .into(database.cashMovementsTable)
+        .insertReturning(
+          CashMovementsTableCompanion.insert(
+            cashSessionId: sessionId,
+            type: type,
+            amount: amount,
+            saleId: Value(saleId),
+            reason: Value(reason),
+            occurredAt: occurredAt,
+            userId: userId,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await _outbox.write(
+      entity: 'cash_movements',
+      entityId: movement.id,
+      operation: 'insert',
+      payload: {
+        'id': movement.id,
+        'cashSessionId': movement.cashSessionId,
+        'type': movement.type.stored,
+        'amount': movement.amount,
+        'saleId': movement.saleId,
+        'reason': movement.reason,
+        'occurredAt': movement.occurredAt,
+        'userId': movement.userId,
+        'createdAt': movement.createdAt,
+        'updatedAt': movement.updatedAt,
+        'deletedAt': movement.deletedAt,
+      },
+    );
+    return movement;
+  }
+
+  /// The cash part of sale [saleId] entering the drawer (BR-71). Its own
+  /// method, so the sales feature never names the cash feature's types.
+  Future<void> recordSale({
+    required String sessionId,
+    required String saleId,
+    required int amount,
+    required String userId,
+    required int occurredAt,
+  }) => recordMovement(
+    sessionId: sessionId,
+    type: CashMovementType.sale,
+    amount: amount,
+    userId: userId,
+    occurredAt: occurredAt,
+    saleId: saleId,
+  );
+}

@@ -376,6 +376,9 @@ separately, but do not affect the physical count of the drawer.
 
 `expected_amount = opening_float + SUM(cash_movements.amount)`.
 
+**Indexes:** `cash_session_id` (`schemaVersion` 5, D10). The movement list and the expected-amount
+`SUM` filter by session, and the sales screen writes one `sale` movement per cash sale.
+
 ### `users` — ADR-0036, schema v3
 
 Added in schema v3 (Phase 2, 2026-12-09) by `/drift-migration`, together with the "who did it"

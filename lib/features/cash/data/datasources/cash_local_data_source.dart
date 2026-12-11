@@ -4,8 +4,8 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
-import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
@@ -28,13 +28,21 @@ import 'package:licoreria_system/features/cash/domain/entities/open_cash_session
 /// same transaction.
 @lazySingleton
 class CashLocalDataSource extends BaseLocalDataSource {
-  const CashLocalDataSource(super.database, this._clock, this._outbox);
+  const CashLocalDataSource(
+    super.database,
+    this._clock,
+    this._outbox,
+    this._sessions,
+  );
 
   /// What time it is — BR-76 depends on it, and the timestamps come from it.
   final Clock _clock;
 
   /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
   final OutboxWriter _outbox;
+
+  /// The open session and the movement writer, shared with the sales feature.
+  final CashSessionLocalDataSource _sessions;
 
   /// The open session with its movements, or `null`.
   ///
@@ -43,22 +51,20 @@ class CashLocalDataSource extends BaseLocalDataSource {
   /// emission then reads the current state. Simpler than chaining three
   /// streams, and the repository deduplicates what comes out (ADR-0033).
   Stream<OpenCashSession?> watchOpenSession() {
-    final trigger = database.customSelect(
-      'SELECT 1',
-      readsFrom: {
-        database.cashSessionsTable,
-        database.cashMovementsTable,
-        database.storeTable,
-        database.usersTable,
-      },
-    );
-    return trigger.watch().asyncMap((_) => _readOpenSession());
+    return database
+        .watchTables({
+          database.cashSessionsTable,
+          database.cashMovementsTable,
+          database.storeTable,
+          database.usersTable,
+        })
+        .asyncMap((_) => _readOpenSession());
   }
 
   /// The four reads run in one transaction, so an emission never mixes the
   /// state before a close with the state after it (PR #6 review, S5).
   Future<OpenCashSession?> _readOpenSession() => database.transaction(() async {
-    final session = await _openSession();
+    final session = await _sessions.openSession();
     if (session == null) return null;
 
     final movements =
@@ -69,7 +75,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
               )
               ..orderBy([(m) => OrderingTerm(expression: m.occurredAt)]))
             .get();
-    final cutoffMinutes = await _cutoffMinutes();
+    final cutoffMinutes = await _sessions.cutoffMinutes();
 
     final userIds = {
       session.openedByUserId,
@@ -94,7 +100,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
     required int openingFloat,
     required String userId,
   }) => transaction(() async {
-    if (await _openSession() != null) {
+    if (await _sessions.openSession() != null) {
       throw const AppError.business(
         message: CashStrings.sessionAlreadyOpen,
         code: 'BR-70',
@@ -152,40 +158,14 @@ class CashLocalDataSource extends BaseLocalDataSource {
         );
       }
     }
-    final now = _now();
-    final movement = await database
-        .into(database.cashMovementsTable)
-        .insertReturning(
-          CashMovementsTableCompanion.insert(
-            cashSessionId: session.id,
-            type: type,
-            amount: amount,
-            reason: Value(reason),
-            occurredAt: now,
-            userId: userId,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    await _outbox.write(
-      entity: 'cash_movements',
-      entityId: movement.id,
-      operation: 'insert',
-      payload: {
-        'id': movement.id,
-        'cashSessionId': movement.cashSessionId,
-        'type': movement.type.stored,
-        'amount': movement.amount,
-        'saleId': movement.saleId,
-        'reason': movement.reason,
-        'occurredAt': movement.occurredAt,
-        'userId': movement.userId,
-        'createdAt': movement.createdAt,
-        'updatedAt': movement.updatedAt,
-        'deletedAt': movement.deletedAt,
-      },
+    return _sessions.recordMovement(
+      sessionId: session.id,
+      type: type,
+      amount: amount,
+      reason: reason,
+      userId: userId,
+      occurredAt: _now(),
     );
-    return movement;
   }, context: 'recordMovement');
 
   /// Closes the open session. The expected amount is summed here, inside the
@@ -220,16 +200,8 @@ class CashLocalDataSource extends BaseLocalDataSource {
     return closed;
   }, context: 'closeSession');
 
-  Future<CashSession?> _openSession() =>
-      (database.select(database.cashSessionsTable)..where(
-            (s) =>
-                s.status.equalsValue(CashSessionStatus.open) &
-                s.deletedAt.isNull(),
-          ))
-          .getSingleOrNull();
-
   Future<CashSession> _requireOpenSession(String context) async {
-    final session = await _openSession();
+    final session = await _sessions.openSession();
     if (session != null) return session;
     throw AppError.business(
       message: CashStrings.noOpenSession,
@@ -240,23 +212,12 @@ class CashLocalDataSource extends BaseLocalDataSource {
 
   /// BR-76: only a close may touch a session from an earlier business day.
   Future<void> _refuseEarlierDay(CashSession session, String context) async {
-    final isEarlier = BusinessDay.isEarlierDay(
-      session.openedAt,
-      _now(),
-      cutoffMinutes: await _cutoffMinutes(),
-    );
-    if (!isEarlier) return;
+    if (!await _sessions.isFromEarlierDay(session)) return;
     throw AppError.business(
       message: CashStrings.earlierDayRefused,
       code: 'BR-76',
       context: context,
     );
-  }
-
-  /// `store.cutoff_hour`, in minutes — ADR-0030.
-  Future<int> _cutoffMinutes() async {
-    final store = await database.select(database.storeTable).getSingleOrNull();
-    return store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
   }
 
   /// `opening_float + SUM(amount)` — BR-71: cash only, which is all this table

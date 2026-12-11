@@ -92,7 +92,7 @@ class CashPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(CashStrings.cashTitle)),
+      // No bar of its own: the shell's dark bar names the tab (ADR-0013).
       body: BlocBuilder<CashSessionBloc, CashSessionState>(
         builder: (context, state) => switch (state) {
           CashSessionLoading() => const SizedBox.shrink(),

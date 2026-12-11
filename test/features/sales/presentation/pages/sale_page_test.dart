@@ -1,0 +1,583 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
+import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
+import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
+import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
+import 'package:licoreria_system/features/sales/presentation/widgets/widgets.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/sales_fixtures.dart';
+import '../../../../support/sales_mocks.dart';
+import '../../../../support/widget_host.dart';
+
+/// The counter by keyboard alone — F1 to F3. A real [SaleBloc] over a mocked
+/// repository and use case, so each key goes all the way to the state.
+void main() {
+  late MockSalesRepository repository;
+  late MockRecordSaleUseCase recordSale;
+  late SaleBloc bloc;
+
+  const recorded = RecordedSale(
+    id: 'sale-1',
+    receiptNumber: 12,
+    total: 3200,
+    occurredAt: 1,
+  );
+
+  setUpAll(
+    () => registerFallbackValue(
+      const RecordSaleParams(cart: Cart(), payments: []),
+    ),
+  );
+
+  setUp(() {
+    repository = MockSalesRepository();
+    recordSale = MockRecordSaleUseCase();
+    when(() => recordSale(any()))
+        .thenAnswer((_) async => const Success(recorded));
+  });
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    SellingStatus status = const SellingStatus.open(),
+    int rumStock = 12,
+    Stream<List<SellablePackaging>>? catalog,
+  }) async {
+    when(repository.watchSellablePackagings).thenAnswer(
+      (_) =>
+          catalog ??
+          Stream.value([
+            pilsenBottle(),
+            pilsenCrate(),
+            rum(currentStock: rumStock),
+          ]),
+    );
+    when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
+    bloc = SaleBloc(repository, recordSale)..add(const SaleEvent.started());
+    addTearDown(bloc.close);
+    await pumpHosted(
+      tester,
+      BlocProvider.value(value: bloc, child: const SalePageBody()),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> scan(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  SaleReady state() => bloc.state as SaleReady;
+
+  testWidgets('F1: a scan adds the product and shows the total', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '7751234000011');
+
+    // Assert
+    expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    expect(state().cart.total, 3200);
+    expect(find.text(SalesStrings.emptyCartTitle), findsNothing);
+  });
+
+  testWidgets('F1 step 5: 6* before the code sells 6', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '6*7751234000011');
+
+    // Assert
+    expect(state().cart.lines.single.quantity, 6);
+  });
+
+  testWidgets('BR-08: a name filters as she types; Enter adds the highlighted '
+      'packaging, ↓ moves to the next', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await tester.enterText(find.byType(TextField), 'pilsen');
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      state().cart.lines.single.packaging.packagingId,
+      'pack-pilsen-crate',
+    );
+    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+  });
+
+  testWidgets('+ and − change the selected line; Supr removes it', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+
+    // Act & Assert
+    await press(tester, LogicalKeyboardKey.numpadAdd);
+    await press(tester, LogicalKeyboardKey.numpadAdd);
+    expect(state().cart.lines.single.quantity, 3);
+    await press(tester, LogicalKeyboardKey.numpadSubtract);
+    expect(state().cart.lines.single.quantity, 2);
+    await press(tester, LogicalKeyboardKey.delete);
+    expect(state().cart.isEmpty, isTrue);
+  });
+
+  testWidgets('F2: the chilled toggle on the selected line (BR-16, BR-19)', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7750182000123');
+    expect(state().cart.lines.single.isChilled, isFalse);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f2);
+
+    // Assert
+    expect(state().cart.lines.single.isChilled, isTrue);
+    expect(state().cart.total, 500 + 50);
+  });
+
+  testWidgets('F4: "Trae todos" exchanges every empty, and no deposit is '
+      'charged (F3a)', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField), 'jaba');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(state().cart.depositTotal, 1600);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f4);
+    await tester.tap(find.text(SalesStrings.exchangeAll));
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(state().cart.depositTotal, 0);
+    expect(state().cart.total, 4500);
+  });
+
+  testWidgets('BR-23: a line over the stock warns and still checks out', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester, rumStock: 1);
+
+    // Act
+    await scan(tester, '2*7751234000011');
+
+    // Assert
+    expect(find.text('Quedan 1 · se vende igual'), findsOneWidget);
+    expect(state().canCheckout, isTrue);
+  });
+
+  testWidgets('F1 steps 6 to 10: Enter on the empty field opens checkout; the '
+      'change shows, Enter records, the cart empties', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+
+    // Act
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '50');
+    await tester.pumpAndSettle();
+    expect(find.text(SalesStrings.change), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    final params =
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+    expect(params.payments, const [
+      SalePayment(method: PaymentMethod.cash, amount: 3200),
+    ]);
+    expect(state().cart.isEmpty, isTrue);
+    expect(state().lastChange, 1800);
+    expect(find.text('Venta N.º 12 registrada'), findsOneWidget);
+    expect(find.text('Recibió S/ 50.00 · Efectivo'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('F12 opens checkout; F6 pays it all by Yape', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f6);
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    final params =
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+    expect(params.payments, const [
+      SalePayment(method: PaymentMethod.yape, amount: 3200),
+    ]);
+  });
+
+  testWidgets('BR-22: a mixed payment that does not add up is not sent', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f9);
+    await tester.enterText(find.byType(TextFormField).at(0), '10');
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(find.textContaining('tienen que sumar'), findsOneWidget);
+    verifyNever(() => recordSale(any()));
+  });
+
+  testWidgets('BR-22: a mixed payment records each part', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f9);
+    await tester.enterText(find.byType(TextFormField).at(0), '12');
+    await tester.enterText(find.byType(TextFormField).at(2), '20');
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    final params =
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+    expect(params.payments, const [
+      SalePayment(method: PaymentMethod.cash, amount: 1200),
+      SalePayment(method: PaymentMethod.plin, amount: 2000),
+    ]);
+  });
+
+  testWidgets('received below the total is refused under its field', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.enterText(find.byType(TextFormField), '20');
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(find.text(SalesStrings.receivedTooLow), findsOneWidget);
+    expect(find.text(SalesStrings.missing), findsOneWidget);
+    verifyNever(() => recordSale(any()));
+  });
+
+  testWidgets('BR-20: with no open session it says so and does not open '
+      'checkout', (tester) async {
+    // Arrange
+    await pumpPage(tester, status: const SellingStatus.noOpenSession());
+    await scan(tester, '7751234000011');
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Assert
+    expect(find.textContaining(SalesStrings.noOpenSessionLead), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('BR-76: a session from an earlier day blocks checkout too', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      status: SellingStatus.earlierDaySession(
+        businessDay: DateTime(2026, 12, 9),
+        daysBehind: 1,
+      ),
+    );
+    expect(
+      find.textContaining('La caja abierta es del miércoles 9 dic. Ciérrala'),
+      findsOneWidget,
+    );
+    await scan(tester, '7751234000011');
+    expect(
+      find.text('La caja abierta es de ayer. Ciérrala y abre la de hoy.'),
+      findsOneWidget,
+    );
+    expect(state().canCheckout, isFalse);
+  });
+
+  testWidgets('F3: the quantity dialog sets the selected line', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f3);
+    await tester.enterText(find.byType(TextFormField), '24');
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(state().cart.lines.single.quantity, 24);
+  });
+
+  testWidgets('BR-93: an unknown code stays in the field with a notice; Esc '
+      'clears both', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '9990000000001');
+
+    // Assert
+    expect(
+      find.textContaining('No encontramos el código 9990000000001.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '9990000000001',
+    );
+    expect(state().quickAddToken, 0);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.escape);
+
+    // Assert
+    expect(state().unknownBarcode, isNull);
+    expect(find.textContaining('No encontramos'), findsNothing);
+  });
+
+  testWidgets('F1 shows every key of the screen', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await press(tester, LogicalKeyboardKey.f1);
+
+    // Assert
+    expect(find.text(SalesStrings.keyboardTitle), findsOneWidget);
+    expect(find.text(SalesStrings.helpF4), findsOneWidget);
+  });
+
+  testWidgets('P2: the empty screen is ready for the next customer, and says '
+      'why Cobrar is off', (tester) async {
+    await pumpPage(tester);
+
+    expect(find.text(SalesStrings.emptyCartTitle), findsOneWidget);
+    expect(find.text(SalesStrings.reasonEmpty), findsOneWidget);
+    expect(find.text('Sin productos'), findsOneWidget);
+  });
+
+  testWidgets('P3: name results float over the cart, which does not move', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    final before = tester.getRect(find.byType(CartTable));
+
+    // Act
+    await tester.enterText(find.byType(TextField), '3*pilsen');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.getRect(find.byType(CartTable)), before);
+    expect(find.textContaining('2 resultados para «pilsen»'), findsOneWidget);
+    expect(find.text('agrega 3'), findsOneWidget);
+    expect(find.text('Cantidad: 3'), findsOneWidget);
+    expect(find.text(SalesStrings.hintResult), findsOneWidget);
+  });
+
+  testWidgets('P5, BR-23: no stock is a danger chip and still sells', (
+    tester,
+  ) async {
+    await pumpPage(tester, rumStock: 0);
+    await scan(tester, '7751234000011');
+
+    expect(find.text(SalesStrings.stockNone), findsOneWidget);
+    expect(state().canCheckout, isTrue);
+  });
+
+  testWidgets('P5, BR-23: a negative stock asks for the inventory', (
+    tester,
+  ) async {
+    await pumpPage(tester, rumStock: -2);
+    await scan(tester, '7751234000011');
+
+    expect(find.text('Stock −2 · revisa el inventario'), findsOneWidget);
+    expect(state().canCheckout, isTrue);
+  });
+
+  testWidgets('P1, D1: a partial exchange shows its pips and deposits; all '
+      'brought back reads "Devuelve todo"', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField), 'jaba');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    // Act: 8 of the 12 bottles, the crate kept.
+    await press(tester, LogicalKeyboardKey.f4);
+    await tester.enterText(find.byType(TextFormField).first, '8');
+    await tester.pumpAndSettle();
+    expect(find.text('Se cobran 4 depósitos · S/ 2.00'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(find.text('4 depósitos · S/ 2.00'), findsOneWidget);
+    expect(find.text('1 depósito · S/ 10.00'), findsOneWidget);
+
+    // Act: everything back.
+    await press(tester, LogicalKeyboardKey.f4);
+    await tester.tap(find.text(SalesStrings.exchangeAll));
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(find.text(SalesStrings.returnsAll), findsNWidgets(2));
+  });
+
+  testWidgets('D2: the quick amounts round up from the total and show the '
+      'change', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.tap(find.text('S/ 50.00'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('S/ 100.00'), findsOneWidget);
+    expect(find.text('S/ 18.00'), findsOneWidget);
+    expect(find.text('S/ 50.00 − S/ 32.00'), findsOneWidget);
+  });
+
+  testWidgets('D4, BR-22: a mixed payment over the total says by how much, '
+      'and confirming stays off', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+
+    // Act
+    await tester.enterText(find.byType(TextFormField).at(0), '40');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.mixedOver), findsOneWidget);
+    expect(find.text('S/ 8.00'), findsOneWidget);
+    final confirm = tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text(SalesStrings.confirmCheckout),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(confirm.onPressed, isNull);
+  });
+
+  testWidgets('PR #10 review, B1: a line no longer sold is marked and blocks '
+      'checkout until it is removed', (tester) async {
+    // Arrange
+    final catalog = StreamController<List<SellablePackaging>>();
+    addTearDown(catalog.close);
+    await pumpPage(tester, catalog: catalog.stream);
+    catalog.add([pilsenBottle(), pilsenCrate(), rum()]);
+    await tester.pumpAndSettle();
+    await scan(tester, '7751234000011');
+
+    // Act: the rum is deactivated from the catalog meanwhile.
+    catalog.add([pilsenBottle(), pilsenCrate()]);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.lineUnavailable), findsOneWidget);
+    expect(find.text(SalesStrings.reasonUnavailable), findsOneWidget);
+    expect(state().canCheckout, isFalse);
+
+    // Act: she removes it.
+    await press(tester, LogicalKeyboardKey.delete);
+
+    // Assert
+    expect(find.text(SalesStrings.lineUnavailable), findsNothing);
+    expect(state().cart.isEmpty, isTrue);
+  });
+
+  testWidgets('PR #10 review, B2 and suggestion 5: a typed quantity out of '
+      'range is refused and stays in the field', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '0*7751234000011');
+
+    // Assert
+    expect(
+      find.text(
+        'La cantidad va de 1 a 999,999. Corrígela y vuelve a dar Enter.',
+      ),
+      findsOneWidget,
+    );
+    expect(state().cart.isEmpty, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '0*7751234000011',
+    );
+  });
+
+  testWidgets('fits the store\'s 1366×768 screen with a full cart', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '7751234000011');
+    await scan(tester, '7750182000123');
+    await tester.enterText(find.byType(TextField), 'jaba');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.takeException(), isNull);
+  });
+}

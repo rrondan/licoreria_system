@@ -37,7 +37,9 @@ products the filter is local and needs no index.
 
 ### Variant: unknown product
 
-If the scanned barcode does not exist, quick add opens with the barcode already filled in (BR-93).
+If the scanned barcode does not exist, the screen says so under the field and keeps the code. Enter
+again, or "Darlo de alta", opens quick add with the barcode already filled in (BR-93); the next
+scan replaces the code instead.
 Minimum fields: name, category, unit price. Everything else is completed later. On save, the
 product goes into the cart and the sale continues.
 
@@ -65,7 +67,8 @@ Three scenarios. She picks one when adding the line (BR-32).
 1. Adds the crate of 12 to the cart.
 2. Marks "exchange" and states how many returnables come back, by type (12 bottles, 1 crate).
 3. Only the contents are charged. No deposit lines are generated.
-4. On confirm: product stock goes out, returnable stock **comes in**.
+4. On confirm: product stock goes out, returnable stock **comes in** by the empties she received
+   (BR-32: returnable stock counts the empties on hand).
 
 ### F3b — Brings no empties
 
@@ -73,12 +76,14 @@ Three scenarios. She picks one when adding the line (BR-32).
 2. The system automatically adds the deposit lines from `packaging_returnables`: 12 bottle deposits
    + 1 crate deposit, each with `isReturnableLine = true`.
 3. Contents + deposits are charged.
-4. On confirm: product stock goes out and returnable stock **goes out**.
+4. On confirm: product stock goes out. Returnable stock **does not move**: no empty came in, and the
+   deposits stand for the glass that left full (BR-32, corrected 2026-12-10; it said "goes out").
 
 ### F3c — Partial exchange
 
 She brings 8 of the 12 bottles (BR-33). Four bottle deposits are charged. The returned amount is
-captured **per returnable type**, not as a yes/no.
+captured **per returnable type**, not as a yes/no. On confirm, returnable stock comes in by the 8
+bottles she received.
 
 > UX consequence: the returnable control is a small per-line form, not a checkbox. It is the most
 > expensive point on the sales screen.
@@ -159,7 +164,8 @@ you discover a product is being sold at nearly cost.
 ## F7 — Voiding
 
 1. Find the sale by receipt number or from the day's list.
-2. It can only be voided if it belongs to the **current cash session** (BR-24).
+2. It can only be voided if it belongs to the **current cash session** (BR-24). The assistant voids
+   only a sale of their own; the administrator, any (BR-110).
 3. A written reason is required.
 4. On confirm, in one transaction: reversing stock movements, reversing cash movement, and
    `status = 'voided'`.

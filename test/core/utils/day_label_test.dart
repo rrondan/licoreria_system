@@ -1,0 +1,13 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/utils/day_label.dart';
+
+void main() {
+  test('long reads as the shopkeeper says it', () {
+    expect(DayLabel.long(DateTime(2026, 12, 9)), 'miércoles 9 dic.');
+    expect(DayLabel.long(DateTime(2026, 9, 14)), 'lunes 14 set.');
+  });
+
+  test('short drops the weekday', () {
+    expect(DayLabel.short(DateTime(2026, 12, 7)), '7 dic.');
+  });
+}

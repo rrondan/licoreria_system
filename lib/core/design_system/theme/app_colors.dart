@@ -177,6 +177,17 @@ abstract final class AppColors {
   /// 2.57:1 on white — under AA for the label it colours; fixed by ADR-0037.
   static const Color inactive = n600;
 
+  // ------------------------------------------------------- Sales screen (2026-12-10)
+  //
+  // Proposed with the sales screen redesign: one new value ([scrim]) and one
+  // alias ([textOnDark]). The rest of the redesign reuses the tokens above.
+
+  /// Labels on the dark total and change blocks: n100 on n900, 13.35:1.
+  static const Color textOnDark = n100;
+
+  /// The backdrop under a dialog: n900 at 48 %. Never carries text.
+  static const Color scrim = Color(0x7A1E1F1C);
+
   // ---------------------------------------------------------------- Decoration
 
   /// The tocapu stripe under the top bar — the identity's **only** decorative

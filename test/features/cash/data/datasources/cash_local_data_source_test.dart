@@ -5,6 +5,7 @@ import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -39,7 +40,13 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     clock = FakeClock();
-    dataSource = CashLocalDataSource(db, clock, OutboxWriter(db, clock));
+    final outbox = OutboxWriter(db, clock);
+    dataSource = CashLocalDataSource(
+      db,
+      clock,
+      outbox,
+      CashSessionLocalDataSource(db, clock, outbox),
+    );
     await insertTestUser(db);
     await insertTestUser(
       db,

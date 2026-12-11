@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
@@ -58,5 +59,64 @@ void main() {
 
     expect(find.text(CatalogStrings.quickAddTitle), findsOneWidget);
     expect(find.text('Categoría 7'), findsOneWidget);
+  });
+
+  testWidgets('BR-93: opened from a sale, leaving without saving pops back to '
+      'it saying no product was made', (tester) async {
+    // Arrange
+    repository = _MockCatalogRepository();
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    final bloc =
+        QuickAddBloc(
+          repository,
+          _MockQuickAddProductUseCase(),
+          SetProductActiveUseCase(repository, signedInAssistant()),
+        )..add(
+          const QuickAddEvent.opened(barcode: '7750000000999', chained: false),
+        );
+    addTearDown(bloc.close);
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    bool? returned;
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: TextButton(
+              onPressed: () async =>
+                  returned = await context.push<bool>('/sale/new-product'),
+              child: const Text('sale'),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'sale/new-product',
+              builder: (context, state) => BlocProvider.value(
+                value: bloc,
+                child: const QuickAddPageBody(returnsToSale: true),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    );
+    await tester.tap(find.text('sale'));
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(returned, isFalse);
+    expect(find.text('sale'), findsOneWidget);
   });
 }

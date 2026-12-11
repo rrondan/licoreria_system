@@ -1,0 +1,169 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
+import 'package:licoreria_system/core/utils/business_day.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+
+import '../../support/cash_fixtures.dart';
+import '../../support/fake_clock.dart';
+import '../../support/sales_fixtures.dart';
+import '../../support/test_database.dart';
+
+void main() {
+  late AppDatabase db;
+  late FakeClock clock;
+  late CashSessionLocalDataSource dataSource;
+
+  setUp(() async {
+    db = openTestDatabase();
+    clock = FakeClock();
+    dataSource = CashSessionLocalDataSource(db, clock, OutboxWriter(db, clock));
+    await insertTestUser(db);
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> setCutoff(int minutes) => db.customStatement(
+    'INSERT INTO store (id, created_at, updated_at, trade_name, ruc, address, '
+    "nrus_category, cutoff_hour) VALUES ('store', 1, 1, 'Tienda', "
+    "'00000000000', 'Calle', '1', $minutes)",
+  );
+
+  group('openSession', () {
+    test('should be null with no session open', () async {
+      expect(await dataSource.openSession(), isNull);
+    });
+
+    test('should return the open one', () async {
+      // Arrange
+      await openSalesSession(db);
+
+      // Act
+      final session = await dataSource.openSession();
+
+      // Assert
+      expect(session?.id, 'session-1');
+    });
+
+    test('should ignore a closed one', () async {
+      // Arrange
+      await openSalesSession(db);
+      await db.customStatement(
+        "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
+        'expected_amount = 5000, counted_amount = 5000, variance = 0, '
+        "closed_by_user_id = 'user-admin'",
+      );
+
+      // Act / Assert
+      expect(await dataSource.openSession(), isNull);
+    });
+  });
+
+  group('cutoffMinutes — ADR-0030', () {
+    test('should default to 05:00 before the wizard saved the store', () async {
+      expect(
+        await dataSource.cutoffMinutes(),
+        BusinessDay.defaultCutoffMinutes,
+      );
+    });
+
+    test("should read the store's own", () async {
+      // Arrange
+      await setCutoff(360);
+
+      // Act / Assert
+      expect(await dataSource.cutoffMinutes(), 360);
+    });
+  });
+
+  group('isFromEarlierDay — BR-76', () {
+    test('should be false for a session opened this business day', () async {
+      expect(await dataSource.isFromEarlierDay(buildCashSession()), isFalse);
+    });
+
+    test('should be true once the next business day began', () async {
+      // Arrange
+      clock.current = DateTime(2026, 12, 11, 5);
+
+      // Act / Assert
+      expect(await dataSource.isFromEarlierDay(buildCashSession()), isTrue);
+    });
+
+    test("should use the store's cutoff, not the default", () async {
+      // Arrange: 05:30 is still yesterday when the day starts at 06:00.
+      await setCutoff(360);
+      clock.current = DateTime(2026, 12, 11, 5, 30);
+
+      // Act / Assert
+      expect(await dataSource.isFromEarlierDay(buildCashSession()), isFalse);
+    });
+  });
+
+  group('recordMovement — ADR-0029', () {
+    test('should write the row and an outbox payload carrying every '
+        'column', () async {
+      // Arrange
+      await openSalesSession(db);
+
+      // Act
+      final movement = await dataSource.recordMovement(
+        sessionId: 'session-1',
+        type: CashMovementType.withdrawal,
+        amount: -1500,
+        userId: 'user-admin',
+        occurredAt: morning,
+        reason: 'Hielo',
+      );
+
+      // Assert
+      final row = await db.select(db.cashMovementsTable).getSingle();
+      expect(row, movement);
+      final outbox = await db.select(db.syncOutboxTable).getSingle();
+      expect(outbox.entity, 'cash_movements');
+      expect(outbox.entityId, movement.id);
+      expect(jsonDecode(outbox.payload), {
+        'id': row.id,
+        'cashSessionId': 'session-1',
+        'type': 'withdrawal',
+        'amount': -1500,
+        'saleId': null,
+        'reason': 'Hielo',
+        'occurredAt': morning,
+        'userId': 'user-admin',
+        'createdAt': morning,
+        'updatedAt': morning,
+        'deletedAt': null,
+      });
+    });
+  });
+
+  group('recordSale — BR-71', () {
+    test('should write a sale movement linked to its sale', () async {
+      // Arrange
+      await openSalesSession(db);
+      await db.customStatement(
+        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
+        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
+      );
+
+      // Act
+      await dataSource.recordSale(
+        sessionId: 'session-1',
+        saleId: 'sale-1',
+        amount: 3200,
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+
+      // Assert
+      final row = await db.select(db.cashMovementsTable).getSingle();
+      expect(row.type, CashMovementType.sale);
+      expect(row.saleId, 'sale-1');
+      expect(row.amount, 3200);
+    });
+  });
+}

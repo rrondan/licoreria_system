@@ -45,6 +45,8 @@ abstract final class AppTheme {
       listTileTheme: _listTileTheme,
       chipTheme: _chipTheme,
       switchTheme: _switchTheme,
+      // The scrim token under every dialog (2026-12-10).
+      dialogTheme: const DialogThemeData(barrierColor: AppColors.scrim),
       // The default splash is a phone idiom. On desktop the hover and focus
       // overlays below carry the feedback, and an ink ripple under a mouse
       // pointer reads as lag.
@@ -93,8 +95,9 @@ abstract final class AppTheme {
     scrolledUnderElevation: 0,
     centerTitle: false,
     titleTextStyle: AppTextStyles.pageTitle,
-    // The identity's one decorative element, under the top bar (ADR-0037).
-    shape: _TocapuStripeBorder(),
+    // A plain line under a sub-screen's bar. The tocapu stripe is the shell's,
+    // under the dark bar, since 2026-12-10 (ADR-0013, ADR-0037).
+    shape: Border(bottom: BorderSide(color: AppColors.divider)),
   );
 
   static const CardThemeData _cardTheme = CardThemeData(
@@ -114,8 +117,8 @@ abstract final class AppTheme {
     space: 1,
   );
 
-  static const InputDecorationTheme _inputDecorationTheme =
-      InputDecorationTheme(
+  static const InputDecorationTheme
+  _inputDecorationTheme = InputDecorationTheme(
     filled: true,
     fillColor: AppColors.surface,
     isDense: true,
@@ -187,8 +190,8 @@ abstract final class AppTheme {
     ),
   );
 
-  static final OutlinedButtonThemeData _outlinedButtonTheme =
-      OutlinedButtonThemeData(
+  static final OutlinedButtonThemeData
+  _outlinedButtonTheme = OutlinedButtonThemeData(
     style: ButtonStyle(
       textStyle: const WidgetStatePropertyAll(AppTextStyles.button),
       padding: const WidgetStatePropertyAll(
@@ -290,56 +293,4 @@ abstract final class AppTheme {
     }),
     trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
   );
-}
-
-/// The tocapu stripe: teja, maíz, San Blas and cal, repeating along the bottom
-/// edge of the top bar — the identity's only decorative element (ADR-0037).
-///
-/// Inspired by the geometric bands of Andean textiles, kept to one thin line
-/// on purpose: no folklore motifs anywhere else. Painted by the bar's own
-/// `Material` as its shape border, so every screen gets it from the theme and
-/// no page lays it out.
-class _TocapuStripeBorder extends ShapeBorder {
-  const _TocapuStripeBorder();
-
-  static const double _height = AppSpacing.xs;
-
-  /// One width per colour in [AppColors.tocapuStripe]: wide, narrow, wide,
-  /// narrow — the rhythm the design draws.
-  static const List<double> _segmentWidths = [14, 6, 14, 6];
-
-  @override
-  EdgeInsetsGeometry get dimensions => const EdgeInsets.only(bottom: _height);
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRect(
-        Rect.fromLTRB(rect.left, rect.top, rect.right, rect.bottom - _height),
-      );
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRect(rect);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final top = rect.bottom - _height;
-    final paint = Paint();
-    var left = rect.left;
-    var index = 0;
-    while (left < rect.right) {
-      final slot = index % AppColors.tocapuStripe.length;
-      final right = left + _segmentWidths[slot];
-      paint.color = AppColors.tocapuStripe[slot];
-      canvas.drawRect(
-        Rect.fromLTRB(left, top, right < rect.right ? right : rect.right, rect.bottom),
-        paint,
-      );
-      left = right;
-      index++;
-    }
-  }
-
-  @override
-  ShapeBorder scale(double t) => this;
 }

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -10,7 +10,12 @@ accepted when it merged. **Phase 2 started 2026-12-09 with users and PIN (ADR-00
 assistant. The PR #5 review was answered on 2026-12-09, which brought schema v4 (the PIN wait,
 BR-117). PR #5 was merged on 2026-12-10. **The cash session (PR #6) was merged on 2026-12-10**
 (`073a138`): open with a float, withdrawals and cash deposits, close with the count, and the
-start-of-day question (BR-70 to BR-78), with ADR-0039's form validation.
+start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The forms pull request
+(PR #8, D9) and the shared outbox writer (PR #9, D11) were merged the same day (`c9bf17a`).
+**The sales screen (F1 to F3) is up for review as PR #10** from `phase-2/sale-screen`
+(`411ca0e`, 2026-12-10; its review answered 2026-12-11): the cart, returnables and checkout, schema v5 (D10), laid out the same day as the design
+canvas's proposal, and the persistent dark shell with its three tabs (ADR-0013); see "What is
+half-finished".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -21,7 +26,11 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **906 passing, 0 failing**, across 116 test files (2026-12-10, on Windows, on
+- `flutter test`: **1120 passing, 0 failing**, across 134 test files (2026-12-11, on Windows, on
+  `phase-2/sale-screen` with the PR #10 review answered; 1063 across 130
+  at `411ca0e`, with the shell, the second sale redesign and the trigger fix; 1061 before the fix; 1035 across 127
+  after the first redesign; 1024 across 126 before
+  the redesign; 906 across 116 on
   `refactor/shared-outbox-write` after answering the PR #9 review; 901 across 116 before it; 893
   across 114 on `forms/adr-0039-migration` after
   answering the PR #8 review, the same as `main` after PR #8 merged; 880 across 112 before it; 846
@@ -42,7 +51,11 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **4** since 2026-12-09 (PR #5 review, on `phase-2/users-and-pin`) —
+- Database `schemaVersion`: **5** since 2026-12-10 (on `phase-2/sale-screen`, not yet committed) —
+  one index, `idx_cash_movement_session` on `cash_movements (cash_session_id)`, which closes D10. No
+  table or column changed. Dumped to `drift_schemas/drift_schema_v5.json`; migration tests cover
+  v4 → v5 (shape, data kept, index present) and v1 → v5 chained. Before that: **4** since
+  2026-12-09 (PR #5 review, on `phase-2/users-and-pin`) —
   two columns on `users` for the PIN wait (BR-117): `failed_pin_attempts` and `pin_locked_until`,
   local state that never reaches the outbox. Dumped to `drift_schemas/drift_schema_v4.json`. The
   v3 step now creates `users` from a frozen copy of its v3 DDL instead of the live table class,
@@ -137,8 +150,10 @@ Genuinely finished, not merely created:
   `/cash`, a chip in the catalog's bar, the open/withdrawal/deposit/close dialogs, the
   start-of-day question (BR-75, BR-76), the overdraw warning (BR-77), the outbox rows. What it does
   **not** do yet:
-  - **Sales.** No sale writes a `sale` movement yet; the summary's "Ventas en efectivo" line is
-    there and reads zero. BR-20 (a sale needs an open session) applies once sales exist.
+  - ~~**Sales.** No sale writes a `sale` movement yet; the summary's "Ventas en efectivo" line is
+    there and reads zero. BR-20 (a sale needs an open session) applies once sales exist.~~
+    **Written 2026-12-10** on `phase-2/sale-screen`: a sale's cash part writes a `sale` movement,
+    and BR-20 is checked in the sale's transaction. See the sales screen below.
   - **BR-74, printing the close.** Waits for the printer (open question 1).
   - **BR-43, the consolidated Boleta at close.** Waits for sales; its three columns stay null.
   - ~~**A walkthrough in the running app.** Not done; the owner reviews first.~~ **Done
@@ -149,6 +164,40 @@ Genuinely finished, not merely created:
     end of the dialog, one at a time (ADR-0039), and a close that did not balance was stored with
     one press (now confirmed, BR-72). All are under Decisions made. The earlier-day session
     (BR-76) is covered by tests; walking it needs the Windows clock moved forward.
+
+- **The sales screen (Phase 2, F1 to F3) is written, tested and up for review** (2026-12-10, a pull
+  request from `phase-2/sale-screen`). Scope chosen by the developer that day: the full cart in
+  one pull request. What it does:
+  - the `sales` feature, at `/sale`, the Venta tab of the persistent shell (both roles); the
+    catalog stays the home screen. Until the shell (2026-12-10) a "Vender" button in the catalog's
+    bar led there;
+  - the shell (ADR-0013, ADR-0037 §10): a dark bar with Venta · Catálogo · Caja, the cash state
+    and the user, the tocapu stripe under it; each tab keeps its state;
+  - scan or search by name (accent- and case-insensitive), a `6*` prefix for the quantity, quantity
+    and removal from the keyboard, the chilled toggle (BR-19), and the stock warning (BR-23);
+  - the returnable control per line (F3a to F3c): deposits are charged by default and the empties
+    received are entered per returnable type (BR-32, BR-33);
+  - checkout with cash (the change shown, an empty amount means exact), Yape, Plin, card and a
+    mixed payment that must sum to the total (BR-22, INV-10);
+  - one transaction per sale: the receipt number (INV-12), the lines with their snapshots, the
+    deposit lines, the stock movements, the payments, the cash movement, and an outbox row for each
+    (ADR-0029); BR-20, BR-76 and INV-11 are checked inside it;
+  - an unknown barcode is reported under the field and kept there; Enter again, or "Darlo de alta",
+    opens quick add (BR-93), which comes back to the sale with the product in the cart;
+  - the price charged is the one at checkout (BR-28, 2026-12-11): the cart follows the catalog, a
+    line no longer sold is marked and blocks checkout, and the sale is written from the catalog
+    as it is inside its transaction;
+  - the layout of the design canvas's proposal (2026-12-10, see Decisions made): the total on
+    dark, the keys under the selected line, name results over the cart, F1 for every key.
+  What it does **not** do yet:
+  - **The ticket, printing and the cash drawer** (BR-21's last step). The printing layer comes after the
+    sales list; the sale never waits on it (prohibition 10).
+  - **The Boleta** (BR-40 to BR-43). Its own pull request, after printing, by the developer's choice
+    on 2026-12-10. Every sale is stored with `issued_document = 'none'`.
+  - **The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.
+  - **The tab** (F2, `tab` payment) and **BR-114's review side** in the catalog.
+  - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
+    2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -331,6 +380,14 @@ Phase 1 scope is create, rename, reorder. No delete, and deliberately no migrati
 Phase 3's real catalog load produces a genuinely surplus category, that is the evidence to decide
 this with, and it is a `/drift-migration` when it happens.
 
+### 6. Keys for the shell's tabs — open since 2026-12-10, does not block
+
+ADR-0013 rule 6 asks for section shortcuts. The shell (2026-12-10) has none: F1 to F12 are all
+taken on the sale screen, and the developer chose to leave the keys open rather than pick
+Ctrl+1/2/3 or Alt+letters now. Until decided, the tabs are reached by mouse only, and are kept out
+of the keyboard's Tab order so the sale's field keeps the focus. Deciding it needs: which keys, and
+whether they work while a dialog is open (they should not).
+
 ### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
 
 **Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
@@ -347,13 +404,15 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Seven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
-rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D10
-and D12 (opened 2026-12-10 by the PR #6 review; D12 is half closed), D13 (opened 2026-12-10
-while closing D11) and D14 (opened 2026-12-10 by the PR #9 review). D9 and D11 were opened and
-closed on 2026-12-10, by the forms and the outbox pull requests. The count said five until
-2026-12-10, then six, then nine, then eight, then nine again. D1 and
+rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
+(opened 2026-12-10 by the PR #6 review, half closed) and D13 (opened 2026-12-10 while closing
+D11, narrowed the same day by the sales screen). D4 gained a row on 2026-12-11 (the sales widgets,
+PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
+by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
+screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
+then seven. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -368,6 +427,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
 | Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. **Narrowed again 2026-12-10 (PR #8 review, S13):** `PackagingDialog` has `packaging_dialog_test.dart` (the S1, S3 and S4 fixes). Still without a file of their own, found that day by listing `lib/` against `test/`: `InfoChip`, `CatalogDetailPane`, `CatalogNotice`, `CatalogSearchField` and `PackagingCard` in catalog; `CredentialPanel`, `PinDots`, `PinField`, `PinKey`, `RecoveryCodeText`, `PinEntryPanel`, `PinFormDialog`, `RecoveryCodePanel` and `UserPicker` in users. Whether their pages cover them was not checked. |
+| Sales widgets with no test of their own | not scheduled | **Opened 2026-12-11** by the PR #10 review (suggestion 4), which counted 23; listing `lib/` against `test/` that day gives 22: `KeyCap`, `ReturnablePips`, `SaleChip`, `StockWarning`, `CartLineRow`, `DialogActions`, `KeyHint`, `LineKeyBar`, `ReturnableLine`, `SearchResultRow`, `ShortcutRow`, `SummaryRow`, `CartTable`, `CheckoutDialog`, `ExchangeDialog`, `KeyboardHelpDialog`, `QuantityDialog`, `SaleBanner`, `SaleSearchField`, `SaleSummary`, `SearchHints` and `SearchResults`. Each is exercised through `sale_page_test.dart` (27 tests, F1 to F3, the checkout and the layout at 1366×768), not on its own. The riskiest part, the checkout's arithmetic (quick amounts, change, what is missing in a mixed payment), moved the same day to `forms/checkout_amounts.dart`, which has its own test. `CheckoutDialog` (about 690 lines) and `ExchangeDialog` are the first to get a file of their own. |
 | Users widgets with no test of their own | **Closed 2026-12-09** | Raised by the PR #5 review (S10, S11): `RecoverPinPage`, `UserMenu`, `NeedsAdministratorScreen`, `PinPad`, `UserRow`, `UserRole`, `User` and `UserInputRules` had no mirrored test. Each has one now, and the users page gained tests for the last active administrator and for BR-118. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
@@ -442,7 +502,12 @@ administrator) need validators in the widget too (ADR-0039, accepted costs).
 `CatalogStrings.detailSeparator` and the literal `' · '` in `user_row.dart` to
 `AppStrings.detailSeparator`, which the cash rows already use.
 
-### D10 — No index on `cash_movements.cash_session_id` — opened 2026-12-10
+### ~~D10 — No index on `cash_movements.cash_session_id`~~ — opened 2026-12-10, closed 2026-12-10
+
+**Closed 2026-12-10** on `phase-2/sale-screen`, as written below: schema v5 adds
+`idx_cash_movement_session` through `/drift-migration`, with its migration tests, in the same pull
+request whose sales start writing one `sale` movement per cash sale. See Decisions made, "The sales
+screen". The record as it was opened:
 
 Raised by the PR #6 review (S3). The movement list and the expected-amount `SUM` filter
 `cash_movements` by session, and both run on every write, once for the chip's BLoC and once for the
@@ -481,7 +546,15 @@ datasource is written, so it starts from the shared version instead of a fourth 
   and none is planned. **Closes:** if a session can ever be deleted, the index gains
   `AND deleted_at IS NULL` through `/drift-migration`.
 
-### D13 — Five places still read `DateTime.now()` for a stored time — opened 2026-12-10
+### D13 — Five places still read `DateTime.now()` for a stored time — opened 2026-12-10, narrowed 2026-12-10
+
+**Narrowed 2026-12-10** on `phase-2/sale-screen`: `InventoryLocalDataSource` now takes `Clock` and
+stamps its movements with it, with a test that pins the clock (the first bullet below is closed).
+The other three places are **still open**: `CreateCategoryUseCase`, `QuickAddProductUseCase` and
+`packaging_dialog.dart` are catalog code, and changing their constructors belongs in a catalog pull
+request, not in the sales review. No rule depends on their time yet. **Closes:** when a rule
+depends on one of those times, or in the next pull request that touches the catalog's write path.
+The record as it was opened:
 
 Found while closing D11, which covered only the three datasources it named. These still read the
 wall clock directly instead of `Clock`:
@@ -499,7 +572,13 @@ two of them are in `domain/`, where injecting `Clock` changes the use cases' con
 tests. **Closes:** when a rule depends on one of these times, or when the sales slice touches
 `InventoryLocalDataSource` (stock movements), whichever comes first.
 
-### D14 — Stock movements write no outbox row — opened 2026-12-10
+### ~~D14 — Stock movements write no outbox row~~ — opened 2026-12-10, closed 2026-12-10
+
+**Closed 2026-12-10** on `phase-2/sale-screen`, as written below: `InventoryLocalDataSource`
+injects `OutboxWriter` and writes one `stock_movements` outbox row, with every column, in the same
+transaction as the movement. Two tests: one row per movement, and none when the movement is
+rejected. `current_stock` still writes none (ADR-0029 rule 3). It stays in `core/datasources/`
+because the demo seed and the sales datasource both use it. The record as it was opened:
 
 Raised by the PR #9 review, outside its diff. `InventoryLocalDataSource.recordMovement` inserts into
 `stock_movements` and writes no `sync_outbox` row, although ADR-0029 rule 3 says movements are what
@@ -518,12 +597,26 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the outbox pull request (`refactor/shared-outbox-write`, D11)**, then the sales
-screen (F1), which writes the `sale` cash movement, adds the index of D10, starts its
-datasource from `OutboxWriter` and `Clock`, and closes D13 and D14 when it records stock
-movements. Until 2026-12-10 this paragraph went straight from the
-cash pull request to the sales screen; D9 was put between them that day, and D11 after the PR #6
-review.
+**Review and merge the sales screen and shell pull request** (PR #10, `phase-2/sale-screen`). Its
+first review was answered on 2026-12-11 (see Decisions made); what is left is the council's second
+look and the merge. After it,
+**the sales list with voiding** (F7, BR-24, BR-102): a fourth tab "Ventas" with the current
+session's sales, each one's detail, and "Anular" with a reason, the assistant on their own sales
+only (BR-110). Then the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket
+and the drawer), then the Boleta in a pull request of its own.
+
+**Done 2026-12-10:** the step this section asked for before, "the owner walks the sales screen and
+the shell in the running app, then it all goes up as one pull request". The developer walked it and
+found one defect, fixed before the commit (a product created from the sale never reached its cart;
+see "The persistent dark shell and the second sale redesign" in Decisions made).
+
+**Done 2026-12-10:** the step this section asked for before, "review and merge the outbox pull
+request (`refactor/shared-outbox-write`, D11), then the sales screen (F1), which writes the `sale`
+cash movement, adds the index of D10, starts its datasource from `OutboxWriter` and `Clock`, and
+closes D13 and D14 when it records stock movements". PR #9 was merged as `c9bf17a` and its branch
+deleted. The sales screen is written; it closed D10 and D14, and narrowed D13 instead of closing it
+(see D13 for why). Until 2026-12-10 this paragraph went straight from the cash pull request to the
+sales screen; D9 was put between them that day, and D11 after the PR #6 review.
 
 **Done 2026-12-10:** the step this section asked for before, "review and merge the forms pull
 request". PR #8 was merged into `main` as `6950a22` after its review was answered, and its branch
@@ -619,6 +712,203 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The PR #10 review: two blockers fixed, nine suggestions taken
+
+The review council audited `411ca0e` and asked for changes: two blockers and nine suggestions. All
+were checked against the code and all were real. The developer chose to take every one in the same
+pull request, and answered the one question the review left to the shopkeeper:
+
+- **B1, the price (BR-28, new).** A cart line kept the catalog row it was scanned from, and the
+  sale was written from it, so a price changed in Catálogo while the cart was open was ignored,
+  the cost snapshot was stale, and a deactivated packaging could still be sold. Asked whether the
+  price is fixed at the scan or at checkout, the developer answered **at checkout**. The cart now
+  follows the catalog (`Cart.refreshedFrom`); a line no longer sold is marked "Ya no se vende" and
+  blocks checkout until removed; and the datasource reads the catalog again inside the sale's
+  transaction, writes price, surcharge, deposits and cost from that read, and refuses the sale if a
+  price changed or a packaging went away in between. The old rollback test used a packaging that
+  does not exist; that is now refused before any write, so the test makes the payment's insert
+  fail instead.
+- **B2 and suggestion 5, the typed quantity (BR-119 widened).** `ScanDetector` and `SaleQuery`
+  accept 1 to 999,999 and refuse anything else instead of falling back to one unit; the text stays
+  in the field. `RecordSaleUseCase` refuses a line over 999,999 and a total over `Money.maxCentimos`,
+  so the `+` key and any other path are covered too.
+- **Suggestion 1.** A sale saved while a scan arrived wiped that scan. On success the cart now
+  loses only what was sold (`Cart.without`).
+- **Suggestion 2.** The open-session lookup, the cutoff and the cash movement write moved to
+  `core/datasources/cash_session_local_data_source.dart`, used by cash and sales, with typed
+  companions instead of raw SQL. Same answer as `OutboxWriter` (D11) and `InventoryLocalDataSource`.
+- **Suggestion 3.** `sales_outbox_serializer_test.dart` records a real sale and checks that each
+  payload carries every column of its row.
+- **Suggestion 4.** Recorded as a new D4 row; the checkout arithmetic moved to
+  `forms/checkout_amounts.dart`, with its own test.
+- **Suggestion 6.** A BR-20 or BR-76 refusal makes the screen read the selling status again, so
+  after the cutoff the screen says so and checkout turns off.
+- **Suggestion 7.** A deposit is read only from an active, undeleted returnable. The review said
+  this was reachable only if INV-08 allowed it, and that was not checked; the filter costs one
+  condition and makes the question moot. No rule says otherwise; recorded here as a decision taken
+  with the developer's approval of the whole list.
+- **Suggestion 8.** A barcode waiting for quick add is dropped after the first catalog update that
+  does not resolve it, so it cannot fall into a later, unrelated cart.
+- **Suggestion 9.** The doc comment in `packaging_search.dart` says what the code does: products in
+  the catalog's order, the default packaging first, then by factor.
+
+### 2026-12-10 — The sales list is a fourth tab; the assistant voids only their own sales
+
+After walking the app, the developer asked where to see the sales already made: today nowhere,
+except the cash sales among Caja's movements. Nothing is lost; the list is F7's "day's list", not
+built yet. Two answers, before it is written:
+
+1. **Where:** a fourth tab, "Ventas", in the shell — not a section inside Caja. It is looked at
+   often. ADR-0013's amendment lists the tabs; the fourth joins them when it is built.
+2. **The assistant voids only their own sales,** within the current session. The administrator
+   voids any sale of the current session. This narrows ADR-0036 (amended) and BR-110 (updated);
+   F7 in `03-operational-flows.md` says it too. Whether the assistant *sees* the others' sales in
+   the list was not asked; it is settled when the list is written.
+
+### 2026-12-10 — The persistent dark shell and the second sale redesign
+
+Before walking the first redesign, the developer redrew the canvas (page "Propuesta", boards P1 to
+P5, D1 to D4 and T) and asked for a last pass: a dark bar that stays over every screen, and the sale
+screen as the new boards show it. Every existing sale behaviour stays. What was built:
+
+- **The shell (ADR-0013 amendment, ADR-0037 §10).** A 56 px n900 bar with "LICORERÍA", the tabs
+  Venta · Catálogo · Caja (the active one n0 bold over a 4 px corn underline), the cash state and
+  the user, and the 6 px tocapu stripe under it — the only decoration. It is a
+  `StatefulShellRoute.indexedStack`, so each tab keeps its state: a cart survives a trip to the
+  catalog and back. The sale and cash screens lost their own bars; the catalog's sub-screens keep a
+  white bar with a back arrow. The catalog stays home (`/`).
+- **New tokens and roles, measured first.** `figureXL`, `scrim`, `textOnDark`, the shell sizes,
+  and the roles selection outline, keycap (on teja and on dark) and returnable pip. The table is in
+  ADR-0037 §10, produced by `tool/measure_contrast.dart`; every new pair passes.
+
+**The five assumptions of the brief, answered by the developer:**
+
+1. "Darlo de alta" opens the existing quick add — yes.
+2. Mixed payment gives no change (BR-22) — yes.
+3. Cash's quick amounts are the exact total, the next S/ 50 and the next S/ 100.
+4. F1 is free for the keyboard help — yes.
+5. Keys for the tabs: none for now. Recorded as open question 6.
+
+**Other choices made in the pass:**
+
+- **One pull request,** not the two the brief proposed (the developer's choice).
+- **Only what is true today.** No "ticket impreso", no "se imprime el ticket y se abre el cajón":
+  printing does not exist yet. Mixed mode's note reads "Al confirmar se guarda la venta con los
+  cuatro montos."
+- **"Caja de ayer" only when it is yesterday's.** An older session reads "Caja del 7 dic." in the
+  bar. `SellingStatus.earlierDaySession` now carries how many business days behind it is
+  (`BusinessDay.daysBetween`), and Cobrar's reason says "La caja abierta es de ayer. Ciérrala y
+  abre la de hoy." or "… es del 7 dic. …". This replaces the reason written in the entry below.
+- **Day names moved to `core/`.** `DayLabel` and the weekday and month lists live in `AppStrings`,
+  shared by the sale and cash features. `AppStrings.endSentence` adds a period only when the text
+  does not already end in one, so "dic." never gets a second one.
+- **The negative stock chip uses a typographic minus** ("Stock −2 · revisa el inventario").
+- **The catalog's actions** (Carga masiva, Categorías, Nuevo producto) sit beside its search field,
+  since it no longer has a bar of its own. **"Vender" is gone**: the Venta tab replaces it.
+- **The cash chip** says "Caja abierta · hoy" and no longer shows the expected amount; a missing or
+  earlier-day session shows as a corn chip. Clicking it goes to Caja.
+- **The user chip** is name and role on the dark bar, without its icon (this replaces the entry
+  below, which kept the icon).
+- **The keycap's on-dark variant** is specified and measured but not built: nothing uses it yet
+  (ADR-0034).
+- **The tabs are kept out of the keyboard's Tab order,** so the sale's field keeps the focus.
+
+**Found in the walkthrough and fixed: a product created from the sale never reached its cart.**
+Drift shares one stream between queries with the same SQL and variables, whatever tables they
+read from. Three datasources (the sale's catalog, the sale's selling status, the cash session)
+watched a bare `SELECT 1` as their trigger, so all three got whichever stream subscribed first.
+Once the shell kept the cash chip mounted from sign-in, that was the cash one: the sale's catalog
+only woke up on cash writes, and quick add's new product reached neither the search nor the cart.
+The trigger is now `AppDatabase.watchTables`, which writes the table names into the SQL, so each set
+of tables gets its own stream. A test for the helper and one for the sale's catalog both failed
+before the fix.
+
+### 2026-12-10 — The sales screen takes the design canvas's proposal (answer 3 revised)
+
+Answer 3 of the entry below ("design straight in code, no design canvas round first") was revised
+by the developer the same day. The screen as written was drawn on a design canvas with the Cusco
+tokens. A proposal for improvements came back, and the developer asked for it **exactly, layout
+and colours**. What it changed:
+
+- **Layout.** Banners across the top. The field is San Blas, 2 px, always, with a "Cantidad: 6"
+  chip for a `6*` prefix. One row of keys sits under the field (F1 opens the rest; the keyboard
+  help no longer takes half the right column). Name results float over the cart, with a bar that
+  counts them and says what Enter adds. The cart has uppercase column headers and no − + × per
+  row: the keys of the selected line (+ −, F3, F2, F4, Supr) show in a bar under it only, and each
+  one is clickable. Chips carry the chilled surcharge and the stock warning ("Quedan 1 · se vende
+  igual"). Returnables are pips: filled means brought, a ring means charged. On the right are the
+  total on dark (48 px), the breakdown card, and a 48 px Cobrar that always says why when it is
+  off. The last sale shows with its change in large figures while the cart is empty.
+- **Checkout (boards D2 to D4).** Five method buttons with their F key. Cash has round-amount
+  buttons (the next S/ 50 and S/ 100) and the change on dark. Mixed has a status panel (missing in
+  warning, over in danger, with a progress bar) and "Poner lo que falta en …" for the focused
+  amount. Confirming stays off until the amounts add up, and the reason is written beside it.
+- **Exchange (board D1).** A stepper per returnable type, the pips under it as she types, a
+  legend, and "Trae todos" / "No trae ninguno".
+- **New tokens.** `AppColors.textOnDark` and `AppColors.scrim` (the barrier of every dialog, in
+  the theme), `AppTextStyles.figureXL`, and the sales sizes in `AppSpacing` (dialog widths, the
+  change panel, the pip, the selection outline and bar, the keycap and chip heights, the header
+  heights, the stepper field).
+
+**One behaviour change, to be reviewed: BR-93's unknown code no longer opens quick add on the
+first scan.** The proposal draws a notice under the field instead ("No encontramos el código X.
+Puede ser un producto nuevo.", with "Darlo de alta [Enter]"). The code stays in the field,
+selected: Enter again, or the button, opens quick add; the next scan replaces it; Esc drops it. A
+mistyped or misread code therefore no longer throws her into a form. BR-93 says "offers to create
+the product", which this fits better; its second sentence and F1's unknown-product variant in
+`03-operational-flows.md` were updated to match.
+
+**Where the code departs from the proposal, and why:**
+
+- "· ticket impreso" in the last sale and "se imprime el ticket y se abre el cajón" in
+  checkout's note are left out. Printing does not exist yet; they come back with the printing
+  layer.
+- The user chip in the bar keeps its icon. It is the shared `UserMenu` of `core/`, and the
+  proposal is about the sales screen.
+- Cobrar's reason for a session from an earlier day reads "Cierra la caja anterior para cobrar. El
+  carrito no se pierde." The banner above already names the day.
+- `SellingStatus` became a sealed union, so the earlier-day case carries its business day. The
+  banner reads "La caja abierta es del miércoles 9 dic." Weekdays and months are lists in
+  `SalesStrings` ("set." for September, as Peru shortens it).
+- Pips stop being drawn past 24; the count beside them carries the number.
+
+### 2026-12-10 — The sales screen: five questions answered before writing it (D10, D14 closed)
+
+Asked before the first line of `features/sales/`, because each one changes what the slice stores
+or shows. The developer's answers:
+
+1. **Scope: the full cart in one pull request.** F1 to F3 — search and scan, quantities, the
+   chilled toggle, the returnable control with partial exchange, and checkout with cash, Yape,
+   Plin, card or a mixed payment. No ticket, printing, drawer, void, tab or Boleta.
+2. **BR-23: warn and allow.** Selling past the stock is never blocked; the line shows a warning
+   and stock goes negative. Closes undecided question 1 in `02-business-rules.md`. It had been
+   confirmed once already, on 2026-08-16 (item 4 of "Decisions made this session"), but the rules
+   file still listed it as undecided.
+3. **Design straight in code**, with the Cusco tokens (ADR-0037) at 1366×768 (ADR-0038), driven
+   from the keyboard alone. No design canvas round first; the owner walks it in the app instead.
+4. **The Boleta goes in a pull request of its own, later.** Sales are stored with
+   `issued_document = 'none'` until then.
+5. **BR-32: returnable stock counts the empties on hand.** An exchange brings the empties in;
+   buying with no empties moves no returnable stock, because the deposits stand for the glass that
+   left full. `02-business-rules.md` and F3a to F3c in `03-operational-flows.md` said that
+   returnable stock went out in that case, which counted the same bottle twice. Corrected.
+
+**One choice the developer made without asking, to be reviewed:** the empties received during a
+sale are a `stock_movements` row of type **`sale` with a positive quantity**, referenced to the
+sale. The schema has no other type for it (`returnable_refund` is F4, a refund with no purchase),
+and keeping it on the sale means a void reverses it with the sale's other movements. Recorded in
+BR-32.
+
+Other choices made in the code, each small and reversible: the quantity prefix is `6*` (then the
+code or the name); an empty "received" in checkout means the exact amount; F5 to F9 pick the
+payment method in checkout; the exchange starts at zero (deposits charged) with a "Trae todos"
+shortcut; the sale screen shows no cash chip, only a banner when no session is open or it belongs
+to an earlier day (BR-20, BR-76). New glossary-derived names: `CartLine`, `SellablePackaging`,
+`PackagingDeposit`, `DepositCharge`, `RecordedSale`, `SellingStatus`.
+
+D10 (the index) and D14 (the stock movements' outbox row) closed as their records said. D13 was
+narrowed, not closed: see D13.
 
 ### 2026-12-10 — The PR #9 review: eight suggestions, all taken
 

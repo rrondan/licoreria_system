@@ -5,6 +5,8 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
+import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/user_fixtures.dart';
@@ -21,13 +23,10 @@ import '../../support/user_fixtures.dart';
 void main() {
   final router = buildAppRouter(CurrentUser());
 
-  List<String> matchedPaths(String location) => router.configuration
-      .findMatch(Uri.parse(location))
-      .matches
-      .map((match) => (match.route as GoRoute).path)
-      .toList();
+  List<String> matchedPaths(String location) =>
+      _paths(router.configuration.findMatch(Uri.parse(location)).matches);
 
-  group('catalog sub-screens stack on top of the catalog', () {
+  group('catalog sub-screens stack on top of the catalog, in its tab', () {
     const subScreens = {
       '/products/new': 'products/new',
       '/products/new?barcode=7750000000001': 'products/new',
@@ -35,7 +34,7 @@ void main() {
           'products/:id/edit',
       '/categories': 'categories',
       '/bulk-load': 'bulk-load',
-      '/cash': 'cash',
+      '/users': 'users',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -50,8 +49,37 @@ void main() {
     }
   });
 
+  test('should stack quick add from a sale on top of the sale (BR-93)', () {
+    // Act
+    final paths = matchedPaths('/sale/new-product?barcode=7750000000001');
+
+    // Assert
+    // Under the sale, not the catalog: it pops back to the cart.
+    expect(paths, ['/sale', 'new-product']);
+  });
+
   _redirectTests();
   _restrictedTests();
+
+  // ADR-0013, 2026-12-10: Venta and Caja are tabs of the shell, not screens
+  // over the catalog, so each is the root of its own stack.
+  test('should put the sale and the cash screen at the root of their tabs', () {
+    expect(matchedPaths('/sale'), ['/sale']);
+    expect(matchedPaths('/cash'), ['/cash']);
+  });
+
+  test('should put every signed-in screen inside the shell', () {
+    for (final location in ['/', '/sale', '/cash', '/categories']) {
+      final matches = router.configuration
+          .findMatch(Uri.parse(location))
+          .matches;
+      expect(matches.single, isA<ShellRouteMatch>(), reason: location);
+    }
+    expect(
+      router.configuration.findMatch(Uri.parse('/sign-in')).matches.single,
+      isNot(isA<ShellRouteMatch>()),
+    );
+  });
 
   test('should match the catalog alone at the root', () {
     // Act
@@ -89,6 +117,22 @@ void _redirectTests() {
   });
 }
 
+/// The route paths of [matches], with the shell's own match opened up.
+List<String> _paths(List<RouteMatchBase> matches) => [
+  for (final match in matches)
+    if (match is ShellRouteMatch)
+      ..._paths(match.matches)
+    else
+      (match.route as GoRoute).path,
+];
+
+GoRoute _lastRoute(List<RouteMatchBase> matches) {
+  final last = matches.last;
+  return last is ShellRouteMatch
+      ? _lastRoute(last.matches)
+      : last.route as GoRoute;
+}
+
 class _MockBuildContext extends Mock implements BuildContext {}
 
 class _MockRouterState extends Mock implements GoRouterState {}
@@ -107,9 +151,9 @@ void _restrictedTests() {
     // build the catalog underneath, which resolves its BLoC from `getIt`.
     Widget pageAt(CurrentUser currentUser, String location) {
       final router = buildAppRouter(currentUser);
-      final route =
-          router.configuration.findMatch(Uri.parse(location)).matches.last.route
-              as GoRoute;
+      final route = _lastRoute(
+        router.configuration.findMatch(Uri.parse(location)).matches,
+      );
       final state = _MockRouterState();
       when(() => state.uri).thenReturn(Uri.parse(location));
       when(() => state.pathParameters).thenReturn({'id': 'p1'});
@@ -142,6 +186,29 @@ void _restrictedTests() {
 
       // Assert
       expect(page, isA<CashPage>());
+    });
+
+    test('BR-110: should open the sales screen for the assistant', () {
+      // Act
+      final page = pageAt(signedInAssistant(), '/sale');
+
+      // Assert
+      expect(page, isA<SalePage>());
+    });
+
+    // BR-114: the one catalog write the assistant makes, mid-sale.
+    test('BR-114: should open quick add from a sale for the assistant, '
+        'returning to the sale', () {
+      // Act
+      final page = pageAt(signedInAssistant(), '/sale/new-product?barcode=1');
+
+      // Assert
+      expect(
+        page,
+        isA<QuickAddPage>()
+            .having((p) => p.returnsToSale, 'returnsToSale', isTrue)
+            .having((p) => p.initialBarcode, 'initialBarcode', '1'),
+      );
     });
   });
 }

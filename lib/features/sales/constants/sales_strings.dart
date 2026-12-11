@@ -1,0 +1,308 @@
+/// Every user-facing text of the sales feature — prohibition 7. Spanish, as the
+/// shopkeeper reads it; `{name}` placeholders go through `AppStrings.replace`
+/// (or `String.replaceAll` from `domain/`, which cannot import it).
+///
+/// The screen's texts follow the 2026-12-10 redesign (the design canvas's
+/// "Propuesta" page).
+abstract final class SalesStrings {
+  // ------------------------------------------------------------------ Screen
+  static const String searchLabel = 'Código o nombre';
+  static const String searchHint = 'Escanea o escribe el nombre';
+  static const String emptyCartTitle = 'Listo para el siguiente cliente';
+  static const String emptyCartHelp =
+      'Escanea un producto o escribe su nombre.';
+
+  /// `{query}`.
+  static const String noResults = 'Ningún producto coincide con «{query}».';
+  static const String loadFailed =
+      'No se pudo leer el catálogo. Sal de la venta y vuelve a entrar.';
+
+  /// The quantity typed before the code (`6*`), shown inside the field.
+  /// `{count}`.
+  static const String quantityChip = 'Cantidad: {count}';
+
+  // ---------------------------------------------------------- Hints and keys
+  static const String hintAdd = 'agrega';
+  static const String hintQuantity = 'antes del código vende 6';
+  static const String hintLine = 'elige línea';
+  static const String hintAllKeys = 'todas las teclas';
+  static const String hintResult = 'elige resultado';
+  static const String hintAddHighlighted = 'agrega el resaltado';
+
+  static const String keyEnter = 'Enter';
+  static const String keyEsc = 'Esc';
+  static const String keyTab = 'Tab';
+  static const String keyUp = '↑';
+  static const String keyDown = '↓';
+  static const String keyPlus = '+';
+  static const String keyMinus = '−';
+  static const String keyQuantity = '6*';
+  static const String keyF1 = 'F1';
+  static const String keyF2 = 'F2';
+  static const String keyF3 = 'F3';
+  static const String keyF4 = 'F4';
+  static const String keyF5 = 'F5';
+  static const String keyF6 = 'F6';
+  static const String keyF7 = 'F7';
+  static const String keyF8 = 'F8';
+  static const String keyF9 = 'F9';
+  static const String keyF12 = 'F12';
+  static const String keyDelete = 'Supr';
+
+  // ------------------------------------------------------------ Name results
+
+  /// `{count}`, `{query}`.
+  static const String resultsCount =
+      '{count} resultados para «{query}» · la presentación por defecto va '
+      'primero';
+
+  /// `{query}`.
+  static const String resultsCountOne =
+      '1 resultado para «{query}» · la presentación por defecto va primero';
+
+  /// After the Enter key. `{count}`.
+  static const String resultsAdd = 'agrega {count}';
+  static const String resultsClose = 'cierra';
+  static const String defaultBadge = 'Por defecto';
+
+  /// A product's stock in base units. `{count}`.
+  static const String stockUnits = '{count} und';
+
+  // ------------------------------------------------------ Unknown code (BR-93)
+
+  /// `{barcode}`.
+  static const String unknownCodeLead = 'No encontramos el código {barcode}.';
+  static const String unknownCodeRest = ' Puede ser un producto nuevo.';
+  static const String createProduct = 'Darlo de alta';
+
+  // ------------------------------------------------------------------- Cart
+  static const String columnProduct = 'PRODUCTO';
+  static const String columnQuantity = 'CANT.';
+  static const String columnPrice = 'PRECIO';
+  static const String columnSubtotal = 'SUBTOTAL';
+
+  /// BR-16: the surcharge per packaging. `{amount}`.
+  static const String chilledBadge = 'Helada +{amount}';
+
+  /// BR-23, never blocking. `{stock}`.
+  static const String stockLeft = 'Quedan {stock} · se vende igual';
+  static const String stockNone = 'Sin stock · se vende igual';
+
+  /// `{stock}`: how far below zero, without its sign; the template carries a
+  /// typographic minus, as the design writes it.
+  static const String stockNegative = 'Stock −{stock} · revisa el inventario';
+
+  /// PR #10 review, B1: the packaging stopped being sold while it was in
+  /// the cart. Blocks checkout until the line is removed.
+  static const String lineUnavailable = 'Ya no se vende · quítalo';
+
+  /// BR-33, "trae **8** de 12". `{carried}`.
+  static const String bringsPrefix = 'trae ';
+  static const String bringsOf = ' de {carried}';
+
+  /// `{count}`, `{amount}`.
+  static const String depositsCharged = '{count} depósitos · {amount}';
+
+  /// `{amount}`.
+  static const String depositsChargedOne = '1 depósito · {amount}';
+  static const String returnsAll = 'Devuelve todo';
+
+  // The keys under the selected line.
+  static const String barQuantity = 'Cantidad';
+  static const String barTypeQuantity = 'Escribir cantidad';
+  static const String barChill = 'Helada';
+  static const String barUnchill = 'Quitar helada';
+  static const String barEmpties = 'Envases';
+  static const String barRemove = 'Quitar';
+
+  // ---------------------------------------------------------------- Summary
+  static const String totalToCharge = 'Total a cobrar';
+  static const String total = 'Total';
+  static const String merchandise = 'Productos';
+  static const String noProducts = 'Sin productos';
+
+  /// `{lines}`, `{units}`, with their singular forms.
+  static const String linesMany = '{lines} líneas';
+  static const String linesOne = '1 línea';
+  static const String unitsMany = '{units} unidades';
+  static const String unitsOne = '1 unidad';
+
+  /// BR-35, one per returnable type. `{name}`, `{count}`.
+  static const String depositLine = 'Depósito {name} × {count}';
+  static const String checkout = 'Cobrar';
+  static const String checkoutOrEnter = 'o Enter con el campo vacío';
+
+  // Why Cobrar is off: it always says.
+  static const String reasonEmpty = 'Agrega un producto para cobrar.';
+  static const String reasonNoSession =
+      'Abre la caja para cobrar. El carrito no se pierde.';
+  static const String reasonUnavailable =
+      'Quita lo que ya no se vende para cobrar.';
+
+  /// `{when}`: [reasonYesterday] or [reasonOnDay]. Its period comes from
+  /// `AppStrings.endSentence`, since "dic." already has one.
+  static const String reasonEarlierDay = 'La caja abierta es {when}';
+  static const String reasonEarlierDayRest = ' Ciérrala y abre la de hoy.';
+  static const String reasonYesterday = 'de ayer';
+
+  /// `{day}`.
+  static const String reasonOnDay = 'del {day}';
+
+  /// `{number}`.
+  static const String lastSale = 'Venta N.º {number} registrada';
+
+  /// `{amount}`, `{method}`.
+  static const String lastReceived = 'Recibió {amount} · {method}';
+
+  // --------------------------------------------------------- Session banner
+
+  /// BR-20.
+  static const String noOpenSessionLead = 'No hay caja abierta.';
+  static const String noOpenSessionRest =
+      ' Puedes armar la venta, pero para cobrar primero abre la caja.';
+
+  /// BR-76. `{day}`.
+  static const String earlierDayLead = 'La caja abierta es del {day}';
+  static const String earlierDayRest =
+      ' Ciérrala y abre la de hoy para poder cobrar.';
+  static const String goToCash = 'Ir a caja';
+  static const String dismiss = 'Cerrar';
+
+  // ------------------------------------------------------- Keyboard help (F1)
+  static const String keyboardTitle = 'Teclas de la venta';
+  static const String helpEnter = 'Agregar, o cobrar si el campo está vacío';
+  static const String helpQuantity = 'Antes del código: vende 6';
+  static const String helpArrows = 'Elegir resultado o línea';
+  static const String helpPlusMinus = 'Cantidad de la línea';
+  static const String helpF2 = 'Helada';
+  static const String helpF3 = 'Escribir la cantidad';
+  static const String helpF4 = 'Envases que trae';
+  static const String helpDelete = 'Quitar la línea';
+  static const String helpEsc = 'Borrar el campo, o soltar la línea';
+  static const String helpF12 = 'Cobrar';
+  static const String helpF1 = 'Esta ayuda';
+
+  // --------------------------------------------------------------- Checkout
+  static const String checkoutTitle = 'Cobrar';
+  static const String methodCash = 'Efectivo';
+  static const String methodYape = 'Yape';
+  static const String methodPlin = 'Plin';
+  static const String methodCard = 'Tarjeta';
+
+  /// The mixed payment, as a method label (the last sale, F9).
+  static const String methodMixed = 'Mixto';
+  static const String received = 'Recibido';
+  static const String receivedHelp = 'Vacío = paga el monto exacto.';
+  static const String exact = 'Exacto';
+  static const String change = 'Vuelto';
+
+  /// `{received}`, `{total}`.
+  static const String changeFormula = '{received} − {total}';
+  static const String missing = 'Falta';
+
+  /// `{amount}`, `{method}`.
+  static const String payWith = 'Cobra {amount} con {method}.';
+  static const String confirmNote = 'Al confirmar se guarda la venta.';
+  static const String confirmNoteMixed =
+      'Al confirmar se guarda la venta con los cuatro montos.';
+  static const String back = 'Volver';
+  static const String confirmCheckout = 'Confirmar cobro';
+
+  static const String mixedHelp =
+      'pasa al siguiente monto · los cuatro deben sumar el total';
+  static const String mixedMissing = 'Falta asignar';
+  static const String mixedOver = 'Te pasaste por';
+  static const String mixedComplete = 'Completo';
+
+  /// `{paid}`, `{total}`.
+  static const String mixedProgress = 'Van {paid} de {total}';
+  static const String mixedOverHelp =
+      'Van {paid} de {total}. En Mixto no hay vuelto: baja un monto.';
+
+  /// `{method}`.
+  static const String fillRest = 'Poner lo que falta en {method}';
+
+  /// `{total}`.
+  static const String mustBalance =
+      'Para confirmar, los montos tienen que sumar {total}.';
+  static const String cancel = 'Cancelar';
+  static const String amountInvalid = 'Escribe un monto válido.';
+  static const String receivedTooLow = 'El monto recibido no alcanza.';
+
+  // --------------------------------------------------- Quantity and exchange
+  static const String quantityTitle = 'Cantidad';
+  static const String quantityLabel = 'Cantidad';
+  static const String exchangeTitle = 'Envases que trae';
+
+  /// `{product}`, `{packaging}`, `{quantity}`.
+  static const String exchangeSubtitle = '{product} · {packaging} × {quantity}';
+
+  /// `{carried}`.
+  static const String ofCarried = 'de {carried}';
+
+  /// `{count}`, `{amount}`.
+  static const String chargedDeposits =
+      'Se cobran {count} depósitos · {amount}';
+
+  /// `{amount}`.
+  static const String chargedDepositsOne = 'Se cobra 1 depósito · {amount}';
+  static const String returnsAllNoDeposit =
+      'Devuelve todo · no se cobra depósito';
+  static const String legendBrings = 'lo trae';
+  static const String legendCharged = 'se cobra depósito';
+  static const String legendKeys = 'cambia de envase · escribe el número';
+  static const String exchangeAll = 'Trae todos';
+  static const String exchangeNone = 'No trae ninguno';
+  static const String increase = 'Uno más';
+  static const String decrease = 'Uno menos';
+  static const String accept = 'Aceptar';
+
+  // ------------------------------------------------------------- Validation
+  static const String signInRequired = 'Inicia sesión para registrar la venta.';
+  static const String cartEmpty = 'El carrito está vacío.';
+  static const String quantityInvalid = 'La cantidad debe ser al menos 1.';
+
+  /// PR #10 review, B2. `{max}`.
+  static const String quantityTooLarge = 'La cantidad no puede pasar de {max}.';
+
+  /// A typed quantity (`0*`, `-3*`, seven digits before a scan) refused on
+  /// Enter rather than read as 1 (PR #10 review, B2 and suggestion 5).
+  /// `{max}`.
+  static const String typedQuantityInvalid =
+      'La cantidad va de 1 a {max}. Corrígela y vuelve a dar Enter.';
+
+  /// PR #10 review, B2. `{max}`.
+  static const String totalTooLarge =
+      'El total pasa de {max}. Revisa las cantidades.';
+  static const String exchangeTooMany =
+      'No puede devolver más envases de los que lleva.';
+  static const String paymentInvalid = 'Revisa los montos del cobro.';
+  static const String paymentsDoNotBalance =
+      'Los pagos no suman el total de la venta.';
+
+  /// BR-04. `{barcode}`.
+  static const String barcodeDuplicated =
+      'El código {barcode} está en más de un producto. Pídele al '
+      'administrador que lo corrija.';
+
+  // ------------------------------------------------------------- Datasource
+
+  /// BR-20.
+  static const String noOpenSession =
+      'No hay caja abierta. Ábrela para poder vender.';
+
+  /// BR-76.
+  static const String earlierDaySession =
+      'La caja abierta es de un día anterior. Ciérrala con su arqueo y abre '
+      'la de hoy para vender.';
+
+  /// PR #10 review, B1: deactivated, deleted or made purchase-only after it
+  /// was added. `{name}`.
+  static const String noLongerSold =
+      '{name} ya no se vende. Quítalo del carrito para cobrar.';
+
+  /// PR #10 review, B1: the price changed while she was charging. `{name}`.
+  static const String priceChanged =
+      'El precio de {name} acaba de cambiar. Revisa el total y vuelve a '
+      'cobrar.';
+}

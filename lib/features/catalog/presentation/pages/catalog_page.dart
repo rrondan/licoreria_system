@@ -19,33 +19,17 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 /// one place allowed to touch the container, and everything else receives its
 /// dependencies through a constructor.
 class CatalogPage extends StatelessWidget {
-  const CatalogPage({
-    required this.canEdit,
-    this.cashStatus,
-    this.userMenu,
-    super.key,
-  });
+  const CatalogPage({required this.canEdit, super.key});
 
   /// Whether the signed-in user may edit the catalog (BR-110). The router
   /// decides; the page only draws, or does not draw, the ways into the editor.
   final bool canEdit;
 
-  /// The cash session chip, from the `cash` feature by way of the router —
-  /// the catalog does not import it (features never import each other).
-  final Widget? cashStatus;
-
-  /// Who is at the counter and "Cambiar usuario", from `core/navigation`.
-  final Widget? userMenu;
-
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<CatalogBloc>()..add(const CatalogEvent.opened()),
-      child: CatalogPageBody(
-        canEdit: canEdit,
-        cashStatus: cashStatus,
-        userMenu: userMenu,
-      ),
+      child: CatalogPageBody(canEdit: canEdit),
     );
   }
 }
@@ -58,22 +42,15 @@ class CatalogPage extends StatelessWidget {
 ///
 /// **Master–detail at 1366×768** (ADR-0038): search, chips and a dense table on
 /// the left; the selected product's detail in a fixed 400 px pane on the
-/// right. The three ways out of the screen are labelled buttons in the bar,
+/// right. The three ways into the editor are labelled buttons beside the search,
 /// not icons she has to hover to decode.
 class CatalogPageBody extends StatelessWidget {
-  const CatalogPageBody({
-    required this.canEdit,
-    this.cashStatus,
-    this.userMenu,
-    super.key,
-  });
+  const CatalogPageBody({required this.canEdit, super.key});
 
   /// `false` for the assistant: the catalog is read-only — list, stock and
   /// prices, but not Nuevo producto, Editar, Carga masiva, Categorías or
   /// Desactivar (decided 2026-12-09, BR-110, BR-113).
   final bool canEdit;
-  final Widget? cashStatus;
-  final Widget? userMenu;
 
   void _open(BuildContext context, String productId) {
     if (canEdit) context.go('/products/$productId/edit');
@@ -82,32 +59,6 @@ class CatalogPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(CatalogStrings.pageTitle),
-        actions: [
-          if (canEdit) ...[
-            OutlinedButton(
-              onPressed: () => context.go('/bulk-load'),
-              child: const Text(CatalogStrings.bulkLoad),
-            ),
-            AppSpacing.horizontalSm,
-            OutlinedButton(
-              onPressed: () => context.go('/categories'),
-              child: const Text(CatalogStrings.manageCategories),
-            ),
-            AppSpacing.horizontalSm,
-            FilledButton.icon(
-              onPressed: () => context.go('/products/new'),
-              icon: const Icon(Icons.add),
-              label: const Text(CatalogStrings.newProduct),
-            ),
-            AppSpacing.horizontalLg,
-          ],
-          if (cashStatus case final cash?) ...[cash, AppSpacing.horizontalLg],
-          if (userMenu case final menu?) menu,
-          AppSpacing.horizontalXl,
-        ],
-      ),
       body: BlocBuilder<CatalogBloc, CatalogState>(
         builder: (context, state) {
           final bloc = context.read<CatalogBloc>();
@@ -118,17 +69,44 @@ class CatalogPageBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CatalogSearchField(
-                  onTermChanged: (term) =>
-                      bloc.add(CatalogEvent.searchTermEntered(term)),
-                  onBarcodeSubmitted: (barcode) =>
-                      bloc.add(CatalogEvent.barcodeSubmitted(barcode)),
-                  onCleared: () => bloc.add(const CatalogEvent.searchCleared()),
-                  onSelectionMoved: (offset) =>
-                      bloc.add(CatalogEvent.selectionMoved(offset)),
-                  onSelectedOpened: () {
-                    if (selected != null) _open(context, selected.product.id);
-                  },
+                // The ways into the editor sit beside the search since the
+                // shell took the bar (ADR-0013, 2026-12-10).
+                Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Expanded(
+                      child: CatalogSearchField(
+                        onTermChanged: (term) =>
+                            bloc.add(CatalogEvent.searchTermEntered(term)),
+                        onBarcodeSubmitted: (barcode) =>
+                            bloc.add(CatalogEvent.barcodeSubmitted(barcode)),
+                        onCleared: () =>
+                            bloc.add(const CatalogEvent.searchCleared()),
+                        onSelectionMoved: (offset) =>
+                            bloc.add(CatalogEvent.selectionMoved(offset)),
+                        onSelectedOpened: () {
+                          if (selected != null) {
+                            _open(context, selected.product.id);
+                          }
+                        },
+                      ),
+                    ),
+                    if (canEdit) ...[
+                      OutlinedButton(
+                        onPressed: () => context.go('/bulk-load'),
+                        child: const Text(CatalogStrings.bulkLoad),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => context.go('/categories'),
+                        child: const Text(CatalogStrings.manageCategories),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => context.go('/products/new'),
+                        icon: const Icon(Icons.add),
+                        label: const Text(CatalogStrings.newProduct),
+                      ),
+                    ],
+                  ],
                 ),
                 AppSpacing.verticalMd,
                 // Exhaustive switch — ADR-0002 rule 2. `.when(...)` is forbidden
