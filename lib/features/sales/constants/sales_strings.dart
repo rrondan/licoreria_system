@@ -305,4 +305,94 @@ abstract final class SalesStrings {
   static const String priceChanged =
       'El precio de {name} acaba de cambiar. Revisa el total y vuelve a '
       'cobrar.';
+
+  // ------------------------------------------------- Sales list (F7, tab)
+
+  static const String listTitle = 'Ventas de la caja';
+
+  /// `{total}`: revenue, voided sales left out (BR-102).
+  static const String listOne = '1 venta · {total}';
+
+  /// `{count}`, `{total}`.
+  static const String listMany = '{count} ventas · {total}';
+  static const String voidedOne = '1 anulada';
+
+  /// `{count}`.
+  static const String voidedMany = '{count} anuladas';
+  static const String searchNumberLabel = 'Buscar por N° de venta';
+  static const String noSalesYet = 'Todavía no hay ventas en esta caja.';
+
+  /// `{query}`.
+  static const String noSaleMatches = 'Ninguna venta tiene el N° {query}.';
+  static const String listNoSessionTitle = 'No hay caja abierta';
+  static const String listNoSessionHelp =
+      'Aquí se listan las ventas de la caja abierta. Abre la caja en Caja '
+      'para empezar a vender.';
+  static const String pickSale = 'Elige una venta para ver su detalle.';
+
+  /// `{number}`.
+  static const String receiptNumber = 'N° {number}';
+
+  /// `{number}`.
+  static const String saleTitle = 'Venta N° {number}';
+
+  /// `{time}`, `{name}`.
+  static const String soldAtBy = 'Registrada a las {time} por {name}';
+  static const String voidedChip = 'Anulada';
+
+  /// `{time}`, `{name}`.
+  static const String voidedAtBy = 'Anulada a las {time} por {name}';
+
+  /// `{reason}`.
+  static const String voidReasonShown = 'Motivo: {reason}';
+  static const String depositBadge = 'Depósito';
+  static const String detailPayments = 'Pagos';
+  static const String voidAction = 'Anular venta';
+  static const String cannotVoidOthers =
+      'Solo puedes anular tus propias ventas. Pídeselo al administrador.';
+  static const String cannotVoidEarlierDay =
+      'La caja abierta es de un día anterior: ciérrala antes de anular.';
+  static const String cannotVoidTab =
+      'Esta venta tiene una parte fiada: aún no se puede anular desde aquí.';
+
+  // -------------------------------------------------------- Void dialog
+
+  /// `{number}`.
+  static const String voidTitle = 'Anular venta N° {number}';
+  static const String voidHelp =
+      'La venta queda en la lista como anulada y su número no se vuelve a '
+      'usar. Lo vendido regresa al stock.';
+  static const String refundTitle = 'Devuelve al cliente';
+
+  /// `{amount}`.
+  static const String refundCash = '{amount} en efectivo, de la caja';
+
+  /// `{amount}`, `{method}`: given back outside the system (decided
+  /// 2026-12-11).
+  static const String refundOther = '{amount} por {method}, fuera del sistema';
+  static const String voidReasonLabel = 'Motivo';
+  static const String voidReasonHint = 'Por ejemplo: el cliente se arrepintió';
+
+  /// As BR-77 for a withdrawal. `{expected}`, `{amount}`.
+  static const String voidOverdrawWarning =
+      'Según el sistema hay {expected} en caja. ¿Devolver {amount} igual? '
+      'La diferencia saldrá en el arqueo.';
+  static const String voidOverdrawConfirm = 'Anular igual';
+  static const String voiding = 'Anulando…';
+
+  /// `{number}`.
+  static const String saleVoided = 'Venta N° {number} anulada.';
+
+  // ------------------------------------------------- Void: use case, data
+
+  /// INV-13.
+  static const String voidReasonRequired = 'Escribe por qué se anula.';
+
+  /// `{number}`.
+  static const String alreadyVoided = 'La venta N° {number} ya está anulada.';
+  static const String saleNotFound = 'No se encontró esa venta.';
+
+  /// BR-24.
+  static const String voidOnlyOpenSession =
+      'Solo se anulan ventas de la caja abierta.';
 }

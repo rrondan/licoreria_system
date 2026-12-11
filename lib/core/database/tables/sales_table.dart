@@ -19,6 +19,10 @@ import 'package:licoreria_system/core/database/tables/users_table.dart';
 /// `discount` exists and is switched off (BR-26). The column is here so that turning
 /// it on later needs no migration; there is no UI for it and will not be until the
 /// store starts haggling.
+///
+/// **`idx_sale_session`** (v6, PR #11 review): the sales list reads the open
+/// session's sales on every write to the tables it watches.
+@TableIndex(name: 'idx_sale_session', columns: {#cashSessionId})
 class SalesTable extends Table with AuditedTable {
   @override
   String get tableName => 'sales';
@@ -42,14 +46,14 @@ class SalesTable extends Table with AuditedTable {
   IntColumn get total => integer()();
 
   /// Mandatory when any payment is `tab` — INV-23, BR-80.
-  TextColumn get customerId => text().nullable().references(CustomersTable, #id)();
+  TextColumn get customerId =>
+      text().nullable().references(CustomersTable, #id)();
 
   /// `'none'` or `'boleta'`. The system **records** the physical Boleta filled in
   /// from the SUNAT-authorized book; it neither generates nor prints one (BR-41).
   /// NRUS is not required to issue electronic documents, and cannot issue invoices
   /// at all (BR-44) — which is why there is no `invoice` value here.
-  TextColumn get issuedDocument =>
-      text().withDefault(const Constant('none'))();
+  TextColumn get issuedDocument => text().withDefault(const Constant('none'))();
 
   TextColumn get documentSeries => text().nullable()();
 

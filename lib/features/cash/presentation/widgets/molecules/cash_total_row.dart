@@ -9,6 +9,7 @@ class CashTotalRow extends StatelessWidget {
     required this.label,
     required this.amount,
     this.isStrong = false,
+    this.action,
     super.key,
   });
 
@@ -20,6 +21,9 @@ class CashTotalRow extends StatelessWidget {
   /// The line the others add up to.
   final bool isStrong;
 
+  /// A link beside the label, such as "Ver ventas".
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final style = isStrong ? AppTextStyles.bodyStrong : AppTextStyles.body;
@@ -27,7 +31,19 @@ class CashTotalRow extends StatelessWidget {
       padding: AppSpacing.verticalPaddingSm,
       child: Row(
         children: [
-          Expanded(child: Text(label, style: style)),
+          // The label wraps before it pushes the amount out of a narrow
+          // dialog; the link stays beside it.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(child: Text(label, style: style)),
+                if (action case final action?) ...[
+                  AppSpacing.horizontalSm,
+                  action,
+                ],
+              ],
+            ),
+          ),
           Text(
             Money.format(amount),
             style: isStrong ? AppTextStyles.price : style,

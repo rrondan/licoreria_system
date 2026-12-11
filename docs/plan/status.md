@@ -12,10 +12,12 @@ BR-117). PR #5 was merged on 2026-12-10. **The cash session (PR #6) was merged o
 (`073a138`): open with a float, withdrawals and cash deposits, close with the count, and the
 start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The forms pull request
 (PR #8, D9) and the shared outbox writer (PR #9, D11) were merged the same day (`c9bf17a`).
-**The sales screen (F1 to F3) is up for review as PR #10** from `phase-2/sale-screen`
-(`411ca0e`, 2026-12-10; its review answered 2026-12-11): the cart, returnables and checkout, schema v5 (D10), laid out the same day as the design
-canvas's proposal, and the persistent dark shell with its three tabs (ADR-0013); see "What is
-half-finished".
+**The sales screen (F1 to F3) was merged on 2026-12-11** (PR #10, `6cf1622`, its review
+answered the same day): the cart, returnables and checkout, schema v5 (D10), laid out as the design
+canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) is
+walked by the owner and up for review as a pull request** (PR #11, on `phase-2/sales-list`,
+2026-12-11): a fourth tab, Ventas. Its review was answered the same day, which brought schema v6
+(three indexes for the sales list); see "What is half-finished".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -26,8 +28,10 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1120 passing, 0 failing**, across 134 test files (2026-12-11, on Windows, on
-  `phase-2/sale-screen` with the PR #10 review answered; 1063 across 130
+- `flutter test`: **1217 passing, 0 failing**, across 143 test files (2026-12-11, on Windows, on
+  `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
+  1185 before the Caja UX review; 1120 across 134 on
+  `main` after PR #10 merged, the same as its branch with the review answered; 1063 across 130
   at `411ca0e`, with the shell, the second sale redesign and the trigger fix; 1061 before the fix; 1035 across 127
   after the first redesign; 1024 across 126 before
   the redesign; 906 across 116 on
@@ -165,8 +169,8 @@ Genuinely finished, not merely created:
     one press (now confirmed, BR-72). All are under Decisions made. The earlier-day session
     (BR-76) is covered by tests; walking it needs the Windows clock moved forward.
 
-- **The sales screen (Phase 2, F1 to F3) is written, tested and up for review** (2026-12-10, a pull
-  request from `phase-2/sale-screen`). Scope chosen by the developer that day: the full cart in
+- **The sales screen (Phase 2, F1 to F3) is merged** (PR #10, `6cf1622`, 2026-12-11). It stays in
+  this section for what it does not do yet. Written 2026-12-10 on `phase-2/sale-screen`. Scope chosen by the developer that day: the full cart in
   one pull request. What it does:
   - the `sales` feature, at `/sale`, the Venta tab of the persistent shell (both roles); the
     catalog stays the home screen. Until the shell (2026-12-10) a "Vender" button in the catalog's
@@ -194,10 +198,40 @@ Genuinely finished, not merely created:
     sales list; the sale never waits on it (prohibition 10).
   - **The Boleta** (BR-40 to BR-43). Its own pull request, after printing, by the developer's choice
     on 2026-12-10. Every sale is stored with `issued_document = 'none'`.
-  - **The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.
+  - ~~**The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.~~
+    **Written 2026-12-11** on `phase-2/sales-list`; see below.
   - **The tab** (F2, `tab` payment) and **BR-114's review side** in the catalog.
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
+
+- **The sales list with voiding (Phase 2, F7) is walked by the owner and in review as a pull
+  request** (PR #11, 2026-12-11, on `phase-2/sales-list`). `sales` had its void columns, and
+  `stock_movements` and `cash_movements` their `void` type, since v1; the review added schema v6,
+  three indexes and no column. What it does:
+  - the Ventas tab (`/sales`), the shell's fourth (ADR-0013, amended): the open session's sales,
+    newest first, revenue without the voided or the deposits (BR-102, BR-103), a search by
+    receipt number and ↑/↓;
+  - each sale's detail as sold (BR-100): lines, deposits, surcharges, payments, who sold it; a voided
+    one says when, by whom and why (INV-13);
+  - "Anular venta" with a reason: the dialog says what to give back by each way it was paid, and asks
+    to confirm a cash refund over the expected cash (BR-24, BR-77);
+  - one transaction per void: each stock movement reversed, the sale marked voided, the cash part out
+    of the drawer, and an outbox row for each (ADR-0029); BR-20, BR-24 and BR-76 checked inside it;
+  - both roles see every sale; the assistant voids only their own (BR-110), checked by
+    `VoidSaleUseCase` and shown in place of the button;
+  - Caja shows a voided sale's cash on its own line, "Anulaciones", and lists each void with its
+    reason and who did it;
+  - Caja says what its movement list holds, counts the cash sales with a link to Ventas, and names
+    the sale each void undid (the UX review, 2026-12-11).
+  What it does **not** do yet:
+  - **Sales of an earlier session.** The list is the open session's only, as F7 asks; consulting
+    older sales (BR-102) belongs to reports. Voiding one stays open question 3.
+  - **Reprinting the receipt of a sale.** Waits for printing.
+  - **Voiding a sale with a tab part.** Refused, and the list says why, until the tab (F9) can take
+    the debt back (PR #11 review, 2026-12-11).
+  - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
+    2026-12-11.** The owner walked it, asked why Caja lists voids but not sales, and the answer
+    became the UX review in Decisions made; with its four changes in, everything else passed.
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -597,13 +631,18 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the sales screen and shell pull request** (PR #10, `phase-2/sale-screen`). Its
-first review was answered on 2026-12-11 (see Decisions made); what is left is the council's second
-look and the merge. After it,
-**the sales list with voiding** (F7, BR-24, BR-102): a fourth tab "Ventas" with the current
-session's sales, each one's detail, and "Anular" with a reason, the assistant on their own sales
-only (BR-110). Then the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket
-and the drawer), then the Boleta in a pull request of its own.
+**Review and merge the sales list and voiding pull request (`phase-2/sales-list`).** After it,
+the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket, the print queue
+and the drawer), then the Boleta in a pull request of its own, then the tab (F9).
+
+**Done 2026-12-11:** the step this section asked for before, "the owner walks the sales list and
+voiding in the running app, then it goes up as a pull request". The owner walked it; the one
+question it raised was answered by the UX review (see Decisions made), and it went up for review.
+
+**Done 2026-12-11:** the step this section asked for before, "review and merge the sales screen and
+shell pull request (PR #10), then the sales list with voiding". PR #10 was merged into `main` as
+`6cf1622` after its review was answered, and its branch was deleted locally and on origin. The
+sales list with voiding is written (see "What is half-finished").
 
 **Done 2026-12-10:** the step this section asked for before, "the owner walks the sales screen and
 the shell in the running app, then it all goes up as one pull request". The developer walked it and
@@ -712,6 +751,102 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The PR #11 review: approved, ten suggestions, all taken
+
+The review council approved PR #11 at `11e914a` with no blocking issue and ten suggestions. Each
+was checked against the code. One detail was wrong: the index it asked for on
+`stock_movements(reference_id)` exists since v1, as `idx_stock_movement_reference`. It also left
+unconfirmed whether the sale's outbox payload carries the `void_*` fields; it does
+(`SalesOutboxSerializer.sale`). The developer chose to take every suggestion in the same pull
+request and answered the two questions it left:
+
+- **The total of the sales list (suggestion 7).** "N ventas · S/ X" summed each sale's total,
+  deposits included, and BR-103 says deposits are not revenue. Asked, the developer answered **what
+  was sold, deposits left out**. `SessionSales.completedRevenue` sums `Sale.merchandiseTotal`
+  (BR-103, updated).
+- **A sale with a tab part (suggestion 6).** `tab` is in the schema but cannot be sold yet. A void
+  would have treated it as Yape and left the debt on the customer. The developer chose to **refuse
+  voiding such a sale** until the tab (F9) can take the debt back. The transaction refuses it and
+  the list says why (BR-24, updated).
+- **Suggestion 1, indexes.** Schema v6 (`/drift-migration`): `idx_sale_session`,
+  `idx_sale_line_sale` and `idx_sale_payment_sale`. Index creations only, no row changes; the v5 →
+  v6 test checks a voided sale, its line, two payments and a cash movement survive, and the chained
+  test now runs v1 → v6.
+- **Suggestion 2.** A selling status read before the first sales arrived was dropped, so an
+  earlier-day session showed the void button. The bloc keeps the last status and applies it when
+  the list arrives.
+- **Suggestion 3, BR-110.** The use case no longer decides against a `Sale` its caller passes in:
+  it sends the user and `mayVoidOthers`, and the transaction compares them with the stored sale's
+  author.
+- **Suggestion 4, the reason.** The transaction refuses a reason blank once trimmed (INV-13's
+  `CHECK` only refuses `NULL`). The 200-character limit stays in the field only. BR-119 decided on
+  2026-12-10 that every free-text field stops taking characters at its limit, with no refusal at
+  save, and cash's reasons work the same way. A data-layer check only here would break that
+  consistency.
+- **Suggestion 5.** A BR-77 refusal at submit (the drawer lost cash while the dialog was open) now
+  reopens the dialog with her reason and the warning, so the next press confirms.
+- **Suggestion 8, duplication.**
+  - The cash part of a sale's payments is `SalePayment.cashPartOf`, used by the sale, the void and
+    `Sale.cashPart`.
+  - The BR-77 comparison is `CashOverdraw.exceeds` in `core/utils`: both dialogs use it, and so does
+    `CashSessionLocalDataSource.expectedCashIfShort`, which both datasources call.
+  - The status subscription and the BR-20/BR-76 re-read are the `SellingStatusWatch` mixin, shared
+    by `SaleBloc` and `SalesListBloc`.
+  - The deposit chip is `SaleChip.deposit`.
+- **Suggestion 9.** Who is looking and whether they may void others' sales are part of the list's
+  state. `whyCannotVoid` is a view of that state, asserted with `bloc_test`.
+- **Suggestion 10.** Tests added:
+  - repository tests for `watchSessionSales` (dedup) and `voidSale` (pass-through and errors);
+  - the datasource's `not-found`, BR-110, INV-13 and tab refusals;
+  - dialog tests: a blank reason, the second press sending `allowOverdraw: true`, and the reopened
+    dialog;
+  - the rollback test also checks that no `void` stock movement and no outbox row are left.
+
+### 2026-12-11 — Caja's movement list: a UX review, the list kept, four changes taken
+
+Walking the sales list, the developer asked why Caja's "Movimientos" shows a void but neither the
+sales nor the money they brought in. Three answers were on the table: list every sale there too,
+list nothing that comes from a sale, or keep withdrawals, deposits and voids. The developer asked
+for a UX review by a subagent before deciding. It recommended keeping the third: every sale is
+already one row in Ventas, the summary already carries their cash total, and a void is listed
+because it takes money out of the drawer with a reason someone typed, which is what she checks
+the count against. What was missing was telling her so. The developer took its four changes:
+
+1. A caption under "Movimientos": "Retiros, ingresos y anulaciones. Cada venta se ve en la pestaña
+   Ventas."
+2. The empty text says the same: "Todavía no hay retiros, ingresos ni anulaciones."
+3. The summary line reads "Ventas en efectivo (N)" with a "Ver ventas" link to the Ventas tab. A
+   voided sale still counts, because its cash came in and its void is the line below. The close
+   dialog shows the count without the link, since it cannot leave the screen.
+4. A void's row names the sale it undid: "Anulación · Venta N° 12". `OpenCashSession` carries the
+   receipt number of each sale a movement belongs to.
+
+Not taken now, and kept here so they are not lost: a line under a count difference at closing,
+"Revisa en Ventas si alguna venta se cobró con otro medio.", and a filter by payment method in
+Ventas. Neither is scheduled; each waits for the owner to ask for it.
+
+### 2026-12-11 — The sales list and voiding: four questions answered before writing it
+
+The docs left four things open about F7. The developer answered each before any code:
+
+1. **Who sees which sales.** Both roles see every sale of the open session; the assistant voids only
+   their own (BR-110, updated). The drawer is shared (BR-112), so the list adds up to what Caja
+   shows. This was left for "when the list is written" on 2026-12-10.
+2. **A sale paid partly by Yape, Plin or card.** Only the cash part leaves the drawer. The void dialog
+   says how much to give back by each way it was paid; the rest goes back outside the system
+   (BR-24, updated).
+3. **A cash refund larger than the expected cash** asks to confirm first, as a withdrawal does
+   (BR-77), rather than being refused or let through silently (BR-24, updated).
+4. **The design.** There is no board for the tab in the design canvas. The developer chose to have it
+   built in the current style (ADR-0037), list on the left and detail on the right as the catalog,
+   and walked before the pull request.
+
+Also decided while writing it, without a new question because an existing rule settles each:
+a session from an earlier business day refuses a void as it refuses a sale (BR-76); the reversing
+stock movements are type `void`, referenced to the sale with `reference_type = 'void'`, as
+`01-data-model.md` spells it; and the assistant's "whose sale" check is a new `Permission`,
+`voidOthersSales`, so the role model stays one function of the role (ADR-0036 decision 2).
 
 ### 2026-12-11 — The PR #10 review: two blockers fixed, nine suggestions taken
 

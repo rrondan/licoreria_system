@@ -170,6 +170,39 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('BR-24: a void is listed with its reason and who did it', (
+      tester,
+    ) async {
+      // Act
+      await pumpPage(
+        tester,
+        CashSessionState.ready(
+          session: buildOpenSession(
+            movements: [
+              buildCashMovement(
+                id: 'm1',
+                type: CashMovementType.sale,
+                amount: 3200,
+              ),
+              buildCashMovement(
+                id: 'm2',
+                type: CashMovementType.voidSale,
+                amount: -3200,
+                reason: 'Cobro duplicado',
+                saleId: 'sale-1',
+              ),
+            ],
+            receiptNumbers: const {'sale-1': 12},
+          ),
+        ),
+      );
+
+      // Assert
+      expect(find.text('Anulación · Venta N° 12'), findsOneWidget);
+      expect(find.text('Cobro duplicado · Rosa'), findsOneWidget);
+      expect(find.text(CashStrings.typeSale), findsNothing);
+    });
+
     testWidgets('should say there are no movements yet', (tester) async {
       // Act
       await pumpPage(
@@ -179,6 +212,8 @@ void main() {
 
       // Assert
       expect(find.text(CashStrings.noMovements), findsOneWidget);
+      expect(find.text(CashStrings.movementsHelp), findsOneWidget);
+      expect(find.text(CashStrings.seeSales), findsOneWidget);
     });
   });
 

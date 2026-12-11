@@ -35,6 +35,10 @@ abstract final class SalesFieldValidators {
     return value > carried ? SalesStrings.exchangeTooMany : null;
   }
 
+  /// The reason of a void: required (INV-13).
+  static String? voidReason(String? text) =>
+      (text ?? '').trim().isEmpty ? SalesStrings.voidReasonRequired : null;
+
   /// What a field holds as céntimos, `0` when empty. Call after validating.
   static int amountOf(String text) => Money.parse(text.trim()) ?? 0;
 }

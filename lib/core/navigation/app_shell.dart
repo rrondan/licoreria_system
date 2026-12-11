@@ -6,7 +6,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 
-/// The persistent shell of Phase 2 — ADR-0013. A dark bar with the three
+/// The persistent shell of Phase 2 — ADR-0013. A dark bar with the four
 /// sections, the cash session and who is at the counter, then the tocapu
 /// stripe, then the section itself.
 ///
@@ -73,6 +73,7 @@ class ShellBar extends StatelessWidget {
     AppStrings.tabSale,
     AppStrings.tabCatalog,
     AppStrings.tabCash,
+    AppStrings.tabSales,
   ];
 
   final int currentIndex;

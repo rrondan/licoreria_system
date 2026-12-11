@@ -10,6 +10,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_outbox_serializer.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -18,18 +19,23 @@ import 'package:licoreria_system/features/sales/domain/entities/deposit_charge.d
 import 'package:licoreria_system/features/sales/domain/entities/packaging_deposit.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 
-/// Reads what the counter sells and records a sale — F1 to F3, BR-21.
+/// Reads what the counter sells, records a sale and voids one — F1 to F3,
+/// F7; BR-21, BR-24.
 ///
 /// **It reads the catalog and cash tables with its own queries.** The catalog
 /// and cash features have entities for those rows, but a feature does not
 /// import another (CLAUDE.md, Architecture); the tables are shared through
 /// `core/`, so this reads the columns it needs and builds the sales entities.
-/// For the same reason the `sale` cash movement is written with SQL rather
-/// than through the cash feature's enum.
+/// For the same reason the open session and the cash movements go through
+/// [CashSessionLocalDataSource], in `core/`, which names the cash types.
 ///
 /// **One transaction per sale (BR-21)**: the sale, its lines, its deposit
 /// lines, its payments, its stock movements, the cash movement and every
@@ -56,6 +62,10 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
   /// `stock_movements.type` and `reference_type` for everything a sale moves.
   static const String _sale = 'sale';
+
+  /// The same for a void's reversals: one spelling in every table that
+  /// records it (`01-data-model.md`, `stock_movements`).
+  static const String _void = 'void';
 
   /// Re-read on any write to the four tables it joins; the repository
   /// deduplicates what comes out (ADR-0033).
@@ -297,9 +307,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
     // Only cash reaches the drawer (BR-71): one movement for the cash part,
     // none when the sale was paid otherwise.
-    final cash = payments
-        .where((p) => p.method == PaymentMethod.cash)
-        .fold(0, (total, p) => total + p.amount);
+    final cash = SalePayment.cashPartOf(payments);
     if (cash > 0) {
       await _sessions.recordSale(
         sessionId: session.id,
@@ -429,6 +437,288 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         .getSingle();
     return row.read<int>('next');
   }
+
+  // ------------------------------------------------------------ Sales list
+
+  /// The open session's sales — see `SalesRepository.watchSessionSales`.
+  /// Re-read on any write to the tables it reads; the repository
+  /// deduplicates what comes out (ADR-0033).
+  Stream<SessionSales?> watchSessionSales() {
+    return database
+        .watchTables({
+          database.salesTable,
+          database.saleLinesTable,
+          database.salePaymentsTable,
+          database.cashSessionsTable,
+          database.cashMovementsTable,
+          database.usersTable,
+        })
+        .asyncMap(
+          (_) => database.transaction(() async {
+            final session = await _sessions.openSession();
+            if (session == null) return null;
+            return SessionSales(
+              sales: await _readSessionSales(session.id),
+              expectedCash: await _sessions.expectedCash(session),
+            );
+          }),
+        );
+  }
+
+  Future<List<Sale>> _readSessionSales(String sessionId) async {
+    final session = Variable<String>(sessionId);
+    final lines = <String, List<SaleLine>>{};
+    final lineRows = await database
+        .customSelect(
+          '''
+          SELECT l.sale_id, l.product_name, l.packaging_name,
+                 l.packaging_quantity, l.unit_price,
+                 l.applied_chilled_surcharge, l.subtotal, l.is_returnable_line
+          FROM sale_lines l
+          JOIN sales s ON s.id = l.sale_id
+          WHERE s.cash_session_id = ? AND l.deleted_at IS NULL
+          ORDER BY l.rowid
+          ''',
+          variables: [session],
+        )
+        .get();
+    for (final row in lineRows) {
+      (lines[row.read<String>('sale_id')] ??= []).add(
+        SaleLine(
+          productName: row.read<String>('product_name'),
+          packagingName: row.read<String>('packaging_name'),
+          packagingQuantity: row.read<int>('packaging_quantity'),
+          unitPrice: row.read<int>('unit_price'),
+          appliedChilledSurcharge: row.read<int>('applied_chilled_surcharge'),
+          subtotal: row.read<int>('subtotal'),
+          isReturnableLine: row.read<bool>('is_returnable_line'),
+        ),
+      );
+    }
+
+    final payments = <String, List<SalePayment>>{};
+    final paymentRows = await database
+        .customSelect(
+          '''
+          SELECT p.sale_id, p.method, p.amount
+          FROM sale_payments p
+          JOIN sales s ON s.id = p.sale_id
+          WHERE s.cash_session_id = ? AND p.deleted_at IS NULL
+          ORDER BY p.rowid
+          ''',
+          variables: [session],
+        )
+        .get();
+    for (final row in paymentRows) {
+      (payments[row.read<String>('sale_id')] ??= []).add(
+        SalePayment(
+          method: PaymentMethod.values.byName(row.read<String>('method')),
+          amount: row.read<int>('amount'),
+        ),
+      );
+    }
+
+    final saleRows = await database
+        .customSelect(
+          '''
+          SELECT s.id, s.receipt_number, s.occurred_at, s.total, s.status,
+                 s.user_id, u.name AS user_name, s.void_reason, s.voided_at,
+                 v.name AS voided_by_name
+          FROM sales s
+          JOIN users u ON u.id = s.user_id
+          LEFT JOIN users v ON v.id = s.voided_by_user_id
+          WHERE s.cash_session_id = ? AND s.deleted_at IS NULL
+          ORDER BY s.receipt_number DESC
+          ''',
+          variables: [session],
+        )
+        .get();
+    return [
+      for (final row in saleRows)
+        Sale(
+          id: row.read<String>('id'),
+          receiptNumber: row.read<int>('receipt_number'),
+          occurredAt: row.read<int>('occurred_at'),
+          total: row.read<int>('total'),
+          status: SaleStatus.values.byName(row.read<String>('status')),
+          userId: row.read<String>('user_id'),
+          userName: row.read<String>('user_name'),
+          lines: lines[row.read<String>('id')] ?? const [],
+          payments: payments[row.read<String>('id')] ?? const [],
+          voidReason: row.read<String?>('void_reason'),
+          voidedAt: row.read<int?>('voided_at'),
+          voidedByName: row.read<String?>('voided_by_name'),
+        ),
+    ];
+  }
+
+  // ------------------------------------------------------------------ Void
+
+  /// Voids a sale — see `SalesRepository.voidSale`. Every rule is checked
+  /// here, against the stored rows, whatever the caller checked before (PR
+  /// #11 review, suggestions 3 and 4): who may void it (BR-110), that there
+  /// is a reason (INV-13, whose `CHECK` only refuses a `NULL`), and that no
+  /// part of it is on the tab.
+  Future<void> voidSale({
+    required String saleId,
+    required String reason,
+    required String userId,
+    required bool mayVoidOthers,
+    required bool allowOverdraw,
+  }) => transaction(() async {
+    if (reason.trim().isEmpty) {
+      throw const AppError.validation(
+        message: SalesStrings.voidReasonRequired,
+        code: 'INV-13',
+        context: 'voidSale',
+      );
+    }
+    final sale =
+        await (database.select(database.salesTable)
+              ..where((s) => s.id.equals(saleId) & s.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (sale == null) {
+      throw const AppError.business(
+        message: SalesStrings.saleNotFound,
+        code: 'not-found',
+        context: 'voidSale',
+      );
+    }
+    if (sale.status == SaleStatus.voided.name) {
+      throw AppError.business(
+        message: AppStrings.replace(SalesStrings.alreadyVoided, {
+          'number': '${sale.receiptNumber}',
+        }),
+        code: 'BR-24',
+        context: 'voidSale',
+      );
+    }
+    if (sale.userId != userId && !mayVoidOthers) {
+      throw const AppError.business(
+        message: SalesStrings.cannotVoidOthers,
+        code: 'BR-110',
+        context: 'voidSale',
+      );
+    }
+    final session = await _sessions.openSession();
+    if (session == null) {
+      throw const AppError.business(
+        message: SalesStrings.voidOnlyOpenSession,
+        code: 'BR-20',
+        context: 'voidSale',
+      );
+    }
+    if (sale.cashSessionId != session.id) {
+      throw const AppError.business(
+        message: SalesStrings.voidOnlyOpenSession,
+        code: 'BR-24',
+        context: 'voidSale',
+      );
+    }
+    // As for a cash movement: only a close may touch a session from an
+    // earlier business day.
+    if (await _sessions.isFromEarlierDay(session)) {
+      throw const AppError.business(
+        message: SalesStrings.cannotVoidEarlierDay,
+        code: 'BR-76',
+        context: 'voidSale',
+      );
+    }
+
+    final payments = [
+      for (final row in await (database.select(
+        database.salePaymentsTable,
+      )..where((p) => p.saleId.equals(saleId) & p.deletedAt.isNull())).get())
+        SalePayment(
+          method: PaymentMethod.values.byName(row.method),
+          amount: row.amount,
+        ),
+    ];
+    // A tab sale's void would have to take the debt back too (INV-22), which
+    // waits for the tab (F9). Refused until then (decided 2026-12-11).
+    if (payments.any((p) => p.method == PaymentMethod.tab)) {
+      throw const AppError.business(
+        message: SalesStrings.cannotVoidTab,
+        code: 'BR-24',
+        context: 'voidSale',
+      );
+    }
+    final cash = SalePayment.cashPartOf(payments);
+    // Decided 2026-12-11: a refund larger than the expected cash is
+    // confirmed first, as a withdrawal is (BR-77). The dialog asks before
+    // sending; this is the guard for a drawer that changed meanwhile.
+    if (!allowOverdraw) {
+      if (await _sessions.expectedCashIfShort(session, cash)
+          case final expected?) {
+        throw AppError.business(
+          message: AppStrings.replace(SalesStrings.voidOverdrawWarning, {
+            'expected': Money.format(expected),
+            'amount': Money.format(cash),
+          }),
+          code: 'BR-77',
+          context: 'voidSale',
+        );
+      }
+    }
+
+    final now = _now();
+    // F7 step 4: every movement the sale made, reversed — the merchandise
+    // back in, the empties she received back out (BR-32).
+    final movements =
+        await (database.select(database.stockMovementsTable)..where(
+              (m) =>
+                  m.referenceType.equals(_sale) &
+                  m.referenceId.equals(saleId) &
+                  m.deletedAt.isNull(),
+            ))
+            .get();
+    for (final movement in movements) {
+      await _inventory.recordMovement(
+        productId: movement.productId,
+        type: _void,
+        baseQuantity: -movement.baseQuantity,
+        packagingId: movement.packagingId,
+        packagingQuantity: movement.packagingQuantity,
+        referenceType: _void,
+        referenceId: saleId,
+        occurredAt: now,
+      );
+    }
+
+    await (database.update(
+      database.salesTable,
+    )..where((s) => s.id.equals(saleId))).write(
+      SalesTableCompanion(
+        status: Value(SaleStatus.voided.name),
+        voidReason: Value(reason),
+        voidedAt: Value(now),
+        voidedByUserId: Value(userId),
+        updatedAt: Value(now),
+      ),
+    );
+    final voided = await (database.select(
+      database.salesTable,
+    )..where((s) => s.id.equals(saleId))).getSingle();
+    await _outbox.write(
+      entity: 'sales',
+      entityId: saleId,
+      operation: 'update',
+      payload: SalesOutboxSerializer.sale(voided),
+    );
+
+    // Only the cash part leaves the drawer (BR-71). Yape, Plin and card are
+    // given back outside the system (decided 2026-12-11).
+    if (cash > 0) {
+      await _sessions.recordVoid(
+        sessionId: session.id,
+        saleId: saleId,
+        amount: cash,
+        reason: reason,
+        userId: userId,
+        occurredAt: now,
+      );
+    }
+  }, context: 'voidSale');
 
   int _now() => _clock.now().millisecondsSinceEpoch;
 }

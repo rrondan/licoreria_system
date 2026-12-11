@@ -25,6 +25,10 @@ sealed class OpenCashSession with _$OpenCashSession {
     /// Names of the users who appear in [session] and [movements], by id
     /// (BR-112: every operation shows who did it).
     required Map<String, String> userNames,
+
+    /// The receipt number of each sale a movement belongs to, by sale id, so a
+    /// void names the sale it reverses ("Venta N° 12").
+    required Map<String, int> receiptNumbers,
   }) = _OpenCashSession;
 
   const OpenCashSession._();
@@ -47,6 +51,12 @@ sealed class OpenCashSession with _$OpenCashSession {
     now.millisecondsSinceEpoch,
     cutoffMinutes: cutoffMinutes,
   );
+
+  /// How many sales brought cash in: the count beside "Ventas en efectivo".
+  /// A voided one still counts; its cash going back out is the "Anulaciones"
+  /// line.
+  int get cashSaleCount =>
+      movements.where((m) => m.type == CashMovementType.sale).length;
 
   /// The name of [userId], or the id itself if the user is not known.
   String nameOf(String userId) => userNames[userId] ?? userId;

@@ -14,11 +14,15 @@ class CashMovementRow extends StatelessWidget {
   const CashMovementRow({
     required this.movement,
     required this.userName,
+    this.receiptNumber,
     super.key,
   });
 
   final CashMovement movement;
   final String userName;
+
+  /// The sale a void reverses, so the row names it ("Venta N° 12").
+  final int? receiptNumber;
 
   static String labelOf(CashMovementType type) => switch (type) {
     CashMovementType.sale => CashStrings.typeSale,
@@ -48,7 +52,13 @@ class CashMovementRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(labelOf(movement.type), style: AppTextStyles.bodyStrong),
+                Text(switch ((movement.type, receiptNumber)) {
+                  (CashMovementType.voidSale, final int number) =>
+                    AppStrings.replace(CashStrings.typeVoidOfSale, {
+                      'number': '$number',
+                    }),
+                  _ => labelOf(movement.type),
+                }, style: AppTextStyles.bodyStrong),
                 Text(
                   [
                     if (movement.reason case final reason?) reason,

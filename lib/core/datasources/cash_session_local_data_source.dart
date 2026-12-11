@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
+import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -27,8 +28,9 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 /// another; the sales datasource only calls this.
 ///
 /// Rules stay with their feature: this checks nothing and raises nothing. The
-/// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20 and
-/// BR-76. Called inside a caller's transaction, every write joins it.
+/// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20,
+/// BR-24, BR-76 and, for a void, BR-77. Called inside a caller's
+/// transaction, every write joins it.
 @lazySingleton
 class CashSessionLocalDataSource extends BaseLocalDataSource {
   const CashSessionLocalDataSource(super.database, this._clock, this._outbox);
@@ -58,6 +60,35 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
         _clock.now().millisecondsSinceEpoch,
         cutoffMinutes: await cutoffMinutes(),
       );
+
+  /// `opening_float + SUM(amount)`: the cash the drawer should hold. BR-71:
+  /// cash only, which is all `cash_movements` holds. Summed by the caller's
+  /// transaction, so a movement written a moment ago is in it.
+  Future<int> expectedCash(CashSession session) async {
+    final movements = database.cashMovementsTable;
+    final sum = movements.amount.sum();
+    final total =
+        await (database.selectOnly(movements)
+              ..addColumns([sum])
+              ..where(
+                movements.cashSessionId.equals(session.id) &
+                    movements.deletedAt.isNull(),
+              ))
+            .map((row) => row.read(sum) ?? 0)
+            .getSingle();
+    return session.openingFloat + total;
+  }
+
+  /// BR-77: the expected cash when taking [outgoing] out would leave the
+  /// drawer short, or `null` when it fits. The caller raises its own refusal,
+  /// in its own words; the comparison is [CashOverdraw.exceeds].
+  Future<int?> expectedCashIfShort(CashSession session, int outgoing) async {
+    if (outgoing <= 0) return null;
+    final expected = await expectedCash(session);
+    return CashOverdraw.exceeds(outgoing: outgoing, expected: expected)
+        ? expected
+        : null;
+  }
 
   /// Writes a movement of [amount] (signed) into session [sessionId], with its
   /// `sync_outbox` row (ADR-0029). [saleId] links a `sale` movement to its
@@ -123,6 +154,26 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
     amount: amount,
     userId: userId,
     occurredAt: occurredAt,
+    saleId: saleId,
+  );
+
+  /// The cash of voided sale [saleId] leaving the drawer (BR-24): [amount] is
+  /// the sale's cash part, positive, and is stored negative. [reason] is the
+  /// void's, which INV-16 requires on this type.
+  Future<void> recordVoid({
+    required String sessionId,
+    required String saleId,
+    required int amount,
+    required String reason,
+    required String userId,
+    required int occurredAt,
+  }) => recordMovement(
+    sessionId: sessionId,
+    type: CashMovementType.voidSale,
+    amount: -amount,
+    userId: userId,
+    occurredAt: occurredAt,
+    reason: reason,
     saleId: saleId,
   );
 }

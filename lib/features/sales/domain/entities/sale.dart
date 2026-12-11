@@ -1,0 +1,57 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
+
+part 'sale.freezed.dart';
+
+/// A recorded sale of the open cash session, as the sales list shows it — F7.
+///
+/// Who sold it and who voided it are carried by name as well as by id: the
+/// list shows names, and the void is decided by the id (BR-110).
+@freezed
+sealed class Sale with _$Sale {
+  const factory Sale({
+    required String id,
+    required int receiptNumber,
+    required int occurredAt,
+    required int total,
+    required SaleStatus status,
+    required String userId,
+    required String userName,
+    required List<SaleLine> lines,
+    required List<SalePayment> payments,
+    required String? voidReason,
+    required int? voidedAt,
+    required String? voidedByName,
+  }) = _Sale;
+
+  const Sale._();
+
+  bool get isVoided => status == SaleStatus.voided;
+
+  /// What was paid in cash: what a void takes back out of the drawer (BR-71).
+  int get cashPart => SalePayment.cashPartOf(payments);
+
+  /// What was sold, without the returnable deposits: deposits are not
+  /// revenue (BR-103, decided 2026-12-11 for the sales list's total).
+  int get merchandiseTotal => lines
+      .where((l) => !l.isReturnableLine)
+      .fold(0, (total, l) => total + l.subtotal);
+
+  /// Part of it was sold on the tab. Voiding one is refused until the tab
+  /// (F9) can take the debt back too (PR #11 review, suggestion 6).
+  bool get hasTabPart => payments.any((p) => p.method == PaymentMethod.tab);
+
+  /// BR-110: [userId] may void this sale if it is theirs, or anyone's with
+  /// [mayVoidOthers] (an administrator). The list asks it to show the button;
+  /// the transaction asks the same of the stored row.
+  bool isVoidableBy({required String userId, required bool mayVoidOthers}) =>
+      this.userId == userId || mayVoidOthers;
+
+  /// The payments that never reached the drawer. A void tells her to give
+  /// these back by the same means, outside the system (decided 2026-12-11).
+  List<SalePayment> get paidOtherwise =>
+      payments.where((p) => p.method != PaymentMethod.cash).toList();
+}

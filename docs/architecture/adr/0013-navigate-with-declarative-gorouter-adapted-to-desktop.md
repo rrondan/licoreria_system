@@ -74,6 +74,14 @@ built, and why:
   developer chose on 2026-12-10 to leave the keys open. It is an open question in
   `docs/plan/status.md`.
 
+### Amendment 2026-12-11 — a fourth tab, Ventas
+
+The sales list with voiding (F7) is the fourth branch, after Caja: **Ventas (`/sales`)**. The
+developer chose on 2026-12-10 a tab of its own rather than a section inside Caja, because it is
+looked at often. Both roles open it (BR-110): the void's "whose sale" check is the use case's, so
+the route needs no restriction. Everything else in the amendment above holds for four tabs as for
+three.
+
 ## Alternatives considered
 
 **`Navigator` 1.0 with named routes and imperative `push`/`pop`.**

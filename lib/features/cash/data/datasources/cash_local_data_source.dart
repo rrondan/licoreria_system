@@ -61,7 +61,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
         .asyncMap((_) => _readOpenSession());
   }
 
-  /// The four reads run in one transaction, so an emission never mixes the
+  /// The reads run in one transaction, so an emission never mixes the
   /// state before a close with the state after it (PR #6 review, S5).
   Future<OpenCashSession?> _readOpenSession() => database.transaction(() async {
     final session = await _sessions.openSession();
@@ -85,11 +85,22 @@ class CashLocalDataSource extends BaseLocalDataSource {
       database.usersTable,
     )..where((u) => u.id.isIn(userIds))).get();
 
+    // Read from the shared table, as the users are: a feature does not
+    // import the sales feature (CLAUDE.md, Architecture).
+    final saleIds = {
+      for (final movement in movements)
+        if (movement.saleId case final id?) id,
+    };
+    final sales = await (database.select(
+      database.salesTable,
+    )..where((s) => s.id.isIn(saleIds))).get();
+
     return OpenCashSession(
       session: session,
       movements: movements,
       cutoffMinutes: cutoffMinutes,
       userNames: {for (final user in users) user.id: user.name},
+      receiptNumbers: {for (final sale in sales) sale.id: sale.receiptNumber},
     );
   });
 
@@ -145,9 +156,9 @@ class CashLocalDataSource extends BaseLocalDataSource {
   }) => transaction(() async {
     final session = await _requireOpenSession('recordMovement');
     await _refuseEarlierDay(session, 'recordMovement');
-    if (amount < 0 && !allowOverdraw) {
-      final expected = await _expectedAmount(session);
-      if (-amount > expected) {
+    if (!allowOverdraw) {
+      if (await _sessions.expectedCashIfShort(session, -amount)
+          case final expected?) {
         throw AppError.business(
           message: AppStrings.replace(CashStrings.overdrawWarning, {
             'expected': Money.format(expected),
@@ -177,7 +188,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
     required String userId,
   }) => transaction(() async {
     final session = await _requireOpenSession('closeSession');
-    final expected = await _expectedAmount(session);
+    final expected = await _sessions.expectedCash(session);
     final now = _now();
     await (database.update(
       database.cashSessionsTable,
@@ -218,23 +229,6 @@ class CashLocalDataSource extends BaseLocalDataSource {
       code: 'BR-76',
       context: context,
     );
-  }
-
-  /// `opening_float + SUM(amount)` — BR-71: cash only, which is all this table
-  /// holds.
-  Future<int> _expectedAmount(CashSession session) async {
-    final movements = database.cashMovementsTable;
-    final sum = movements.amount.sum();
-    final total =
-        await (database.selectOnly(movements)
-              ..addColumns([sum])
-              ..where(
-                movements.cashSessionId.equals(session.id) &
-                    movements.deletedAt.isNull(),
-              ))
-            .map((row) => row.read(sum) ?? 0)
-            .getSingle();
-    return session.openingFloat + total;
   }
 
   Future<void> _writeSessionOutbox(CashSession session, String operation) =>

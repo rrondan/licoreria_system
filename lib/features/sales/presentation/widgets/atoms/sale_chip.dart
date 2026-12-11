@@ -37,6 +37,14 @@ class SaleChip extends StatelessWidget {
       edge = AppColors.stockEmpty,
       icon = null;
 
+  /// A returnable deposit line (BR-30): the returnable colours, as the cart
+  /// shows them.
+  const SaleChip.deposit({required this.label, super.key})
+    : foreground = AppColors.returnable,
+      background = AppColors.returnableSurface,
+      edge = AppColors.returnable,
+      icon = null;
+
   /// A neutral fact: "Por defecto".
   const SaleChip.neutral({required this.label, super.key})
     : foreground = AppColors.textSecondary,

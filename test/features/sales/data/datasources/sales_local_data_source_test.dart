@@ -10,6 +10,8 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 
 import '../../../../support/fake_clock.dart';
@@ -51,6 +53,20 @@ void main() {
   Future<List<String>> outboxEntities() async {
     final rows = await database.select(database.syncOutboxTable).get();
     return rows.map((row) => row.entity).toList();
+  }
+
+  /// Closes session-1 and opens session-2, for what belongs to the earlier.
+  Future<void> closeAndOpenAnother() async {
+    await database.customStatement(
+      "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
+      'expected_amount = 0, counted_amount = 0, variance = 0, '
+      "closed_by_user_id = 'user-admin'",
+    );
+    await database.customStatement(
+      'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+      "opening_float, status, opened_by_user_id) VALUES ('session-2', 3, 3, "
+      "${clock.now().millisecondsSinceEpoch}, 5000, 'open', 'user-admin')",
+    );
   }
 
   List<SalePayment> cash(int amount) => [
@@ -696,5 +712,398 @@ void main() {
         expect(payload['issuedDocument'], 'none');
       },
     );
+  });
+
+  group('watchSessionSales — F7', () {
+    test('should be null with no session open', () async {
+      expect(await dataSource.watchSessionSales().first, isNull);
+    });
+
+    test('should list the session\'s sales newest first, with their lines, '
+        'payments and who sold them', () async {
+      // Arrange
+      await openSalesSession(database);
+      await dataSource.recordSale(
+        cart: cartOf([(rum(), 1)]),
+        payments: cash(3200),
+        userId: 'user-admin',
+      );
+      final cart = cartOf([(pilsenBottle(), 2)]).toggleChilled(0);
+      await dataSource.recordSale(
+        cart: cart,
+        payments: [
+          const SalePayment(method: PaymentMethod.cash, amount: 500),
+          SalePayment(method: PaymentMethod.yape, amount: cart.total - 500),
+        ],
+        userId: 'user-admin',
+      );
+
+      // Act
+      final listed = (await dataSource.watchSessionSales().first)!;
+
+      // Assert
+      expect(listed.sales.map((s) => s.receiptNumber), [2, 1]);
+      final newest = listed.sales.first;
+      expect(newest.userName, 'Rosa');
+      expect(newest.status, SaleStatus.completed);
+      expect(newest.payments, [
+        const SalePayment(method: PaymentMethod.cash, amount: 500),
+        SalePayment(method: PaymentMethod.yape, amount: cart.total - 500),
+      ]);
+      expect(newest.lines.first.productName, 'Cerveza Pilsen 650ml retornable');
+      expect(newest.lines.first.packagingQuantity, 2);
+      expect(newest.lines.first.appliedChilledSurcharge, 50);
+      expect(newest.lines.last.isReturnableLine, isTrue);
+      // 5000 opening float, plus the two cash parts.
+      expect(listed.expectedCash, 5000 + 3200 + 500);
+    });
+
+    test('should leave out the sales of an earlier session', () async {
+      // Arrange
+      await openSalesSession(database);
+      await dataSource.recordSale(
+        cart: cartOf([(rum(), 1)]),
+        payments: cash(3200),
+        userId: 'user-admin',
+      );
+      await closeAndOpenAnother();
+
+      // Act / Assert
+      expect((await dataSource.watchSessionSales().first)!.sales, isEmpty);
+    });
+  });
+
+  group('voidSale — F7, BR-24', () {
+    Future<String> sell({
+      List<(SellablePackaging, int)>? items,
+      List<SalePayment>? payments,
+    }) async {
+      final cart = cartOf(items ?? [(rum(), 2)]);
+      final sale = await dataSource.recordSale(
+        cart: cart,
+        payments: payments ?? cash(cart.total),
+        userId: 'user-admin',
+      );
+      return sale.id;
+    }
+
+    Future<void> voidIt(
+      String saleId, {
+      bool allowOverdraw = false,
+      String userId = 'user-admin',
+      bool mayVoidOthers = true,
+      String reason = 'Se equivocó de producto',
+    }) => dataSource.voidSale(
+      saleId: saleId,
+      reason: reason,
+      userId: userId,
+      mayVoidOthers: mayVoidOthers,
+      allowOverdraw: allowOverdraw,
+    );
+
+    Matcher refusedWith(String code) =>
+        throwsA(isA<AppError>().having((e) => e.code, 'code', code));
+
+    test('should mark the sale voided, with the reason, the time and who '
+        '(INV-13)', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      clock.current = clock.current.add(const Duration(minutes: 5));
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.status, 'voided');
+      expect(sale.voidReason, 'Se equivocó de producto');
+      expect(sale.voidedAt, clock.now().millisecondsSinceEpoch);
+      expect(sale.voidedByUserId, 'user-admin');
+      // BR-25: the number stays.
+      expect(sale.receiptNumber, 1);
+    });
+
+    test('should put the stock back with a void movement per sale '
+        'movement', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      expect(await stockOf('prod-rum'), 12);
+      final reversal =
+          (await database.select(database.stockMovementsTable).get())
+              .singleWhere((m) => m.type == 'void');
+      expect(reversal.baseQuantity, 2);
+      expect(reversal.packagingQuantity, 2);
+      expect(reversal.referenceType, 'void');
+      expect(reversal.referenceId, saleId);
+    });
+
+    test(
+      'BR-32: should take back out the empties the sale brought in',
+      () async {
+        // Arrange
+        await openSalesSession(database);
+        final cart = cartOf([(pilsenCrate(), 1)])
+            .setExchanged(0, {'prod-bottle': 8});
+        final sale = await dataSource.recordSale(
+          cart: cart,
+          payments: cash(cart.total),
+          userId: 'user-admin',
+        );
+
+        // Act
+        await voidIt(sale.id);
+
+        // Assert
+        expect(await stockOf('prod-pilsen'), 96);
+        expect(await stockOf('prod-bottle'), 240);
+      },
+    );
+
+    test('should take the cash part out of the drawer with its reason '
+        '(INV-16)', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell(
+        payments: const [
+          SalePayment(method: PaymentMethod.cash, amount: 4000),
+          SalePayment(method: PaymentMethod.yape, amount: 2400),
+        ],
+      );
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert: the Yape part is given back outside the system.
+      final reversal =
+          (await database.select(database.cashMovementsTable).get())
+              .singleWhere((m) => m.saleId == saleId && m.amount < 0);
+      expect(reversal.amount, -4000);
+      expect(reversal.reason, 'Se equivocó de producto');
+      expect(reversal.userId, 'user-admin');
+      expect((await dataSource.watchSessionSales().first)!.expectedCash, 5000);
+    });
+
+    test('BR-71: a sale paid by Yape moves no cash when voided', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell(
+        payments: const [SalePayment(method: PaymentMethod.yape, amount: 6400)],
+      );
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      expect(await database.select(database.cashMovementsTable).get(), isEmpty);
+    });
+
+    test('ADR-0029: should write the sale\'s update, each reversal and the '
+        'cash movement to the outbox', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      await database.delete(database.syncOutboxTable).go();
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      final rows = await database.select(database.syncOutboxTable).get();
+      expect(rows.map((r) => (r.entity, r.operation)), [
+        ('stock_movements', 'insert'),
+        ('sales', 'update'),
+        ('cash_movements', 'insert'),
+      ]);
+      final payload = jsonDecode(rows[1].payload) as Map<String, Object?>;
+      expect(payload['status'], 'voided');
+      expect(payload['voidReason'], 'Se equivocó de producto');
+      expect(payload['voidedByUserId'], 'user-admin');
+    });
+
+    test('BR-24: a sale already voided is refused', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      await voidIt(saleId);
+
+      // Act / Assert
+      await expectLater(voidIt(saleId), refusedWith('BR-24'));
+      expect(await stockOf('prod-rum'), 12);
+    });
+
+    test('BR-24: a sale of an earlier session is refused', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      await closeAndOpenAnother();
+
+      // Act / Assert
+      await expectLater(voidIt(saleId), refusedWith('BR-24'));
+    });
+
+    test('BR-20: with no session open it is refused', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      await database.customStatement(
+        "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
+        'expected_amount = 11400, counted_amount = 11400, variance = 0, '
+        "closed_by_user_id = 'user-admin'",
+      );
+
+      // Act / Assert
+      await expectLater(voidIt(saleId), refusedWith('BR-20'));
+    });
+
+    test('BR-76: a session of an earlier business day is refused', () async {
+      // Arrange
+      await openSalesSession(database);
+      final saleId = await sell();
+      clock.current = DateTime(2026, 12, 11, 9);
+
+      // Act / Assert
+      await expectLater(voidIt(saleId), refusedWith('BR-76'));
+      expect(
+        (await database.select(database.salesTable).getSingle()).status,
+        'completed',
+      );
+    });
+
+    test('BR-77: a cash refund over the expected cash is refused unless '
+        'confirmed', () async {
+      // Arrange: a withdrawal left less than the sale's cash in the drawer.
+      await openSalesSession(database);
+      final saleId = await sell();
+      await database.customStatement(
+        'INSERT INTO cash_movements (id, created_at, updated_at, '
+        'cash_session_id, type, amount, reason, occurred_at, user_id) VALUES '
+        "('withdrawal-1', 1, 1, 'session-1', 'withdrawal', -10000, "
+        "'Pago al proveedor', 1, 'user-admin')",
+      );
+
+      // Act / Assert
+      await expectLater(
+        voidIt(saleId),
+        throwsA(
+          isA<AppError>()
+              .having((e) => e.code, 'code', 'BR-77')
+              .having(
+                (e) => e.message,
+                'message',
+                'Según el sistema hay S/ 14.00 en caja. ¿Devolver S/ 64.00 '
+                    'igual? La diferencia saldrá en el arqueo.',
+              ),
+        ),
+      );
+      await voidIt(saleId, allowOverdraw: true);
+      expect(
+        (await database.select(database.salesTable).getSingle()).status,
+        'voided',
+      );
+    });
+
+    test('a failure halfway leaves the sale completed and the stock as it '
+        'was', () async {
+      // Arrange: the cash movement, the last write, fails.
+      await openSalesSession(database);
+      final saleId = await sell();
+      await database.customStatement(
+        'CREATE TEMP TRIGGER fail_void BEFORE INSERT ON cash_movements '
+        "WHEN NEW.type = 'void' BEGIN SELECT RAISE(ABORT, 'failed'); END",
+      );
+
+      final outboxBefore = await database
+          .select(database.syncOutboxTable)
+          .get();
+
+      // Act
+      await expectLater(voidIt(saleId), throwsA(isA<AppError>()));
+
+      // Assert: nothing of the void is left, its reversals and their outbox
+      // rows included (PR #11 review, suggestion 10).
+      expect(
+        (await database.select(database.salesTable).getSingle()).status,
+        'completed',
+      );
+      expect(await stockOf('prod-rum'), 10);
+      expect(
+        await (database.select(
+          database.stockMovementsTable,
+        )..where((m) => m.type.equals('void'))).get(),
+        isEmpty,
+      );
+      expect(
+        await database.select(database.syncOutboxTable).get(),
+        hasLength(outboxBefore.length),
+      );
+    });
+
+    test('should refuse a sale that does not exist', () async {
+      await openSalesSession(database);
+      await expectLater(voidIt('sale-gone'), refusedWith('not-found'));
+    });
+
+    group('checked against the stored row (PR #11 review, 3 and 4)', () {
+      test('BR-110: someone else\'s sale is refused without the permission, '
+          'and nothing changes', () async {
+        // Arrange: Rosa sold it; Luis, an assistant, tries.
+        await openSalesSession(database);
+        final saleId = await sell();
+
+        // Act / Assert
+        await expectLater(
+          voidIt(saleId, userId: 'user-assistant', mayVoidOthers: false),
+          refusedWith('BR-110'),
+        );
+        expect(
+          (await database.select(database.salesTable).getSingle()).status,
+          'completed',
+        );
+      });
+
+      test('BR-110: her own sale needs no permission', () async {
+        // Arrange
+        await openSalesSession(database);
+        final saleId = await sell();
+
+        // Act
+        await voidIt(saleId, mayVoidOthers: false);
+
+        // Assert
+        expect(
+          (await database.select(database.salesTable).getSingle()).status,
+          'voided',
+        );
+      });
+
+      test('INV-13: a blank reason is refused, whatever the caller '
+          'checked', () async {
+        await openSalesSession(database);
+        final saleId = await sell();
+        await expectLater(voidIt(saleId, reason: '   '), refusedWith('INV-13'));
+      });
+
+      test('a sale with a tab part is refused until the tab can take the '
+          'debt back (decided 2026-12-11)', () async {
+        // Arrange
+        await openSalesSession(database);
+        final saleId = await sell();
+        await database.customStatement(
+          "UPDATE sale_payments SET method = 'tab' WHERE sale_id = ?",
+          [saleId],
+        );
+
+        // Act / Assert
+        await expectLater(voidIt(saleId), refusedWith('BR-24'));
+        expect(await stockOf('prod-rum'), 10);
+      });
+    });
   });
 }

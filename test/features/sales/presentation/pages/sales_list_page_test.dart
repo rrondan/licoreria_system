@@ -1,0 +1,356 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecase.dart';
+import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_bloc.dart';
+import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/sales_fixtures.dart';
+import '../../../../support/sales_mocks.dart';
+import '../../../../support/user_fixtures.dart';
+import '../../../../support/widget_host.dart';
+
+/// The Ventas tab — F7. A real [SalesListBloc] over a mocked repository and
+/// use case, so each tap goes all the way to the state.
+void main() {
+  late MockSalesRepository repository;
+  late MockVoidSaleUseCase voidSale;
+  late SalesListBloc bloc;
+
+  final mixed = buildSale(
+    id: 'sale-2',
+    receiptNumber: 2,
+    total: 6400,
+    userId: 'user-assistant',
+    userName: 'Luis',
+    lines: const [rumLine, rumLine],
+    payments: const [
+      SalePayment(method: PaymentMethod.cash, amount: 4000),
+      SalePayment(method: PaymentMethod.yape, amount: 2400),
+    ],
+  );
+  final voided = buildSale(
+    status: SaleStatus.voided,
+    voidReason: 'Cobro duplicado',
+    voidedByName: 'Rosa',
+  );
+
+  setUpAll(
+    () => registerFallbackValue(
+      const VoidSaleParams(saleId: '', reason: '', allowOverdraw: false),
+    ),
+  );
+
+  setUp(() {
+    repository = MockSalesRepository();
+    voidSale = MockVoidSaleUseCase();
+    when(() => voidSale(any())).thenAnswer((_) async => const Success(null));
+  });
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    SessionSales? sessionSales,
+    bool noSession = false,
+    CurrentUser? user,
+  }) async {
+    when(repository.watchSessionSales).thenAnswer(
+      (_) => Stream.value(
+        noSession
+            ? null
+            : sessionSales ??
+                  SessionSales(sales: [mixed, voided], expectedCash: 9000),
+      ),
+    );
+    when(repository.watchSellingStatus)
+        .thenAnswer((_) => Stream.value(const SellingStatus.open()));
+    bloc = SalesListBloc(repository, voidSale, user ?? signedInAdmin())
+      ..add(const SalesListEvent.started());
+    addTearDown(bloc.close);
+    await pumpHosted(
+      tester,
+      BlocProvider.value(value: bloc, child: const SalesListPageBody()),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('F7: lists the session\'s sales, revenue without the voided '
+      '(BR-102), and shows the newest', (tester) async {
+    // Arrange / Act
+    await pumpPage(tester);
+
+    // Assert
+    expect(find.text('1 venta · S/ 64.00 · 1 anulada'), findsOneWidget);
+    expect(find.text('N° 2'), findsOneWidget);
+    expect(find.text('N° 1'), findsOneWidget);
+    expect(find.text('Venta N° 2'), findsOneWidget);
+    expect(find.text(SalesStrings.voidAction), findsOneWidget);
+  });
+
+  testWidgets('a voided sale says when, who and why (INV-13), and offers no '
+      'void', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await tester.tap(find.text('N° 1'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Venta N° 1'), findsOneWidget);
+    expect(find.text('Anulada a las 10:00 por Rosa'), findsOneWidget);
+    expect(find.text('Motivo: Cobro duplicado'), findsOneWidget);
+    expect(find.text(SalesStrings.voidAction), findsNothing);
+  });
+
+  testWidgets('F7 step 1: typing the number finds the sale', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await tester.enterText(find.byType(TextField), '9');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Ninguna venta tiene el N° 9.'), findsOneWidget);
+    expect(find.text(SalesStrings.pickSale), findsOneWidget);
+  });
+
+  testWidgets('↓ moves to the next sale', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Venta N° 1'), findsOneWidget);
+  });
+
+  testWidgets('BR-110: the assistant sees a sale of someone else\'s and is '
+      'told why she cannot void it', (tester) async {
+    // Arrange
+    await pumpPage(
+      tester,
+      user: signedInAssistant(),
+      sessionSales: SessionSales(sales: [buildSale()], expectedCash: 8200),
+    );
+
+    // Assert
+    expect(find.text('Venta N° 1'), findsOneWidget);
+    expect(find.text(SalesStrings.cannotVoidOthers), findsOneWidget);
+    expect(find.text(SalesStrings.voidAction), findsNothing);
+  });
+
+  testWidgets('with no session open it says so', (tester) async {
+    await pumpPage(tester, noSession: true);
+    expect(find.text(SalesStrings.listNoSessionTitle), findsOneWidget);
+  });
+
+  testWidgets('F7 steps 3 and 4: the dialog says what to give back by each '
+      'way paid, asks for a reason, then voids', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await tester.tap(find.text(SalesStrings.voidAction));
+    await tester.pumpAndSettle();
+
+    // Assert: what to give back.
+    expect(find.text('Anular venta N° 2'), findsOneWidget);
+    expect(find.text('S/ 40.00 en efectivo, de la caja'), findsOneWidget);
+    expect(find.text('S/ 24.00 por Yape, fuera del sistema'), findsOneWidget);
+
+    // Act: no reason.
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular venta'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.voidReasonRequired), findsOneWidget);
+    verifyNever(() => voidSale(any()));
+
+    // Act: with a reason.
+    await tester.enterText(
+      find.widgetWithText(TextFormField, SalesStrings.voidReasonLabel),
+      'Se arrepintió',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular venta'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(
+      () => voidSale(
+        const VoidSaleParams(
+          saleId: 'sale-2',
+          reason: 'Se arrepintió',
+          allowOverdraw: false,
+        ),
+      ),
+    ).called(1);
+    expect(find.text('Venta N° 2 anulada.'), findsOneWidget);
+  });
+
+  testWidgets('BR-77: a cash refund over the expected cash is confirmed '
+      'first', (tester) async {
+    // Arrange: S/ 40.00 of cash to give back, S/ 30.00 expected.
+    await pumpPage(
+      tester,
+      sessionSales: SessionSales(sales: [mixed], expectedCash: 3000),
+    );
+    await tester.tap(find.text(SalesStrings.voidAction));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, SalesStrings.voidReasonLabel),
+      'Se arrepintió',
+    );
+
+    // Act
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular venta'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.text(
+        'Según el sistema hay S/ 30.00 en caja. ¿Devolver S/ 40.00 igual? '
+        'La diferencia saldrá en el arqueo.',
+      ),
+      findsOneWidget,
+    );
+    verifyNever(() => voidSale(any()));
+
+    // Act
+    await tester.tap(find.text(SalesStrings.voidOverdrawConfirm));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(
+      () => voidSale(
+        const VoidSaleParams(
+          saleId: 'sale-2',
+          reason: 'Se arrepintió',
+          allowOverdraw: true,
+        ),
+      ),
+    ).called(1);
+  });
+
+  testWidgets('PR #11 review, 5: refused for BR-77 at submit, the dialog '
+      'opens again with her reason and the warning, and she confirms', (
+    tester,
+  ) async {
+    // Arrange: the screen thought S/ 90.00 was in the drawer, so the dialog
+    // did not warn; the transaction found less.
+    when(() => voidSale(any())).thenAnswer(
+      (invocation) async =>
+          (invocation.positionalArguments.single as VoidSaleParams)
+              .allowOverdraw
+          ? const Success(null)
+          : const Error(
+              AppError.business(
+                message: 'Hay menos efectivo',
+                code: 'BR-77',
+                context: 'test',
+              ),
+            ),
+    );
+    await pumpPage(tester);
+    await tester.tap(find.text(SalesStrings.voidAction));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, SalesStrings.voidReasonLabel),
+      'Se arrepintió',
+    );
+
+    // Act
+    await tester.tap(find.widgetWithText(FilledButton, 'Anular venta'));
+    await tester.pumpAndSettle();
+
+    // Assert: open again, her reason in it, one press from confirming.
+    expect(find.text('Se arrepintió'), findsOneWidget);
+    expect(find.text(SalesStrings.voidOverdrawConfirm), findsOneWidget);
+    expect(find.text('Hay menos efectivo'), findsNothing);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.voidOverdrawConfirm));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(
+      () => voidSale(
+        const VoidSaleParams(
+          saleId: 'sale-2',
+          reason: 'Se arrepintió',
+          allowOverdraw: true,
+        ),
+      ),
+    ).called(1);
+    expect(find.text('Venta N° 2 anulada.'), findsOneWidget);
+  });
+
+  testWidgets('a sale voided at the counter shows at once (ADR-0022)', (
+    tester,
+  ) async {
+    // Arrange
+    final stream = StreamController<SessionSales?>();
+    addTearDown(stream.close);
+    when(repository.watchSessionSales).thenAnswer((_) => stream.stream);
+    when(repository.watchSellingStatus)
+        .thenAnswer((_) => Stream.value(const SellingStatus.open()));
+    bloc = SalesListBloc(repository, voidSale, signedInAdmin())
+      ..add(const SalesListEvent.started());
+    addTearDown(bloc.close);
+    await pumpHosted(
+      tester,
+      BlocProvider.value(value: bloc, child: const SalesListPageBody()),
+    );
+    stream.add(SessionSales(sales: [mixed], expectedCash: 9000));
+    await tester.pumpAndSettle();
+
+    // Act
+    stream.add(
+      SessionSales(
+        sales: [
+          mixed.copyWith(
+            status: SaleStatus.voided,
+            voidReason: 'Error',
+            voidedAt: mixed.occurredAt,
+            voidedByName: 'Rosa',
+          ),
+        ],
+        expectedCash: 5000,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.voidedChip), findsNWidgets(2));
+    expect(find.text('0 ventas · S/ 0.00 · 1 anulada'), findsOneWidget);
+  });
+
+  testWidgets('fits the store\'s 1366×768 screen with forty sales', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      sessionSales: SessionSales(
+        sales: [
+          for (var i = 40; i > 0; i--)
+            buildSale(id: 'sale-$i', receiptNumber: i),
+        ],
+        expectedCash: 5000,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

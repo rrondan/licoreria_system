@@ -45,6 +45,48 @@ void main() {
     expect(amount.style?.color, AppColors.success);
   });
 
+  testWidgets('UX review: a void names the sale it undid', (tester) async {
+    // Act
+    await pumpHosted(
+      tester,
+      CashMovementRow(
+        movement: buildCashMovement(
+          type: CashMovementType.voidSale,
+          amount: -3200,
+          reason: 'Error',
+        ),
+        userName: 'Rosa',
+        receiptNumber: 12,
+      ),
+    );
+
+    // Assert
+    expect(find.text('Anulación · Venta N° 12'), findsOneWidget);
+  });
+
+  testWidgets('a void with no receipt number falls back to the type', (
+    tester,
+  ) async {
+    // Act
+    await pumpHosted(
+      tester,
+      CashMovementRow(
+        movement: buildCashMovement(
+          type: CashMovementType.voidSale,
+          amount: -3200,
+          reason: 'Error',
+        ),
+        userName: 'Rosa',
+      ),
+    );
+
+    // Assert
+    expect(
+      find.text(CashMovementRow.labelOf(CashMovementType.voidSale)),
+      findsOneWidget,
+    );
+  });
+
   test('should name every type', () {
     for (final type in CashMovementType.values) {
       expect(CashMovementRow.labelOf(type), isNotEmpty);

@@ -274,6 +274,9 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `user_id` | TEXT FK → `users.id` | v3. Who made the sale (BR-112) |
 | `voided_by_user_id` | TEXT NULL FK → `users.id` | v3. Who voided it |
 
+**Indexes:** `cash_session_id` (`schemaVersion` 6, PR #11 review). The sales list reads the open
+session's sales on every write to the tables it watches.
+
 **Sales are neither deleted nor edited.** They are voided, and voiding generates reversing stock
 and cash movements.
 
@@ -312,6 +315,9 @@ subtotal = (unit_price + (is_chilled ? applied_chilled_surcharge : 0)) × packag
 The surcharge is stored apart and not folded into `unit_price` so the store can report how much
 revenue comes **from selling chilled alone**.
 
+**Indexes:** `sale_id` (`schemaVersion` 6, PR #11 review). A sale's lines are read by sale, for the
+sales list and the void.
+
 ### `sale_payments`
 
 | Column | Type | Notes |
@@ -322,6 +328,8 @@ revenue comes **from selling chilled alone**.
 | `amount` | INTEGER | céntimos |
 
 **Invariant:** `SUM(sale_payments.amount) = sales.total` for every completed sale (INV-10).
+
+**Indexes:** `sale_id` (`schemaVersion` 6, PR #11 review), for the same reads.
 
 ---
 

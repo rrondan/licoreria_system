@@ -5,8 +5,9 @@ import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.da
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
+import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 
-/// Selling at the counter — F1, F2, F3; BR-20 to BR-35.
+/// Selling at the counter and voiding — F1, F2, F3, F7; BR-20 to BR-35.
 abstract interface class SalesRepository {
   /// Every active packaging of every active, non-returnable product, with its
   /// stock and the returnables it carries. Re-emits when the catalog or the
@@ -29,5 +30,30 @@ abstract interface class SalesRepository {
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
+  });
+
+  /// The open session's sales, newest first, with their lines and payments,
+  /// and the cash the drawer should hold. `null` with no session open.
+  /// Re-emits when a sale is recorded or voided, or the session changes.
+  Stream<SessionSales?> watchSessionSales();
+
+  /// Voids sale [saleId] in one transaction — BR-24, F7 step 4: its stock
+  /// movements reversed, its cash part taken out of the drawer, and the sale
+  /// marked voided with [reason] and who did it (INV-13), each row with its
+  /// outbox entry.
+  ///
+  /// Refused with code `INV-13` with a blank reason, `BR-110` when the sale is
+  /// someone else's and not [mayVoidOthers], `BR-24` when it is already
+  /// voided, is not of the open session or has a tab part, `BR-20` with no
+  /// session open, `BR-76` when the open one is from an earlier business day,
+  /// and `BR-77` when its cash part is more than the expected cash, unless
+  /// [allowOverdraw]. Each is checked inside the transaction, against the
+  /// stored rows (PR #11 review, suggestion 3).
+  Future<Result<void, AppError>> voidSale({
+    required String saleId,
+    required String reason,
+    required String userId,
+    required bool mayVoidOthers,
+    required bool allowOverdraw,
   });
 }

@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
+import 'package:licoreria_system/features/sales/presentation/widgets/organisms/sale_detail_pane.dart';
+
+import '../../../../../support/sales_fixtures.dart';
+import '../../../../../support/widget_host.dart';
+
+void main() {
+  Future<void> pump(
+    WidgetTester tester, {
+    String? whyCannotVoid,
+    bool isVoiding = false,
+    VoidCallback? onVoid,
+  }) => pumpHosted(
+    tester,
+    Row(
+      children: [
+        const Spacer(),
+        SaleDetailPane(
+          sale: buildSale(
+            total: 3800,
+            lines: [
+              rumLine,
+              const SaleLine(
+                productName: 'Botella 650ml retornable',
+                packagingName: 'Unidad',
+                packagingQuantity: 12,
+                unitPrice: 50,
+                appliedChilledSurcharge: 0,
+                subtotal: 600,
+                isReturnableLine: true,
+              ),
+            ],
+          ),
+          whyCannotVoid: whyCannotVoid,
+          isVoiding: isVoiding,
+          onVoid: onVoid ?? () {},
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('BR-100: shows each line as sold, the deposit marked', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    expect(find.text('Botella 650ml retornable'), findsOneWidget);
+    expect(find.text(SalesStrings.depositBadge), findsOneWidget);
+    expect(find.text('S/ 38.00'), findsNWidgets(2));
+  });
+
+  testWidgets('"Anular venta" calls back', (tester) async {
+    // Arrange
+    var voided = false;
+    await pump(tester, onVoid: () => voided = true);
+
+    // Act
+    await tester.tap(find.text(SalesStrings.voidAction));
+
+    // Assert
+    expect(voided, isTrue);
+  });
+
+  testWidgets('says why she cannot void it instead of the button', (
+    tester,
+  ) async {
+    await pump(tester, whyCannotVoid: SalesStrings.cannotVoidOthers);
+    expect(find.text(SalesStrings.cannotVoidOthers), findsOneWidget);
+    expect(find.text(SalesStrings.voidAction), findsNothing);
+  });
+
+  testWidgets('locks the button while voiding', (tester) async {
+    await pump(tester, isVoiding: true);
+    expect(find.text(SalesStrings.voiding), findsOneWidget);
+    expect(
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      isNull,
+    );
+  });
+}

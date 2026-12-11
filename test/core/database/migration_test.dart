@@ -634,26 +634,103 @@ void main() {
     });
   });
 
-  group('schema v1 → v5, chained', () {
+  group('schema v5 → v6', () {
+    // The PR #11 review, 2026-12-11: three indexes and nothing else, for the
+    // sales list and the void.
+
+    test('should migrate v5 to v6 and match the versioned reference', () async {
+      // Arrange
+      final connection = await verifier.startAt(5);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 6);
+      await database.close();
+    });
+
+    test('should keep every sale, line, payment and movement, and add the '
+        'indexes the sales list reads by', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(5);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      raw.execute(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('sp-2', 1, 1, 'sale-1', 'yape', 0)",
+      );
+      raw.execute(
+        'INSERT INTO cash_movements (id, created_at, updated_at, '
+        'cash_session_id, type, amount, sale_id, occurred_at, user_id) VALUES '
+        "('cm-1', 1, 1, 'sess-1', 'sale', 8700, 'sale-1', 1, 'user-assistant')",
+      );
+      raw.execute(
+        "UPDATE sales SET status = 'voided', void_reason = 'Cobro duplicado', "
+        "voided_at = 2, voided_by_user_id = 'user-admin' WHERE id = 'sale-1'",
+      );
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      await verifier.migrateAndValidate(database, 6);
+
+      // Assert
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.total, 8700);
+      expect(sale.voidReason, 'Cobro duplicado');
+      expect(sale.voidedByUserId, 'user-admin');
+      final line = await database.select(database.saleLinesTable).getSingle();
+      expect(line.productName, 'Cerveza Pilsen 650ml retornable');
+      expect(line.subtotal, 8700);
+      final payments = await (database.select(
+        database.salePaymentsTable,
+      )..orderBy([(p) => OrderingTerm(expression: p.id)])).get();
+      expect(payments.map((p) => p.method), ['cash', 'yape']);
+      expect(
+        (await database.select(database.cashMovementsTable).getSingle()).saleId,
+        'sale-1',
+      );
+      final indexes = await database
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND tbl_name IN ('sales', 'sale_lines', 'sale_payments')",
+          )
+          .get();
+      expect(
+        indexes.map((row) => row.read<String>('name')),
+        containsAll([
+          'idx_sale_session',
+          'idx_sale_line_sale',
+          'idx_sale_payment_sale',
+        ]),
+      );
+      expect(
+        await database.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await database.close();
+    });
+  });
+
+  group('schema v1 → v6, chained', () {
     // PR #5 review S13: every jump was tested alone. A store PC still at v1
-    // takes all four in one launch, and a step that only works on a database
+    // takes all five in one launch, and a step that only works on a database
     // created at its own starting version would pass every single-jump test.
 
     test(
-      'should migrate v1 to v5 in one open and match the reference',
+      'should migrate v1 to v6 in one open and match the reference',
       () async {
         // Arrange
         final connection = await verifier.startAt(1);
         final database = AppDatabase(connection);
 
         // Act & Assert
-        await verifier.migrateAndValidate(database, 5);
+        await verifier.migrateAndValidate(database, 6);
         await database.close();
       },
     );
 
     test(
-      'should keep the data inserted at v1 through all four jumps',
+      'should keep the data inserted at v1 through all five jumps',
       () async {
         // Arrange
         final schema = await verifier.schemaAt(1);
@@ -663,7 +740,7 @@ void main() {
         final database = AppDatabase(schema.newConnection());
 
         // Act
-        await verifier.migrateAndValidate(database, 5);
+        await verifier.migrateAndValidate(database, 6);
 
         // Assert
         final store = await database.select(database.storeTable).getSingle();
