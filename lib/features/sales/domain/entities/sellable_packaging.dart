@@ -51,4 +51,23 @@ sealed class SellablePackaging with _$SellablePackaging {
   bool get offersChilled => isChillable && chilledSurcharge > 0;
 
   bool get carriesReturnables => deposits.isNotEmpty;
+
+  /// Whether [other] charges the customer what this does: the same price,
+  /// surcharge, factor and deposits. Cost and stock may differ; they are not
+  /// charged. A sale records only a packaging that still charges what the cart
+  /// showed (PR #10 review, B1).
+  bool chargesTheSameAs(SellablePackaging other) =>
+      price == other.price &&
+      chilledSurcharge == other.chilledSurcharge &&
+      isChillable == other.isChillable &&
+      factor == other.factor &&
+      deposits.length == other.deposits.length &&
+      Iterable<int>.generate(deposits.length).every((i) {
+        final a = deposits[i];
+        final b = other.deposits[i];
+        return a.returnableProductId == b.returnableProductId &&
+            a.returnablePackagingId == b.returnablePackagingId &&
+            a.quantity == b.quantity &&
+            a.deposit == b.deposit;
+      });
 }

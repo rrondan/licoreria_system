@@ -20,8 +20,9 @@ abstract final class PackagingSearch {
   ];
 
   /// Packagings whose product and packaging name hold every word of [query],
-  /// ignoring case and accents. Each product's default packaging comes first
-  /// (BR-05), then the others in the order of the catalog.
+  /// ignoring case and accents. Products keep the catalog's order; within
+  /// each, the default packaging comes first (BR-05), then the others by
+  /// factor, smallest first.
   static List<SellablePackaging> byName(
     List<SellablePackaging> catalog,
     String query,

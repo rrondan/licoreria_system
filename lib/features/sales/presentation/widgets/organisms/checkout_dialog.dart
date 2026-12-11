@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/presentation/forms/checkout_amounts.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sales_field_validators.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/atoms.dart';
@@ -130,12 +131,16 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     });
   }
 
-  int get _mixedSum => _parts.values.fold(
-    0,
-    (sum, controller) => sum + SalesFieldValidators.amountOf(controller.text),
-  );
+  /// Each mixed amount as typed, in céntimos; an empty one is zero.
+  Map<PaymentMethod, int> get _amounts => {
+    for (final MapEntry(key: method, value: controller) in _parts.entries)
+      method: SalesFieldValidators.amountOf(controller.text),
+  };
 
-  bool get _canConfirm => _mode != _Mode.mixed || _mixedSum == widget.total;
+  int get _missing =>
+      CheckoutAmounts.missing(total: widget.total, parts: _amounts);
+
+  bool get _canConfirm => _mode != _Mode.mixed || _missing == 0;
 
   void _setReceived(int amount) {
     _received.text = Money.formatForInput(amount);
@@ -144,7 +149,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   }
 
   void _fillRest() {
-    final missing = widget.total - _mixedSum;
+    final missing = _missing;
     if (missing <= 0) return;
     final controller = _parts[_current]!;
     controller.text = Money.formatForInput(
@@ -161,12 +166,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     final _Result result;
     switch (_mode) {
       case _Mode.cash:
-        final received = _received.text.trim().isEmpty
-            ? total
-            : SalesFieldValidators.amountOf(_received.text);
         result = (
           payments: [SalePayment(method: PaymentMethod.cash, amount: total)],
-          change: received - total,
+          change: CheckoutAmounts.change(
+            total: total,
+            received: _received.text.trim().isEmpty
+                ? null
+                : SalesFieldValidators.amountOf(_received.text),
+          ),
         );
       case _Mode.yape:
         result = _single(PaymentMethod.yape);
@@ -176,15 +183,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         result = _single(PaymentMethod.card);
       case _Mode.mixed:
         result = (
-          payments: [
-            for (final MapEntry(key: method, value: controller)
-                in _parts.entries)
-              if (SalesFieldValidators.amountOf(controller.text) > 0)
-                SalePayment(
-                  method: method,
-                  amount: SalesFieldValidators.amountOf(controller.text),
-                ),
-          ],
+          payments: CheckoutAmounts.mixedPayments(_amounts),
           change: 0,
         );
     }
@@ -284,7 +283,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     final text = _received.text.trim();
     final received = text.isEmpty ? total : Money.parse(text);
     final difference = received == null ? null : received - total;
-    final quick = {for (final step in _roundSteps) (total ~/ step + 1) * step};
+    final quick = CheckoutAmounts.roundAmounts(total);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.lg,
@@ -371,7 +370,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   );
 
   Widget _mixed() {
-    final missing = widget.total - _mixedSum;
+    final missing = _missing;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.lg,
@@ -430,7 +429,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.md,
             children: [
-              _MixedStatus(paid: _mixedSum, total: widget.total),
+              _MixedStatus(paid: widget.total - missing, total: widget.total),
               ExcludeFocus(
                 child: OutlinedButton(
                   onPressed: missing > 0 ? _fillRest : null,
@@ -455,9 +454,6 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       ],
     );
   }
-
-  /// The round amounts offered beside "Exacto": the next S/ 50 and S/ 100.
-  static const List<int> _roundSteps = [5000, 10000];
 
   static final List<TextInputFormatter> _amountFormatters = [
     FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),

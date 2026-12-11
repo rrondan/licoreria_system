@@ -92,6 +92,10 @@ abstract final class SalesStrings {
   /// typographic minus, as the design writes it.
   static const String stockNegative = 'Stock −{stock} · revisa el inventario';
 
+  /// PR #10 review, B1: the packaging stopped being sold while it was in
+  /// the cart. Blocks checkout until the line is removed.
+  static const String lineUnavailable = 'Ya no se vende · quítalo';
+
   /// BR-33, "trae **8** de 12". `{carried}`.
   static const String bringsPrefix = 'trae ';
   static const String bringsOf = ' de {carried}';
@@ -132,6 +136,8 @@ abstract final class SalesStrings {
   static const String reasonEmpty = 'Agrega un producto para cobrar.';
   static const String reasonNoSession =
       'Abre la caja para cobrar. El carrito no se pierde.';
+  static const String reasonUnavailable =
+      'Quita lo que ya no se vende para cobrar.';
 
   /// `{when}`: [reasonYesterday] or [reasonOnDay]. Its period comes from
   /// `AppStrings.endSentence`, since "dic." already has one.
@@ -255,6 +261,19 @@ abstract final class SalesStrings {
   static const String signInRequired = 'Inicia sesión para registrar la venta.';
   static const String cartEmpty = 'El carrito está vacío.';
   static const String quantityInvalid = 'La cantidad debe ser al menos 1.';
+
+  /// PR #10 review, B2. `{max}`.
+  static const String quantityTooLarge = 'La cantidad no puede pasar de {max}.';
+
+  /// A typed quantity (`0*`, `-3*`, seven digits before a scan) refused on
+  /// Enter rather than read as 1 (PR #10 review, B2 and suggestion 5).
+  /// `{max}`.
+  static const String typedQuantityInvalid =
+      'La cantidad va de 1 a {max}. Corrígela y vuelve a dar Enter.';
+
+  /// PR #10 review, B2. `{max}`.
+  static const String totalTooLarge =
+      'El total pasa de {max}. Revisa las cantidades.';
   static const String exchangeTooMany =
       'No puede devolver más envases de los que lleva.';
   static const String paymentInvalid = 'Revisa los montos del cobro.';
@@ -276,4 +295,14 @@ abstract final class SalesStrings {
   static const String earlierDaySession =
       'La caja abierta es de un día anterior. Ciérrala con su arqueo y abre '
       'la de hoy para vender.';
+
+  /// PR #10 review, B1: deactivated, deleted or made purchase-only after it
+  /// was added. `{name}`.
+  static const String noLongerSold =
+      '{name} ya no se vende. Quítalo del carrito para cobrar.';
+
+  /// PR #10 review, B1: the price changed while she was charging. `{name}`.
+  static const String priceChanged =
+      'El precio de {name} acaba de cambiar. Revisa el total y vuelve a '
+      'cobrar.';
 }

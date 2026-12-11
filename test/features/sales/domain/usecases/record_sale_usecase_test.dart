@@ -3,6 +3,7 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
@@ -153,6 +154,43 @@ void main() {
       ),
     );
     expect(error.code, 'quantity');
+  });
+
+  test('PR #10 review, B2: a line over 999,999 is refused, whatever the UI '
+      'let through', () async {
+    // Arrange
+    final cart = cartOf([(rum(), CartLine.maxQuantity + 1)]);
+
+    // Act
+    final error = await refusal(
+      build(),
+      RecordSaleParams(
+        cart: cart,
+        payments: [SalePayment(method: PaymentMethod.cash, amount: cart.total)],
+      ),
+    );
+
+    // Assert
+    expect(error.code, 'quantity');
+    expect(error.message, 'La cantidad no puede pasar de 999,999.');
+  });
+
+  test('PR #10 review, B2: a total over S/ 999,999.99 is refused', () async {
+    // Arrange: every line within its cap, the total past what an amount may
+    // be.
+    final cart = cartOf([(rum(), CartLine.maxQuantity)]);
+
+    // Act
+    final error = await refusal(
+      build(),
+      RecordSaleParams(
+        cart: cart,
+        payments: [SalePayment(method: PaymentMethod.cash, amount: cart.total)],
+      ),
+    );
+
+    // Assert
+    expect(error.code, 'total');
   });
 
   test('BR-33: more empties than the line carries are refused', () async {

@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
@@ -41,18 +43,19 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     this._clock,
     this._outbox,
     this._inventory,
+    this._sessions,
   );
 
   final Clock _clock;
   final OutboxWriter _outbox;
   final InventoryLocalDataSource _inventory;
 
+  /// The open session and the `sale` cash movement, shared with the cash
+  /// feature (PR #10 review, suggestion 2).
+  final CashSessionLocalDataSource _sessions;
+
   /// `stock_movements.type` and `reference_type` for everything a sale moves.
   static const String _sale = 'sale';
-
-  /// `cash_movements.type` of a cash sale — the cash feature's
-  /// `CashMovementType.sale`, spelled as stored.
-  static const String _cashSale = 'sale';
 
   /// Re-read on any write to the four tables it joins; the repository
   /// deduplicates what comes out (ADR-0033).
@@ -67,9 +70,12 @@ class SalesLocalDataSource extends BaseLocalDataSource {
   }
 
   Future<List<SellablePackaging>> _readSellablePackagings() =>
-      database.transaction(() async {
-        final deposits = await _readDeposits();
-        final rows = await database.customSelect('''
+      database.transaction(_querySellablePackagings);
+
+  /// The sellable packagings, read in whatever transaction the caller is in.
+  Future<List<SellablePackaging>> _querySellablePackagings() async {
+    final deposits = await _readDeposits();
+    final rows = await database.customSelect('''
           SELECT p.id AS product_id, p.name AS product_name,
                  p.is_chillable, p.average_cost, p.current_stock,
                  p.reorder_level,
@@ -83,26 +89,26 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             AND k.type <> 'purchase'
           ORDER BY p.name, k.factor
         ''').get();
-        return [
-          for (final row in rows)
-            SellablePackaging(
-              productId: row.read<String>('product_id'),
-              productName: row.read<String>('product_name'),
-              packagingId: row.read<String>('packaging_id'),
-              packagingName: row.read<String>('packaging_name'),
-              factor: row.read<int>('factor'),
-              barcode: row.read<String?>('barcode'),
-              price: row.read<int>('price'),
-              chilledSurcharge: row.read<int?>('chilled_surcharge') ?? 0,
-              isChillable: row.read<bool>('is_chillable'),
-              isDefault: row.read<bool>('is_default'),
-              averageCost: row.read<int>('average_cost'),
-              currentStock: row.read<int>('current_stock'),
-              reorderLevel: row.read<int>('reorder_level'),
-              deposits: deposits[row.read<String>('packaging_id')] ?? const [],
-            ),
-        ];
-      });
+    return [
+      for (final row in rows)
+        SellablePackaging(
+          productId: row.read<String>('product_id'),
+          productName: row.read<String>('product_name'),
+          packagingId: row.read<String>('packaging_id'),
+          packagingName: row.read<String>('packaging_name'),
+          factor: row.read<int>('factor'),
+          barcode: row.read<String?>('barcode'),
+          price: row.read<int>('price'),
+          chilledSurcharge: row.read<int?>('chilled_surcharge') ?? 0,
+          isChillable: row.read<bool>('is_chillable'),
+          isDefault: row.read<bool>('is_default'),
+          averageCost: row.read<int>('average_cost'),
+          currentStock: row.read<int>('current_stock'),
+          reorderLevel: row.read<int>('reorder_level'),
+          deposits: deposits[row.read<String>('packaging_id')] ?? const [],
+        ),
+    ];
+  }
 
   /// The returnables each packaging carries, keyed by packaging id. The
   /// deposit is the price of the returnable's packaging of factor 1 (BR-30).
@@ -114,6 +120,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
              rk.name AS returnable_packaging_name, rk.price AS deposit
       FROM packaging_returnables l
       JOIN products r ON r.id = l.returnable_product_id
+                     AND r.is_active = 1 AND r.deleted_at IS NULL
       JOIN packagings rk ON rk.product_id = r.id AND rk.factor = 1
                         AND rk.is_active = 1 AND rk.deleted_at IS NULL
       WHERE l.deleted_at IS NULL
@@ -146,9 +153,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         .watchTables({database.cashSessionsTable, database.storeTable})
         .asyncMap(
           (_) => database.transaction(() async {
-            final session = await _openSession();
+            final session = await _sessions.openSession();
             if (session == null) return const SellingStatus.noOpenSession();
-            final cutoff = await _cutoffMinutes();
+            final cutoff = await _sessions.cutoffMinutes();
             if (BusinessDay.isEarlierDay(
               session.openedAt,
               _now(),
@@ -188,7 +195,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         context: 'recordSale',
       );
     }
-    final session = await _openSession();
+    final session = await _sessions.openSession();
     if (session == null) {
       throw const AppError.business(
         message: SalesStrings.noOpenSession,
@@ -196,13 +203,18 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         context: 'recordSale',
       );
     }
-    if (await _isFromEarlierDay(session.openedAt)) {
+    if (await _sessions.isFromEarlierDay(session)) {
       throw const AppError.business(
         message: SalesStrings.earlierDaySession,
         code: 'BR-76',
         context: 'recordSale',
       );
     }
+    // PR #10 review, B1: the cart was built from an earlier read of the
+    // catalog. What is recorded is the catalog as it is now, cost included;
+    // a line no longer sold, or charging other than the cart showed, stops
+    // the sale instead.
+    final current = await _currentCart(cart);
 
     final now = _now();
     final sale = await database
@@ -214,8 +226,8 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             cashSessionId: session.id,
             occurredAt: now,
             // Discount is switched off (BR-26): subtotal and total agree.
-            subtotal: cart.total,
-            total: cart.total,
+            subtotal: current.total,
+            total: current.total,
             userId: userId,
             createdAt: now,
             updatedAt: now,
@@ -228,7 +240,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
       payload: SalesOutboxSerializer.sale(sale),
     );
 
-    for (final line in cart.lines) {
+    for (final line in current.lines) {
       await _insertLine(_lineCompanion(sale.id, line, now));
       await _inventory.recordMovement(
         productId: line.packaging.productId,
@@ -242,7 +254,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
       );
     }
 
-    for (final charge in cart.depositCharges) {
+    for (final charge in current.depositCharges) {
       if (charge.charged > 0) {
         await _insertLine(_depositCompanion(sale.id, charge, now));
       }
@@ -289,12 +301,12 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         .where((p) => p.method == PaymentMethod.cash)
         .fold(0, (total, p) => total + p.amount);
     if (cash > 0) {
-      await _insertCashMovement(
+      await _sessions.recordSale(
         sessionId: session.id,
         saleId: sale.id,
         amount: cash,
         userId: userId,
-        now: now,
+        occurredAt: now,
       );
     }
 
@@ -365,50 +377,45 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     );
   }
 
-  Future<void> _insertCashMovement({
-    required String sessionId,
-    required String saleId,
-    required int amount,
-    required String userId,
-    required int now,
-  }) async {
-    final id = IdGenerator.newId();
-    await database.customInsert(
-      'INSERT INTO cash_movements (id, cash_session_id, type, amount, sale_id, '
-      'occurred_at, user_id, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      variables: [
-        Variable<String>(id),
-        Variable<String>(sessionId),
-        const Variable<String>(_cashSale),
-        Variable<int>(amount),
-        Variable<String>(saleId),
-        Variable<int>(now),
-        Variable<String>(userId),
-        Variable<int>(now),
-        Variable<int>(now),
+  /// [cart] with each packaging as the catalog has it now. Refuses a line
+  /// whose packaging is no longer sold, or no longer charges what the cart
+  /// showed: the price is the one at checkout (decided 2026-12-11), and the
+  /// screen shows a change as soon as the catalog emits it, so a refusal here
+  /// means it changed while she was charging.
+  Future<Cart> _currentCart(Cart cart) async {
+    final catalog = {
+      for (final packaging in await _querySellablePackagings())
+        packaging.packagingId: packaging,
+    };
+    return Cart(
+      lines: [
+        for (final line in cart.lines)
+          line.copyWith(packaging: _currentPackaging(catalog, line)),
       ],
-      updates: {database.cashMovementsTable},
     );
-    // The same keys as the cash feature's own movement payload.
-    await _outbox.write(
-      entity: 'cash_movements',
-      entityId: id,
-      operation: 'insert',
-      payload: {
-        'id': id,
-        'cashSessionId': sessionId,
-        'type': _cashSale,
-        'amount': amount,
-        'saleId': saleId,
-        'reason': null,
-        'occurredAt': now,
-        'userId': userId,
-        'createdAt': now,
-        'updatedAt': now,
-        'deletedAt': null,
-      },
-    );
+  }
+
+  SellablePackaging _currentPackaging(
+    Map<String, SellablePackaging> catalog,
+    CartLine line,
+  ) {
+    final name = {'name': line.packaging.productName};
+    final current = catalog[line.packaging.packagingId];
+    if (current == null) {
+      throw AppError.business(
+        message: AppStrings.replace(SalesStrings.noLongerSold, name),
+        code: 'unavailable',
+        context: 'recordSale',
+      );
+    }
+    if (!current.chargesTheSameAs(line.packaging)) {
+      throw AppError.business(
+        message: AppStrings.replace(SalesStrings.priceChanged, name),
+        code: 'price-changed',
+        context: 'recordSale',
+      );
+    }
+    return current;
   }
 
   /// INV-12: `MAX + 1` inside the transaction, so two sales never take the
@@ -421,30 +428,6 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         )
         .getSingle();
     return row.read<int>('next');
-  }
-
-  Future<({String id, int openedAt})?> _openSession() async {
-    final row = await database
-        .customSelect(
-          "SELECT id, opened_at FROM cash_sessions WHERE status = 'open' "
-          'AND deleted_at IS NULL',
-        )
-        .getSingleOrNull();
-    if (row == null) return null;
-    return (id: row.read<String>('id'), openedAt: row.read<int>('opened_at'));
-  }
-
-  /// BR-76, by the store's cutoff hour (ADR-0030).
-  Future<bool> _isFromEarlierDay(int openedAt) async =>
-      BusinessDay.isEarlierDay(
-        openedAt,
-        _now(),
-        cutoffMinutes: await _cutoffMinutes(),
-      );
-
-  Future<int> _cutoffMinutes() async {
-    final store = await database.select(database.storeTable).getSingleOrNull();
-    return store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
   }
 
   int _now() => _clock.now().millisecondsSinceEpoch;

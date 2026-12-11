@@ -21,6 +21,11 @@ sealed class CartLine with _$CartLine {
 
   const CartLine._();
 
+  /// The most packagings one line takes: 999,999, the same six digits as
+  /// every whole-number field. Not a business limit; a guard against digits
+  /// typed by mistake before a scan (PR #10 review, B2).
+  static const int maxQuantity = 999999;
+
   /// `quantity × factor` — what leaves the stock (BR-01).
   int get baseQuantity => quantity * packaging.factor;
 

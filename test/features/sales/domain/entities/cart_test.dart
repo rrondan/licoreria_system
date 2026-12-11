@@ -135,4 +135,76 @@ void main() {
     final cart = cartOf([(pilsenCrate(), 2), (rum(), 3)]);
     expect(cart.unitCount, 5);
   });
+
+  group('refreshedFrom — PR #10 review, B1', () {
+    test('each line takes the price the catalog has now', () {
+      // Arrange
+      final cart = cartOf([(rum(), 2)]);
+      final raised = rum().copyWith(price: 3500, averageCost: 2600);
+
+      // Act
+      final refreshed = cart.refreshedFrom([raised]);
+
+      // Assert
+      expect(refreshed.lines.single.packaging, raised);
+      expect(refreshed.lines.single.quantity, 2);
+      expect(refreshed.total, 7000);
+    });
+
+    test('empties already entered are capped at what the line now carries', () {
+      // Arrange: 8 of the 12 bottles back, then the crate carries 6.
+      final cart = cartOf([(pilsenCrate(), 1)])
+          .setExchanged(0, {'prod-bottle': 8, 'prod-crate': 1});
+      final smaller = pilsenCrate().copyWith(
+        deposits: [bottleDeposit.copyWith(quantity: 6)],
+      );
+
+      // Act
+      final refreshed = cart.refreshedFrom([smaller]);
+
+      // Assert: capped at 6, and the crate it no longer carries is dropped.
+      expect(refreshed.lines.single.exchanged, {'prod-bottle': 6});
+    });
+
+    test('a line the catalog no longer sells stays as it was', () {
+      final cart = cartOf([(rum(), 1)]);
+      expect(cart.refreshedFrom(const []), cart);
+    });
+  });
+
+  test(
+    'unavailableIn finds the lines whose packaging is not sold any more',
+    () {
+      final cart = cartOf([(rum(), 1), (pilsenBottle(), 1)]);
+      expect(cart.unavailableIn([pilsenBottle()]), {0});
+      expect(cart.unavailableIn([rum(), pilsenBottle()]), isEmpty);
+    },
+  );
+
+  group('without — PR #10 review, suggestion 1', () {
+    test('what was sold leaves; a line added while saving stays', () {
+      // Arrange
+      final sold = cartOf([(rum(), 1)]);
+      final meanwhile = sold.add(pilsenBottle(), 2).$1;
+
+      // Act
+      final left = meanwhile.without(sold);
+
+      // Assert
+      expect(left.lines, hasLength(1));
+      expect(left.lines.single.packaging, pilsenBottle());
+      expect(left.lines.single.quantity, 2);
+    });
+
+    test('a line that grew while saving keeps only what it grew by', () {
+      final sold = cartOf([(rum(), 1)]);
+      final left = sold.add(rum(), 2).$1.without(sold);
+      expect(left.lines.single.quantity, 2);
+    });
+
+    test('nothing added while saving leaves an empty cart', () {
+      final sold = cartOf([(rum(), 1), (pilsenCrate(), 2)]);
+      expect(sold.without(sold).isEmpty, isTrue);
+    });
+  });
 }

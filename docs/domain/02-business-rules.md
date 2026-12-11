@@ -116,6 +116,18 @@ currency field, no exchange rate, no change computed across currencies. This was
 open question. It is written down so that the absence of a currency column reads as a decision, not
 an oversight.
 
+**BR-28 — The price charged is the one at checkout.**
+Decided by the shopkeeper on 2026-12-11 (PR #10 review, B1). The cart can stay open while the
+catalog is edited in another tab, so a line could otherwise keep the price it had when it was
+scanned.
+- The cart follows the catalog: a price changed while it is open shows in the cart straight away.
+- The sale is written from the catalog as it is **inside** the sale's transaction: price, chilled
+  surcharge, deposits and the cost snapshot (`base_unit_cost`, BR-100). If a price changed in the
+  moment between her last look and the checkout, the sale is refused with "El precio de … acaba de
+  cambiar" and nothing is written; she checks the total and charges again.
+- A packaging that is no longer sold (deactivated or deleted, itself or its product) is never sold.
+  Its line stays in the cart, marked, and checkout is blocked until she removes it.
+
 ---
 
 ## 5. Returnables
@@ -461,6 +473,11 @@ paste could store a name that breaks every list and receipt it appears in.
 - A **whole number** (a factor, a reorder level, a quantity of returnables) takes digits only, up
   to **6** (999,999). Like the cap on amounts, it guards against a held key and is not a business
   limit. Chosen by the developer on 2026-12-10 (PR #8 review, S4).
+- **The quantity typed in the sale's search field** (`6*`, or digits before a scan) follows the
+  same cap: 1 to 999,999. Out of range, it is refused and stays in the field; it never falls back
+  to one unit. Unlike the text limits, the sale's use case checks it too, together with a cart
+  total no larger than the cap on amounts, because a wrong quantity there becomes stock, cash and
+  a sale. Chosen by the developer on 2026-12-11 (PR #10 review, B2 and suggestion 5).
 
 ---
 

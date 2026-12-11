@@ -1,3 +1,5 @@
+import 'package:licoreria_system/features/sales/presentation/forms/sale_query.dart';
+
 /// Tells a scan from typing, and reads a quantity typed before it — BR-92 and
 /// F1 step 5.
 ///
@@ -19,9 +21,6 @@ class ScanDetector {
 
   /// Fewer fast characters than this are a quick typist, not a scan.
   static const int _minScanLength = 6;
-
-  /// The explicit quantity separator: `6*7750182000123`.
-  static const String _quantitySeparator = '*';
 
   final DateTime Function() _now;
   final List<DateTime> _arrivals = [];
@@ -47,16 +46,23 @@ class ScanDetector {
 
   /// Splits [text] — what the field holds on Enter — into a quantity and the
   /// rest, a barcode or a name. The quantity is 1 unless one was typed.
-  ({int quantity, String term}) read(String text) {
+  ///
+  /// **A quantity typed but not valid comes back `null`**, for the screen to
+  /// refuse: `0*`, `-3*`, or seven digits typed by hand before a scan. Read
+  /// as 1, it sold one unit she did not ask for; read as typed, part of a
+  /// barcode became trillions of units (PR #10 review, B2 and suggestion 5).
+  ({int? quantity, String term}) read(String text) {
     final explicit = _explicitQuantity(text);
     if (explicit != null) return explicit;
 
     final burstStart = _burstStart(text);
     if (burstStart != null && burstStart > 0) {
-      final prefix = text.substring(0, burstStart).trim();
-      final quantity = int.tryParse(prefix);
-      if (quantity != null && quantity > 0) {
-        return (quantity: quantity, term: text.substring(burstStart).trim());
+      final prefix = text.substring(0, burstStart);
+      if (SaleQuery.isNumberLike(prefix)) {
+        return (
+          quantity: SaleQuery.quantity(prefix),
+          term: text.substring(burstStart).trim(),
+        );
       }
     }
     return (quantity: 1, term: text.trim());
@@ -68,12 +74,15 @@ class ScanDetector {
     _text = '';
   }
 
-  ({int quantity, String term})? _explicitQuantity(String text) {
-    final at = text.indexOf(_quantitySeparator);
+  ({int? quantity, String term})? _explicitQuantity(String text) {
+    final at = text.indexOf(SaleQuery.separator);
     if (at <= 0) return null;
-    final quantity = int.tryParse(text.substring(0, at).trim());
-    if (quantity == null || quantity < 1) return null;
-    return (quantity: quantity, term: text.substring(at + 1).trim());
+    final prefix = text.substring(0, at);
+    if (!SaleQuery.isNumberLike(prefix)) return null;
+    return (
+      quantity: SaleQuery.quantity(prefix),
+      term: text.substring(at + 1).trim(),
+    );
   }
 
   /// Where the fast run at the end of [text] starts, if it is long enough to

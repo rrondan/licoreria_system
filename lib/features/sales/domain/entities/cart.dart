@@ -77,6 +77,68 @@ sealed class Cart with _$Cart {
 
   Cart remove(int index) => copyWith(lines: [...lines]..removeAt(index));
 
+  /// Each line with its packaging as [catalog] has it now, so the cart shows
+  /// and charges today's price (PR #10 review, B1: the price is the one at
+  /// checkout, decided by the developer on 2026-12-11). Empties already
+  /// entered are capped at what the line now carries. A line whose packaging
+  /// is not in [catalog] any more stays as it was; [unavailableIn] finds it.
+  Cart refreshedFrom(List<SellablePackaging> catalog) {
+    final byId = {for (final p in catalog) p.packagingId: p};
+    return copyWith(
+      lines: [
+        for (final line in lines)
+          if (byId[line.packaging.packagingId] case final fresh?)
+            _withPackaging(line, fresh)
+          else
+            line,
+      ],
+    );
+  }
+
+  /// The indexes of the lines whose packaging [catalog] no longer sells:
+  /// deactivated, deleted, or made purchase-only after it was added.
+  Set<int> unavailableIn(List<SellablePackaging> catalog) {
+    final ids = {for (final p in catalog) p.packagingId};
+    return {
+      for (var i = 0; i < lines.length; i++)
+        if (!ids.contains(lines[i].packaging.packagingId)) i,
+    };
+  }
+
+  /// What is left after [sold] was recorded: lines added while the sale was
+  /// saving stay, and a line that grew keeps only what it grew by (PR #10
+  /// review, suggestion 1). Lines are one per packaging, so the packaging
+  /// identifies them.
+  Cart without(Cart sold) {
+    final soldById = {
+      for (final line in sold.lines) line.packaging.packagingId: line.quantity,
+    };
+    final left = <CartLine>[];
+    for (final line in lines) {
+      final remaining =
+          line.quantity - (soldById[line.packaging.packagingId] ?? 0);
+      if (remaining > 0) {
+        left.add(
+          remaining == line.quantity
+              ? line
+              : Cart(lines: [line]).setQuantity(0, remaining).lines.single,
+        );
+      }
+    }
+    return Cart(lines: left);
+  }
+
+  static CartLine _withPackaging(CartLine line, SellablePackaging packaging) {
+    final updated = line.copyWith(packaging: packaging);
+    return updated.copyWith(
+      exchanged: {
+        for (final entry in line.exchanged.entries)
+          if (updated.carriedFor(entry.key) > 0)
+            entry.key: _min(entry.value, updated.carriedFor(entry.key)),
+      },
+    );
+  }
+
   /// The packagings' lines, surcharge included, without deposits.
   int get merchandiseTotal =>
       lines.fold(0, (total, line) => total + line.subtotal);

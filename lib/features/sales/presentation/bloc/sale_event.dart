@@ -72,5 +72,9 @@ sealed class SaleEvent with _$SaleEvent {
     required int change,
   }) = SaleCheckoutConfirmed;
 
+  /// Enter on a quantity that is not one: `0*`, `-3*`, or digits typed by
+  /// hand before a scan (PR #10 review, B2). Said, never read as 1.
+  const factory SaleEvent.typedQuantityRefused() = SaleTypedQuantityRefused;
+
   const factory SaleEvent.messageDismissed() = SaleMessageDismissed;
 }

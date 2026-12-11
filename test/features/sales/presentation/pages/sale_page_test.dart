@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +10,7 @@ import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
@@ -50,13 +53,16 @@ void main() {
     WidgetTester tester, {
     SellingStatus status = const SellingStatus.open(),
     int rumStock = 12,
+    Stream<List<SellablePackaging>>? catalog,
   }) async {
     when(repository.watchSellablePackagings).thenAnswer(
-      (_) => Stream.value([
-        pilsenBottle(),
-        pilsenCrate(),
-        rum(currentStock: rumStock),
-      ]),
+      (_) =>
+          catalog ??
+          Stream.value([
+            pilsenBottle(),
+            pilsenCrate(),
+            rum(currentStock: rumStock),
+          ]),
     );
     when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
     bloc = SaleBloc(repository, recordSale)..add(const SaleEvent.started());
@@ -507,6 +513,55 @@ void main() {
       ),
     );
     expect(confirm.onPressed, isNull);
+  });
+
+  testWidgets('PR #10 review, B1: a line no longer sold is marked and blocks '
+      'checkout until it is removed', (tester) async {
+    // Arrange
+    final catalog = StreamController<List<SellablePackaging>>();
+    addTearDown(catalog.close);
+    await pumpPage(tester, catalog: catalog.stream);
+    catalog.add([pilsenBottle(), pilsenCrate(), rum()]);
+    await tester.pumpAndSettle();
+    await scan(tester, '7751234000011');
+
+    // Act: the rum is deactivated from the catalog meanwhile.
+    catalog.add([pilsenBottle(), pilsenCrate()]);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.lineUnavailable), findsOneWidget);
+    expect(find.text(SalesStrings.reasonUnavailable), findsOneWidget);
+    expect(state().canCheckout, isFalse);
+
+    // Act: she removes it.
+    await press(tester, LogicalKeyboardKey.delete);
+
+    // Assert
+    expect(find.text(SalesStrings.lineUnavailable), findsNothing);
+    expect(state().cart.isEmpty, isTrue);
+  });
+
+  testWidgets('PR #10 review, B2 and suggestion 5: a typed quantity out of '
+      'range is refused and stays in the field', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+
+    // Act
+    await scan(tester, '0*7751234000011');
+
+    // Assert
+    expect(
+      find.text(
+        'La cantidad va de 1 a 999,999. Corrígela y vuelve a dar Enter.',
+      ),
+      findsOneWidget,
+    );
+    expect(state().cart.isEmpty, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '0*7751234000011',
+    );
   });
 
   testWidgets('fits the store\'s 1366×768 screen with a full cart', (

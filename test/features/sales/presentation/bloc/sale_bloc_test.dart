@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
@@ -392,6 +393,93 @@ void main() {
         expect(state.awaitingBarcode, isNull);
       },
     );
+
+    blocTest<SaleBloc, SaleState>(
+      'PR #10 review, suggestion 8: a code the next catalog does not bring is '
+      'dropped, so it cannot fall into a later cart',
+      build: build,
+      seed: () => asked,
+      act: (bloc) => bloc
+        ..add(
+          const SaleEvent.quickAddReturned(
+            barcode: '7750000000099',
+            quantity: 2,
+            saved: true,
+          ),
+        )
+        ..add(SaleEvent.catalogUpdated(catalog))
+        ..add(SaleEvent.catalogUpdated([...catalog, created])),
+      verify: (bloc) {
+        final state = bloc.state as SaleReady;
+        expect(state.cart.isEmpty, isTrue);
+        expect(state.awaitingBarcode, isNull);
+      },
+    );
+  });
+
+  group('the catalog changes under the cart — PR #10 review, B1', () {
+    final withRum = ready.copyWith(cart: cartOf([(rum(), 2)]), selectedLine: 0);
+    final raised = rum().copyWith(price: 3500);
+
+    blocTest<SaleBloc, SaleState>(
+      'a new price shows in the cart at once: it is the one charged',
+      build: build,
+      seed: () => withRum,
+      act: (bloc) =>
+          bloc.add(SaleEvent.catalogUpdated([pilsenBottle(), raised])),
+      verify: (bloc) {
+        final state = bloc.state as SaleReady;
+        expect(state.cart.lines.single.packaging, raised);
+        expect(state.cart.total, 7000);
+        expect(state.canCheckout, isTrue);
+      },
+    );
+
+    blocTest<SaleBloc, SaleState>(
+      'a packaging no longer sold stays in the cart and blocks checkout until '
+      'removed',
+      build: build,
+      seed: () => withRum,
+      act: (bloc) => bloc
+        ..add(SaleEvent.catalogUpdated([pilsenBottle()]))
+        ..add(const SaleEvent.lineRemoved(0)),
+      expect: () => [
+        isA<SaleReady>()
+            .having((s) => s.unavailableLines, 'unavailable', {0})
+            .having((s) => s.canCheckout, 'canCheckout', isFalse),
+        isA<SaleReady>()
+            .having((s) => s.cart.isEmpty, 'empty', isTrue)
+            .having((s) => s.unavailableLines, 'unavailable', isEmpty),
+      ],
+    );
+  });
+
+  group('PR #10 review, B2: quantities', () {
+    blocTest<SaleBloc, SaleState>(
+      'a quantity typed but not valid is said, never read as 1',
+      build: build,
+      seed: () => ready,
+      act: (bloc) => bloc.add(const SaleEvent.typedQuantityRefused()),
+      expect: () => [
+        ready.copyWith(
+          errorMessage:
+              'La cantidad va de 1 a 999,999. Corrígela y vuelve a dar Enter.',
+        ),
+      ],
+    );
+
+    blocTest<SaleBloc, SaleState>(
+      'a line is not set over 999,999',
+      build: build,
+      seed: () => ready.copyWith(cart: cartOf([(rum(), 1)]), selectedLine: 0),
+      act: (bloc) => bloc.add(
+        const SaleEvent.lineQuantityChanged(
+          index: 0,
+          quantity: CartLine.maxQuantity + 1,
+        ),
+      ),
+      expect: () => <SaleState>[],
+    );
   });
 
   group('checkoutConfirmed', () {
@@ -424,14 +512,75 @@ void main() {
     );
 
     blocTest<SaleBloc, SaleState>(
-      'BR-21: a refused sale keeps the cart and shows why',
+      'PR #10 review, suggestion 1: a scan while the sale is saving stays in '
+      'the cart',
+      build: build,
+      seed: () => withRum,
+      setUp: () => when(() => recordSale(any())).thenAnswer((_) async {
+        // The save takes a moment; the scan arrives within it.
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return const Success(recorded);
+      }),
+      act: (bloc) async {
+        bloc.add(
+          const SaleEvent.checkoutConfirmed(payments: cashPayment, change: 0),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(
+          const SaleEvent.barcodeEntered(barcode: '7750182000123', quantity: 1),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) {
+        final state = bloc.state as SaleReady;
+        expect(state.cart, cartOf([(pilsenBottle(), 1)]));
+        expect(state.selectedLine, 0);
+        expect(state.lastSale, recorded);
+      },
+    );
+
+    blocTest<SaleBloc, SaleState>(
+      'BR-21: a refused sale keeps the cart and shows why; a session refusal '
+      'reads the session again (PR #10 review, suggestion 6)',
+      build: build,
+      seed: () => withRum,
+      setUp: () {
+        when(() => recordSale(any())).thenAnswer(
+          (_) async => const Error(
+            AppError.business(
+              message: SalesStrings.noOpenSession,
+              code: 'BR-20',
+              context: 'recordSale',
+            ),
+          ),
+        );
+        when(
+          repository.watchSellingStatus,
+        ).thenAnswer((_) => Stream.value(const SellingStatus.noOpenSession()));
+      },
+      act: (bloc) => bloc.add(
+        const SaleEvent.checkoutConfirmed(payments: cashPayment, change: 0),
+      ),
+      expect: () => [
+        withRum.copyWith(isSaving: true),
+        withRum.copyWith(errorMessage: SalesStrings.noOpenSession),
+        withRum.copyWith(
+          errorMessage: SalesStrings.noOpenSession,
+          sellingStatus: const SellingStatus.noOpenSession(),
+        ),
+      ],
+      verify: (_) => verify(repository.watchSellingStatus).called(1),
+    );
+
+    blocTest<SaleBloc, SaleState>(
+      'a refusal that is not about the session does not read it again',
       build: build,
       seed: () => withRum,
       setUp: () => when(() => recordSale(any())).thenAnswer(
         (_) async => const Error(
-          AppError.business(
-            message: SalesStrings.noOpenSession,
-            code: 'BR-20',
+          AppError.validation(
+            message: SalesStrings.paymentInvalid,
+            code: 'amount',
             context: 'recordSale',
           ),
         ),
@@ -441,8 +590,9 @@ void main() {
       ),
       expect: () => [
         withRum.copyWith(isSaving: true),
-        withRum.copyWith(errorMessage: SalesStrings.noOpenSession),
+        withRum.copyWith(errorMessage: SalesStrings.paymentInvalid),
       ],
+      verify: (_) => verifyNever(repository.watchSellingStatus),
     );
 
     blocTest<SaleBloc, SaleState>(

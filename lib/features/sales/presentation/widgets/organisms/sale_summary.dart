@@ -138,6 +138,9 @@ class _Checkout extends StatelessWidget {
   /// lasts a moment.
   String? get _reason {
     if (state.cart.isEmpty) return SalesStrings.reasonEmpty;
+    if (state.unavailableLines.isNotEmpty) {
+      return SalesStrings.reasonUnavailable;
+    }
     return switch (state.sellingStatus) {
       SellingNoOpenSession() => SalesStrings.reasonNoSession,
       SellingEarlierDaySession(:final businessDay, :final daysBehind) =>

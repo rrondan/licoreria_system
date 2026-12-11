@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -12,8 +12,8 @@ BR-117). PR #5 was merged on 2026-12-10. **The cash session (PR #6) was merged o
 (`073a138`): open with a float, withdrawals and cash deposits, close with the count, and the
 start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The forms pull request
 (PR #8, D9) and the shared outbox writer (PR #9, D11) were merged the same day (`c9bf17a`).
-**The sales screen (F1 to F3) is written and not yet committed** on `phase-2/sale-screen`
-(2026-12-10): the cart, returnables and checkout, schema v5 (D10), laid out the same day as the design
+**The sales screen (F1 to F3) is up for review as PR #10** from `phase-2/sale-screen`
+(`411ca0e`, 2026-12-10; its review answered 2026-12-11): the cart, returnables and checkout, schema v5 (D10), laid out the same day as the design
 canvas's proposal, and the persistent dark shell with its three tabs (ADR-0013); see "What is
 half-finished".
 Phase 0 completed 2026-08-15.
@@ -26,9 +26,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1063 passing, 0 failing**, across 130 test files (2026-12-10, on Windows, on
-  `phase-2/sale-screen` with the shell, the second sale redesign and the trigger fix, not
-  committed; 1061 before the fix; 1035 across 127
+- `flutter test`: **1120 passing, 0 failing**, across 134 test files (2026-12-11, on Windows, on
+  `phase-2/sale-screen` with the PR #10 review answered; 1063 across 130
+  at `411ca0e`, with the shell, the second sale redesign and the trigger fix; 1061 before the fix; 1035 across 127
   after the first redesign; 1024 across 126 before
   the redesign; 906 across 116 on
   `refactor/shared-outbox-write` after answering the PR #9 review; 901 across 116 before it; 893
@@ -184,6 +184,9 @@ Genuinely finished, not merely created:
     (ADR-0029); BR-20, BR-76 and INV-11 are checked inside it;
   - an unknown barcode is reported under the field and kept there; Enter again, or "Darlo de alta",
     opens quick add (BR-93), which comes back to the sale with the product in the cart;
+  - the price charged is the one at checkout (BR-28, 2026-12-11): the cart follows the catalog, a
+    line no longer sold is marked and blocks checkout, and the sale is written from the catalog
+    as it is inside its transaction;
   - the layout of the design canvas's proposal (2026-12-10, see Decisions made): the total on
     dark, the keys under the selected line, name results over the cart, F1 for every key.
   What it does **not** do yet:
@@ -405,7 +408,8 @@ Seven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed) and D13 (opened 2026-12-10 while closing
-D11, narrowed the same day by the sales screen). D9 and D11 were opened and closed on 2026-12-10,
+D11, narrowed the same day by the sales screen). D4 gained a row on 2026-12-11 (the sales widgets,
+PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven. D1 and
@@ -423,6 +427,7 @@ Re-evaluated this session; two rows are unchanged, one is narrower than it was, 
 | `core/database/database_opener.dart` | Phase 3 | Unchanged, same reason. |
 | `core/di/injection.dart` | Phase 1 (was) | **Still open.** The closing condition Phase 0 wrote was "more than one feature in it," not "more registrations in one feature" — `catalog` gained four new BLoCs and two use cases this session, but it is still the only feature. The condition has not been met; not closing it on a technicality. |
 | Catalog widgets with no test of their own | not scheduled | **Wider than Phase 0 left it.** The five new pages/dialogs (`QuickAddPage`, `BulkLoadPage`, `CategoryManagementPage`, `ProductFormPage`, `PackagingDialog`) follow the same precedent Phase 0 set: their logic is in `bloc_test`-covered BLoCs, and individual widget tests would add files without adding coverage. Unlike Phase 0's read-only screen, though, **nobody has run these widgets on screen at all** — see "What is half-finished." **Narrowed 2026-12-08:** all five were driven by hand on Windows, and the walkthrough found that BLoC coverage alone had missed two real defects in the widgets themselves (W1, W3) — evidence against "widget tests would add files without adding coverage." `QuickAddForm` now has its own test; the other four still do not. **Narrowed again 2026-12-09:** `ProductFormPage` got `product_form_page_test.dart` (4 tests: the D6.1 confirmation dialog and the retry action). `BulkLoadPage`, `CategoryManagementPage` and `PackagingDialog` still have none. **Narrowed again 2026-12-09 (PR #3 review S10):** `QuickAddPage`, `BulkLoadPage` and `CategoryManagementPage` now render at 1366×768 in tests of their own, and every catalog widget the layouts added has its own file under `test/features/catalog/presentation/widgets/`. `PackagingDialog` is still exercised only through `product_form_page_test.dart`. **Narrowed again 2026-12-10 (PR #8 review, S13):** `PackagingDialog` has `packaging_dialog_test.dart` (the S1, S3 and S4 fixes). Still without a file of their own, found that day by listing `lib/` against `test/`: `InfoChip`, `CatalogDetailPane`, `CatalogNotice`, `CatalogSearchField` and `PackagingCard` in catalog; `CredentialPanel`, `PinDots`, `PinField`, `PinKey`, `RecoveryCodeText`, `PinEntryPanel`, `PinFormDialog`, `RecoveryCodePanel` and `UserPicker` in users. Whether their pages cover them was not checked. |
+| Sales widgets with no test of their own | not scheduled | **Opened 2026-12-11** by the PR #10 review (suggestion 4), which counted 23; listing `lib/` against `test/` that day gives 22: `KeyCap`, `ReturnablePips`, `SaleChip`, `StockWarning`, `CartLineRow`, `DialogActions`, `KeyHint`, `LineKeyBar`, `ReturnableLine`, `SearchResultRow`, `ShortcutRow`, `SummaryRow`, `CartTable`, `CheckoutDialog`, `ExchangeDialog`, `KeyboardHelpDialog`, `QuantityDialog`, `SaleBanner`, `SaleSearchField`, `SaleSummary`, `SearchHints` and `SearchResults`. Each is exercised through `sale_page_test.dart` (27 tests, F1 to F3, the checkout and the layout at 1366×768), not on its own. The riskiest part, the checkout's arithmetic (quick amounts, change, what is missing in a mixed payment), moved the same day to `forms/checkout_amounts.dart`, which has its own test. `CheckoutDialog` (about 690 lines) and `ExchangeDialog` are the first to get a file of their own. |
 | Users widgets with no test of their own | **Closed 2026-12-09** | Raised by the PR #5 review (S10, S11): `RecoverPinPage`, `UserMenu`, `NeedsAdministratorScreen`, `PinPad`, `UserRow`, `UserRole`, `User` and `UserInputRules` had no mirrored test. Each has one now, and the users page gained tests for the last active administrator and for BR-118. |
 
 ### D6 — PR #1 review suggestions not taken in that PR — opened 2026-12-08
@@ -592,7 +597,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the sales screen and shell pull request** (`phase-2/sale-screen`). After it,
+**Review and merge the sales screen and shell pull request** (PR #10, `phase-2/sale-screen`). Its
+first review was answered on 2026-12-11 (see Decisions made); what is left is the council's second
+look and the merge. After it,
 **the sales list with voiding** (F7, BR-24, BR-102): a fourth tab "Ventas" with the current
 session's sales, each one's detail, and "Anular" with a reason, the assistant on their own sales
 only (BR-110). Then the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket
@@ -705,6 +712,46 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The PR #10 review: two blockers fixed, nine suggestions taken
+
+The review council audited `411ca0e` and asked for changes: two blockers and nine suggestions. All
+were checked against the code and all were real. The developer chose to take every one in the same
+pull request, and answered the one question the review left to the shopkeeper:
+
+- **B1, the price (BR-28, new).** A cart line kept the catalog row it was scanned from, and the
+  sale was written from it, so a price changed in Catálogo while the cart was open was ignored,
+  the cost snapshot was stale, and a deactivated packaging could still be sold. Asked whether the
+  price is fixed at the scan or at checkout, the developer answered **at checkout**. The cart now
+  follows the catalog (`Cart.refreshedFrom`); a line no longer sold is marked "Ya no se vende" and
+  blocks checkout until removed; and the datasource reads the catalog again inside the sale's
+  transaction, writes price, surcharge, deposits and cost from that read, and refuses the sale if a
+  price changed or a packaging went away in between. The old rollback test used a packaging that
+  does not exist; that is now refused before any write, so the test makes the payment's insert
+  fail instead.
+- **B2 and suggestion 5, the typed quantity (BR-119 widened).** `ScanDetector` and `SaleQuery`
+  accept 1 to 999,999 and refuse anything else instead of falling back to one unit; the text stays
+  in the field. `RecordSaleUseCase` refuses a line over 999,999 and a total over `Money.maxCentimos`,
+  so the `+` key and any other path are covered too.
+- **Suggestion 1.** A sale saved while a scan arrived wiped that scan. On success the cart now
+  loses only what was sold (`Cart.without`).
+- **Suggestion 2.** The open-session lookup, the cutoff and the cash movement write moved to
+  `core/datasources/cash_session_local_data_source.dart`, used by cash and sales, with typed
+  companions instead of raw SQL. Same answer as `OutboxWriter` (D11) and `InventoryLocalDataSource`.
+- **Suggestion 3.** `sales_outbox_serializer_test.dart` records a real sale and checks that each
+  payload carries every column of its row.
+- **Suggestion 4.** Recorded as a new D4 row; the checkout arithmetic moved to
+  `forms/checkout_amounts.dart`, with its own test.
+- **Suggestion 6.** A BR-20 or BR-76 refusal makes the screen read the selling status again, so
+  after the cutoff the screen says so and checkout turns off.
+- **Suggestion 7.** A deposit is read only from an active, undeleted returnable. The review said
+  this was reachable only if INV-08 allowed it, and that was not checked; the filter costs one
+  condition and makes the question moot. No rule says otherwise; recorded here as a decision taken
+  with the developer's approval of the whole list.
+- **Suggestion 8.** A barcode waiting for quick add is dropped after the first catalog update that
+  does not resolve it, so it cannot fall into a later, unrelated cart.
+- **Suggestion 9.** The doc comment in `packaging_search.dart` says what the code does: products in
+  the catalog's order, the default packaging first, then by factor.
 
 ### 2026-12-10 — The sales list is a fourth tab; the assistant voids only their own sales
 

@@ -53,6 +53,7 @@ class CartTable extends StatelessWidget {
                         return CartLineRow(
                           line: line,
                           isSelected: index == state.selectedLine,
+                          isUnavailable: state.unavailableLines.contains(index),
                           stockWarning: state.exceedsStock(index)
                               ? state.stockOf(index)
                               : null,

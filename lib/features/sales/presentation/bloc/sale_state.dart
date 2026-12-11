@@ -56,7 +56,14 @@ extension SaleReadyView on SaleReady {
   }
 
   bool get canCheckout =>
-      !cart.isEmpty && sellingStatus is SellingOpen && !isSaving;
+      !cart.isEmpty &&
+      sellingStatus is SellingOpen &&
+      !isSaving &&
+      unavailableLines.isEmpty;
+
+  /// Lines whose packaging stopped being sold while in the cart: they block
+  /// checkout until removed (PR #10 review, B1).
+  Set<int> get unavailableLines => cart.unavailableIn(catalog);
 
   /// BR-23: line [index] takes more than the stock on hand, counting every
   /// line of the same product. A warning only.

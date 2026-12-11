@@ -28,6 +28,7 @@ class CartLineRow extends StatelessWidget {
     required this.onChilledToggled,
     required this.onExchangeRequested,
     required this.onRemoved,
+    this.isUnavailable = false,
     super.key,
   });
 
@@ -36,6 +37,9 @@ class CartLineRow extends StatelessWidget {
 
   /// The stock on hand when the cart takes more than it (BR-23), else `null`.
   final int? stockWarning;
+
+  /// The packaging stopped being sold while in the cart (PR #10 review, B1).
+  final bool isUnavailable;
   final VoidCallback onSelected;
   final VoidCallback onIncreased;
   final VoidCallback onDecreased;
@@ -93,7 +97,11 @@ class CartLineRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _MainRow(line: line, stockWarning: stockWarning),
+                      _MainRow(
+                        line: line,
+                        stockWarning: stockWarning,
+                        isUnavailable: isUnavailable,
+                      ),
                       if (packaging.carriesReturnables) ...[
                         AppSpacing.verticalSm,
                         _Returnables(line: line),
@@ -123,10 +131,15 @@ class CartLineRow extends StatelessWidget {
 }
 
 class _MainRow extends StatelessWidget {
-  const _MainRow({required this.line, required this.stockWarning});
+  const _MainRow({
+    required this.line,
+    required this.stockWarning,
+    required this.isUnavailable,
+  });
 
   final CartLine line;
   final int? stockWarning;
+  final bool isUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +176,10 @@ class _MainRow extends StatelessWidget {
                       ),
                     if (stockWarning case final stock?)
                       StockWarning(stock: stock),
+                    if (isUnavailable)
+                      const SaleChip.danger(
+                        label: SalesStrings.lineUnavailable,
+                      ),
                   ],
                 ),
               ],

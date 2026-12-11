@@ -1,11 +1,14 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
@@ -71,6 +74,17 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
           context: _context,
         );
       }
+      // PR #10 review, B2: checked here as well as in the field, so a key held
+      // on "+" or digits typed before a scan never reach the transaction.
+      if (line.quantity > CartLine.maxQuantity) {
+        return AppError.validation(
+          message: AppStrings.replace(SalesStrings.quantityTooLarge, {
+            'max': Money.formatQuantity(CartLine.maxQuantity),
+          }),
+          code: 'quantity',
+          context: _context,
+        );
+      }
       for (final entry in line.exchanged.entries) {
         if (entry.value < 0 || entry.value > line.carriedFor(entry.key)) {
           return const AppError.validation(
@@ -80,6 +94,17 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
           );
         }
       }
+    }
+    // Each line is capped, so the product cannot overflow; the total still
+    // can pass what an amount may be (Money.maxCentimos), and is refused.
+    if (cart.total > Money.maxCentimos) {
+      return AppError.validation(
+        message: AppStrings.replace(SalesStrings.totalTooLarge, {
+          'max': Money.format(Money.maxCentimos),
+        }),
+        code: 'total',
+        context: _context,
+      );
     }
     return null;
   }

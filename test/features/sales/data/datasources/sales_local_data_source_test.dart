@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
@@ -30,6 +31,7 @@ void main() {
       clock,
       outbox,
       InventoryLocalDataSource(database, clock, outbox),
+      CashSessionLocalDataSource(database, clock, outbox),
     );
     await seedSalesCatalog(database);
   });
@@ -511,17 +513,144 @@ void main() {
       },
     );
 
+    group('PR #10 review, B1: the catalog as it is at checkout', () {
+      Future<void> expectNothingWritten() async {
+        expect(await database.select(database.salesTable).get(), isEmpty);
+        expect(await database.select(database.saleLinesTable).get(), isEmpty);
+        expect(await outboxEntities(), isEmpty);
+        expect(await stockOf('prod-rum'), 12);
+      }
+
+      test('a price changed since the cart was built is refused', () async {
+        // Arrange
+        await openSalesSession(database);
+        await database.customStatement(
+          "UPDATE packagings SET price = 3500 WHERE id = 'pack-rum'",
+        );
+
+        // Act
+        final attempt = dataSource.recordSale(
+          cart: cartOf([(rum(), 1)]),
+          payments: cash(3200),
+          userId: 'user-admin',
+        );
+
+        // Assert
+        await expectLater(
+          attempt,
+          throwsA(
+            isA<AppError>()
+                .having((e) => e.code, 'code', 'price-changed')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'El precio de Ron Cartavio 750ml acaba de cambiar. Revisa '
+                      'el total y vuelve a cobrar.',
+                ),
+          ),
+        );
+        await expectNothingWritten();
+      });
+
+      test('a packaging deactivated since is refused', () async {
+        // Arrange
+        await openSalesSession(database);
+        await database.customStatement(
+          "UPDATE packagings SET is_active = 0 WHERE id = 'pack-rum'",
+        );
+
+        // Act
+        final attempt = dataSource.recordSale(
+          cart: cartOf([(rum(), 1)]),
+          payments: cash(3200),
+          userId: 'user-admin',
+        );
+
+        // Assert
+        await expectLater(
+          attempt,
+          throwsA(isA<AppError>().having((e) => e.code, 'code', 'unavailable')),
+        );
+        await expectNothingWritten();
+      });
+
+      test('a product deleted since is refused', () async {
+        // Arrange
+        await openSalesSession(database);
+        await database.customStatement(
+          "UPDATE products SET deleted_at = 1 WHERE id = 'prod-rum'",
+        );
+
+        // Act
+        final attempt = dataSource.recordSale(
+          cart: cartOf([(rum(), 1)]),
+          payments: cash(3200),
+          userId: 'user-admin',
+        );
+
+        // Assert
+        await expectLater(
+          attempt,
+          throwsA(isA<AppError>().having((e) => e.code, 'code', 'unavailable')),
+        );
+      });
+
+      test(
+        'the cost snapshot is the one at checkout, not at the scan',
+        () async {
+          // Arrange: a purchase moved the average cost after the scan.
+          await openSalesSession(database);
+          await database.customStatement(
+            "UPDATE products SET average_cost = 2600 WHERE id = 'prod-rum'",
+          );
+
+          // Act
+          await dataSource.recordSale(
+            cart: cartOf([(rum(), 1)]),
+            payments: cash(3200),
+            userId: 'user-admin',
+          );
+
+          // Assert
+          final line = await database
+              .select(database.saleLinesTable)
+              .getSingle();
+          expect(line.unitPrice, 3200);
+          expect(line.baseUnitCost, 2600);
+        },
+      );
+    });
+
+    test('PR #10 review, suggestion 7: an inactive returnable charges no '
+        'deposit', () async {
+      // Arrange
+      await database.customStatement(
+        "UPDATE products SET is_active = 0 WHERE id = 'prod-crate'",
+      );
+
+      // Act
+      final packagings = await dataSource.watchSellablePackagings().first;
+
+      // Assert: the crate carries its bottles only.
+      final crate = packagings.singleWhere(
+        (p) => p.packagingId == 'pack-pilsen-crate',
+      );
+      expect(crate.deposits.map((d) => d.returnableProductId), ['prod-bottle']);
+    });
+
     test('BR-21: a failure halfway leaves no sale, line, movement or outbox '
         'row behind', () async {
       // Arrange
       await openSalesSession(database);
-      // The second line points at a product that does not exist: its insert
-      // fails after the sale, the first line and its movement were written.
-      final ghost = rum().copyWith(
-        productId: 'prod-missing',
-        packagingId: 'pack-missing',
+      // The payment's insert fails after the sale, its lines and their stock
+      // movements were written. (A line for a packaging that does not exist
+      // used to be the failure; since the PR #10 review, B1, it is refused
+      // before anything is written.)
+      await database.customStatement(
+        'CREATE TEMP TRIGGER fail_payment BEFORE INSERT ON sale_payments '
+        "BEGIN SELECT RAISE(ABORT, 'payment failed'); END",
       );
-      final cart = cartOf([(rum(), 1), (ghost, 1)]);
+      final cart = cartOf([(rum(), 1), (pilsenBottle(), 1)]);
 
       // Act
       final attempt = dataSource.recordSale(

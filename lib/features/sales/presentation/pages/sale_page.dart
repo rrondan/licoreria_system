@@ -92,6 +92,12 @@ class _SalePageBodyState extends State<SalePageBody> {
       return;
     }
     final (:quantity, :term) = _detector.read(text);
+    // A quantity typed but not valid is refused, and the text stays so she
+    // can correct it (PR #10 review, B2).
+    if (quantity == null) {
+      _bloc.add(const SaleEvent.typedQuantityRefused());
+      return;
+    }
     if (SaleQuery.isBarcode(term)) {
       _bloc.add(SaleEvent.barcodeEntered(barcode: term, quantity: quantity));
     } else {
@@ -405,6 +411,10 @@ class _SalePageBodyState extends State<SalePageBody> {
                 quantity: SaleQuery.explicitQuantity(state.query) ?? 1,
                 onPicked: (packaging) {
                   final (:quantity, term: _) = _detector.read(_controller.text);
+                  if (quantity == null) {
+                    _bloc.add(const SaleEvent.typedQuantityRefused());
+                    return;
+                  }
                   _bloc.add(
                     SaleEvent.packagingPicked(
                       packagingId: packaging.packagingId,

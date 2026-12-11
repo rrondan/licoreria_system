@@ -4,9 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
@@ -47,6 +49,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     on<SaleQuickAddRequested>(_onQuickAddRequested);
     on<SaleQuickAddReturned>(_onQuickAddReturned);
     on<SaleCheckoutConfirmed>(_onCheckoutConfirmed);
+    on<SaleTypedQuantityRefused>(_onTypedQuantityRefused);
     on<SaleMessageDismissed>(_onMessageDismissed);
   }
 
@@ -58,24 +61,34 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
 
   Future<void> _onStarted(SaleStarted event, Emitter<SaleState> emit) async {
     await _catalog?.cancel();
-    await _status?.cancel();
     // A failed read is shown, not swallowed (D6.4's lesson).
     _catalog = _repository.watchSellablePackagings().listen(
       (catalog) => add(SaleEvent.catalogUpdated(catalog)),
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
+    _watchStatus();
+  }
+
+  /// (Re)subscribes to the session: the first emission reads it afresh.
+  void _watchStatus() {
+    unawaited(_status?.cancel());
     _status = _repository.watchSellingStatus().listen(
       (status) => add(SaleEvent.sellingStatusUpdated(status)),
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
   }
 
+  /// The cart follows the catalog: a price changed in the Catálogo tab shows
+  /// in the cart at once, and is what checkout charges (PR #10 review, B1).
   void _onCatalogUpdated(SaleCatalogUpdated event, Emitter<SaleState> emit) {
     final current = state;
     final ready = current is SaleReady
-        ? current.copyWith(catalog: event.catalog)
+        ? current.copyWith(
+            catalog: event.catalog,
+            cart: current.cart.refreshedFrom(event.catalog),
+          )
         : SaleState.ready(catalog: event.catalog) as SaleReady;
-    emit(_resolveAwaiting(ready));
+    emit(_resolveAwaiting(ready, last: true));
   }
 
   void _onSellingStatusUpdated(
@@ -190,7 +203,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     SaleLineQuantityChanged event,
     Emitter<SaleState> emit,
   ) {
-    if (event.quantity < 1) return;
+    if (event.quantity < 1 || event.quantity > CartLine.maxQuantity) return;
     _updateLine(
       emit,
       event.index,
@@ -286,12 +299,14 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     if (after is! SaleReady) return;
     switch (result) {
       case Success(:final data):
+        // Only what was sold leaves the cart: a scan while it was saving
+        // stays (PR #10 review, suggestion 1).
+        final left = after.cart.without(before.cart);
         emit(
           after.copyWith(
             isSaving: false,
-            cart: const Cart(),
-            selectedLine: null,
-            query: '',
+            cart: left,
+            selectedLine: left.isEmpty ? null : left.lines.length - 1,
             lastSale: data,
             lastChange: event.change,
             lastPayments: event.payments,
@@ -300,7 +315,25 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
       case Error(:final error):
         // The cart stays as it was: nothing was recorded (BR-21).
         emit(after.copyWith(isSaving: false, errorMessage: error.message));
+        // The session closed, or the cutoff hour passed with the screen open:
+        // read it again, so Cobrar turns off and says why (PR #10 review,
+        // suggestion 6). The stream re-reads only when a table is written.
+        if (error.code case 'BR-20' || 'BR-76') _watchStatus();
     }
+  }
+
+  void _onTypedQuantityRefused(
+    SaleTypedQuantityRefused event,
+    Emitter<SaleState> emit,
+  ) {
+    _update(
+      emit,
+      (s) => s.copyWith(
+        errorMessage: AppStrings.replace(SalesStrings.typedQuantityInvalid, {
+          'max': Money.formatQuantity(CartLine.maxQuantity),
+        }),
+      ),
+    );
   }
 
   void _onMessageDismissed(
@@ -326,11 +359,20 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     );
   }
 
-  SaleReady _resolveAwaiting(SaleReady s) {
+  /// Adds the product quick add just created, once the catalog has it.
+  ///
+  /// It waits for one catalog emission at most ([last]): the product and its
+  /// packaging are written in one transaction, so the first emission after
+  /// the save carries both. A code still missing then, or matching more than
+  /// one packaging (BR-04), is dropped rather than kept waiting, so it cannot
+  /// fall into a later customer's cart (PR #10 review, suggestion 8).
+  SaleReady _resolveAwaiting(SaleReady s, {bool last = false}) {
     final barcode = s.awaitingBarcode;
     if (barcode == null) return s;
     final matches = PackagingSearch.byBarcode(s.catalog, barcode);
-    if (matches.length != 1) return s;
+    if (matches.length != 1) {
+      return last ? s.copyWith(awaitingBarcode: null) : s;
+    }
     return _add(
       s.copyWith(awaitingBarcode: null),
       matches.single,
