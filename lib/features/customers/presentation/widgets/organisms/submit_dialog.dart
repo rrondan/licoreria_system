@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 
 /// Why a command was refused. [mayConfirm]: she may go ahead all the same
@@ -68,7 +69,7 @@ class _SubmitDialogState extends State<SubmitDialog> {
     // Leaving while it saves would lose the answer, a refusal included.
     return PopScope(
       canPop: !_isSubmitting,
-      child: CallbackShortcuts(
+      child: DialogShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.enter): _submit,
           const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,

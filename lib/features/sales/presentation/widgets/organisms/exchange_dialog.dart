@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/design_system/forms/validated_submit.dart'
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
@@ -118,7 +119,7 @@ class _ExchangeDialogState extends State<_ExchangeDialog> {
   @override
   Widget build(BuildContext context) {
     final line = widget.line;
-    return CallbackShortcuts(
+    return DialogShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.enter): _submit,
         const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
