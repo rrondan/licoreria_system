@@ -499,6 +499,31 @@ void main() {
     });
   });
 
+  test('watchCustomers: by name, an accent or Ñ in its place, and two of the '
+      'same name in a fixed order', () async {
+    // Arrange
+    for (final (id, name) in [
+      ('c-2', 'Zoila'),
+      ('c-6', 'ángela'),
+      ('c-4', 'Ñato'),
+      ('c-5', 'Ángela'),
+    ]) {
+      await insertTestCustomer(db, id: id, name: name);
+    }
+
+    // Act
+    final customers = await dataSource.watchCustomers().first;
+
+    // Assert
+    expect(customers.map((c) => (c.id, c.name)), [
+      ('c-5', 'Ángela'),
+      ('c-6', 'ángela'),
+      ('customer-1', 'Cliente Uno'),
+      ('c-4', 'Ñato'),
+      ('c-2', 'Zoila'),
+    ]);
+  });
+
   test('watchTab: newest first, and it follows the writes', () async {
     // Arrange
     await openSalesSession(db);

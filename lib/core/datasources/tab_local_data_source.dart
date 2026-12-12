@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/tab/tab_movement_type.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 
 /// The one writer of `tab_movements` and of the balance they add up to —
@@ -36,13 +37,10 @@ class TabLocalDataSource extends BaseLocalDataSource {
     final rows =
         await (database.select(database.customersTable)
               ..where((c) => c.tabEnabled.equals(true) & c.deletedAt.isNull())
-              ..orderBy([
-                (c) => OrderingTerm(expression: c.name.lower()),
-                (c) => OrderingTerm(expression: c.id),
-              ]))
+              ..orderBy([(c) => OrderingTerm(expression: c.id)]))
             .get();
     return [
-      for (final row in rows)
+      for (final row in SearchText.alphabetical(rows, textOf: (c) => c.name))
         TabCustomer(
           id: row.id,
           name: row.name,

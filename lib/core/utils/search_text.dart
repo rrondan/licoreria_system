@@ -1,4 +1,5 @@
-/// Finding a name as she types it: case and accents do not count (BR-08).
+/// Finding a name as she types it, and listing names in order: case and
+/// accents do not count (BR-08).
 abstract final class SearchText {
   /// Whether [text] holds every word of [query]. A blank query matches all.
   static bool matches(String text, String query) {
@@ -31,6 +32,24 @@ abstract final class SearchText {
       }
     }
     return [...exact, ...starting, ...rest];
+  }
+
+  /// [items] by [textOf]. SQLite orders by ASCII, which leaves "Ángela" and
+  /// "Ñato" after "Zoila". Those with the same text keep their order.
+  static List<T> alphabetical<T>(
+    Iterable<T> items, {
+    required String Function(T) textOf,
+  }) {
+    final keyed = [
+      for (final (index, item) in items.indexed)
+        (text: normalize(textOf(item)), index: index, item: item),
+    ];
+    // `List.sort` does not keep the order of equals by itself.
+    keyed.sort((a, b) {
+      final byText = a.text.compareTo(b.text);
+      return byText != 0 ? byText : a.index.compareTo(b.index);
+    });
+    return [for (final entry in keyed) entry.item];
   }
 
   /// The words of [query], normalized, blanks left out.

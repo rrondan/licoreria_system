@@ -10,6 +10,7 @@ import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_movement_type.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 import 'package:licoreria_system/features/customers/domain/entities/tab_movement.dart';
@@ -38,11 +39,9 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
   Stream<List<Customer>> watchCustomers() =>
       (database.select(database.customersTable)
             ..where((c) => c.deletedAt.isNull())
-            ..orderBy([
-              (c) => OrderingTerm(expression: c.name.lower()),
-              (c) => OrderingTerm(expression: c.id),
-            ]))
-          .watch();
+            ..orderBy([(c) => OrderingTerm(expression: c.id)]))
+          .watch()
+          .map((rows) => SearchText.alphabetical(rows, textOf: (c) => c.name));
 
   Stream<List<TabMovement>> watchTab(String customerId) => database
       .customSelect(
