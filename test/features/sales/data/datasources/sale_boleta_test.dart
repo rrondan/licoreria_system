@@ -178,13 +178,33 @@ void main() {
       expect(await suggested(), ('002', '000002'));
     });
 
-    test('should follow an old sale whose paper is corrected', () async {
+    test('should stay on the new book when the number of an old sale is '
+        'corrected within its series', () async {
       await dataSource.saveBoleta(
         saleId: older,
-        boleta: testBoleta.copyWith(number: '000051'),
+        boleta: testBoleta.copyWith(number: '000049'),
       );
 
-      expect(await suggested(), ('001', '000052'));
+      expect(await suggested(), ('002', '000002'));
+    });
+
+    test('should follow a sale whose series is corrected', () async {
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(series: '003', number: '000007'),
+      );
+
+      expect(await suggested(), ('003', '000008'));
+    });
+
+    test('should follow a Boleta added later to an old sale', () async {
+      await dataSource.saveBoleta(saleId: older, boleta: null);
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(number: '000050'),
+      );
+
+      expect(await suggested(), ('001', '000051'));
     });
   });
 
