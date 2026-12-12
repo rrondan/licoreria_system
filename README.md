@@ -135,6 +135,7 @@ which is precisely what tends to be missing when a team documents rules nobody v
 | [`docs/architecture/adr/`](docs/architecture/adr/) | Architecture decision records |
 | [`docs/hardware/`](docs/hardware/) | ESC/POS printer and HID scanner |
 | [`docs/plan/`](docs/plan/) | Roadmap by phase and current status |
+| [`docs/qa/`](docs/qa/) | Test cases run by hand or by an agent in the real app |
 | [`CLAUDE.md`](CLAUDE.md) | Always-applicable conventions |
 
 ## Status
