@@ -133,6 +133,7 @@ void main() {
   group('the series suggested after a change — BR-41', () {
     // Sale A on the 001 book, then sale B opens the 002 book.
     late String older;
+    late String newer;
 
     setUp(() async {
       older = await sell(
@@ -140,7 +141,7 @@ void main() {
         boleta: testBoleta.copyWith(number: '000050'),
       );
       clock.current = clock.current.add(const Duration(minutes: 1));
-      await sell(
+      newer = await sell(
         cartOf([(rum(), 1)]),
         boleta: testBoleta.copyWith(series: '002', number: '000001'),
       );
@@ -178,13 +179,40 @@ void main() {
       expect(await suggested(), ('002', '000002'));
     });
 
-    test('should follow an old sale whose paper is corrected', () async {
+    test('should stay on the new book when the number of an old sale is '
+        'corrected within its series', () async {
       await dataSource.saveBoleta(
         saleId: older,
-        boleta: testBoleta.copyWith(number: '000051'),
+        boleta: testBoleta.copyWith(number: '000049'),
       );
 
-      expect(await suggested(), ('001', '000052'));
+      expect(await suggested(), ('002', '000002'));
+    });
+
+    test('should follow a sale whose series is corrected', () async {
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(series: '003', number: '000007'),
+      );
+
+      expect(await suggested(), ('003', '000008'));
+    });
+
+    test('should follow a Boleta added later to an old sale', () async {
+      await dataSource.saveBoleta(saleId: older, boleta: null);
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(number: '000050'),
+      );
+
+      expect(await suggested(), ('001', '000051'));
+    });
+
+    test('should go back to the old book when the only Boleta of the new one '
+        'is taken off', () async {
+      await dataSource.saveBoleta(saleId: newer, boleta: null);
+
+      expect(await suggested(), ('001', '000051'));
     });
   });
 
@@ -234,9 +262,12 @@ void main() {
     test('should refuse a voided sale', () async {
       // Arrange
       final id = await sell(cartOf([(rum(), 1)]));
-      await db.customStatement(
-        "UPDATE sales SET status = 'voided', void_reason = 'x', "
-        "voided_at = 1, voided_by_user_id = 'user-admin'",
+      await dataSource.voidSale(
+        saleId: id,
+        reason: 'x',
+        userId: 'user-admin',
+        mayVoidOthers: true,
+        allowOverdraw: false,
       );
 
       // Act / Assert
@@ -257,8 +288,9 @@ void main() {
       // Arrange
       final id = await sell(cartOf([(rum(), 1)]));
       await db.customStatement(
-        "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
-        'expected_amount = 0, counted_amount = 0, variance = 0, '
+        "UPDATE cash_sessions SET status = 'closed', "
+        'closed_at = ${clock.current.millisecondsSinceEpoch}, '
+        'expected_amount = 5000, counted_amount = 5000, variance = 0, '
         "closed_by_user_id = 'user-admin'",
       );
 

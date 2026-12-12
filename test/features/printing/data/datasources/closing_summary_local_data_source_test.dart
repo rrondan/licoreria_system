@@ -60,7 +60,8 @@ void main() {
     "${reason == null ? 'NULL' : "'$reason'"}, $morning, 'user-admin')",
   );
 
-  /// A sale as the database stores it: the payments are its total (INV-10).
+  /// A sale as the database stores it: the payments are its total (INV-10), and
+  /// its cash is in the drawer, taken back out by the void.
   Future<void> sale(
     int number, {
     required int merchandise,
@@ -105,6 +106,20 @@ void main() {
         "'$key', $value)",
       );
     }
+    for (final (type, amount) in [
+      if (payments['cash'] case final cash?) ...[
+        ('sale', cash),
+        if (voided) ('void', -cash),
+      ],
+    ]) {
+      await db.customStatement(
+        'INSERT INTO cash_movements (id, created_at, updated_at, '
+        'cash_session_id, type, amount, sale_id, reason, occurred_at, '
+        "user_id) VALUES ('$type-$number', 1, 1, 'session-1', '$type', "
+        "$amount, 'sale-$number', ${type == 'void' ? "'Error'" : 'NULL'}, "
+        "$morning, 'user-admin')",
+      );
+    }
   }
 
   const hour = 3600 * 1000;
@@ -112,10 +127,13 @@ void main() {
   test('BR-102, BR-103: should add up completed sales only, with their '
       'discount, deposits and mixed payments', () async {
     // Arrange
+    // The float and the cash of the two completed sales.
     await closedSession(
       'session-1',
       openedAt: morning,
       closedAt: morning + hour,
+      expected: 5000 + 2000 + 600,
+      counted: 5000 + 2000 + 600,
     );
     await sale(
       1,
@@ -155,6 +173,13 @@ void main() {
     expect(
       summary.totalCharged,
       summary.merchandise + summary.deposits - summary.discounts,
+    );
+    expect(summary.cashSales, 2000 + 600 + 8600);
+    expect(summary.voids, -8600);
+    expect(summary.expectedAmount, 7600);
+    expect(
+      summary.openingFloat + summary.cashSales + summary.voids,
+      summary.expectedAmount,
     );
   });
 
@@ -256,11 +281,12 @@ void main() {
       closedAt: morning + hour,
     );
     await db.customStatement(
-      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500 '
+      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500, '
+      'consolidated_boleta_amount = 300 '
       "WHERE id = 'session-1'",
     );
-    await sale(1, merchandise: 300, payments: {'cash': 300});
-    await sale(2, merchandise: 600, payments: {'cash': 600});
+    await sale(1, merchandise: 300, payments: {'yape': 300});
+    await sale(2, merchandise: 600, payments: {'yape': 600});
     // The threshold is raised afterwards.
     await db.customStatement(
       "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
@@ -288,7 +314,7 @@ void main() {
       openedAt: morning,
       closedAt: morning + hour,
     );
-    await sale(1, merchandise: 600, payments: {'cash': 600});
+    await sale(1, merchandise: 600, payments: {'yape': 600});
     await db.customStatement(
       "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
     );
@@ -312,7 +338,13 @@ void main() {
       openedAt: morning + 3 * hour,
       closedAt: morning + 4 * hour,
     );
-    await closedSession('older', openedAt: morning, closedAt: morning + hour);
+    await closedSession(
+      'older',
+      openedAt: morning,
+      closedAt: morning + hour,
+      expected: 5000 - 1000,
+      counted: 5000 - 1000,
+    );
     await movement('m1', 'older', 'withdrawal', -1000, reason: 'Hielo');
 
     // Act

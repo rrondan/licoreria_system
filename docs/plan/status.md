@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -19,7 +19,7 @@ merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a 
 Ventas, and schema v6 (three indexes for the sales list). **The printing layer was merged on
 2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) was
 merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **The Boleta (BR-40 to
-BR-43) is written** on `phase-2/boleta` (2026-12-11); the developer's walkthrough is under way.
+BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered), with schema v7.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -30,8 +30,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1451 passing, 0 failing**, across 172 test files (2026-12-11, on Windows, on
-  `phase-2/boleta`, driven in the running app, walkthrough under way; 1384 across 167 on
+- `flutter test`: **1528 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
+  `phase-2/boleta-audit-follow-up`; 1521 on `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
@@ -53,6 +53,7 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
 - Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
   every migrated form with the demo seed (errors under each field, focus, live clearing, the text
   limits and their counter) and everything worked. The first administrator's form was not walked:
@@ -62,7 +63,7 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **7** on `phase-2/boleta` (PR #16): two nullable columns,
+- Database `schemaVersion`: **7** since 2026-12-12 (PR #16): two nullable columns,
   `cash_sessions.consolidated_boleta_threshold` (2026-12-11) and `sales.boleta_recorded_at`
   (2026-12-12, added to the step before it was released). The v3 step now rebuilds both tables from
   their frozen v3 text. Dumped to `drift_schemas/drift_schema_v7.json`; migration tests cover v6 → v7
@@ -469,16 +470,16 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
-D11, narrowed the same day by the sales screen) and D15 (opened 2026-12-11 by the PR #11 re-audit,
-a test name). D4 gained a row on 2026-12-11 (the sales widgets,
+D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
+a test name) and D16 (opened 2026-12-12 by the PR #17 audit, the architecture check). D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven, then eight. D1 and
+then seven, then eight, then nine. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -666,6 +667,26 @@ is. **Closes:** rename one of those tests to the documented name, or update the 
 
 This entry was lost for part of 2026-12-11; see the incident log.
 
+### D16 — PR #17 audit suggestions not taken in that PR — opened 2026-12-12
+
+The PR #17 audit (`17a1935`, 2026-12-12) found nothing that blocks and left five suggestions. The
+developer chose to note them and approve the pull request as it is. The first four are about
+`tool/src/architecture_checker.dart`, which that pull request adds. Each of the four was reproduced
+on 2026-12-12 by running the checker on a sample.
+
+| # | Suggestion | Closes with |
+|---|---|---|
+| D16.1 | **Dot shorthands are not checked.** `EdgeInsets a = .all(8)` and `const Color a = const .new(0xFFB23A5E)` report nothing; `EdgeInsets.all(8)` and `Color(0xFFB23A5E)` do (ADR-0010). | The checker handles the dot-shorthand nodes, with a test. It resolves no types, so rejecting a number in `.all`, `.only`, `.symmetric` and `.fromLTRB` is the practical form for sizes. |
+| D16.2 | **`domain/` may import the data code in `core/`.** `core/database/`, `core/datasources/` and `package:sqlite3` report nothing, although prohibition 1 bars `domain/` from data code. | Those three are added to `_notForDomain`, with a test. |
+| D16.3 | **A doc comment can fail the build.** `/// Never use [Colors.red] here.` is reported as a colour literal, against the checker's own promise that a comment never raises a false alarm. A `//` comment is not affected. | The checker skips the references inside a comment, with a test. |
+| D16.4 | **Calls that use only tokens are reported.** `Color.lerp(AppColors.a, AppColors.b, t)` is reported as a colour literal, `TextStyle.lerp(...)` as a `TextStyle`, and `EdgeInsets.lerp(a, b, 0.5)` as a size. ADR-0019 expects an explicit, auditable exception route, and the checker has none. | Those calls are let through, with a test, or the exception route exists. |
+| D16.5 | **The description of PR #17 does not say that `REVIEW.md` changes.** Reviews no longer report what `tool/check_architecture.dart` fails on, so the red Windows check is what stops it, and ADR-0040 says that check cannot be made required. The `audit-pr` review still treats a failing CI as blocking. | **Closed 2026-12-12**: the description of PR #17 says it now. See Decisions made, 2026-12-12. |
+
+**Why not now:** nothing under `lib/` falls into the first four today, so no violation is hidden and
+no build fails. **Closes:** D16.1 to D16.4 in the next pull request that touches the checker, or as
+soon as one of them hides a violation or fails a build. D16.1 and D16.2 come first: they let
+violations through in silence.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -675,12 +696,14 @@ governs it directly.
 
 ## Next concrete step
 
-**Finish walking the Boleta on Windows, then open its pull request** (`phase-2/boleta`, BR-40 to BR-43): F4 at
-checkout, "Anotar boleta" in Ventas, and the undocumented sales in the close and its printed summary.
-
-Then the tab (F9). Checking the printing on the store's printer waits for 2026-12-27 (open
+**Merge the follow-up to the last audit of PR #16** (`phase-2/boleta-audit-follow-up`), **then the tab
+(F9)**. Checking the printing on the store's printer waits for 2026-12-27 (open
 question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
+
+**Done 2026-12-12:** the step this section asked for before, "finish walking the Boleta on Windows,
+then open its pull request". PR #16 was merged into `main` as `c59c3ca`. The
+developer confirmed the same day that the walkthrough is finished.
 
 **Done 2026-12-11:** the step this section asked for before, "merge the closing summary's pull
 request". PR #13 was merged into `main` as `5932335` after its review was answered, and its branch
@@ -819,6 +842,34 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — The third audit of PR #16: merged, five of seven suggestions taken after it
+
+The audit of `43f6009` found nothing that blocks, so PR #16 was merged first and the suggestions went
+to `phase-2/boleta-audit-follow-up`:
+
+- **1, what "the series recorded last" means.** Correcting the number of an old book's sale moved the
+  suggestion back to that book. The developer chose: recording a Boleta, or changing its series,
+  moves it; correcting its number does not. Written in BR-41. The audit of PR #19 (`ae58d6e`) found
+  one more case, taking off the only Boleta of a new book: the developer chose to keep what the app
+  does, going back to the book before, rather than store the last book for it.
+- **3** and **4**, tests that were missing: a dialog whose save was not taken, and every column of a
+  closed session in the outbox. **6**, three fixtures the store cannot reach. **7**, this document.
+
+Not taken:
+
+- **2, a refusal lost when Esc comes in the same frame as Enter.** The gap is one frame, and the
+  screen behind shows that nothing was recorded: the cart is still there, the session still open.
+- **5, a suggestion past `99999999`.** It takes a hundred million Boletas in one series.
+
+### 2026-12-12 — The PR #17 audit: nothing blocking, five suggestions noted as D16
+
+The audit of `17a1935` found nothing that blocks. The developer chose to merge the pull request as
+it was and note its five suggestions as D16.
+
+- **5, the description did not say that `REVIEW.md` changes: taken (D16.5 closed).** The developer
+  agreed to add it to the description of PR #17, after the merge. No file changed.
+- **1 to 4, gaps in the architecture check: not taken yet.** They stay open as D16.1 to D16.4.
 
 ### 2026-12-12 — The second audit of PR #16: nothing blocking, seven of ten suggestions taken
 

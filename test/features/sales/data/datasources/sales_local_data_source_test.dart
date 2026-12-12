@@ -57,11 +57,13 @@ void main() {
     return rows.map((row) => row.entity).toList();
   }
 
-  /// Closes session-1 and opens session-2, for what belongs to the earlier.
-  Future<void> closeAndOpenAnother() async {
+  /// Closes session-1 with the [expected] cash in the drawer and opens
+  /// session-2, for what belongs to the earlier.
+  Future<void> closeAndOpenAnother({required int expected}) async {
     await database.customStatement(
-      "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
-      'expected_amount = 0, counted_amount = 0, variance = 0, '
+      "UPDATE cash_sessions SET status = 'closed', "
+      'closed_at = ${clock.current.millisecondsSinceEpoch}, '
+      'expected_amount = $expected, counted_amount = $expected, variance = 0, '
       "closed_by_user_id = 'user-admin'",
     );
     await database.customStatement(
@@ -369,10 +371,12 @@ void main() {
         userId: 'user-admin',
         boleta: null,
       );
-      await database.customStatement(
-        "UPDATE sales SET status = 'voided', void_reason = 'Error', "
-        "voided_at = 2, voided_by_user_id = 'user-admin' WHERE id = ?",
-        [first.id],
+      await dataSource.voidSale(
+        saleId: first.id,
+        reason: 'Error',
+        userId: 'user-admin',
+        mayVoidOthers: true,
+        allowOverdraw: false,
       );
 
       // Act
@@ -792,7 +796,7 @@ void main() {
         userId: 'user-admin',
         boleta: null,
       );
-      await closeAndOpenAnother();
+      await closeAndOpenAnother(expected: 5000 + 3200);
 
       // Act / Assert
       expect((await dataSource.watchSessionSales().first)!.sales, isEmpty);
@@ -970,7 +974,7 @@ void main() {
       // Arrange
       await openSalesSession(database);
       final saleId = await sell();
-      await closeAndOpenAnother();
+      await closeAndOpenAnother(expected: 5000 + 6400);
 
       // Act / Assert
       await expectLater(voidIt(saleId), refusedWith('BR-24'));
@@ -981,7 +985,8 @@ void main() {
       await openSalesSession(database);
       final saleId = await sell();
       await database.customStatement(
-        "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
+        "UPDATE cash_sessions SET status = 'closed', "
+        'closed_at = ${clock.current.millisecondsSinceEpoch}, '
         'expected_amount = 11400, counted_amount = 11400, variance = 0, '
         "closed_by_user_id = 'user-admin'",
       );

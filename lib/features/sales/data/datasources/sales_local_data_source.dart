@@ -641,10 +641,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           );
         }
         final now = _now();
-        // Correcting only the DNI records no paper, so it keeps its moment.
-        final samePaper =
-            boleta?.series == sale.documentSeries &&
-            boleta?.number == sale.documentNumber;
+        // Correcting the number or the DNI does not take up another book, so it
+        // keeps its moment (BR-41).
+        final sameSeries = boleta?.series == sale.documentSeries;
         await (database.update(
           database.salesTable,
         )..where((s) => s.id.equals(saleId))).write(
@@ -654,7 +653,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             documentNumber: Value(boleta?.number),
             customerIdNumber: Value(boleta?.customerIdNumber),
             boletaRecordedAt: Value(
-              boleta == null ? null : (samePaper ? sale.boletaRecordedAt : now),
+              boleta == null
+                  ? null
+                  : (sameSeries ? sale.boletaRecordedAt : now),
             ),
             updatedAt: Value(now),
           ),
