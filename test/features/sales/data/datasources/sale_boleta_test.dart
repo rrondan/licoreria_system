@@ -262,10 +262,12 @@ void main() {
     test('should refuse a voided sale', () async {
       // Arrange
       final id = await sell(cartOf([(rum(), 1)]));
-      await db.customStatement(
-        "UPDATE sales SET status = 'voided', void_reason = 'x', "
-        'voided_at = ${clock.current.millisecondsSinceEpoch}, '
-        "voided_by_user_id = 'user-admin'",
+      await dataSource.voidSale(
+        saleId: id,
+        reason: 'x',
+        userId: 'user-admin',
+        mayVoidOthers: true,
+        allowOverdraw: false,
       );
 
       // Act / Assert

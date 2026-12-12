@@ -371,11 +371,12 @@ void main() {
         userId: 'user-admin',
         boleta: null,
       );
-      await database.customStatement(
-        "UPDATE sales SET status = 'voided', void_reason = 'Error', "
-        'voided_at = ${clock.current.millisecondsSinceEpoch}, '
-        "voided_by_user_id = 'user-admin' WHERE id = ?",
-        [first.id],
+      await dataSource.voidSale(
+        saleId: first.id,
+        reason: 'Error',
+        userId: 'user-admin',
+        mayVoidOthers: true,
+        allowOverdraw: false,
       );
 
       // Act
