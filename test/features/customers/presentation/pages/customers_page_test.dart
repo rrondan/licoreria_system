@@ -221,6 +221,46 @@ void main() {
     expect(find.text('Datos de Ana guardados.'), findsNothing);
   });
 
+  for (final (typed, kept, what) in [
+    ('1.526', 4000, 'one that cannot be read keeps the one there was'),
+    ('', 0, 'an emptied one is no limit'),
+  ]) {
+    testWidgets('BR-82: hiding the limit with the tab off, $what', (
+      tester,
+    ) async {
+      // Arrange
+      when(
+        () => repository.saveCustomer(
+          id: any(named: 'id'),
+          name: any(named: 'name'),
+          phone: any(named: 'phone'),
+          tabEnabled: any(named: 'tabEnabled'),
+          creditLimit: any(named: 'creditLimit'),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer((_) async => Success(ana));
+      await pumpPage(tester);
+      await tap(tester, find.text(CustomersStrings.edit));
+      await tester.enterText(field(CustomersStrings.limitLabel), typed);
+
+      // Act
+      await tap(tester, find.byType(Switch));
+      await tap(tester, confirm(CustomersStrings.save));
+
+      // Assert
+      verify(
+        () => repository.saveCustomer(
+          id: 'c-ana',
+          name: 'Ana',
+          phone: '900 000 000',
+          tabEnabled: false,
+          creditLimit: kept,
+          notes: null,
+        ),
+      ).called(1);
+    });
+  }
+
   testWidgets('BR-82: says what the limit means as she types it, and that '
       'there is none while it is empty or zero', (tester) async {
     // Arrange

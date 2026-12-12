@@ -56,6 +56,12 @@ class _CustomerDialogState extends State<_CustomerDialog> {
   /// On for a new one: the tab is what customers are registered for.
   late bool _tabEnabled = widget.customer?.tabEnabled ?? true;
 
+  /// Empty is none (BR-82). With the tab off nothing checks the field: what
+  /// cannot be read there leaves the limit there was.
+  int get _creditLimit => _limit.text.trim().isEmpty
+      ? 0
+      : Money.parse(_limit.text) ?? widget.customer?.creditLimit ?? 0;
+
   @override
   void dispose() {
     _name.dispose();
@@ -76,7 +82,7 @@ class _CustomerDialogState extends State<_CustomerDialog> {
         name: _name.text.trim(),
         phone: _phone.text.trim(),
         tabEnabled: _tabEnabled,
-        creditLimit: Money.parse(_limit.text) ?? 0,
+        creditLimit: _creditLimit,
         notes: _notes.text.trim(),
       )),
       children: [
