@@ -67,20 +67,16 @@ abstract final class RegulatoryParameters {
   /// business tables and leaves this one standing.
   static Future<void> apply(AppDatabase database, {required int now}) async {
     await database.batch((batch) {
-      batch.insertAll(
-        database.parametersTable,
-        [
-          for (final parameter in all)
-            ParametersTableCompanion.insert(
-              key: parameter.key,
-              value: parameter.value,
-              description: parameter.description,
-              createdAt: now,
-              updatedAt: now,
-            ),
-        ],
-        mode: InsertMode.insertOrIgnore,
-      );
+      batch.insertAll(database.parametersTable, [
+        for (final parameter in all)
+          ParametersTableCompanion.insert(
+            key: parameter.key,
+            value: parameter.value,
+            description: parameter.description,
+            createdAt: now,
+            updatedAt: now,
+          ),
+      ], mode: InsertMode.insertOrIgnore);
     });
   }
 }

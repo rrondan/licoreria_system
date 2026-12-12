@@ -76,8 +76,7 @@ void main() {
       expect(map(1299).message, AppStrings.persistenceRuleViolated);
     });
 
-    test('should classify an unrecognised constraint code by its primary code',
-        () {
+    test('should classify an unrecognised constraint code by its primary code', () {
       // Arrange & Act
       // 19 is SQLITE_CONSTRAINT. An extended code we have not enumerated still
       // has to land in the constraint family rather than in the catch-all.
@@ -87,14 +86,16 @@ void main() {
       expect(error.message, AppStrings.persistenceRuleViolated);
     });
 
-    test('should classify a full disk as the one failure she can fix herself',
-        () {
-      // Arrange & Act
-      final error = map(13);
+    test(
+      'should classify a full disk as the one failure she can fix herself',
+      () {
+        // Arrange & Act
+        final error = map(13);
 
-      // Assert
-      expect(error.message, AppStrings.persistenceDiskFull);
-    });
+        // Assert
+        expect(error.message, AppStrings.persistenceDiskFull);
+      },
+    );
 
     test('should classify busy and locked as transient', () {
       // Arrange & Act & Assert
@@ -134,53 +135,59 @@ void main() {
       expect(result, 42);
     });
 
-    test('should translate a real constraint violation from a real insert',
-        () async {
-      // Arrange
-      await database.into(database.categoriesTable).insert(_category.toInsertable());
+    test(
+      'should translate a real constraint violation from a real insert',
+      () async {
+        // Arrange
+        await database
+            .into(database.categoriesTable)
+            .insert(_category.toInsertable());
 
-      // Act
-      Future<void> insertDuplicate() => dataSource.guard(
-        () => database.into(database.categoriesTable).insert(
-          _category.toInsertable(),
-        ),
-        context: 'insertCategory',
-      );
+        // Act
+        Future<void> insertDuplicate() => dataSource.guard(
+          () => database
+              .into(database.categoriesTable)
+              .insert(_category.toInsertable()),
+          context: 'insertCategory',
+        );
 
-      // Assert
-      // Not a synthesised exception: an actual duplicate primary key going through
-      // an actual insert, which is what makes the code mapping above worth
-      // trusting.
-      await expectLater(
-        insertDuplicate,
-        throwsA(
-          isA<PersistenceError>().having(
-            (e) => e.message,
-            'message',
-            AppStrings.persistenceDuplicate,
+        // Assert
+        // Not a synthesised exception: an actual duplicate primary key going through
+        // an actual insert, which is what makes the code mapping above worth
+        // trusting.
+        await expectLater(
+          insertDuplicate,
+          throwsA(
+            isA<PersistenceError>().having(
+              (e) => e.message,
+              'message',
+              AppStrings.persistenceDuplicate,
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
-    test('should not reclassify an AppError that is already classified',
-        () async {
-      // Arrange
-      const original = AppError.business(
-        message: 'sin sesión abierta',
-        code: 'BR-20',
-        context: null,
-      );
+    test(
+      'should not reclassify an AppError that is already classified',
+      () async {
+        // Arrange
+        const original = AppError.business(
+          message: 'sin sesión abierta',
+          code: 'BR-20',
+          context: null,
+        );
 
-      // Act
-      Future<void> failing() =>
-          dataSource.guard(() async => throw original, context: 'nested');
+        // Act
+        Future<void> failing() =>
+            dataSource.guard(() async => throw original, context: 'nested');
 
-      // Assert
-      // A nested guard, or a subclass raising a domain rule, must arrive intact.
-      // Reclassifying is exactly the loss of information ADR-0004 rejects.
-      await expectLater(failing, throwsA(same(original)));
-    });
+        // Assert
+        // A nested guard, or a subclass raising a domain rule, must arrive intact.
+        // Reclassifying is exactly the loss of information ADR-0004 rejects.
+        await expectLater(failing, throwsA(same(original)));
+      },
+    );
 
     test('should wrap a non-database failure as unknown', () async {
       // Arrange & Act
@@ -208,15 +215,15 @@ void main() {
 
     test('should carry the stack trace on a database failure too', () async {
       // Arrange
-      await database.into(database.categoriesTable).insert(
-        _category.toInsertable(),
-      );
+      await database
+          .into(database.categoriesTable)
+          .insert(_category.toInsertable());
 
       // Act
       Future<void> insertDuplicate() => dataSource.guard(
-        () => database.into(database.categoriesTable).insert(
-          _category.toInsertable(),
-        ),
+        () => database
+            .into(database.categoriesTable)
+            .insert(_category.toInsertable()),
         context: 'insertCategory',
       );
 
@@ -227,7 +234,11 @@ void main() {
         insertDuplicate,
         throwsA(
           isA<PersistenceError>()
-              .having((e) => e.message, 'message', AppStrings.persistenceDuplicate)
+              .having(
+                (e) => e.message,
+                'message',
+                AppStrings.persistenceDuplicate,
+              )
               .having((e) => e.context, 'context', contains('insertCategory'))
               .having((e) => e.context, 'context', contains('#0')),
         ),
@@ -239,24 +250,27 @@ void main() {
     test('should commit every write when the block succeeds', () async {
       // Arrange & Act
       await dataSource.transaction(() async {
-        await database.into(database.categoriesTable).insert(
-          _category.toInsertable(),
-        );
-        await database.into(database.categoriesTable).insert(
-          _otherCategory.toInsertable(),
-        );
+        await database
+            .into(database.categoriesTable)
+            .insert(_category.toInsertable());
+        await database
+            .into(database.categoriesTable)
+            .insert(_otherCategory.toInsertable());
       });
 
       // Assert
-      expect(await database.select(database.categoriesTable).get(), hasLength(2));
+      expect(
+        await database.select(database.categoriesTable).get(),
+        hasLength(2),
+      );
     });
 
     test('should roll back every write when the block fails partway', () async {
       // Arrange & Act
       Future<void> failingTransaction() => dataSource.transaction(() async {
-        await database.into(database.categoriesTable).insert(
-          _category.toInsertable(),
-        );
+        await database
+            .into(database.categoriesTable)
+            .insert(_category.toInsertable());
         throw StateError('halfway');
       });
 
@@ -267,31 +281,32 @@ void main() {
       expect(await database.select(database.categoriesTable).get(), isEmpty);
     });
 
-    test('should roll back and translate when a constraint fires mid-block',
-        () async {
-      // Arrange
-      await database.into(database.categoriesTable).insert(_category.toInsertable());
+    test(
+      'should roll back and translate when a constraint fires mid-block',
+      () async {
+        // Arrange
+        await database
+            .into(database.categoriesTable)
+            .insert(_category.toInsertable());
 
-      // Act
-      Future<void> failingTransaction() => dataSource.transaction(() async {
-        await database.into(database.categoriesTable).insert(
-          _otherCategory.toInsertable(),
-        );
-        await database.into(database.categoriesTable).insert(
-          _category.toInsertable(),
-        );
-      }, context: 'twoInserts');
+        // Act
+        Future<void> failingTransaction() => dataSource.transaction(() async {
+          await database
+              .into(database.categoriesTable)
+              .insert(_otherCategory.toInsertable());
+          await database
+              .into(database.categoriesTable)
+              .insert(_category.toInsertable());
+        }, context: 'twoInserts');
 
-      // Assert
-      await expectLater(
-        failingTransaction,
-        throwsA(isA<PersistenceError>()),
-      );
-      // The first insert inside the transaction is gone; the pre-existing row
-      // stays. Rollback and translation both happened.
-      final rows = await database.select(database.categoriesTable).get();
-      expect(rows.map((c) => c.id), ['cat-1']);
-    });
+        // Assert
+        await expectLater(failingTransaction, throwsA(isA<PersistenceError>()));
+        // The first insert inside the transaction is gone; the pre-existing row
+        // stays. Rollback and translation both happened.
+        final rows = await database.select(database.categoriesTable).get();
+        expect(rows.map((c) => c.id), ['cat-1']);
+      },
+    );
   });
 }
 

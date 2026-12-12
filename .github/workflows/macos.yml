@@ -8,18 +8,32 @@ name: macOS
 # Compilation only. analyze and test already run on Windows; repeating them here
 # would double the minutes and prove nothing platform-specific.
 
+# One run per change, and none when only documents change (ADR-0040). The two
+# lists must stay equal.
 on:
   push:
-    branches: ['**']
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.ref }}
+  # A newer push to a pull request supersedes its run. A run on `main` is never
+  # cancelled: each merge keeps its own result.
+  group: macos-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+
+env:
+  FVM_VERSION: 4.3.2
+  FVM_SHA256: c9b1e67e5ff4ddae4710669ff9aa312f750947f68fac5b15fc5d248fb4419342
 
 jobs:
   build:
@@ -31,25 +45,45 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Install FVM
+        run: |
+          archive="$RUNNER_TEMP/fvm.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/leoafarias/fvm/releases/download/$FVM_VERSION/fvm-$FVM_VERSION-macos-arm64.tar.gz"
+          echo "$FVM_SHA256  $archive" | shasum -a 256 --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/fvm" >> "$GITHUB_PATH"
+
+      - name: Restore Flutter
+        uses: actions/cache@v4
         with:
-          # Same single source as the Windows workflow (ADR-0015).
-          flutter-version-file: pubspec.yaml
-          channel: stable
-          cache: true
+          path: ~/fvm/versions
+          key: fvm-${{ runner.os }}-${{ hashFiles('.fvmrc') }}
+
+      - name: Restore packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      # The exact version of .fvmrc, never a channel (ADR-0015). One source of truth
+      # for CI and local development.
+      - name: Install Flutter
+        run: |
+          fvm config --no-use-git-cache --no-update-check
+          fvm install --skip-pub-get
 
       - name: Report versions
         run: |
-          flutter --version
+          fvm flutter --version
           xcodebuild -version
 
       - name: Install dependencies
-        run: flutter pub get
+        run: fvm flutter pub get
 
       # Generated code is not versioned (ADR-0016 rule 3).
       - name: Generate code
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: fvm dart run build_runner build --delete-conflicting-outputs
 
       - name: Build macOS debug
-        run: flutter build macos --debug
+        run: fvm flutter build macos --debug

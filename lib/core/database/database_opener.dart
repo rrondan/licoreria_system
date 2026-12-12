@@ -18,7 +18,9 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 /// time**. A release build compiled without it cannot be talked into seeding at
 /// runtime, which is what `03-test-data.md` means by "seeds never run in a release
 /// build without the explicit flag".
-Future<AppDatabase> openAppDatabase({bool seedDemoData = _seedRequested}) async {
+Future<AppDatabase> openAppDatabase({
+  bool seedDemoData = _seedRequested,
+}) async {
   final file = await DatabaseLocation.resolveFile();
   final backups = await DatabaseLocation.resolveBackupsDirectory();
 

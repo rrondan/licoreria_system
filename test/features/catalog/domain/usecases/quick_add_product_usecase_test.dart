@@ -39,9 +39,8 @@ void main() {
     );
     // No existing match by default — every test below exercises the
     // create-new path unless it stubs findByBarcode itself.
-    when(
-      () => repository.findByBarcode(any()),
-    ).thenAnswer((_) async => const Success(null));
+    when(() => repository.findByBarcode(any()))
+        .thenAnswer((_) async => const Success(null));
     when(
       () => repository.saveProduct(
         product: any(named: 'product'),
@@ -53,8 +52,8 @@ void main() {
       ),
     ).thenAnswer((invocation) async {
       final product = invocation.namedArguments[#product] as Product;
-      final packagings =
-          (invocation.namedArguments[#packagings] as List).cast<Packaging>();
+      final packagings = (invocation.namedArguments[#packagings] as List)
+          .cast<Packaging>();
       return Success(buildEntry(product: product, packagings: packagings));
     });
   });
@@ -73,14 +72,16 @@ void main() {
     );
 
     // Assert
-    final captured = verify(
-      () => repository.saveProduct(
-        product: captureAny(named: 'product'),
-        isNew: true,
-        packagings: any(named: 'packagings'),
-        returnableLinksByPackagingId: {},
-      ),
-    ).captured.single as Product;
+    final captured =
+        verify(
+              () => repository.saveProduct(
+                product: captureAny(named: 'product'),
+                isNew: true,
+                packagings: any(named: 'packagings'),
+                returnableLinksByPackagingId: {},
+              ),
+            ).captured.single
+            as Product;
     expect(captured.name, 'Gaseosa Inca Kola 500ml');
     expect(captured.categoryId, 'cat-1');
     expect(captured.currentStock, 0);
@@ -90,8 +91,7 @@ void main() {
     expect(captured.isActive, isTrue);
   });
 
-  test('INV-02: creating a product generates its factor-1 packaging',
-      () async {
+  test('INV-02: creating a product generates its factor-1 packaging', () async {
     // Act
     await useCase(
       const QuickAddProductParams(
@@ -107,13 +107,14 @@ void main() {
     // Assert
     final captured =
         (verify(
-              () => repository.saveProduct(
-                product: any(named: 'product'),
-                isNew: true,
-                packagings: captureAny(named: 'packagings'),
-                returnableLinksByPackagingId: {},
-              ),
-            ).captured.single as List)
+                  () => repository.saveProduct(
+                    product: any(named: 'product'),
+                    isNew: true,
+                    packagings: captureAny(named: 'packagings'),
+                    returnableLinksByPackagingId: {},
+                  ),
+                ).captured.single
+                as List)
             .cast<Packaging>();
     expect(captured, hasLength(1));
     final packaging = captured.single;
@@ -125,65 +126,72 @@ void main() {
     expect(packaging.chilledSurcharge, 50);
   });
 
-  test('should not carry a surcharge when the product is not chillable',
-      () async {
-    // Act — a surcharge typed before unchecking "chillable" must not survive.
-    await useCase(
-      const QuickAddProductParams(
-        barcode: '7750182001019',
-        name: 'Ron Cartavio',
-        categoryId: 'cat-1',
-        price: 2500,
-        isChillable: false,
-        chilledSurcharge: 50,
-      ),
-    );
+  test(
+    'should not carry a surcharge when the product is not chillable',
+    () async {
+      // Act — a surcharge typed before unchecking "chillable" must not survive.
+      await useCase(
+        const QuickAddProductParams(
+          barcode: '7750182001019',
+          name: 'Ron Cartavio',
+          categoryId: 'cat-1',
+          price: 2500,
+          isChillable: false,
+          chilledSurcharge: 50,
+        ),
+      );
 
-    // Assert
-    final captured =
-        (verify(
-              () => repository.saveProduct(
-                product: any(named: 'product'),
-                isNew: true,
-                packagings: captureAny(named: 'packagings'),
-                returnableLinksByPackagingId: {},
-              ),
-            ).captured.single as List)
-            .cast<Packaging>();
-    expect(captured.single.chilledSurcharge, isNull);
-  });
+      // Assert
+      final captured =
+          (verify(
+                    () => repository.saveProduct(
+                      product: any(named: 'product'),
+                      isNew: true,
+                      packagings: captureAny(named: 'packagings'),
+                      returnableLinksByPackagingId: {},
+                    ),
+                  ).captured.single
+                  as List)
+              .cast<Packaging>();
+      expect(captured.single.chilledSurcharge, isNull);
+    },
+  );
 
   group('INV-04: no barcode is NULL, never an empty string', () {
     // The unique index exempts only NULL. Before the PR #1 review fix, a
     // barcode-less product was stored with '' — so the second one created
     // from "Nuevo producto" hit the UNIQUE constraint.
     for (final typed in ['', '   ']) {
-      test('should store a null barcode when the field held "$typed"',
-          () async {
-        // Act
-        await useCase(
-          QuickAddProductParams(
-            barcode: typed,
-            name: 'Pisco Quebranta 700ml',
-            categoryId: 'cat-1',
-            price: 3500,
-            isChillable: false,
-          ),
-        );
+      test(
+        'should store a null barcode when the field held "$typed"',
+        () async {
+          // Act
+          await useCase(
+            QuickAddProductParams(
+              barcode: typed,
+              name: 'Pisco Quebranta 700ml',
+              categoryId: 'cat-1',
+              price: 3500,
+              isChillable: false,
+            ),
+          );
 
-        // Assert
-        final packagings = verify(
-          () => repository.saveProduct(
-            product: any(named: 'product'),
-            isNew: true,
-            packagings: captureAny(named: 'packagings'),
-            returnableLinksByPackagingId: {},
-          ),
-        ).captured.single as List<Object?>;
-        expect((packagings.single! as Packaging).barcode, isNull);
-        // Nothing to look up either: an empty code cannot belong to anyone.
-        verifyNever(() => repository.findByBarcode(any()));
-      });
+          // Assert
+          final packagings =
+              verify(
+                    () => repository.saveProduct(
+                      product: any(named: 'product'),
+                      isNew: true,
+                      packagings: captureAny(named: 'packagings'),
+                      returnableLinksByPackagingId: {},
+                    ),
+                  ).captured.single
+                  as List<Object?>;
+          expect((packagings.single! as Packaging).barcode, isNull);
+          // Nothing to look up either: an empty code cannot belong to anyone.
+          verifyNever(() => repository.findByBarcode(any()));
+        },
+      );
     }
 
     test('should store the trimmed code when there is one', () async {
@@ -199,14 +207,16 @@ void main() {
       );
 
       // Assert
-      final packagings = verify(
-        () => repository.saveProduct(
-          product: any(named: 'product'),
-          isNew: true,
-          packagings: captureAny(named: 'packagings'),
-          returnableLinksByPackagingId: {},
-        ),
-      ).captured.single as List<Object?>;
+      final packagings =
+          verify(
+                () => repository.saveProduct(
+                  product: any(named: 'product'),
+                  isNew: true,
+                  packagings: captureAny(named: 'packagings'),
+                  returnableLinksByPackagingId: {},
+                ),
+              ).captured.single
+              as List<Object?>;
       expect((packagings.single! as Packaging).barcode, '7750182001019');
     });
   });
@@ -219,9 +229,8 @@ void main() {
       SaveProductUseCase(repository, currentUser),
       currentUser,
     );
-    when(
-      () => repository.findByBarcode(any()),
-    ).thenAnswer((_) async => const Success(null));
+    when(() => repository.findByBarcode(any()))
+        .thenAnswer((_) async => const Success(null));
     const error = AppError.persistence(
       message: 'ya está registrado',
       code: '2067',
@@ -253,48 +262,47 @@ void main() {
     expect(result.errorOrNull, same(error));
   });
 
-  group('when the barcode already belongs to a product — undo-then-rescan',
-      () {
-    test('should re-propagate a lookup failure without attempting to create',
-        () async {
-      // Arrange
-      const error = AppError.persistence(
-        message: 'no se pudo leer',
-        code: null,
-        context: 'findByBarcode',
-      );
-      when(
-        () => repository.findByBarcode(any()),
-      ).thenAnswer((_) async => const Error(error));
+  group('when the barcode already belongs to a product — undo-then-rescan', () {
+    test(
+      'should re-propagate a lookup failure without attempting to create',
+      () async {
+        // Arrange
+        const error = AppError.persistence(
+          message: 'no se pudo leer',
+          code: null,
+          context: 'findByBarcode',
+        );
+        when(() => repository.findByBarcode(any()))
+            .thenAnswer((_) async => const Error(error));
 
-      // Act
-      final result = await useCase(
-        const QuickAddProductParams(
-          barcode: '7750182001019',
-          name: 'Gaseosa Inca Kola 500ml',
-          categoryId: 'cat-1',
-          price: 350,
-          isChillable: false,
-        ),
-      );
-
-      // Assert
-      expect(result.errorOrNull, same(error));
-      verifyNever(
-        () => repository.saveProduct(
-          product: any(named: 'product'),
-          isNew: any(named: 'isNew'),
-          packagings: any(named: 'packagings'),
-          returnableLinksByPackagingId: any(
-            named: 'returnableLinksByPackagingId',
+        // Act
+        final result = await useCase(
+          const QuickAddProductParams(
+            barcode: '7750182001019',
+            name: 'Gaseosa Inca Kola 500ml',
+            categoryId: 'cat-1',
+            price: 350,
+            isChillable: false,
           ),
-        ),
-      );
-    });
+        );
+
+        // Assert
+        expect(result.errorOrNull, same(error));
+        verifyNever(
+          () => repository.saveProduct(
+            product: any(named: 'product'),
+            isNew: any(named: 'isNew'),
+            packagings: any(named: 'packagings'),
+            returnableLinksByPackagingId: any(
+              named: 'returnableLinksByPackagingId',
+            ),
+          ),
+        );
+      },
+    );
 
     test('should reactivate a deactivated product instead of creating a '
-        'duplicate — this is what undo followed by rescanning needs',
-        () async {
+        'duplicate — this is what undo followed by rescanning needs', () async {
       // Arrange — INV-04's index only excludes deleted_at, not is_active, so
       // the deactivated product's packaging still owns this barcode.
       final deactivated = buildEntry(
@@ -307,12 +315,10 @@ void main() {
           ),
         ],
       );
-      when(
-        () => repository.findByBarcode('7750182001019'),
-      ).thenAnswer((_) async => Success(deactivated));
-      when(
-        () => repository.setProductActive('prod-undone', isActive: true),
-      ).thenAnswer((_) async => const Success(null));
+      when(() => repository.findByBarcode('7750182001019'))
+          .thenAnswer((_) async => Success(deactivated));
+      when(() => repository.setProductActive('prod-undone', isActive: true))
+          .thenAnswer((_) async => const Success(null));
 
       // Act
       final result = await useCase(
@@ -328,9 +334,8 @@ void main() {
       // Assert
       expect(result, isA<Success<Object?, AppError>>());
       expect(result.dataOrNull?.product.id, 'prod-undone');
-      verify(
-        () => repository.setProductActive('prod-undone', isActive: true),
-      ).called(1);
+      verify(() => repository.setProductActive('prod-undone', isActive: true))
+          .called(1);
       verifyNever(
         () => repository.saveProduct(
           product: any(named: 'product'),
@@ -343,45 +348,46 @@ void main() {
       );
     });
 
-    test('should reactivate just the packaging when the product is active '
-        'but the packaging holding the barcode was individually deactivated',
-        () async {
-      // Arrange
-      final entry = buildEntry(
-        product: buildProduct(id: 'prod-live'),
-        packagings: [
-          buildPackaging(
-            id: 'pack-inactive',
-            productId: 'prod-live',
+    test(
+      'should reactivate just the packaging when the product is active '
+      'but the packaging holding the barcode was individually deactivated',
+      () async {
+        // Arrange
+        final entry = buildEntry(
+          product: buildProduct(id: 'prod-live'),
+          packagings: [
+            buildPackaging(
+              id: 'pack-inactive',
+              productId: 'prod-live',
+              barcode: '7750182001019',
+              isActive: false,
+            ),
+          ],
+        );
+        when(() => repository.findByBarcode('7750182001019'))
+            .thenAnswer((_) async => Success(entry));
+        when(
+          () => repository.setPackagingActive('pack-inactive', isActive: true),
+        ).thenAnswer((_) async => const Success(null));
+
+        // Act
+        final result = await useCase(
+          const QuickAddProductParams(
             barcode: '7750182001019',
-            isActive: false,
+            name: 'Gaseosa Inca Kola 500ml',
+            categoryId: 'cat-1',
+            price: 350,
+            isChillable: false,
           ),
-        ],
-      );
-      when(
-        () => repository.findByBarcode('7750182001019'),
-      ).thenAnswer((_) async => Success(entry));
-      when(
-        () => repository.setPackagingActive('pack-inactive', isActive: true),
-      ).thenAnswer((_) async => const Success(null));
+        );
 
-      // Act
-      final result = await useCase(
-        const QuickAddProductParams(
-          barcode: '7750182001019',
-          name: 'Gaseosa Inca Kola 500ml',
-          categoryId: 'cat-1',
-          price: 350,
-          isChillable: false,
-        ),
-      );
-
-      // Assert
-      expect(result, isA<Success<Object?, AppError>>());
-      verify(
-        () => repository.setPackagingActive('pack-inactive', isActive: true),
-      ).called(1);
-    });
+        // Assert
+        expect(result, isA<Success<Object?, AppError>>());
+        verify(
+          () => repository.setPackagingActive('pack-inactive', isActive: true),
+        ).called(1);
+      },
+    );
 
     test('BR-04: should reject with a message naming the product when the '
         'barcode belongs to a fully active product', () async {
@@ -396,9 +402,8 @@ void main() {
           ),
         ],
       );
-      when(
-        () => repository.findByBarcode('7750182001019'),
-      ).thenAnswer((_) async => Success(entry));
+      when(() => repository.findByBarcode('7750182001019'))
+          .thenAnswer((_) async => Success(entry));
 
       // Act
       final result = await useCase(
@@ -467,8 +472,7 @@ void main() {
       expect(product.createdByUserId, 'user-assistant');
     });
 
-    test('a product the administrator creates is not pending review',
-        () async {
+    test('a product the administrator creates is not pending review', () async {
       // Act
       await useCase(params);
 
@@ -492,7 +496,10 @@ void main() {
           buildEntry(
             product: buildProduct(id: 'prod-undone', isActive: false),
             packagings: [
-              buildPackaging(productId: 'prod-undone', barcode: '7750182001019'),
+              buildPackaging(
+                productId: 'prod-undone',
+                barcode: '7750182001019',
+              ),
             ],
           ),
         ),
@@ -504,7 +511,10 @@ void main() {
       // Assert
       expect(result.errorOrNull?.code, 'BR-113');
       verifyNever(
-        () => repository.setProductActive(any(), isActive: any(named: 'isActive')),
+        () => repository.setProductActive(
+          any(),
+          isActive: any(named: 'isActive'),
+        ),
       );
     });
   });

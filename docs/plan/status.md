@@ -83,8 +83,9 @@ session, which will probably have no context at all.
   **runs on Windows** locally: `flutter build windows --debug` with Visual Studio 2022 17.14, launched
   with `SEED=demo`, still alive after 5s, all five Phase 1 screens driven by hand.
 - Runs on macOS: **not re-verified since 2026-08-16.** Since ADR-0035 (2026-12-08) macOS is the
-  secondary platform: `.github/workflows/macos.yml` checks that it compiles on every push, and a
-  launch is checked by hand on the developer's Mac only when a change could affect it.
+  secondary platform: `.github/workflows/macos.yml` checks that it compiles on every pull request
+  and on `main` (ADR-0040), and a launch is checked by hand on the developer's Mac only when a change
+  could affect it.
 
 ### What this session's checks prove, and what they do not
 

@@ -43,7 +43,10 @@ class StatTile extends StatelessWidget {
                 style: AppTextStyles.statFigure,
                 children: [
                   if (unit != null)
-                    TextSpan(text: ' $unit', style: AppTextStyles.bodySecondary),
+                    TextSpan(
+                      text: ' $unit',
+                      style: AppTextStyles.bodySecondary,
+                    ),
                 ],
               ),
             ),

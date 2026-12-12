@@ -20,7 +20,8 @@ import 'package:licoreria_system/features/catalog/domain/repositories/catalog_re
 /// The one thing it adds is the deduplication of ADR-0033, and it is not optional:
 /// **a repository that returns a raw `watch()` is incomplete.**
 @LazySingleton(as: CatalogRepository)
-class CatalogRepositoryImpl extends BaseRepository implements CatalogRepository {
+class CatalogRepositoryImpl extends BaseRepository
+    implements CatalogRepository {
   const CatalogRepositoryImpl(this._dataSource);
 
   final CatalogLocalDataSource _dataSource;
@@ -64,9 +65,8 @@ class CatalogRepositoryImpl extends BaseRepository implements CatalogRepository 
   Future<Result<void, AppError>> setProductActive(
     String productId, {
     required bool isActive,
-  }) => guard(
-    () => _dataSource.setProductActive(productId, isActive: isActive),
-  );
+  }) =>
+      guard(() => _dataSource.setProductActive(productId, isActive: isActive));
 
   @override
   Future<Result<void, AppError>> setPackagingActive(

@@ -88,10 +88,8 @@ abstract class BaseLocalDataSource {
   /// The transactional boundary itself is the **repository's** decision (ADR-0024);
   /// this only supplies the mechanism. A use case never opens a transaction, because
   /// that would leave `domain/` knowing the database.
-  Future<T> transaction<T>(
-    Future<T> Function() action, {
-    String? context,
-  }) => guard(() => database.transaction(action), context: context);
+  Future<T> transaction<T>(Future<T> Function() action, {String? context}) =>
+      guard(() => database.transaction(action), context: context);
 
   /// Classifies a SQLite failure.
   ///

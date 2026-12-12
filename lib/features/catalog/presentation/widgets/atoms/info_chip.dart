@@ -20,12 +20,7 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 /// "Por defecto" in solid ink, "Heredado" on corn. Every pair the catalog uses
 /// is measured at AA in that ADR.
 class InfoChip extends StatelessWidget {
-  const InfoChip({
-    required this.label,
-    this.color,
-    this.background,
-    super.key,
-  });
+  const InfoChip({required this.label, this.color, this.background, super.key});
 
   final String label;
   final Color? color;
@@ -35,7 +30,8 @@ class InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final fill = background;
     final resolved =
-        color ?? (fill == null ? AppColors.textSecondary : AppColors.textPrimary);
+        color ??
+        (fill == null ? AppColors.textSecondary : AppColors.textPrimary);
 
     return Container(
       padding: const EdgeInsets.symmetric(

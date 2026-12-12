@@ -97,8 +97,10 @@ class DatabaseBackup {
       handle.setPositionSync(_userVersionOffset);
       final bytes = handle.readSync(4);
       if (bytes.length < 4) return null;
-      return ByteData.view(bytes.buffer, bytes.offsetInBytes)
-          .getUint32(0, Endian.big);
+      return ByteData.view(
+        bytes.buffer,
+        bytes.offsetInBytes,
+      ).getUint32(0, Endian.big);
     } finally {
       handle.closeSync();
     }

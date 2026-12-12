@@ -140,8 +140,18 @@ void main() {
       // list element by element and relies on the elements comparing structurally.
       expect(buildEntry(), buildEntry());
       expect(
-        buildEntry(packagings: [buildPackaging(), buildPackaging(id: 'p2')]),
-        buildEntry(packagings: [buildPackaging(), buildPackaging(id: 'p2')]),
+        buildEntry(
+          packagings: [
+            buildPackaging(),
+            buildPackaging(id: 'p2'),
+          ],
+        ),
+        buildEntry(
+          packagings: [
+            buildPackaging(),
+            buildPackaging(id: 'p2'),
+          ],
+        ),
       );
     });
 
@@ -161,14 +171,21 @@ void main() {
       final second = [buildPackaging(id: 'b'), buildPackaging(id: 'a')];
 
       // Act & Assert
-      expect(buildEntry(packagings: first), isNot(buildEntry(packagings: second)));
+      expect(
+        buildEntry(packagings: first),
+        isNot(buildEntry(packagings: second)),
+      );
     });
   });
 
   group('Packaging', () {
     test('BR-16: priceWhen should add the surcharge without scaling it', () {
       // Arrange
-      final crate = buildPackaging(factor: 12, price: 4500, chilledSurcharge: 500);
+      final crate = buildPackaging(
+        factor: 12,
+        price: 4500,
+        chilledSurcharge: 500,
+      );
 
       // Act & Assert
       // A chilled crate adds the crate's S/5.00, not twelve bottle surcharges.

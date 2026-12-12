@@ -25,13 +25,15 @@ void main() {
       expect(Money.format(9600000), 'S/ 96,000.00');
     });
 
-    test('should keep the sign outside the symbol when the amount is negative',
-        () {
-      // Arrange & Act & Assert
-      // A short cash count is recorded as it is, never corrected (BR-72), so the
-      // sign has to survive formatting.
-      expect(Money.format(-1250), '-S/ 12.50');
-    });
+    test(
+      'should keep the sign outside the symbol when the amount is negative',
+      () {
+        // Arrange & Act & Assert
+        // A short cash count is recorded as it is, never corrected (BR-72), so the
+        // sign has to survive formatting.
+        expect(Money.format(-1250), '-S/ 12.50');
+      },
+    );
 
     test('should place the symbol before the number, as the receipt does', () {
       // Arrange & Act

@@ -83,11 +83,12 @@ Target hardware: 3nStar SC050 1D scanner (USB HID) and an 80 mm thermal printer.
 honestly behind domain contracts with fakes (ADR-0028), which in turn is what makes the sale flow
 testable without a printer.
 
-Two [GitHub Actions](.github/workflows/) workflows run on every push and pull request.
+Two [GitHub Actions](.github/workflows/) workflows run on every pull request and on `main`,
+unless only documents change (ADR-0040).
 [`windows.yml`](.github/workflows/windows.yml), on `windows-latest`: `pub get` → codegen →
-`analyze` → `test` → `build windows --release`, publishing the built binary as a downloadable
-artifact. [`macos.yml`](.github/workflows/macos.yml), on `macos-latest`: codegen →
-`build macos --debug`, so the secondary platform cannot break unnoticed.
+format → `analyze` → `test --coverage` → architecture check → `build windows --release`,
+publishing the built binary as a downloadable artifact.
+[`macos.yml`](.github/workflows/macos.yml), on `macos-latest`: codegen → `build macos --debug`, so the secondary platform cannot break unnoticed.
 
 That artifact is not incidental. It means a visit to the store does not require compiling there.
 

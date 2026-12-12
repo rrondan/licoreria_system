@@ -22,8 +22,7 @@ class ProductsTable extends Table with AuditedTable {
 
   TextColumn get name => text()();
 
-  TextColumn get categoryId =>
-      text().references(CategoriesTable, #id)();
+  TextColumn get categoryId => text().references(CategoriesTable, #id)();
 
   /// Derived cache of the movements (BR-60). Signed: negative stock means goods
   /// left unrecorded, and it is shown highlighted rather than clamped (BR-23).

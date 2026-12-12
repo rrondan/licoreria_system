@@ -46,7 +46,9 @@ abstract class CatalogRepository {
   /// (BR-08) applied to the stream above — with 50 to 70 products the whole catalog
   /// fits in memory, and a round trip per keystroke would be slower and no more
   /// correct.
-  Future<Result<ProductWithPackagings?, AppError>> findByBarcode(String barcode);
+  Future<Result<ProductWithPackagings?, AppError>> findByBarcode(
+    String barcode,
+  );
 
   /// The returnable links stored for [productId]'s packagings, keyed by
   /// packaging id — BR-31.
@@ -110,7 +112,8 @@ abstract class CatalogRepository {
     required Product product,
     required bool isNew,
     required List<Packaging> packagings,
-    required Map<String, List<PackagingReturnable>> returnableLinksByPackagingId,
+    required Map<String, List<PackagingReturnable>>
+    returnableLinksByPackagingId,
   });
 
   /// Toggles `products.is_active`. Reversible from the same screen — the

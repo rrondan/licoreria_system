@@ -22,9 +22,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 0.1.0+1
 
 environment:
-  # Exact Flutter version, never a channel (ADR-0015). This is the single source the
-  # CI reads via subosito/flutter-action's flutter-version-file, so CI and local
-  # development cannot drift apart.
+  # Exact Flutter version, never a channel (ADR-0015). CI and local development install
+  # the one in .fvmrc, through FVM; this line must name the same version.
   flutter: 3.47.0
   sdk: ^3.13.0
 
@@ -146,6 +145,10 @@ dev_dependencies:
   # 3.1.3. That version still ships build_runner builders in its own `build.yaml`,
   # so the ordering our root `build.yaml` imposes for ADR-0023 keeps applying.
   injectable_generator: ^3.0.2
+
+  # Read by the architecture check (ADR-0019, point 2). It is the version `freezed`
+  # holds back, as above, so this caret moves with it.
+  analyzer: ^10.2.0
 
   # Tests (ADR-0017 rule 1). Hand-written doubles, no mock codegen: the build_runner
   # cycle stays at three generators, not four.
