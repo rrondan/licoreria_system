@@ -58,6 +58,7 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0037 | Adopt the Cusco visual identity | Accepted |
 | 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |
 | 0039 | Validate forms per field, on Save, then live while she fixes them | Accepted |
+| 0040 | Run CI once per change, and not for changes to documents only | Proposed |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -70,7 +71,8 @@ exit condition: `Accepted` once the shopkeeper's side approved the PR and their 
 answered or moved to `status.md`. Both held on 2026-12-09, when PR #3 was approved and merged, and no
 ADR was `Proposed` after that until **0039**, which waited on the cash-session pull request (#6)
 with the exit condition written in its header. It held on 2026-12-10, when PR #6 was approved and
-merged, and no ADR is `Proposed` today.
+merged. **0040** is `Proposed` while its pull request is in review, with the exit condition in its
+header.
 
 ## How to add an ADR
 
