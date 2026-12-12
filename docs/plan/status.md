@@ -20,8 +20,9 @@ Ventas, and schema v6 (three indexes for the sales list). **The printing layer w
 2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) was
 merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **The Boleta (BR-40 to
 BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered), with schema v7.
-**The tab (F9, BR-80 to BR-85) was written on 2026-12-12**, on `phase-2/tab`, with schema v8: a fifth
-tab, Clientes, and "Fiado" at checkout. It is not merged yet.
+**The tab (F9, BR-80 to BR-85) was merged on 2026-12-12** (PR #22, `ec78f12`, its two audits
+answered), with schema v8: a fifth tab, Clientes, and "Fiado" at checkout. With it, everything the
+roadmap lists for Phase 2 is written; its exit criteria are not checked yet.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -32,8 +33,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1694 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
-  `phase-2/tab` with the PR #22 audit answered; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1711 passing, 0 failing**, across 196 test files (2026-12-12, on Windows, on
+  `phase-2/tab-audit-follow-up`; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -70,7 +71,8 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Walkthrough of the tab on Windows: **pending**, by the owner. On 2026-12-12 the demo build was driven
+- Walkthrough of the tab on Windows: **done** by the developer on 2026-12-12, at `cbd6602`, all but closing
+  a cash session with tab sales, which the QA's C17 covers. Before it, the same day, the demo build was driven
   from inside (the `verify` skill): a new customer, sales on the tab alone and mixed with cash, payments
   in cash and by Yape, a payment over the debt refused, a payment and a paid sale voided, the assistant,
   and a close that balanced, with its printed summary.
@@ -268,8 +270,8 @@ Genuinely finished, not merely created:
     2026-12-11.** The owner walked it, asked why Caja lists voids but not sales, and the answer
     became the UX review in Decisions made; with its four changes in, everything else passed.
 
-- **The tab (Phase 2, F9, BR-80 to BR-85) was written on 2026-12-12** on `phase-2/tab`, not merged. What
-  it does:
+- **The tab (Phase 2, F9, BR-80 to BR-85) was written on 2026-12-12** on `phase-2/tab`, and merged the same
+  day (PR #22). What it does:
   - the Clientes tab (`/customers`), the shell's fifth (ADR-0013, amended): the customers with what
     each one owes, a search, and each one's movements;
   - "Fiado" (F3) at checkout, alone or as part of a mixed payment, with the customer, what they owe
@@ -286,7 +288,7 @@ Genuinely finished, not merely created:
   - **A receipt for a payment.** Decided so (Decisions made, 2026-12-12). With nothing printed, a cash
     payment does not open the drawer by itself.
   - **The customer's DNI.** The column exists and the form does not ask for it.
-  - **A walkthrough by the owner.**
+  - ~~**A walkthrough by the owner.**~~ **Done 2026-12-12**, see Health.
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -806,12 +808,19 @@ governs it directly.
 
 ## Next concrete step
 
-**The owner reviews schema v8 and walks the tab on Windows, and the pull request of `phase-2/tab` is
-audited and merged.** Checking the printing on the store's printer waits for 2026-12-27 (open
+**Merge `phase-2/tab-audit-follow-up`, then check the exit criteria of Phase 2** (`roadmap.md`): the sale
+of five lines in under 30 seconds, by the developer; the day of forty sales that balances, which can be a
+test; and unplugging the printer in the middle of a sale, at the store. After that comes Phase 3, starting
+with the first-run wizard. Checking the printing on the store's printer waits for 2026-12-27 (open
 question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "merge the fixes found while testing the
+**Done 2026-12-12:** the step this section asked for before, "the owner reviews schema v8 and walks the tab
+on Windows, and the pull request of `phase-2/tab` is audited and merged". PR #22 was merged into `main` as
+`ec78f12`. The suggestions of its second audit were taken after the merge; see Decisions made. Nobody has
+written down yet that schema v8 (`2fee16e` on that branch) was reviewed.
+
+**Done 2026-12-12:** the step before that one, "merge the fixes found while testing the
 Boleta". PR #21 was merged into `main` as `f988c9a`, its audits answered; what was left out is D18.
 
 **Done 2026-12-12:** the step this section asked for before that, "merge the follow-up to the last audit of
@@ -1024,6 +1033,16 @@ were taken:
 - Enter on "Puede llevar fiado" saved the customer instead of turning the switch; a void's reason is
   checked in the transaction too; BR-83 and open question 9 name the earlier debt; and the tab's test
   data are states the store can reach.
+
+**The second audit of PR #22**, at `c38c766`, found nothing that blocks, so it was merged first. Its four
+suggestions held and went to `phase-2/tab-audit-follow-up`, with the same defect in two more places:
+
+- **Dates read month-first** in a customer's history and in Caja. They have the day first, as the receipt.
+- **Names that start with an accent or Ñ were listed after Z**: the customers, and also the products. Ñ is
+  sorted with N, as the search already treats it.
+- **"Anular" was offered on a payment of an earlier day's open session**, and refused after the reason was
+  typed (BR-76). The history says why in its place.
+- **Clientes and Ventas did not follow the arrows** past the edge of the list.
 
 ### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
 
