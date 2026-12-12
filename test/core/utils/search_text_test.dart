@@ -12,4 +12,39 @@ void main() {
     expect(SearchText.matches('Cliente Uno', ''), isTrue);
     expect(SearchText.matches('Cliente Uno', '   '), isTrue);
   });
+
+  group('closestFirst', () {
+    List<String> search(String query) => SearchText.closestFirst(
+      ['Ana Rosa', 'José Pérez', 'Maria Rosa', 'Rosa', 'Rosalía', 'Rosa Díaz'],
+      query,
+      textOf: (name) => name,
+    );
+
+    test('should put the exact name first, then those that start with what '
+        'was typed, then the rest', () {
+      expect(search('rosa'), [
+        'Rosa',
+        'Rosalía',
+        'Rosa Díaz',
+        'Ana Rosa',
+        'Maria Rosa',
+      ]);
+    });
+
+    test('should leave accents, case and spare spaces out of it', () {
+      expect(search(' ROSÁ  díaz ').first, 'Rosa Díaz');
+      expect(search('perez jose'), ['José Pérez']);
+    });
+
+    test('should keep every one in its order when nothing was typed', () {
+      expect(search(' '), [
+        'Ana Rosa',
+        'José Pérez',
+        'Maria Rosa',
+        'Rosa',
+        'Rosalía',
+        'Rosa Díaz',
+      ]);
+    });
+  });
 }

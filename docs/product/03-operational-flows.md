@@ -203,7 +203,8 @@ optionally recording an associated cash inflow.
 ### Tab sale
 
 1. At checkout, method "tab" (F3), or the tab amount of a mixed payment. Requires picking a customer
-   (BR-80): part of the name or the arrows, then Enter. Enter alone picks nobody.
+   (BR-80): part of the name or the arrows, then Enter. Enter alone picks nobody. The name that is
+   exactly what she typed comes first, then those that start with it.
 2. It shows what they will owe, or what stays in their favour. If that exceeds the limit, it warns but allows continuing (BR-82).
 3. The sale is recorded normally, but **generates no cash movement** (BR-81).
 4. It generates a `charge` in `tab_movements`. The receipt names the customer (BR-85).

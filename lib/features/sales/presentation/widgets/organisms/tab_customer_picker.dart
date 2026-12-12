@@ -68,9 +68,12 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
   GlobalKey _rowKey(TabCustomer customer) =>
       _rowKeys.putIfAbsent(customer.id, GlobalKey.new);
 
-  List<TabCustomer> get _matches => widget.customers
-      .where((c) => SearchText.matches(c.name, _query.text))
-      .toList();
+  /// The closest name first: typing highlights that one, and Enter picks it.
+  List<TabCustomer> get _matches => SearchText.closestFirst(
+    widget.customers,
+    _query.text,
+    textOf: (customer) => customer.name,
+  );
 
   @override
   void didUpdateWidget(TabCustomerPicker oldWidget) {

@@ -1296,6 +1296,30 @@ void main() {
       expect(sent().customerId, 'c-Zoila Rosa');
     });
 
+    testWidgets('BR-80: a whole name and Enter pick its owner, not whoever '
+        'holds that name before in the alphabet', (tester) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          for (final name in ['Ana Rosa', 'Rosa'])
+            beto.copyWith(id: 'c-$name', name: name),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.enterText(
+        find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+        'rosa',
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-Rosa');
+    });
+
     testWidgets('BR-80: the mouse reaches them too, and the bar says there '
         'are more', (tester) async {
       // Arrange
