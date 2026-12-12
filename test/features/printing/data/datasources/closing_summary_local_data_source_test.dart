@@ -256,11 +256,12 @@ void main() {
       closedAt: morning + hour,
     );
     await db.customStatement(
-      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500 '
+      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500, '
+      'consolidated_boleta_amount = 300 '
       "WHERE id = 'session-1'",
     );
-    await sale(1, merchandise: 300, payments: {'cash': 300});
-    await sale(2, merchandise: 600, payments: {'cash': 600});
+    await sale(1, merchandise: 300, payments: {'yape': 300});
+    await sale(2, merchandise: 600, payments: {'yape': 600});
     // The threshold is raised afterwards.
     await db.customStatement(
       "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",

@@ -634,8 +634,8 @@ void main() {
       await sell(2, 3200);
       await db.customStatement(
         "UPDATE sales SET issued_document = 'boleta', "
-        "document_series = '001', document_number = '000046' "
-        "WHERE id = 'sale-2'",
+        "document_series = '001', document_number = '000046', "
+        "boleta_recorded_at = $morning WHERE id = 'sale-2'",
       );
 
       // Act / Assert

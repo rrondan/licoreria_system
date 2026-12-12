@@ -277,8 +277,9 @@ void main() {
       // Arrange
       final id = await sell(cartOf([(rum(), 1)]));
       await db.customStatement(
-        "UPDATE cash_sessions SET status = 'closed', closed_at = 2, "
-        'expected_amount = 0, counted_amount = 0, variance = 0, '
+        "UPDATE cash_sessions SET status = 'closed', "
+        'closed_at = ${clock.current.millisecondsSinceEpoch}, '
+        'expected_amount = 5000, counted_amount = 5000, variance = 0, '
         "closed_by_user_id = 'user-admin'",
       );
 
