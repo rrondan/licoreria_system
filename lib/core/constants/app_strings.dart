@@ -18,6 +18,11 @@ abstract final class AppStrings {
   static const String retry = 'Reintentar';
   static const String search = 'Buscar';
 
+  /// A dialog sent something the screen did not take: nothing was saved, so
+  /// she can try again with what she typed still there (audit of PR #16, S1).
+  static const String notAnswered =
+      'No se pudo completar. No se guardó nada; inténtalo de nuevo.';
+
   /// Between the facts on one line of a row: a reason and who, a product and
   /// its packaging, a role and "inactiva". One separator for the whole app
   /// (PR #6 review, S7; the catalog and users rows joined with D9).

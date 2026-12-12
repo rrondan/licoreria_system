@@ -79,6 +79,7 @@ class SalesListPageBody extends StatelessWidget {
         );
         bloc.add(SalesListEvent.boletaSubmitted(sale: sale, boleta: boleta));
         final state = await settled;
+        if (state == null) return AppStrings.notAnswered;
         final refusal = state is SalesListReady ? state.errorMessage : null;
         // The dialog says it, so it leaves the screen behind.
         if (refusal != null) bloc.add(const SalesListEvent.messageDismissed());

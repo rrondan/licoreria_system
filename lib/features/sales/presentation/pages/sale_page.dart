@@ -243,6 +243,7 @@ class _SalePageBodyState extends State<SalePageBody> {
       ),
     );
     final state = await settled;
+    if (state == null) return AppStrings.notAnswered;
     final refusal = state is SaleReady ? state.errorMessage : null;
     if (refusal != null) bloc.add(const SaleEvent.messageDismissed());
     return refusal;

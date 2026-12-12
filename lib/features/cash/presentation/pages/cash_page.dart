@@ -97,6 +97,7 @@ class CashPageBody extends StatelessWidget {
           ),
         );
         final state = await settled;
+        if (state == null) return AppStrings.notAnswered;
         final refusal = state is CashSessionReady ? state.errorMessage : null;
         // The dialog says it, so it leaves the screen behind.
         if (refusal != null) {
