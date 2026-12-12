@@ -4,7 +4,9 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/presentation/bloc/cash_session_bloc.dart';
@@ -398,5 +400,40 @@ void main() {
     );
     expect(find.text('65'), findsOneWidget);
     verify(() => bloc.add(const CashSessionEvent.messageDismissed())).called(1);
+  });
+
+  testWidgets('a close the screen did not take says so in the dialog, instead '
+      'of closing as if it was recorded', (tester) async {
+    // Arrange — the bloc never goes busy.
+    final states = StreamController<CashSessionState>.broadcast();
+    addTearDown(states.close);
+    await pumpPage(tester, CashSessionState.ready(session: open));
+    when(() => bloc.stream).thenAnswer((_) => states.stream);
+    await tester.tap(find.text(CashStrings.closeSession));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, CashStrings.countedLabel),
+      '65',
+    );
+
+    // Act
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, CashStrings.closeSession),
+      ),
+    );
+    await tester.pump(Submission.startWindow);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(AppStrings.notAnswered),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('65'), findsOneWidget);
   });
 }

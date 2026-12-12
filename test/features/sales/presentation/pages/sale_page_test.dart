@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
@@ -819,6 +821,33 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
       expect(find.byType(SalePageBody), findsOneWidget);
       expect(state().lastSale, recorded);
+    });
+
+    testWidgets('a sale the screen did not take says so in the dialog, instead '
+        'of closing as if it was recorded', (tester) async {
+      // Arrange — another save is under way, so the event is dropped.
+      final first = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => first.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      bloc.add(const SaleEvent.checkoutConfirmed(payments: [], change: 0));
+      await tester.pumpAndSettle();
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.pump(Submission.startWindow);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text(AppStrings.notAnswered),
+        ),
+        findsOneWidget,
+      );
+      first.complete(const Success(recorded));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('F4 again puts it away: the sale goes without one', (

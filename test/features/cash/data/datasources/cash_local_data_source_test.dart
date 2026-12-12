@@ -590,6 +590,30 @@ void main() {
       expect(closed.consolidatedBoletaThreshold, 700);
     });
 
+    test('ADR-0029: should send every column of the closed session to the '
+        'outbox', () async {
+      // Arrange — a small sale and its Boleta, so the Boleta columns are set.
+      await sell(1, 300);
+
+      // Act
+      await close(testBoleta);
+
+      // Assert — a column left out of the payload fails here.
+      final row = await db
+          .customSelect('SELECT * FROM cash_sessions')
+          .getSingle();
+      final payload =
+          jsonDecode((await outbox()).last.payload) as Map<String, Object?>;
+      expect(payload, {
+        for (final MapEntry(:key, :value) in row.data.entries)
+          key.replaceAllMapped(
+            RegExp('_([a-z])'),
+            (match) => match[1]!.toUpperCase(),
+          ): value,
+      });
+      expect(payload['consolidatedBoletaThreshold'], 500);
+    });
+
     test('should refuse a Boleta with nothing to consolidate, and leave the '
         'session open', () async {
       // Arrange

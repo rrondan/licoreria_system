@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
@@ -517,6 +519,34 @@ void main() {
       // Assert
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(SalesListPageBody), findsOneWidget);
+    });
+
+    testWidgets('a Boleta the screen did not take says so in the dialog, '
+        'instead of closing as if it was recorded', (tester) async {
+      // Arrange — another save is under way, so the event is dropped.
+      final first = Completer<Result<void, AppError>>();
+      when(() => saveBoleta(any())).thenAnswer((_) => first.future);
+      await pumpPage(tester);
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+      bloc.add(SalesListEvent.boletaSubmitted(sale: mixed, boleta: testBoleta));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.pump(Submission.startWindow);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(AppStrings.notAnswered),
+        ),
+        findsOneWidget,
+      );
+      first.complete(const Success(null));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a refused Boleta says why in the dialog, with what she typed '
