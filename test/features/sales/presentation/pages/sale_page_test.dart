@@ -1252,6 +1252,87 @@ void main() {
       );
     });
 
+    testWidgets('BR-80: the arrows reach every customer found, also past the '
+        'ones that fit', (tester) async {
+      // Arrange
+      const names = ['Ana Rosa', 'Carmen Rosa', 'Elena Rosales', 'Maria Rosa'];
+      await checkout(
+        tester,
+        customers: [
+          for (final name in [...names, 'Zoila Rosa'])
+            beto.copyWith(id: 'c-$name', name: name),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+      final search = find.widgetWithText(
+        TextField,
+        SalesStrings.tabCustomerLabel,
+      );
+      await tester.enterText(search, 'rosa');
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Rosa').hitTestable(), findsOneWidget);
+      expect(find.text('Zoila Rosa').hitTestable(), findsNothing);
+
+      // Act — typing highlights the first one.
+      for (var i = 0; i < names.length; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+
+      // Assert
+      expect(find.text('Zoila Rosa').hitTestable(), findsOneWidget);
+      expect(find.text('Ana Rosa').hitTestable(), findsNothing);
+
+      // Act: another search starts again from the top.
+      await tester.enterText(search, 'ros');
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Rosa').hitTestable(), findsOneWidget);
+      for (var i = 0; i < names.length; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-Zoila Rosa');
+    });
+
+    testWidgets('BR-80: the mouse reaches them too, and the bar says there '
+        'are more', (tester) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          for (var i = 1; i <= 9; i++)
+            beto.copyWith(id: 'c-$i', name: 'Cliente $i'),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text('Cliente 9').hitTestable(), findsNothing);
+      expect(
+        tester
+            .widget<Scrollbar>(
+              find.ancestor(
+                of: find.text('Cliente 1'),
+                matching: find.byType(Scrollbar),
+              ),
+            )
+            .thumbVisibility,
+        isTrue,
+      );
+
+      // Act
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(find.text('Cliente 1')));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 400)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cliente 9'));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-9');
+    });
+
     testWidgets('BR-43: that the Boleta is due, and the Boleta itself, are in '
         'sight in a mixed payment with a tab, at the store screen', (
       tester,

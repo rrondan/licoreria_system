@@ -49,22 +49,27 @@ class TabCustomerPicker extends StatefulWidget {
 }
 
 class _TabCustomerPickerState extends State<TabCustomerPicker> {
-  /// As many as fit under the field without scrolling the dialog.
-  static const int _maxResults = 4;
+  /// As many as fit under the field without scrolling the dialog. The list
+  /// scrolls to the rest: whoever is left out could take no charge.
+  static const int _rowsInSight = 4;
 
   final _query = TextEditingController();
+  final _scroll = ScrollController();
 
   /// The one Enter picks; `null` while she has not typed nor used the arrows.
   int? _highlighted;
 
   /// To bring into view: in a mixed payment the dialog scrolls, and Enter must
   /// not pick somebody she cannot see.
-  final _rowKeys = List.generate(_maxResults, (_) => GlobalKey());
+  final _rowKeys = <String, GlobalKey>{};
+  final _listKey = GlobalKey();
   final _pickedKey = GlobalKey();
+
+  GlobalKey _rowKey(TabCustomer customer) =>
+      _rowKeys.putIfAbsent(customer.id, GlobalKey.new);
 
   List<TabCustomer> get _matches => widget.customers
       .where((c) => SearchText.matches(c.name, _query.text))
-      .take(_maxResults)
       .toList();
 
   @override
@@ -78,12 +83,21 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
   @override
   void dispose() {
     _query.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   void _highlight(int? index) {
     setState(() => _highlighted = index);
-    if (index != null) _reveal(_rowKeys[index]);
+    if (index == null) return;
+    final matches = _matches;
+    if (index < matches.length) _reveal(_rowKey(matches[index]));
+  }
+
+  /// Another search starts from the top of its list.
+  void _searchChanged(String text) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _highlight(text.trim().isEmpty ? null : 0);
   }
 
   /// Scrolls only as far as it has to, down or up.
@@ -152,8 +166,7 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
           onKeyEvent: _onKey,
           // Whom she can pick, as soon as the keyboard is here.
           onFocusChange: (hasFocus) {
-            final count = _matches.length;
-            if (hasFocus && count > 0) _reveal(_rowKeys[count - 1]);
+            if (hasFocus) _reveal(_listKey);
           },
           child: TextField(
             controller: _query,
@@ -163,7 +176,7 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
               hintText: SalesStrings.tabCustomerHint,
               prefixIcon: Icon(Icons.search),
             ),
-            onChanged: (text) => _highlight(text.trim().isEmpty ? null : 0),
+            onChanged: _searchChanged,
           ),
         ),
         if (matches.isEmpty)
@@ -175,21 +188,17 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
           )
         else
           Container(
+            key: _listKey,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: AppSpacing.borderRadiusMd,
               border: Border.all(color: AppColors.border),
             ),
-            child: Column(
-              children: [
-                for (final (index, customer) in matches.indexed)
-                  TabCustomerRow(
-                    key: _rowKeys[index],
-                    customer: customer,
-                    isHighlighted: index == _highlighted,
-                    onPicked: () => _pick(customer),
-                  ),
-              ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxHeight: _rowsInSight * AppSpacing.tableRowHeight,
+              ),
+              child: _rows(matches),
             ),
           ),
         const KeyHint(
@@ -203,6 +212,29 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
       ],
     );
   }
+
+  /// Its scrollbar always shows: it is what says that there are more.
+  Widget _rows(List<TabCustomer> matches) => ScrollConfiguration(
+    behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+    child: Scrollbar(
+      controller: _scroll,
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        controller: _scroll,
+        child: Column(
+          children: [
+            for (final (index, customer) in matches.indexed)
+              TabCustomerRow(
+                key: _rowKey(customer),
+                customer: customer,
+                isHighlighted: index == _highlighted,
+                onPicked: () => _pick(customer),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _picked(TabCustomer customer) {
     final isOver = customer.exceedsLimitWith(widget.charge);
