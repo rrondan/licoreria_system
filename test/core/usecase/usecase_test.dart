@@ -15,8 +15,7 @@ class _CountUseCase implements UseCase<int, NoParams> {
 
 void main() {
   group('UseCase', () {
-    test('should be invocable as a function when it implements the contract',
-        () async {
+    test('should be invocable as a function when it implements the contract', () async {
       // Arrange
       final useCase = _CountUseCase();
 
@@ -31,8 +30,7 @@ void main() {
   });
 
   group('NoParams', () {
-    test('should compare structurally when two instances are built separately',
-        () {
+    test('should compare structurally when two instances are built separately', () {
       // Arrange & Act & Assert
       // ADR-0007 rule 3 requires structural equality on Params so that a test can
       // verify a use case was invoked with the exact arguments. Identity would

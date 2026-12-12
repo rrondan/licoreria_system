@@ -73,9 +73,12 @@ void main() {
         'a constraint is violated', () {
       // Arrange & Act
       final duplicate = AppErrorFactories.persistenceDuplicate(code: '2067');
-      final missingReference =
-          AppErrorFactories.persistenceMissingReference(code: '787');
-      final ruleViolated = AppErrorFactories.persistenceRuleViolated(code: '275');
+      final missingReference = AppErrorFactories.persistenceMissingReference(
+        code: '787',
+      );
+      final ruleViolated = AppErrorFactories.persistenceRuleViolated(
+        code: '275',
+      );
 
       // Assert
       expect(duplicate, isA<PersistenceError>());

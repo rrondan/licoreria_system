@@ -19,8 +19,9 @@ class CategoryManagementPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => getIt<CategoryManagementBloc>()
-        ..add(const CategoryManagementEvent.opened()),
+      create: (_) =>
+          getIt<CategoryManagementBloc>()
+            ..add(const CategoryManagementEvent.opened()),
       child: const CategoryManagementPageBody(),
     );
   }
@@ -148,14 +149,12 @@ class CategoryManagementPageBody extends StatelessWidget {
                                             category: category,
                                             index: index,
                                             productCount:
-                                                productCounts[category.id] ??
-                                                0,
+                                                productCounts[category.id] ?? 0,
                                             onRenamed: (name) => bloc.add(
-                                              CategoryManagementEvent
-                                                  .renameRequested(
-                                                    category.id,
-                                                    name,
-                                                  ),
+                                              CategoryManagementEvent.renameRequested(
+                                                category.id,
+                                                name,
+                                              ),
                                             ),
                                           ),
                                         ],

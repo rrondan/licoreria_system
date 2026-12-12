@@ -101,8 +101,7 @@ final class Success<T, E extends AppError> extends Result<T, E> {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Success<T, E> && other.data == data;
+      identical(this, other) || other is Success<T, E> && other.data == data;
 
   @override
   int get hashCode => Object.hash(Success, data);
@@ -119,8 +118,7 @@ final class Error<T, E extends AppError> extends Result<T, E> {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Error<T, E> && other.error == error;
+      identical(this, other) || other is Error<T, E> && other.error == error;
 
   @override
   int get hashCode => Object.hash(Error, error);
@@ -131,8 +129,11 @@ final class Error<T, E extends AppError> extends Result<T, E> {
 
 /// Asynchronous counterparts, so a chain of awaited calls does not have to be
 /// unwrapped at every step.
-extension ResultFutureExtensions<T, E extends AppError> on Future<Result<T, E>> {
-  Future<Result<R, E>> mapAsync<R>(FutureOr<R> Function(T data) transform) async {
+extension ResultFutureExtensions<T, E extends AppError>
+    on Future<Result<T, E>> {
+  Future<Result<R, E>> mapAsync<R>(
+    FutureOr<R> Function(T data) transform,
+  ) async {
     final result = await this;
     return switch (result) {
       Success<T, E>(:final data) => Success<R, E>(await transform(data)),

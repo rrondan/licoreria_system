@@ -17,12 +17,14 @@ import 'package:licoreria_system/core/database/app_database.dart';
 /// the twenty-three invariants are row `CHECK`s and four are partial unique indexes,
 /// and testing those against a mock would test the mock.
 AppDatabase openTestDatabase() => AppDatabase(
-  NativeDatabase.memory(setup: (database) {
-    // NativeDatabase.memory() opens a fresh connection per test, and SQLite
-    // disables foreign keys on every one of them. The production database turns
-    // them on in `beforeOpen`; this keeps the test honest about the same thing.
-    database.execute('PRAGMA foreign_keys = ON;');
-  }),
+  NativeDatabase.memory(
+    setup: (database) {
+      // NativeDatabase.memory() opens a fresh connection per test, and SQLite
+      // disables foreign keys on every one of them. The production database turns
+      // them on in `beforeOpen`; this keeps the test honest about the same thing.
+      database.execute('PRAGMA foreign_keys = ON;');
+    },
+  ),
 );
 
 /// The DDL SQLite actually stored for [name], as it appears in `sqlite_master`.
@@ -43,10 +45,7 @@ Future<String> schemaSqlFor(AppDatabase database, String name) async {
 }
 
 /// Every object SQLite holds of the given `type` — `table`, `index`, and so on.
-Future<Set<String>> schemaObjectNames(
-  AppDatabase database,
-  String type,
-) async {
+Future<Set<String>> schemaObjectNames(AppDatabase database, String type) async {
   final rows = await database
       .customSelect(
         'SELECT name FROM sqlite_master WHERE type = ?',

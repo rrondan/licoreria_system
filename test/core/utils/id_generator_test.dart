@@ -57,20 +57,23 @@ void main() {
       expect(ids.toSet(), hasLength(1000));
     });
 
-    test('should sort in generation order, which is why v7 was chosen', () async {
-      // Arrange
-      final first = IdGenerator.newId();
-      // v7's timestamp has millisecond resolution, so the gap has to exceed one.
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-      final second = IdGenerator.newId();
+    test(
+      'should sort in generation order, which is why v7 was chosen',
+      () async {
+        // Arrange
+        final first = IdGenerator.newId();
+        // v7's timestamp has millisecond resolution, so the gap has to exceed one.
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        final second = IdGenerator.newId();
 
-      // Act
-      final sorted = [second, first]..sort();
+        // Act
+        final sorted = [second, first]..sort();
 
-      // Assert
-      // Time-sortability is the entire reason for v7 over v4, and it is the property
-      // that keeps insert locality in the index.
-      expect(sorted, [first, second]);
-    });
+        // Assert
+        // Time-sortability is the entire reason for v7 over v4, and it is the property
+        // that keeps insert locality in the index.
+        expect(sorted, [first, second]);
+      },
+    );
   });
 }

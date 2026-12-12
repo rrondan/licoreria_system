@@ -32,8 +32,7 @@ void main() {
   });
 
   group('LogLevel ordering', () {
-    test('should order from verbose (least severe) to error (most severe)',
-        () {
+    test('should order from verbose (least severe) to error (most severe)', () {
       // Arrange & Act & Assert
       // AppLogger._log compares .index directly to decide what to filter;
       // this is the ordering that comparison depends on.

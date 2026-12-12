@@ -38,18 +38,20 @@ void main() {
     await subscription.cancel();
   });
 
-  test('BR-113: should deny the assistant with an error the screen can show',
-      () {
-    // Arrange
-    currentUser.signIn(buildUser(role: UserRole.assistant));
+  test(
+    'BR-113: should deny the assistant with an error the screen can show',
+    () {
+      // Arrange
+      currentUser.signIn(buildUser(role: UserRole.assistant));
 
-    // Act
-    final denied = currentUser.deny(Permission.editCatalog, context: 'test');
+      // Act
+      final denied = currentUser.deny(Permission.editCatalog, context: 'test');
 
-    // Assert
-    expect(denied?.message, AppStrings.needsAdministrator);
-    expect(denied?.code, 'BR-113');
-  });
+      // Assert
+      expect(denied?.message, AppStrings.needsAdministrator);
+      expect(denied?.code, 'BR-113');
+    },
+  );
 
   test('should allow the administrator', () {
     // Arrange

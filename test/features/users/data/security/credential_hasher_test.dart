@@ -38,16 +38,18 @@ void main() {
   group('hash and verify', () {
     final hasher = CredentialHasher.forTesting(iterations: 3);
 
-    test('BR-111: should store a salted, self-describing hash, never the PIN',
-        () async {
-      // Act
-      final stored = await hasher.hash('1234');
+    test(
+      'BR-111: should store a salted, self-describing hash, never the PIN',
+      () async {
+        // Act
+        final stored = await hasher.hash('1234');
 
-      // Assert
-      expect(stored.hash, startsWith(r'pbkdf2-sha256$3$'));
-      expect(stored.hash, isNot(contains('1234')));
-      expect(base64.decode(stored.salt), hasLength(16));
-    });
+        // Assert
+        expect(stored.hash, startsWith(r'pbkdf2-sha256$3$'));
+        expect(stored.hash, isNot(contains('1234')));
+        expect(base64.decode(stored.salt), hasLength(16));
+      },
+    );
 
     test('should verify the right PIN and reject a wrong one', () async {
       // Arrange
@@ -69,18 +71,24 @@ void main() {
       expect(first.salt, isNot(second.salt));
     });
 
-    test('should verify with the iterations stored in the hash, not its own',
-        () async {
-      // Arrange
-      final stored = await CredentialHasher.forTesting(iterations: 5).hash('9999');
+    test(
+      'should verify with the iterations stored in the hash, not its own',
+      () async {
+        // Arrange
+        final stored = await CredentialHasher.forTesting(iterations: 5)
+            .hash('9999');
 
-      // Act & Assert
-      // A hash made before the cost was raised keeps working after it is.
-      expect(await hasher.verify('9999', stored), isTrue);
-    });
+        // Act & Assert
+        // A hash made before the cost was raised keeps working after it is.
+        expect(await hasher.verify('9999', stored), isTrue);
+      },
+    );
 
     test('should verify nothing against a malformed row', () async {
-      expect(await hasher.verify('1234', (hash: 'garbage', salt: 'x')), isFalse);
+      expect(
+        await hasher.verify('1234', (hash: 'garbage', salt: 'x')),
+        isFalse,
+      );
       expect(
         await hasher.verify('1234', (hash: r'pbkdf2-sha256$0$AAAA', salt: '')),
         isFalse,

@@ -54,7 +54,8 @@ part 'save_product_usecase.freezed.dart';
 /// `QuickAddProductUseCase` takes. Anything else is refused here even if a
 /// stale screen let it through. A new product records who created it.
 @injectable
-class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductParams> {
+class SaveProductUseCase
+    implements UseCase<ProductWithPackagings, SaveProductParams> {
   const SaveProductUseCase(this._repository, this._currentUser);
 
   final CatalogRepository _repository;
@@ -141,7 +142,8 @@ class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductPa
       );
     }
 
-    final surchargeOnNonChillable = !product.isChillable &&
+    final surchargeOnNonChillable =
+        !product.isChillable &&
         packagings.any((p) => (p.chilledSurcharge ?? 0) != 0);
     if (surchargeOnNonChillable) {
       return const AppError.validation(
@@ -153,7 +155,8 @@ class SaveProductUseCase implements UseCase<ProductWithPackagings, SaveProductPa
 
     if (product.isReturnable) {
       final basePackaging = baseCandidates.first;
-      final missingDeposit = basePackaging.type == PackagingType.purchase ||
+      final missingDeposit =
+          basePackaging.type == PackagingType.purchase ||
           basePackaging.price == null;
       if (missingDeposit) {
         return const AppError.validation(

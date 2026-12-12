@@ -119,12 +119,14 @@ extension AppErrorFactories on AppError {
       );
 
   /// A `FOREIGN KEY` constraint rejected the write.
-  static AppError persistenceMissingReference({String? code, String? context}) =>
-      AppError.persistence(
-        message: AppStrings.persistenceMissingReference,
-        code: code,
-        context: context,
-      );
+  static AppError persistenceMissingReference({
+    String? code,
+    String? context,
+  }) => AppError.persistence(
+    message: AppStrings.persistenceMissingReference,
+    code: code,
+    context: context,
+  );
 
   /// A row `CHECK` rejected the write — one of the eight invariants verified by
   /// constraint in `docs/domain/04-invariants.md`.

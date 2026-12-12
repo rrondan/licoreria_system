@@ -41,8 +41,7 @@ sealed class CatalogEvent with _$CatalogEvent {
   /// ↑ or ↓ from the search field: the selection moves [offset] rows within
   /// what the table shows, and stops at either end rather than wrapping — a
   /// wrap at a counter reads as the list having jumped.
-  const factory CatalogEvent.selectionMoved(int offset) =
-      CatalogSelectionMoved;
+  const factory CatalogEvent.selectionMoved(int offset) = CatalogSelectionMoved;
 
   /// She typed in the search field.
   ///

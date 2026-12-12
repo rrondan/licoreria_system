@@ -31,6 +31,7 @@ class CatalogDetailPane extends StatelessWidget {
   /// `null` when the table is empty.
   final ProductWithPackagings? entry;
   final String categoryName;
+
   /// Both `null` for a user who cannot edit the catalog (BR-113): the two
   /// buttons are not drawn at all, rather than drawn disabled.
   final VoidCallback? onEdit;
@@ -125,7 +126,10 @@ class _Detail extends StatelessWidget {
               ),
               AppSpacing.verticalSm,
               for (final packaging in entry.packagings) ...[
-                PackagingCard(key: ValueKey(packaging.id), packaging: packaging),
+                PackagingCard(
+                  key: ValueKey(packaging.id),
+                  packaging: packaging,
+                ),
                 AppSpacing.verticalSm,
               ],
             ],

@@ -16,27 +16,24 @@ Future<void> main() async {
   // wiring the DI graph is exactly the kind of startup failure ADR-0020 rule 4
   // exists to catch, and it happens before `AppLogger` is registered. `_report`
   // below falls back to `stderr` for that window.
-  await runZonedGuarded(
-    () async {
-      // Required before `configureDependencies`, because the database and
-      // logging modules resolve the application documents directory through a
-      // platform channel.
-      WidgetsFlutterBinding.ensureInitialized();
+  await runZonedGuarded(() async {
+    // Required before `configureDependencies`, because the database and
+    // logging modules resolve the application documents directory through a
+    // platform channel.
+    WidgetsFlutterBinding.ensureInitialized();
 
-      // Before `runApp` — ADR-0005, rule 2. The database and the logger are both
-      // `@preResolve`, so a failure to open either happens here rather than in
-      // the middle of a sale.
-      await configureDependencies();
+    // Before `runApp` — ADR-0005, rule 2. The database and the logger are both
+    // `@preResolve`, so a failure to open either happens here rather than in
+    // the middle of a sale.
+    await configureDependencies();
 
-      FlutterError.onError = (details) {
-        _report(details.exceptionAsString(), details.stack);
-        FlutterError.presentError(details);
-      };
+    FlutterError.onError = (details) {
+      _report(details.exceptionAsString(), details.stack);
+      FlutterError.presentError(details);
+    };
 
-      runApp(await startApp(getIt));
-    },
-    (error, stackTrace) => _report(error.toString(), stackTrace),
-  );
+    runApp(await startApp(getIt));
+  }, (error, stackTrace) => _report(error.toString(), stackTrace));
 }
 
 /// The app as [container] wires it, with the print queue already draining.

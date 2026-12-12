@@ -27,55 +27,67 @@ void main() {
   Future<void> settle(AppLogger logger) => logger.pendingWrites;
 
   group('level filtering', () {
-    test('should not write a call below the configured minimum level',
-        () async {
-      // Arrange
-      final logger = AppLogger(directory: directory, minLevel: LogLevel.warning);
+    test(
+      'should not write a call below the configured minimum level',
+      () async {
+        // Arrange
+        final logger = AppLogger(
+          directory: directory,
+          minLevel: LogLevel.warning,
+        );
 
-      // Act
-      logger.v('verbose');
-      logger.d('debug');
-      logger.i('info');
-      await settle(logger);
+        // Act
+        logger.v('verbose');
+        logger.d('debug');
+        logger.i('info');
+        await settle(logger);
 
-      // Assert
-      // ADR-0020 rule 2: the destination exists, but nothing below the
-      // configured floor reaches it.
-      expect(logFile().existsSync(), isFalse);
-    });
+        // Assert
+        // ADR-0020 rule 2: the destination exists, but nothing below the
+        // configured floor reaches it.
+        expect(logFile().existsSync(), isFalse);
+      },
+    );
 
-    test('should write a call at or above the configured minimum level',
-        () async {
-      // Arrange
-      final logger = AppLogger(directory: directory, minLevel: LogLevel.warning);
+    test(
+      'should write a call at or above the configured minimum level',
+      () async {
+        // Arrange
+        final logger = AppLogger(
+          directory: directory,
+          minLevel: LogLevel.warning,
+        );
 
-      // Act
-      logger.w('advertencia');
-      logger.e('error');
-      await settle(logger);
+        // Act
+        logger.w('advertencia');
+        logger.e('error');
+        await settle(logger);
 
-      // Assert
-      final lines = logFile().readAsLinesSync();
-      expect(lines, hasLength(2));
-      expect(lines[0], contains('advertencia'));
-      expect(lines[1], contains('error'));
-    });
+        // Assert
+        final lines = logFile().readAsLinesSync();
+        expect(lines, hasLength(2));
+        expect(lines[0], contains('advertencia'));
+        expect(lines[1], contains('error'));
+      },
+    );
 
-    test('should default to info, matching AppConfig.logLevel\'s default',
-        () async {
-      // Arrange
-      final logger = AppLogger(directory: directory);
+    test(
+      'should default to info, matching AppConfig.logLevel\'s default',
+      () async {
+        // Arrange
+        final logger = AppLogger(directory: directory);
 
-      // Act
-      logger.d('no debiera aparecer');
-      logger.i('sí debiera aparecer');
-      await settle(logger);
+        // Act
+        logger.d('no debiera aparecer');
+        logger.i('sí debiera aparecer');
+        await settle(logger);
 
-      // Assert
-      final lines = logFile().readAsLinesSync();
-      expect(lines, hasLength(1));
-      expect(lines.single, contains('sí debiera aparecer'));
-    });
+        // Assert
+        final lines = logFile().readAsLinesSync();
+        expect(lines, hasLength(1));
+        expect(lines.single, contains('sí debiera aparecer'));
+      },
+    );
   });
 
   group('line format', () {
@@ -129,31 +141,33 @@ void main() {
   });
 
   group('rotation', () {
-    test('should rotate app.log to app.log.1 once the size limit is crossed',
-        () async {
-      // Arrange — a byte limit small enough that one line already exceeds it.
-      final logger = AppLogger(
-        directory: directory,
-        maxFileBytes: 10,
-        retainedFiles: 3,
-      );
+    test(
+      'should rotate app.log to app.log.1 once the size limit is crossed',
+      () async {
+        // Arrange — a byte limit small enough that one line already exceeds it.
+        final logger = AppLogger(
+          directory: directory,
+          maxFileBytes: 10,
+          retainedFiles: 3,
+        );
 
-      // Act
-      logger.i('primera línea, ya pasa de 10 bytes ella sola');
-      await settle(logger);
-      logger.i('segunda línea');
-      await settle(logger);
+        // Act
+        logger.i('primera línea, ya pasa de 10 bytes ella sola');
+        await settle(logger);
+        logger.i('segunda línea');
+        await settle(logger);
 
-      // Assert
-      // The second write finds app.log already over the limit and rotates
-      // before appending, so the first line survives as app.log.1 and the
-      // second is what app.log holds now.
-      final rotated = File('${directory.path}/${AppLogger.fileName}.1');
-      expect(rotated.existsSync(), isTrue);
-      expect(rotated.readAsStringSync(), contains('primera línea'));
-      expect(logFile().readAsStringSync(), contains('segunda línea'));
-      expect(logFile().readAsStringSync(), isNot(contains('primera línea')));
-    });
+        // Assert
+        // The second write finds app.log already over the limit and rotates
+        // before appending, so the first line survives as app.log.1 and the
+        // second is what app.log holds now.
+        final rotated = File('${directory.path}/${AppLogger.fileName}.1');
+        expect(rotated.existsSync(), isTrue);
+        expect(rotated.readAsStringSync(), contains('primera línea'));
+        expect(logFile().readAsStringSync(), contains('segunda línea'));
+        expect(logFile().readAsStringSync(), isNot(contains('primera línea')));
+      },
+    );
 
     test('should retain exactly N files total, dropping the oldest', () async {
       // Arrange
@@ -188,30 +202,32 @@ void main() {
       );
     });
 
-    test('should just clear the file when retainedFiles is below 2, rather '
-        'than rotate into a file that would immediately need dropping',
-        () async {
-      // Arrange
-      final logger = AppLogger(
-        directory: directory,
-        maxFileBytes: 1,
-        retainedFiles: 1,
-      );
+    test(
+      'should just clear the file when retainedFiles is below 2, rather '
+      'than rotate into a file that would immediately need dropping',
+      () async {
+        // Arrange
+        final logger = AppLogger(
+          directory: directory,
+          maxFileBytes: 1,
+          retainedFiles: 1,
+        );
 
-      // Act
-      logger.i('línea 1');
-      await settle(logger);
-      logger.i('línea 2');
-      await settle(logger);
+        // Act
+        logger.i('línea 1');
+        await settle(logger);
+        logger.i('línea 2');
+        await settle(logger);
 
-      // Assert
-      expect(logFile().readAsStringSync(), contains('línea 2'));
-      expect(logFile().readAsStringSync(), isNot(contains('línea 1')));
-      expect(
-        File('${directory.path}/${AppLogger.fileName}.1').existsSync(),
-        isFalse,
-      );
-    });
+        // Assert
+        expect(logFile().readAsStringSync(), contains('línea 2'));
+        expect(logFile().readAsStringSync(), isNot(contains('línea 1')));
+        expect(
+          File('${directory.path}/${AppLogger.fileName}.1').existsSync(),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('write failures', () {
@@ -235,10 +251,7 @@ void main() {
       // Arrange
       final missing = Directory('${directory.path}/no-existe');
       final reports = <String>[];
-      final logger = AppLogger(
-        directory: missing,
-        onWriteFailure: reports.add,
-      );
+      final logger = AppLogger(directory: missing, onWriteFailure: reports.add);
 
       // Act
       logger.e('fallo real de disco');
@@ -252,30 +265,29 @@ void main() {
       expect(reports.single, contains(AppLogger.fileName));
     });
 
-    test('should keep working on the next call after a write failure clears',
-        () async {
-      // Arrange — fails once (directory missing), then the directory is
-      // created before the next call.
-      final target = Directory('${directory.path}/aparece-despues');
-      final logger = AppLogger(directory: target, onWriteFailure: (_) {});
+    test(
+      'should keep working on the next call after a write failure clears',
+      () async {
+        // Arrange — fails once (directory missing), then the directory is
+        // created before the next call.
+        final target = Directory('${directory.path}/aparece-despues');
+        final logger = AppLogger(directory: target, onWriteFailure: (_) {});
 
-      // Act
-      logger.i('mientras no existe el directorio');
-      await settle(logger);
-      target.createSync();
-      logger.i('ya existe el directorio');
-      await settle(logger);
+        // Act
+        logger.i('mientras no existe el directorio');
+        await settle(logger);
+        target.createSync();
+        logger.i('ya existe el directorio');
+        await settle(logger);
 
-      // Assert
-      // The write queue's catchError recovers per-write rather than
-      // poisoning every write after the first failure.
-      final file = File('${target.path}/${AppLogger.fileName}');
-      expect(file.existsSync(), isTrue);
-      expect(file.readAsStringSync(), contains('ya existe el directorio'));
-      expect(
-        file.readAsStringSync(),
-        isNot(contains('mientras no existe')),
-      );
-    });
+        // Assert
+        // The write queue's catchError recovers per-write rather than
+        // poisoning every write after the first failure.
+        final file = File('${target.path}/${AppLogger.fileName}');
+        expect(file.existsSync(), isTrue);
+        expect(file.readAsStringSync(), contains('ya existe el directorio'));
+        expect(file.readAsStringSync(), isNot(contains('mientras no existe')));
+      },
+    );
   });
 }

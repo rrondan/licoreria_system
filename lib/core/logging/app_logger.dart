@@ -96,28 +96,27 @@ class AppLogger {
   }
 
   Future<void> _append(String line) {
-    _writeQueue = _writeQueue
-        .then((_) => _appendLocked(line))
-        .catchError((Object error, StackTrace stackTrace) {
-          // Caught, not propagated — a failed write must not crash the app
-          // that exists to diagnose crashes. Not silenced either:
-          // `_onWriteFailure` is the one channel left once the file itself
-          // is the thing failing, defaulting to `stderr` — the same last
-          // resort `main.dart` falls back to for an error that arrives
-          // before this class is even constructed. `avoid_print` targets
-          // `print()` specifically; `stderr.writeln` is unaffected and is
-          // not the console output that rule exists to keep out.
-          _onWriteFailure(
-            'AppLogger failed to write "$fileName": $error\n$stackTrace',
-          );
-        });
+    _writeQueue = _writeQueue.then((_) => _appendLocked(line)).catchError((
+      Object error,
+      StackTrace stackTrace,
+    ) {
+      // Caught, not propagated — a failed write must not crash the app
+      // that exists to diagnose crashes. Not silenced either:
+      // `_onWriteFailure` is the one channel left once the file itself
+      // is the thing failing, defaulting to `stderr` — the same last
+      // resort `main.dart` falls back to for an error that arrives
+      // before this class is even constructed. `avoid_print` targets
+      // `print()` specifically; `stderr.writeln` is unaffected and is
+      // not the console output that rule exists to keep out.
+      _onWriteFailure(
+        'AppLogger failed to write "$fileName": $error\n$stackTrace',
+      );
+    });
     return _writeQueue;
   }
 
   Future<void> _appendLocked(String line) async {
-    final file = File(
-      '${_directory.path}${Platform.pathSeparator}$fileName',
-    );
+    final file = File('${_directory.path}${Platform.pathSeparator}$fileName');
     if (await file.exists() && await file.length() >= _maxFileBytes) {
       await _rotate(file);
     }

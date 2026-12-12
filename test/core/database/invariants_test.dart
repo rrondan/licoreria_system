@@ -35,17 +35,20 @@ void main() {
   tearDown(() => db.close());
 
   group('catalog invariants', () {
-    test('INV-01: cannot mark two default packagings for the same product',
-        () async {
+    test('INV-01: cannot mark two default packagings for the same product', () async {
       // Arrange
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+          );
 
       // Act
-      Future<void> insertSecondDefault() => db.into(db.packagingsTable).insert(
-        _packaging(id: 'p2', factor: 12, isDefault: true).toInsertable(),
-      );
+      Future<void> insertSecondDefault() => db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(id: 'p2', factor: 12, isDefault: true).toInsertable(),
+          );
 
       // Assert
       // A partial unique index on product_id restricted to the default, active,
@@ -63,18 +66,25 @@ void main() {
       );
     });
 
-    test('INV-01: allows a second default once the first is deactivated',
-        () async {
+    test('INV-01: allows a second default once the first is deactivated', () async {
       // Arrange
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 1, isDefault: true, isActive: false)
-            .toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p1',
+              factor: 1,
+              isDefault: true,
+              isActive: false,
+            ).toInsertable(),
+          );
 
       // Act
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p2', factor: 12, isDefault: true).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(id: 'p2', factor: 12, isDefault: true).toInsertable(),
+          );
 
       // Assert
       // The index carries `is_active = 1`, so a deactivated packaging does not
@@ -84,59 +94,76 @@ void main() {
       expect(rows, hasLength(2));
     });
 
-    test('INV-03: rejects a second active packaging with the same factor',
-        () async {
-      // Arrange
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 12).toInsertable(),
-      );
+    test(
+      'INV-03: rejects a second active packaging with the same factor',
+      () async {
+        // Arrange
+        await db
+            .into(db.packagingsTable)
+            .insert(_packaging(id: 'p1', factor: 12).toInsertable());
 
-      // Act
-      Future<void> insertDuplicateFactor() =>
-          db.into(db.packagingsTable).insert(
-            _packaging(id: 'p2', factor: 12).toInsertable(),
-          );
+        // Act
+        Future<void> insertDuplicateFactor() => db
+            .into(db.packagingsTable)
+            .insert(_packaging(id: 'p2', factor: 12).toInsertable());
 
-      // Assert
-      // Two `Jaba x12` rows would make "scan and add a crate" ambiguous, and the
-      // ambiguity would only show at the counter.
-      await expectLater(
-        insertDuplicateFactor,
-        throwsA(isA<SqliteException>()),
-      );
-    });
+        // Assert
+        // Two `Jaba x12` rows would make "scan and add a crate" ambiguous, and the
+        // ambiguity would only show at the counter.
+        await expectLater(
+          insertDuplicateFactor,
+          throwsA(isA<SqliteException>()),
+        );
+      },
+    );
 
-    test('INV-03: allows the same factor once the first packaging is deleted',
-        () async {
-      // Arrange
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 12, deletedAt: 1_755_500_000_000)
-            .toInsertable(),
-      );
+    test(
+      'INV-03: allows the same factor once the first packaging is deleted',
+      () async {
+        // Arrange
+        await db
+            .into(db.packagingsTable)
+            .insert(
+              _packaging(
+                id: 'p1',
+                factor: 12,
+                deletedAt: 1_755_500_000_000,
+              ).toInsertable(),
+            );
 
-      // Act
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p2', factor: 12).toInsertable(),
-      );
+        // Act
+        await db
+            .into(db.packagingsTable)
+            .insert(_packaging(id: 'p2', factor: 12).toInsertable());
 
-      // Assert
-      // Soft deletion has to actually free the slot, or the shopkeeper can never
-      // recreate a packaging she deleted by mistake.
-      expect(await db.select(db.packagingsTable).get(), hasLength(2));
-    });
+        // Assert
+        // Soft deletion has to actually free the slot, or the shopkeeper can never
+        // recreate a packaging she deleted by mistake.
+        expect(await db.select(db.packagingsTable).get(), hasLength(2));
+      },
+    );
 
     test('INV-04: rejects a duplicate barcode', () async {
       // Arrange
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 1, barcode: '7501234567890')
-            .toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p1',
+              factor: 1,
+              barcode: '7501234567890',
+            ).toInsertable(),
+          );
 
       // Act
-      Future<void> insertDuplicateBarcode() =>
-          db.into(db.packagingsTable).insert(
-            _packaging(id: 'p2', factor: 12, barcode: '7501234567890')
-                .toInsertable(),
+      Future<void> insertDuplicateBarcode() => db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p2',
+              factor: 12,
+              barcode: '7501234567890',
+            ).toInsertable(),
           );
 
       // Assert
@@ -157,15 +184,15 @@ void main() {
 
     test('INV-04: allows several packagings with a null barcode', () async {
       // Arrange & Act
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 1).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p2', factor: 12).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p3', factor: 15).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(_packaging(id: 'p1', factor: 1).toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(_packaging(id: 'p2', factor: 12).toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(_packaging(id: 'p3', factor: 15).toInsertable());
 
       // Assert
       // Most shrink-wrapped packs the store receives carry no barcode of their
@@ -176,8 +203,9 @@ void main() {
 
     test('INV-06: rejects a returnable with is_chillable = 1', () async {
       // Arrange & Act
-      Future<void> insertChillableReturnable() =>
-          db.into(db.productsTable).insert(
+      Future<void> insertChillableReturnable() => db
+          .into(db.productsTable)
+          .insert(
             const Product(
               id: 'prod-bad',
               name: 'Botella retornable helada',
@@ -214,10 +242,9 @@ void main() {
 
     test('INV-09: rejects a sale packaging without a price', () async {
       // Arrange & Act
-      Future<void> insertPricelessSalePackaging() =>
-          db.into(db.packagingsTable).insert(
-            _packaging(id: 'p1', factor: 1, price: null).toInsertable(),
-          );
+      Future<void> insertPricelessSalePackaging() => db
+          .into(db.packagingsTable)
+          .insert(_packaging(id: 'p1', factor: 1, price: null).toInsertable());
 
       // Assert
       await expectLater(
@@ -234,14 +261,16 @@ void main() {
 
     test('INV-09: accepts a purchase-only packaging without a price', () async {
       // Arrange & Act
-      await db.into(db.packagingsTable).insert(
-        _packaging(
-          id: 'p1',
-          factor: 24,
-          price: null,
-          type: PackagingType.purchase,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p1',
+              factor: 24,
+              price: null,
+              type: PackagingType.purchase,
+            ).toInsertable(),
+          );
 
       // Assert
       // A `Caja x24` the supplier delivers and the store breaks open never gets
@@ -253,24 +282,26 @@ void main() {
 
     test('INV-20: rejects a negative average cost', () async {
       // Arrange & Act
-      Future<void> insertNegativeCost() => db.into(db.productsTable).insert(
-        const Product(
-          id: 'prod-negative-cost',
-          name: 'Producto con costo negativo',
-          categoryId: 'cat-1',
-          currentStock: 0,
-          reorderLevel: 0,
-          averageCost: -1,
-          isReturnable: false,
-          isChillable: false,
-          isActive: true,
-          pendingReview: false,
-          createdByUserId: null,
-          createdAt: 1,
-          updatedAt: 1,
-          deletedAt: null,
-        ).toInsertable(),
-      );
+      Future<void> insertNegativeCost() => db
+          .into(db.productsTable)
+          .insert(
+            const Product(
+              id: 'prod-negative-cost',
+              name: 'Producto con costo negativo',
+              categoryId: 'cat-1',
+              currentStock: 0,
+              reorderLevel: 0,
+              averageCost: -1,
+              isReturnable: false,
+              isChillable: false,
+              isActive: true,
+              pendingReview: false,
+              createdByUserId: null,
+              createdAt: 1,
+              updatedAt: 1,
+              deletedAt: null,
+            ).toInsertable(),
+          );
 
       // Assert
       // Its named test belongs to Phase 4, where the weighted-average branch that
@@ -363,35 +394,44 @@ void main() {
       // A returnable product with its deposit packaging (BR-30), and a sellable
       // packaging on the main product that will link to it.
       await db.into(db.productsTable).insert(_returnableProduct.toInsertable());
-      await db.into(db.packagingsTable).insert(
-        _packaging(id: 'p-crate', productId: 'prod-1', factor: 12)
-            .toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        _packaging(
-          id: 'p-deposit',
-          productId: 'prod-returnable',
-          factor: 1,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p-crate',
+              productId: 'prod-1',
+              factor: 12,
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(
+              id: 'p-deposit',
+              productId: 'prod-returnable',
+              factor: 1,
+            ).toInsertable(),
+          );
     });
 
-    test('INV-08: rejects the same returnable twice in one packaging',
-        () async {
+    test('INV-08: rejects the same returnable twice in one packaging', () async {
       // Arrange
-      await db.into(db.packagingReturnablesTable).insert(
-        PackagingReturnablesTableCompanion.insert(
-          packagingId: 'p-crate',
-          returnableProductId: 'prod-returnable',
-          quantity: 12,
-          createdAt: 1,
-          updatedAt: 1,
-        ),
-      );
+      await db
+          .into(db.packagingReturnablesTable)
+          .insert(
+            PackagingReturnablesTableCompanion.insert(
+              packagingId: 'p-crate',
+              returnableProductId: 'prod-returnable',
+              quantity: 12,
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
 
       // Act
-      Future<void> insertDuplicateLink() =>
-          db.into(db.packagingReturnablesTable).insert(
+      Future<void> insertDuplicateLink() => db
+          .into(db.packagingReturnablesTable)
+          .insert(
             PackagingReturnablesTableCompanion.insert(
               packagingId: 'p-crate',
               returnableProductId: 'prod-returnable',
@@ -418,45 +458,55 @@ void main() {
       );
     });
 
-    test('INV-08: allows the same returnable again once the link is deleted',
-        () async {
-      // Arrange
-      await db.into(db.packagingReturnablesTable).insert(
-        PackagingReturnablesTableCompanion.insert(
-          packagingId: 'p-crate',
-          returnableProductId: 'prod-returnable',
-          quantity: 12,
-          deletedAt: const Value(1_755_500_000_000),
-          createdAt: 1,
-          updatedAt: 1,
-        ),
-      );
+    test(
+      'INV-08: allows the same returnable again once the link is deleted',
+      () async {
+        // Arrange
+        await db
+            .into(db.packagingReturnablesTable)
+            .insert(
+              PackagingReturnablesTableCompanion.insert(
+                packagingId: 'p-crate',
+                returnableProductId: 'prod-returnable',
+                quantity: 12,
+                deletedAt: const Value(1_755_500_000_000),
+                createdAt: 1,
+                updatedAt: 1,
+              ),
+            );
 
-      // Act
-      await db.into(db.packagingReturnablesTable).insert(
-        PackagingReturnablesTableCompanion.insert(
-          packagingId: 'p-crate',
-          returnableProductId: 'prod-returnable',
-          quantity: 12,
-          createdAt: 1,
-          updatedAt: 1,
-        ),
-      );
+        // Act
+        await db
+            .into(db.packagingReturnablesTable)
+            .insert(
+              PackagingReturnablesTableCompanion.insert(
+                packagingId: 'p-crate',
+                returnableProductId: 'prod-returnable',
+                quantity: 12,
+                createdAt: 1,
+                updatedAt: 1,
+              ),
+            );
 
-      // Assert
-      // A soft-deleted link must not reserve the combination forever, consistent
-      // with every other partial unique index in the schema.
-      expect(await db.select(db.packagingReturnablesTable).get(), hasLength(2));
-    });
+        // Assert
+        // A soft-deleted link must not reserve the combination forever, consistent
+        // with every other partial unique index in the schema.
+        expect(
+          await db.select(db.packagingReturnablesTable).get(),
+          hasLength(2),
+        );
+      },
+    );
   });
 
   group('referential integrity', () {
-    test('should reject a packaging pointing at a product that does not exist',
-        () async {
+    test('should reject a packaging pointing at a product that does not exist', () async {
       // Arrange & Act
-      Future<void> insertOrphan() => db.into(db.packagingsTable).insert(
-        _packaging(id: 'p1', factor: 1, productId: 'ghost').toInsertable(),
-      );
+      Future<void> insertOrphan() => db
+          .into(db.packagingsTable)
+          .insert(
+            _packaging(id: 'p1', factor: 1, productId: 'ghost').toInsertable(),
+          );
 
       // Assert
       // Only meaningful because `PRAGMA foreign_keys = ON` runs on every
