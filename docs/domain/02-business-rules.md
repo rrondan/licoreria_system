@@ -205,7 +205,8 @@ The store is registered under the **Nuevo RUS** and is **not required to issue e
 documents** (art. 3 of *R.S. 279-2019/SUNAT* and amendments — Peruvian tax authority resolution).
 
 **BR-40 — What the system prints is an internal receipt with no tax validity.**
-The receipt footer must say so explicitly, so nobody is misled.
+The receipt footer must say so explicitly, so nobody is misled. It also tells the customer to ask
+for their Boleta, except when the sale already has one (decided by the developer on 2026-12-12).
 
 **BR-41 — The physical Boleta is recorded, not generated.**
 It is filled in from a printer-authorized book; the shopkeeper records its series and number.

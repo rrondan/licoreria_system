@@ -195,6 +195,8 @@ Vuelto                                  S/ 13.00
 Template rules:
 
 - The "not a tax document" notice is **mandatory** (BR-40). Do not remove it or shrink it.
+  `Solicite su boleta si la requiere` under it is printed only when the sale has no Boleta recorded
+  (decided by the developer on 2026-12-12).
 - The chilled surcharge is shown **indented under its product** as `HELADA`, so the customer
   understands where the amount comes from.
 - **Returnable deposits are printed in a `DEPOSITOS` block of their own, after the merchandise**,
