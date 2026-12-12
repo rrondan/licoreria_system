@@ -103,7 +103,8 @@ class _BoletaDialogState extends State<_BoletaDialog> {
       _refusal = null;
     });
     final refusal = await widget.onSubmit(boleta);
-    if (!mounted) return;
+    // Already on its way out: closing it again would close the page behind.
+    if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
       Navigator.of(context).pop();
       return;
@@ -118,53 +119,57 @@ class _BoletaDialogState extends State<_BoletaDialog> {
   @override
   Widget build(BuildContext context) {
     final sale = widget.sale;
-    return AlertDialog(
-      title: Text(
-        AppStrings.replace(SalesStrings.boletaTitle, {
-          'number': '${sale.receiptNumber}',
-        }),
-      ),
-      content: SizedBox(
-        width: AppSpacing.exchangeDialogWidth,
-        child: Form(
-          key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // The floating labels rise above the fields.
-              AppSpacing.verticalSm,
-              BoletaFields(
-                controller: _fields,
-                onSubmitted: _save,
-                idNumberRequiredOver: _idNumberRequiredOver,
-              ),
-              if (_refusal case final refusal?) ...[
-                AppSpacing.verticalMd,
-                Text(refusal, style: AppTextStyles.error),
+    // Leaving while it saves would lose the answer, a refusal included.
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: AlertDialog(
+        title: Text(
+          AppStrings.replace(SalesStrings.boletaTitle, {
+            'number': '${sale.receiptNumber}',
+          }),
+        ),
+        content: SizedBox(
+          width: AppSpacing.exchangeDialogWidth,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The floating labels rise above the fields.
+                AppSpacing.verticalSm,
+                BoletaFields(
+                  controller: _fields,
+                  onSubmitted: _save,
+                  idNumberRequiredOver: _idNumberRequiredOver,
+                ),
+                if (_refusal case final refusal?) ...[
+                  AppSpacing.verticalMd,
+                  Text(refusal, style: AppTextStyles.error),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ),
-      actions: [
-        if (sale.boleta != null)
+        actions: [
+          if (sale.boleta != null)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              onPressed: () => _submit(null),
+              child: const Text(SalesStrings.boletaRemove),
+            ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () => _submit(null),
-            child: const Text(SalesStrings.boletaRemove),
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text(SalesStrings.cancel),
           ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(SalesStrings.cancel),
-        ),
-        FilledButton(
-          focusNode: _saveFocus,
-          onPressed: _save,
-          child: const Text(SalesStrings.boletaSave),
-        ),
-      ],
+          FilledButton(
+            focusNode: _saveFocus,
+            onPressed: _save,
+            child: const Text(SalesStrings.boletaSave),
+          ),
+        ],
+      ),
     );
   }
 }

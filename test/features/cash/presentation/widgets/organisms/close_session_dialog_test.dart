@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
@@ -26,6 +29,7 @@ void main() {
     WidgetTester tester, {
     UndocumentedSales undocumented = noUndocumentedSales,
     String? refusal,
+    Future<String?>? answer,
   }) async {
     CashCountInput? result;
     await pumpHosted(
@@ -37,7 +41,7 @@ void main() {
             session: session.copyWith(undocumented: undocumented),
             onSubmit: (count) async {
               result = count;
-              return refusal;
+              return answer ?? refusal;
             },
           ),
           child: const Text('show'),
@@ -103,6 +107,51 @@ void main() {
       notes: 'Todo en orden',
       consolidatedBoleta: null,
     ));
+  });
+
+  testWidgets('going back while it saves keeps the dialog until the answer, '
+      'and never closes the page behind', (tester) async {
+    // Arrange
+    final answer = Completer<String?>();
+    await show(tester, answer: answer.future);
+    await tester.enterText(counted(), '60');
+    await tester.tap(closeButton());
+    await tester.pump();
+
+    // Act
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.text(CashStrings.cancel));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // Act
+    answer.complete(null);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('show'), findsOneWidget);
+  });
+
+  testWidgets('Cancelar in the same instant as Cerrar caja closes the dialog '
+      'alone, not the page behind', (tester) async {
+    // Arrange
+    final answer = Completer<String?>();
+    await show(tester, answer: answer.future);
+    await tester.enterText(counted(), '60');
+
+    // Act — no frame between the two.
+    await tester.tap(closeButton());
+    await tester.tap(find.text(CashStrings.cancel));
+    await tester.pump();
+    answer.complete(null);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('show'), findsOneWidget);
   });
 
   testWidgets('BR-72: a shortfall warns with both amounts, and closes once '

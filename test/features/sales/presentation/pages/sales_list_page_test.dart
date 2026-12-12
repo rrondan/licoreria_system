@@ -469,6 +469,56 @@ void main() {
       expect(sent(), const SaveBoletaParams(saleId: 'sale-2', boleta: null));
     });
 
+    testWidgets('going back while it saves keeps the dialog until the answer, '
+        'and never closes the page behind', (tester) async {
+      // Arrange
+      final answer = Completer<Result<void, AppError>>();
+      when(() => saveBoleta(any())).thenAnswer((_) => answer.future);
+      await pumpPage(tester);
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.pump();
+
+      // Act
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(find.text(SalesStrings.cancel));
+      await tester.pump();
+
+      // Assert
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // Act
+      answer.complete(const Success(null));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SalesListPageBody), findsOneWidget);
+    });
+
+    testWidgets('Cancelar in the same instant as Guardar closes the dialog '
+        'alone, not the page behind', (tester) async {
+      // Arrange
+      final answer = Completer<Result<void, AppError>>();
+      when(() => saveBoleta(any())).thenAnswer((_) => answer.future);
+      await pumpPage(tester);
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+
+      // Act — no frame between the two.
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.tap(find.text(SalesStrings.cancel));
+      await tester.pump();
+      answer.complete(const Success(null));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SalesListPageBody), findsOneWidget);
+    });
+
     testWidgets('a refused Boleta says why in the dialog, with what she typed '
         'still there', (tester) async {
       // Arrange

@@ -129,7 +129,8 @@ class _CloseSessionDialogState extends State<_CloseSessionDialog> {
       notes: notes.isEmpty ? null : notes,
       consolidatedBoleta: _issuedConsolidated ? _boleta.value : null,
     ));
-    if (!mounted) return;
+    // Already on its way out: closing it again would close the page behind.
+    if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
       Navigator.of(context).pop();
       return;
@@ -260,52 +261,56 @@ class _CloseSessionDialogState extends State<_CloseSessionDialog> {
   Widget build(BuildContext context) {
     final sales = widget.session.undocumented;
     final hasUndocumented = sales.smallCount > 0 || sales.largeCount > 0;
-    return AlertDialog(
-      title: const Text(CashStrings.closeTitle),
-      content: SizedBox(
-        width: hasUndocumented
-            ? AppSpacing.checkoutDialogWidth
-            : AppSpacing.formColumnWidth,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-            child: hasUndocumented
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpacing.xl,
-                    children: [
-                      // Tab finishes the count before it moves across.
-                      Expanded(child: FocusTraversalGroup(child: _count())),
-                      Expanded(
-                        child: FocusTraversalGroup(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _undocumented(),
+    // Leaving while it saves would lose the answer, a refusal included.
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: AlertDialog(
+        title: const Text(CashStrings.closeTitle),
+        content: SizedBox(
+          width: hasUndocumented
+              ? AppSpacing.checkoutDialogWidth
+              : AppSpacing.formColumnWidth,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+              child: hasUndocumented
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpacing.xl,
+                      children: [
+                        // Tab finishes the count before it moves across.
+                        Expanded(child: FocusTraversalGroup(child: _count())),
+                        Expanded(
+                          child: FocusTraversalGroup(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: _undocumented(),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : _count(),
+                      ],
+                    )
+                  : _count(),
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text(CashStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: _submit,
+            child: Text(
+              _varianceWarning == null
+                  ? CashStrings.closeSession
+                  : CashStrings.varianceConfirm,
+            ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(CashStrings.cancel),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(
-            _varianceWarning == null
-                ? CashStrings.closeSession
-                : CashStrings.varianceConfirm,
-          ),
-        ),
-      ],
     );
   }
 }

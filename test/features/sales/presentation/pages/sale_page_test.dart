@@ -767,6 +767,60 @@ void main() {
       expect(sent().boleta, testBoleta);
     });
 
+    testWidgets('going back while it saves keeps the dialog until the answer, '
+        'so a refusal is still read', (tester) async {
+      // Arrange
+      const why = 'La boleta 001-000046 ya está anotada en la venta N° 7.';
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.tap(find.text(SalesStrings.back));
+      await tester.pumpAndSettle();
+      answer.complete(
+        const Error(
+          AppError.business(message: why, code: 'BR-41', context: null),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(why), findsOneWidget);
+
+      // Act — with the answer read, she can go back.
+      await press(tester, LogicalKeyboardKey.escape);
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SalePageBody), findsOneWidget);
+    });
+
+    testWidgets('Esc in the same instant as Enter closes the dialog alone, '
+        'not the page behind', (tester) async {
+      // Arrange
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+
+      // Act — no frame between the keys; the sale is recorded while the
+      // dialog fades out.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      answer.complete(const Success(recorded));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SalePageBody), findsOneWidget);
+      expect(state().lastSale, recorded);
+    });
+
     testWidgets('F4 again puts it away: the sale goes without one', (
       tester,
     ) async {
