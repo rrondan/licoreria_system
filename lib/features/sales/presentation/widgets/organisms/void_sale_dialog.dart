@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/constants/payment_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
@@ -9,7 +10,7 @@ import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
-import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
+
 import 'package:licoreria_system/features/sales/presentation/forms/sales_field_validators.dart';
 
 /// What she confirmed: the reason, and whether she accepted a cash refund
@@ -18,8 +19,9 @@ typedef VoidSaleInput = ({String reason, bool allowOverdraw});
 
 /// Asks for the reason of a void (INV-13) and says what to give back, by each
 /// way it was paid (decided 2026-12-11): the cash leaves the drawer; Yape,
-/// Plin and card go back outside the system. A cash refund larger than
-/// [expectedCash] asks her to confirm first, as a withdrawal does (BR-77).
+/// Plin and card go back outside the system; what went on the tab comes off
+/// the customer's debt (BR-24). A cash refund larger than [expectedCash] asks
+/// her to confirm first, as a withdrawal does (BR-77).
 ///
 /// [overdrawRefused]: the transaction refused it for BR-77 after she sent it,
 /// because the drawer changed meanwhile. The dialog opens again with
@@ -129,11 +131,14 @@ class _VoidSaleDialogState extends State<_VoidSaleDialog> {
                   style: AppTextStyles.bodySecondary,
                 ),
                 AppSpacing.verticalMd,
-                const Text(
-                  SalesStrings.refundTitle,
-                  style: AppTextStyles.label,
-                ),
-                AppSpacing.verticalXxs,
+                // All of it on the tab: there is nothing to give back.
+                if (sale.cashPart > 0 || sale.paidOtherwise.isNotEmpty) ...[
+                  const Text(
+                    SalesStrings.refundTitle,
+                    style: AppTextStyles.label,
+                  ),
+                  AppSpacing.verticalXxs,
+                ],
                 if (sale.cashPart > 0)
                   Text(
                     AppStrings.replace(SalesStrings.refundCash, {
@@ -145,10 +150,22 @@ class _VoidSaleDialogState extends State<_VoidSaleDialog> {
                   Text(
                     AppStrings.replace(SalesStrings.refundOther, {
                       'amount': Money.format(payment.amount),
-                      'method': SaleLabels.method(payment.method),
+                      'method': PaymentStrings.of(payment.method),
                     }),
                     style: AppTextStyles.bodyStrong,
                   ),
+                if (sale.tabPart > 0) ...[
+                  if (sale.tabPart < sale.total) AppSpacing.verticalMd,
+                  const Text(SalesStrings.tabTitle, style: AppTextStyles.label),
+                  AppSpacing.verticalXxs,
+                  Text(
+                    AppStrings.replace(SalesStrings.tabTakenBack, {
+                      'amount': Money.format(sale.tabPart),
+                      'name': sale.customerName ?? '',
+                    }),
+                    style: AppTextStyles.bodyStrong,
+                  ),
+                ],
                 AppSpacing.verticalMd,
                 TextFormField(
                   controller: _reason,

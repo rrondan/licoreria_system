@@ -82,7 +82,6 @@ extension SalesListReadyView on SalesListReady {
         !sale.isVoidableBy(userId: viewer, mayVoidOthers: mayVoidOthers)) {
       return SalesStrings.cannotVoidOthers;
     }
-    if (sale.hasTabPart) return SalesStrings.cannotVoidTab;
     return null;
   }
 }

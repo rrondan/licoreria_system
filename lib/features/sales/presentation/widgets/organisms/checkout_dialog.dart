@@ -3,30 +3,35 @@ import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/constants/payment_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/checkout_amounts.dart';
-import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sales_field_validators.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/atoms.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/molecules.dart';
+import 'package:licoreria_system/features/sales/presentation/widgets/organisms/tab_customer_picker.dart';
 
 /// Checkout — F1 steps 6 to 8, a dialog over the cart (ADR-0013 rule 4), laid
 /// out as the 2026-12-10 redesign's boards D2 to D4.
 ///
 /// Cash is selected on open, with the received field focused: she types what
 /// the customer handed over, or presses a round amount, and reads the change
-/// on dark. Empty received means the exact amount. F5 to F9 switch method. In
-/// mixed the four amounts must add up to the total: until they do, the panel
-/// says how much is missing or over and confirming is off. Enter confirms
-/// from anywhere, Esc goes back to the cart.
+/// on dark. Empty received means the exact amount. F5 to F9 switch method, and
+/// F3 puts it all on a customer's tab. In mixed the amounts must add up to the
+/// total: until they do, the panel says how much is missing or over and
+/// confirming is off. Enter confirms from anywhere, Esc goes back to the cart.
+///
+/// Anything on the tab needs a customer from [tabCustomers] (BR-80): until one
+/// is picked, confirming is off.
 ///
 /// F4 records the next Boleta of the book with the sale (BR-41): the system
 /// fills in its number, and she types one only if the paper differs. When
@@ -35,7 +40,7 @@ import 'package:licoreria_system/features/sales/presentation/widgets/molecules.d
 /// reminder then, and no number filled in.
 ///
 /// The result is the payments, which add up to the total (BR-22), the change
-/// to show, which is not stored, and the Boleta.
+/// to show, which is not stored, the Boleta, and the customer of the tab part.
 ///
 /// [onSubmit] records it and answers `null`, or why it was refused: the dialog
 /// then stays open and says so, with what she typed still there.
@@ -45,6 +50,7 @@ Future<void> showCheckoutDialog(
   required int merchandise,
   required String counts,
   required BoletaBook? boletaBook,
+  required List<TabCustomer> tabCustomers,
   required Future<String?> Function(CheckoutResult) onSubmit,
 }) => showDialog<void>(
   context: context,
@@ -53,6 +59,7 @@ Future<void> showCheckoutDialog(
     merchandise: merchandise,
     counts: counts,
     boletaBook: boletaBook,
+    tabCustomers: tabCustomers,
     onSubmit: onSubmit,
   ),
 );
@@ -61,15 +68,17 @@ typedef CheckoutResult = ({
   List<SalePayment> payments,
   int change,
   Boleta? boleta,
+  String? customerId,
 });
 typedef _Paid = ({List<SalePayment> payments, int change});
 
 enum _Mode {
-  cash(SalesStrings.keyF5, SalesStrings.methodCash, LogicalKeyboardKey.f5),
-  yape(SalesStrings.keyF6, SalesStrings.methodYape, LogicalKeyboardKey.f6),
-  plin(SalesStrings.keyF7, SalesStrings.methodPlin, LogicalKeyboardKey.f7),
-  card(SalesStrings.keyF8, SalesStrings.methodCard, LogicalKeyboardKey.f8),
-  mixed(SalesStrings.keyF9, SalesStrings.methodMixed, LogicalKeyboardKey.f9);
+  cash(SalesStrings.keyF5, PaymentStrings.cash, LogicalKeyboardKey.f5),
+  yape(SalesStrings.keyF6, PaymentStrings.yape, LogicalKeyboardKey.f6),
+  plin(SalesStrings.keyF7, PaymentStrings.plin, LogicalKeyboardKey.f7),
+  card(SalesStrings.keyF8, PaymentStrings.card, LogicalKeyboardKey.f8),
+  mixed(SalesStrings.keyF9, SalesStrings.methodMixed, LogicalKeyboardKey.f9),
+  tab(SalesStrings.keyF3, PaymentStrings.tab, LogicalKeyboardKey.f3);
 
   const _Mode(this.keyLabel, this.label, this.key);
 
@@ -93,6 +102,7 @@ class _CheckoutDialog extends StatefulWidget {
     required this.merchandise,
     required this.counts,
     required this.boletaBook,
+    required this.tabCustomers,
     required this.onSubmit,
   });
 
@@ -100,6 +110,7 @@ class _CheckoutDialog extends StatefulWidget {
   final int merchandise;
   final String counts;
   final BoletaBook? boletaBook;
+  final List<TabCustomer> tabCustomers;
   final Future<String?> Function(CheckoutResult) onSubmit;
 
   @override
@@ -124,6 +135,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
 
   final _boleta = BoletaFieldsController();
   bool _withBoleta = false;
+
+  /// Whose tab it goes on, kept while she switches between methods.
+  TabCustomer? _customer;
+  final _customerFocus = FocusNode();
 
   bool _isSubmitting = false;
 
@@ -156,6 +171,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       node.dispose();
     }
     _dialogFocus.dispose();
+    _customerFocus.dispose();
     _boleta.dispose();
     super.dispose();
   }
@@ -169,9 +185,24 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           _receivedFocus.requestFocus();
         case _Mode.mixed:
           _partFocus[_current]!.requestFocus();
-        case _Mode.yape || _Mode.plin || _Mode.card:
+        case _Mode.tab when _customer == null && widget.tabCustomers.isNotEmpty:
+          _customerFocus.requestFocus();
+        case _Mode.yape || _Mode.plin || _Mode.card || _Mode.tab:
           _dialogFocus.requestFocus();
       }
+    });
+  }
+
+  /// Picked, the keyboard goes to the dialog, where Enter confirms; to pick
+  /// another one, back to the search.
+  void _setCustomer(TabCustomer? customer) {
+    setState(() {
+      _refusal = null;
+      _customer = customer;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      (customer == null ? _customerFocus : _dialogFocus).requestFocus();
     });
   }
 
@@ -214,7 +245,38 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   int get _missing =>
       CheckoutAmounts.missing(total: widget.total, parts: _amounts);
 
-  bool get _canConfirm => _mode != _Mode.mixed || _missing == 0;
+  /// What of the sale goes on the tab as it stands.
+  int get _onTab => switch (_mode) {
+    _Mode.tab => widget.total,
+    _Mode.mixed => _amounts[PaymentMethod.tab] ?? 0,
+    _Mode.cash || _Mode.yape || _Mode.plin || _Mode.card => 0,
+  };
+
+  /// Why confirming is off, or `null` when it is on.
+  String? get _whyNot {
+    if (_mode == _Mode.mixed && _missing != 0) {
+      return AppStrings.replace(SalesStrings.mustBalance, {
+        'total': Money.format(widget.total),
+      });
+    }
+    if (_onTab > 0 && _customer == null) return SalesStrings.tabPickToConfirm;
+    return null;
+  }
+
+  bool get _canConfirm => _whyNot == null;
+
+  String get _confirmNote {
+    final customer = _customer;
+    if (_onTab > 0 && customer != null) {
+      return AppStrings.replace(SalesStrings.confirmNoteTab, {
+        'amount': Money.format(_onTab),
+        'name': customer.name,
+      });
+    }
+    return _mode == _Mode.mixed
+        ? SalesStrings.confirmNoteMixed
+        : SalesStrings.confirmNote;
+  }
 
   void _setReceived(int amount) {
     _received.text = Money.formatForInput(amount);
@@ -234,6 +296,11 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   }
 
   Future<void> _submit() async {
+    if (_whyNot == SalesStrings.tabPickToConfirm) {
+      // All that is missing is whose tab: Enter goes there.
+      _customerFocus.requestFocus();
+      return;
+    }
     if (!_canConfirm || _isSubmitting) return;
     if (!_formKey.currentState!.validateAndFocusFirstError()) return;
     final total = widget.total;
@@ -255,6 +322,8 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         result = _single(PaymentMethod.plin);
       case _Mode.card:
         result = _single(PaymentMethod.card);
+      case _Mode.tab:
+        result = _single(PaymentMethod.tab);
       case _Mode.mixed:
         result = (payments: CheckoutAmounts.mixedPayments(_amounts), change: 0);
     }
@@ -266,6 +335,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       payments: result.payments,
       change: result.change,
       boleta: _withBoleta ? _boleta.value : null,
+      customerId: _onTab > 0 ? _customer?.id : null,
     ));
     // Already on its way out: closing it again would close the page behind.
     if (!mounted || !ModalRoute.of(context)!.isActive) return;
@@ -326,11 +396,20 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                             ),
                         ],
                       ),
-                      switch (_mode) {
+                      ?switch (_mode) {
                         _Mode.cash => _cash(),
                         _Mode.yape || _Mode.plin || _Mode.card => _payWith(),
                         _Mode.mixed => _mixed(),
+                        _Mode.tab => null,
                       },
+                      if (_onTab > 0)
+                        TabCustomerPicker(
+                          customers: widget.tabCustomers,
+                          selected: _customer,
+                          charge: _onTab,
+                          focusNode: _customerFocus,
+                          onChanged: _setCustomer,
+                        ),
                       const Divider(),
                       _boletaSection(),
                       const Divider(),
@@ -339,18 +418,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                         children: [
                           Expanded(
                             child: Text(
-                              _mode == _Mode.mixed
-                                  ? SalesStrings.confirmNoteMixed
-                                  : SalesStrings.confirmNote,
+                              _confirmNote,
                               style: AppTextStyles.caption,
                             ),
                           ),
-                          if (!_canConfirm)
+                          if (_whyNot case final reason?)
                             Flexible(
                               child: Text(
-                                AppStrings.replace(SalesStrings.mustBalance, {
-                                  'total': Money.format(widget.total),
-                                }),
+                                reason,
                                 style: AppTextStyles.bodySmall,
                                 textAlign: TextAlign.end,
                               ),
@@ -538,7 +613,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                     SizedBox(
                       width: AppSpacing.labelColumnWidth,
                       child: Text(
-                        SaleLabels.method(method),
+                        PaymentStrings.of(method),
                         style: AppTextStyles.button.copyWith(
                           color: AppColors.textPrimary,
                         ),
@@ -594,7 +669,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                   ),
                   child: Text(
                     AppStrings.replace(SalesStrings.fillRest, {
-                      'method': SaleLabels.method(_current),
+                      'method': PaymentStrings.of(_current),
                     }),
                   ),
                 ),

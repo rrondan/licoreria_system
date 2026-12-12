@@ -23,6 +23,9 @@ sealed class Sale with _$Sale {
     required String userName,
     required List<SaleLine> lines,
     required List<SalePayment> payments,
+
+    /// Whose tab part of it went on (BR-80), `null` when none did.
+    required String? customerName,
     required String? voidReason,
     required int? voidedAt,
     required String? voidedByName,
@@ -44,9 +47,9 @@ sealed class Sale with _$Sale {
       .where((l) => !l.isReturnableLine)
       .fold(0, (total, l) => total + l.subtotal);
 
-  /// Part of it was sold on the tab. Voiding one is refused until the tab
-  /// (F9) can take the debt back too (PR #11 review, suggestion 6).
-  bool get hasTabPart => payments.any((p) => p.method == PaymentMethod.tab);
+  /// What was left on the customer's tab: what a void takes off their debt
+  /// (BR-24).
+  int get tabPart => SalePayment.tabPartOf(payments);
 
   /// BR-110: [userId] may void this sale if it is theirs, or anyone's with
   /// [mayVoidOthers] (an administrator). The list asks it to show the button;
@@ -56,6 +59,10 @@ sealed class Sale with _$Sale {
 
   /// The payments that never reached the drawer. A void tells her to give
   /// these back by the same means, outside the system (decided 2026-12-11).
-  List<SalePayment> get paidOtherwise =>
-      payments.where((p) => p.method != PaymentMethod.cash).toList();
+  /// What went on the tab was not paid: see [tabPart].
+  List<SalePayment> get paidOtherwise => payments
+      .where(
+        (p) => p.method != PaymentMethod.cash && p.method != PaymentMethod.tab,
+      )
+      .toList();
 }

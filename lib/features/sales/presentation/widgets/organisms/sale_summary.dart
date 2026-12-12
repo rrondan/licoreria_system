@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
@@ -40,7 +41,11 @@ class SaleSummary extends StatelessWidget {
             _LastSale(
               number: sale.receiptNumber,
               change: state.lastChange ?? 0,
-              received: sale.total + (state.lastChange ?? 0),
+              onTab: SalePayment.tabPartOf(state.lastPayments),
+              received:
+                  sale.total -
+                  SalePayment.tabPartOf(state.lastPayments) +
+                  (state.lastChange ?? 0),
               method: state.lastPayments.isEmpty
                   ? null
                   : SaleLabels.payments(state.lastPayments),
@@ -191,12 +196,19 @@ class _LastSale extends StatelessWidget {
   const _LastSale({
     required this.number,
     required this.change,
+    required this.onTab,
     required this.received,
     required this.method,
   });
 
   final int number;
   final int change;
+
+  /// What went on the customer's tab.
+  final int onTab;
+
+  /// What the customer handed over, by whatever method: nothing when it all
+  /// went on the tab.
   final int received;
   final String? method;
 
@@ -233,12 +245,21 @@ class _LastSale extends StatelessWidget {
               ),
             ],
           ),
-          Text(
-            SalesStrings.change,
-            style: AppTextStyles.label.copyWith(color: AppColors.textPrimary),
-          ),
-          Text(Money.format(change), style: AppTextStyles.figureXL),
-          if (method case final method?)
+          if (received > 0) ...[
+            Text(
+              SalesStrings.change,
+              style: AppTextStyles.label.copyWith(color: AppColors.textPrimary),
+            ),
+            Text(Money.format(change), style: AppTextStyles.figureXL),
+          ],
+          if (onTab > 0)
+            Text(
+              AppStrings.replace(SalesStrings.lastOnTab, {
+                'amount': Money.format(onTab),
+              }),
+              style: AppTextStyles.cardTitle,
+            ),
+          if (method case final method? when received > 0)
             Text(
               AppStrings.replace(SalesStrings.lastReceived, {
                 'amount': Money.format(received),

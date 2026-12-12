@@ -6,9 +6,11 @@ import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecas
 import 'package:mocktail/mocktail.dart';
 
 class MockSalesRepository extends Mock implements SalesRepository {
-  /// A book that never arrives, unless a test is about it (BR-41).
+  /// A book and tab customers that never arrive, unless a test is about them
+  /// (BR-41, BR-80).
   MockSalesRepository() {
     when(watchBoletaBook).thenAnswer((_) => const Stream.empty());
+    when(watchTabCustomers).thenAnswer((_) => const Stream.empty());
   }
 }
 

@@ -25,7 +25,7 @@ void main() {
           onPressed: () async {
             final input = await showVoidSaleDialog(
               context,
-              sale: buildSale(payments: payments),
+              sale: buildSale(payments: payments, customerName: 'Cliente Uno'),
               expectedCash: expectedCash,
               initialReason: initialReason,
               overdrawRefused: overdrawRefused,
@@ -49,6 +49,16 @@ void main() {
     );
     expect(find.textContaining('en efectivo'), findsNothing);
     expect(find.text('S/ 32.00 por Plin, fuera del sistema'), findsOneWidget);
+  });
+
+  testWidgets('BR-24: a sale all on the tab gives nothing back, and says whose '
+      'debt goes down', (tester) async {
+    await openDialog(
+      tester,
+      payments: const [SalePayment(method: PaymentMethod.tab, amount: 3200)],
+    );
+    expect(find.text(SalesStrings.refundTitle), findsNothing);
+    expect(find.text('S/ 32.00 de la cuenta de Cliente Uno'), findsOneWidget);
   });
 
   testWidgets('with a reason it returns it trimmed', (tester) async {

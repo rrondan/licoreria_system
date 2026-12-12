@@ -17,7 +17,16 @@ sealed class SalePayment with _$SalePayment {
   /// drawer (BR-71), and so what a sale adds to it and a void takes back
   /// out. Yape, Plin, card and tab never touch it. The one place this rule
   /// is written (PR #11 review, suggestion 8).
-  static int cashPartOf(Iterable<SalePayment> payments) => payments
-      .where((p) => p.method == PaymentMethod.cash)
-      .fold(0, (total, p) => total + p.amount);
+  static int cashPartOf(Iterable<SalePayment> payments) =>
+      _partOf(payments, PaymentMethod.cash);
+
+  /// What of [payments] goes on the customer's tab (BR-81): the only part
+  /// that is owed rather than paid.
+  static int tabPartOf(Iterable<SalePayment> payments) =>
+      _partOf(payments, PaymentMethod.tab);
+
+  static int _partOf(Iterable<SalePayment> payments, PaymentMethod method) =>
+      payments
+          .where((p) => p.method == method)
+          .fold(0, (total, p) => total + p.amount);
 }

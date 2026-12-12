@@ -215,14 +215,14 @@ void main() {
       expect(earlier.whyCannotVoid(first), SalesStrings.cannotVoidEarlierDay);
     });
 
-    test('PR #11 review, 6: a sale with a tab part is not voided here yet', () {
+    test('BR-24: a sale with a part on the tab can be voided', () {
       final onTab = buildSale(
         payments: const [
           SalePayment(method: PaymentMethod.cash, amount: 2000),
           SalePayment(method: PaymentMethod.tab, amount: 1200),
         ],
       );
-      expect(ready.whyCannotVoid(onTab), SalesStrings.cannotVoidTab);
+      expect(ready.whyCannotVoid(onTab), isNull);
     });
 
     test('a voided sale has nothing to explain', () {

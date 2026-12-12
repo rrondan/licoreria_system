@@ -17,8 +17,8 @@ part 'void_sale_usecase.freezed.dart';
 /// and must not be blank (INV-13).
 ///
 /// Everything about the sale itself — whose it is, whether it is voided
-/// already, a tab part, the open session, its business day, the cash in the
-/// drawer — is checked inside the transaction, against the stored rows (PR
+/// already, the open session, its business day, the cash in the drawer — is
+/// checked inside the transaction, against the stored rows (PR
 /// #11 review, suggestion 3): nothing a caller passes in can stand for them.
 @injectable
 class VoidSaleUseCase implements UseCase<void, VoidSaleParams> {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/tab_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -38,6 +39,7 @@ void main() {
     when(
       () => repository.recordSale(
         cart: any(named: 'cart'),
+        customerId: any(named: 'customerId'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
         boleta: any(named: 'boleta'),
@@ -56,6 +58,7 @@ void main() {
     verifyNever(
       () => repository.recordSale(
         cart: any(named: 'cart'),
+        customerId: any(named: 'customerId'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
         boleta: any(named: 'boleta'),
@@ -81,6 +84,7 @@ void main() {
       verify(
         () => repository.recordSale(
           cart: cart,
+          customerId: null,
           payments: payments,
           userId: 'user-assistant',
           boleta: null,
@@ -147,7 +151,7 @@ void main() {
     expect(error.code, 'amount');
   });
 
-  test('the tab is not offered yet and is refused', () async {
+  test('INV-23: rejects a tab payment without a customer', () async {
     final error = await refusal(
       build(),
       RecordSaleParams(
@@ -156,7 +160,39 @@ void main() {
         payments: const [SalePayment(method: PaymentMethod.tab, amount: 3200)],
       ),
     );
-    expect(error.code, 'amount');
+    expect(error.code, 'INV-23');
+    expect(error.message, TabStrings.customerRequired);
+  });
+
+  test('BR-80: a sale on the tab carries its customer', () async {
+    // Arrange
+    final cart = cartOf([(rum(), 1)]);
+    const payments = [
+      SalePayment(method: PaymentMethod.cash, amount: 2000),
+      SalePayment(method: PaymentMethod.tab, amount: 1200),
+    ];
+
+    // Act
+    final result = await build()(
+      RecordSaleParams(
+        change: 0,
+        cart: cart,
+        payments: payments,
+        customerId: 'customer-1',
+      ),
+    );
+
+    // Assert
+    expect(result, const Success<RecordedSale, AppError>(recorded));
+    verify(
+      () => repository.recordSale(
+        cart: cart,
+        payments: payments,
+        customerId: 'customer-1',
+        userId: 'user-admin',
+        boleta: null,
+      ),
+    ).called(1);
   });
 
   test('a line with no quantity is refused', () async {

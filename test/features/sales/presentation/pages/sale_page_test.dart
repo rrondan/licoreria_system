@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -913,6 +914,174 @@ void main() {
       // Assert
       expect(find.textContaining('hace falta el DNI'), findsOneWidget);
       verifyNever(() => recordSale(any()));
+    });
+  });
+
+  group('checkout: the tab — F9, BR-80 to BR-82', () {
+    const ana = TabCustomer(
+      id: 'c-ana',
+      name: 'Ana',
+      phone: '900 000 000',
+      balance: 1000,
+      creditLimit: 4000,
+    );
+    const beto = TabCustomer(
+      id: 'c-beto',
+      name: 'Beto',
+      phone: null,
+      balance: 0,
+      creditLimit: 0,
+    );
+
+    Future<void> checkout(
+      WidgetTester tester, {
+      List<TabCustomer> customers = const [ana, beto],
+    }) async {
+      when(repository.watchTabCustomers)
+          .thenAnswer((_) => Stream.value(customers));
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+    }
+
+    RecordSaleParams sent() =>
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+
+    testWidgets('F3, the arrows and Enter put it all on a customer\'s tab, '
+        'with no mouse', (tester) async {
+      // Arrange
+      await checkout(tester);
+
+      // Act — nobody picked yet: confirming is off.
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert — picked, not charged.
+      verifyNever(() => recordSale(any()));
+      expect(find.text('Con esta venta deberá S/ 32.00'), findsOneWidget);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsNothing);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      final params = sent();
+      expect(params.customerId, 'c-beto');
+      expect(params.payments, const [
+        SalePayment(method: PaymentMethod.tab, amount: 3200),
+      ]);
+      // The last sale owes nothing back.
+      expect(find.text('Fiado: S/ 32.00'), findsOneWidget);
+      expect(find.text(SalesStrings.change), findsNothing);
+    });
+
+    testWidgets('BR-82: over the limit it warns, and charges all the '
+        'same', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.enterText(
+        find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+        'an',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Beto'), findsNothing);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text('Con esta venta deberá S/ 42.00'), findsOneWidget);
+      expect(
+        find.text('Pasa su límite de S/ 40.00. Puedes fiarle igual.'),
+        findsOneWidget,
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(sent().customerId, 'c-ana');
+    });
+
+    testWidgets('BR-22: part in cash, the rest on the tab', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(0), '20');
+      await tester.enterText(find.byType(TextFormField).at(4), '12');
+      await tester.pumpAndSettle();
+
+      // Act — it adds up, but nobody was picked: Enter goes to pick them, the
+      // next one picks and the last one charges.
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+            )
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      verifyNever(() => recordSale(any()));
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      final params = sent();
+      expect(params.customerId, 'c-ana');
+      expect(params.payments, const [
+        SalePayment(method: PaymentMethod.cash, amount: 2000),
+        SalePayment(method: PaymentMethod.tab, amount: 1200),
+      ]);
+    });
+
+    testWidgets('a customer picked and then paid in cash is not sent', (
+      tester,
+    ) async {
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.f5);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(sent().customerId, isNull);
+    });
+
+    testWidgets('"Cambiar cliente" goes back to the search', (tester) async {
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.tap(find.text(SalesStrings.tabChange));
+      await tester.pumpAndSettle();
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Beto'), findsOneWidget);
+    });
+
+    testWidgets('with nobody allowed a tab it says who registers them', (
+      tester,
+    ) async {
+      await checkout(tester, customers: const []);
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text(SalesStrings.tabNoCustomers), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      verifyNever(() => recordSale(any()));
+    });
+
+    testWidgets('mixed, the customers and the Boleta fit the store screen '
+        '(ADR-0038)', (tester) async {
+      await checkout(
+        tester,
+        customers: [
+          for (var i = 0; i < 9; i++)
+            ana.copyWith(id: 'c-$i', name: 'Cliente con un nombre largo $i'),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await press(tester, LogicalKeyboardKey.f4);
+      expect(tester.takeException(), isNull);
     });
   });
 }

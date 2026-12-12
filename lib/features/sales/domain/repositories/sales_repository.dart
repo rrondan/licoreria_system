@@ -1,6 +1,7 @@
 import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
@@ -25,9 +26,14 @@ abstract interface class SalesRepository {
   /// Re-emits when a Boleta is recorded or a threshold changes.
   Stream<BoletaBook> watchBoletaBook();
 
+  /// The customers who may buy on the tab, with what they owe (BR-80, BR-82),
+  /// by name. Re-emits when a customer or their balance changes.
+  Stream<List<TabCustomer>> watchTabCustomers();
+
   /// Records the sale in one transaction — BR-21: the sale, its lines with
   /// their snapshots, the deposit lines, the payments, the stock movements,
-  /// the cash movement for the cash part, and each row's outbox entry.
+  /// the cash movement for the cash part, the charge for the tab part, and
+  /// each row's outbox entry.
   ///
   /// The receipt number is the next one, taken inside the transaction (BR-25,
   /// INV-12). Refused with code `BR-20` when no session is open and `BR-76`
@@ -36,11 +42,16 @@ abstract interface class SalesRepository {
   /// [boleta] is the one she filled in from the book for this sale, if any
   /// (BR-41). Refused with code `INV-14` without the DNI it needs, and with
   /// `BR-41` when that paper is already recorded.
+  ///
+  /// [customerId] is whose tab the tab part goes on. Refused with code
+  /// `INV-23` without one, and with `BR-80` when they may not take a charge;
+  /// with no tab part it is left out of the sale.
   Future<Result<RecordedSale, AppError>> recordSale({
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
     required Boleta? boleta,
+    required String? customerId,
   });
 
   /// Records [boleta] on sale [saleId] after it was sold, corrects the one it
@@ -59,14 +70,13 @@ abstract interface class SalesRepository {
   Stream<SessionSales?> watchSessionSales();
 
   /// Voids sale [saleId] in one transaction — BR-24, F7 step 4: its stock
-  /// movements reversed, its cash part taken out of the drawer, and the sale
-  /// marked voided with [reason] and who did it (INV-13), each row with its
-  /// outbox entry.
+  /// movements reversed, its cash part taken out of the drawer, its tab part
+  /// taken off the customer's debt, and the sale marked voided with [reason]
+  /// and who did it (INV-13), each row with its outbox entry.
   ///
   /// Refused with code `INV-13` with a blank reason, `BR-110` when the sale is
   /// someone else's and not [mayVoidOthers], `BR-24` when it is already
-  /// voided, is not of the open session or has a tab part, `BR-20` with no
-  /// session open, `BR-76` when the open one is from an earlier business day,
+  /// voided or is not of the open session, `BR-20` with no session open, `BR-76` when the open one is from an earlier business day,
   /// and `BR-77` when its cash part is more than the expected cash, unless
   /// [allowOverdraw]. Each is checked inside the transaction, against the
   /// stored rows (PR #11 review, suggestion 3).

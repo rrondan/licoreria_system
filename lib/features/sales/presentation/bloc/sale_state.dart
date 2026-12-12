@@ -14,6 +14,9 @@ sealed class SaleState with _$SaleState {
 
     /// `null` until it has been read: checkout then suggests no number.
     BoletaBook? boletaBook,
+
+    /// Who may buy on the tab, with what they owe (BR-80, BR-82).
+    @Default(<TabCustomer>[]) List<TabCustomer> tabCustomers,
     @Default(Cart()) Cart cart,
 
     /// The line the keyboard acts on: the one just added, or the one chosen

@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -665,4 +666,51 @@ void main() {
     act: (bloc) => bloc.add(const SaleEvent.messageDismissed()),
     expect: () => [ready],
   );
+
+  blocTest<SaleBloc, SaleState>(
+    'BR-80: should keep who may buy on the tab, read before the catalog or '
+    'after',
+    build: build,
+    setUp: () {
+      when(repository.watchTabCustomers)
+          .thenAnswer((_) => Stream.value(const [_tabCustomer]));
+      when(repository.watchSellablePackagings)
+          .thenAnswer((_) => Stream.value(catalog));
+      when(repository.watchSellingStatus)
+          .thenAnswer((_) => Stream.value(const SellingStatus.open()));
+    },
+    act: (bloc) => bloc.add(const SaleEvent.started()),
+    verify: (bloc) =>
+        expect((bloc.state as SaleReady).tabCustomers, const [_tabCustomer]),
+  );
+
+  blocTest<SaleBloc, SaleState>(
+    'BR-80: should record the sale on the tab of the customer picked',
+    build: build,
+    setUp: () =>
+        when(() => recordSale(any()))
+            .thenAnswer((_) async => const Success(recorded)),
+    seed: () => ready.copyWith(cart: cartOf([(rum(), 1)])),
+    act: (bloc) => bloc.add(
+      const SaleEvent.checkoutConfirmed(
+        payments: [SalePayment(method: PaymentMethod.tab, amount: 3200)],
+        change: 0,
+        customerId: 'customer-1',
+      ),
+    ),
+    verify: (_) {
+      final params =
+          verify(() => recordSale(captureAny())).captured.single
+              as RecordSaleParams;
+      expect(params.customerId, 'customer-1');
+    },
+  );
 }
+
+const _tabCustomer = TabCustomer(
+  id: 'customer-1',
+  name: 'Cliente Uno',
+  phone: null,
+  balance: 0,
+  creditLimit: 0,
+);

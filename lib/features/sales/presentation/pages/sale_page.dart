@@ -223,6 +223,7 @@ class _SalePageBodyState extends State<SalePageBody> {
       merchandise: ready.cart.merchandiseTotal,
       counts: SaleLabels.counts(ready.cart),
       boletaBook: ready.boletaBook,
+      tabCustomers: ready.tabCustomers,
       onSubmit: _record,
     );
   });
@@ -240,6 +241,7 @@ class _SalePageBodyState extends State<SalePageBody> {
         payments: result.payments,
         change: result.change,
         boleta: result.boleta,
+        customerId: result.customerId,
       ),
     );
     final state = await settled;

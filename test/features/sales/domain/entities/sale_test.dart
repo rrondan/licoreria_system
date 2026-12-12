@@ -44,16 +44,16 @@ void main() {
     );
   });
 
-  test('hasTabPart: a sale with any tab payment (PR #11 review, 6)', () {
-    expect(buildSale().hasTabPart, isFalse);
+  test('BR-80: tabPart is what went on the tab', () {
+    expect(buildSale().tabPart, 0);
     expect(
       buildSale(
         payments: const [
           SalePayment(method: PaymentMethod.cash, amount: 2000),
           SalePayment(method: PaymentMethod.tab, amount: 1200),
         ],
-      ).hasTabPart,
-      isTrue,
+      ).tabPart,
+      1200,
     );
   });
 
