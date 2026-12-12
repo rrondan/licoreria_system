@@ -42,6 +42,7 @@ void main() {
     recordMovement,
     closeSession,
     printing,
+    reprintPause: const Duration(milliseconds: 60),
   );
 
   blocTest<CashSessionBloc, CashSessionState>(
@@ -200,21 +201,27 @@ void main() {
     );
 
     blocTest<CashSessionBloc, CashSessionState>(
-      'should queue it once, however fast she presses twice',
+      'should queue it once for a double click, the second press coming '
+      'after the first was queued',
       build: build,
       seed: () => printable,
-      setUp: () => when(() => printing.reprintLastClose()).thenAnswer(
-        (_) => Future.delayed(
-          const Duration(milliseconds: 10),
-          () => const Success(null),
-        ),
-      ),
-      act: (bloc) => bloc
-        ..add(const CashSessionEvent.closeReprintRequested())
-        ..add(const CashSessionEvent.closeReprintRequested()),
-      wait: const Duration(milliseconds: 50),
+      setUp: () =>
+          when(() => printing.reprintLastClose())
+              .thenAnswer((_) async => const Success(null)),
+      act: (bloc) async {
+        bloc
+          ..add(const CashSessionEvent.closeReprintRequested())
+          ..add(const CashSessionEvent.closeReprintRequested());
+        await pumpEventQueue();
+        bloc.add(const CashSessionEvent.closeReprintRequested());
+      },
+      wait: const Duration(milliseconds: 200),
       expect: () => [
-        printable.copyWith(isSaving: true),
+        printable.copyWith(isReprinting: true),
+        printable.copyWith(
+          isReprinting: true,
+          notice: CashStrings.closeReprintQueued,
+        ),
         printable.copyWith(notice: CashStrings.closeReprintQueued),
       ],
       verify: (_) => verify(() => printing.reprintLastClose()).called(1),
@@ -231,7 +238,7 @@ void main() {
       ),
       act: (bloc) => bloc.add(const CashSessionEvent.closeReprintRequested()),
       expect: () => [
-        printable.copyWith(isSaving: true),
+        printable.copyWith(isReprinting: true),
         printable.copyWith(errorMessage: 'db'),
       ],
     );

@@ -32,8 +32,9 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
     this._repository,
     this._voidSale,
     this._currentUser,
-    this._printing,
-  ) : super(const SalesListState.loading()) {
+    this._printing, {
+    @ignoreParam this.reprintPause = ReceiptPrinting.reprintPause,
+  }) : super(const SalesListState.loading()) {
     on<SalesListStarted>(_onStarted);
     on<SalesListSalesUpdated>(_onSalesUpdated);
     on<SalesListSellingStatusUpdated>(_onSellingStatusUpdated);
@@ -51,6 +52,9 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
   final VoidSaleUseCase _voidSale;
   final CurrentUser _currentUser;
   final ReceiptPrinting _printing;
+
+  /// See [ReceiptPrinting.reprintPause]; shorter in tests.
+  final Duration reprintPause;
 
   StreamSubscription<SessionSales?>? _sales;
 
@@ -203,7 +207,6 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
       emit,
       (s) => switch (result) {
         Success() => s.copyWith(
-          isReprinting: false,
           errorMessage: null,
           notice: AppStrings.replace(SalesStrings.reprintQueued, {
             'number': '${event.sale.receiptNumber}',
@@ -216,6 +219,9 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
         ),
       },
     );
+    if (result is! Success) return;
+    await Future<void>.delayed(reprintPause);
+    _update(emit, (s) => s.copyWith(isReprinting: false));
   }
 
   void _onOverdrawRetryShown(

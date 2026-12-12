@@ -8,6 +8,7 @@ import 'package:licoreria_system/features/printing/domain/entities/closing_summa
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
 import '../../../../support/cash_fixtures.dart';
+import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
 
 /// BR-74 read from rows. A whole day through the real use cases is
@@ -20,7 +21,7 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     dataSource = ClosingSummaryLocalDataSource(db);
-    await insertTestUser(db);
+    await seedSalesCatalog(db);
     await insertTestUser(
       db,
       id: 'user-assistant',
@@ -58,7 +59,103 @@ void main() {
     "${reason == null ? 'NULL' : "'$reason'"}, $morning, 'user-admin')",
   );
 
+  /// A sale as the database stores it: the payments are its total (INV-10).
+  Future<void> sale(
+    int number, {
+    required int merchandise,
+    int deposit = 0,
+    int discount = 0,
+    required Map<String, int> payments,
+    bool voided = false,
+  }) async {
+    final subtotal = merchandise + deposit;
+    final total = subtotal - discount;
+    expect(payments.values.fold<int>(0, (sum, a) => sum + a), total);
+    await db.customStatement(
+      'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+      'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
+      'status, void_reason, voided_at, voided_by_user_id) VALUES '
+      "('sale-$number', 1, 1, $number, 'session-1', $morning, $subtotal, "
+      "$discount, $total, 'user-admin', "
+      "${voided ? "'voided', 'Error', $morning, 'user-admin'" : "'completed', NULL, NULL, NULL"})",
+    );
+    Future<void> line(
+      String id,
+      String product,
+      String packaging,
+      int amount,
+      int returnable,
+    ) => db.customStatement(
+      'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, '
+      'product_id, packaging_id, product_name, packaging_name, factor, '
+      'packaging_quantity, base_quantity, unit_price, subtotal, '
+      'base_unit_cost, is_returnable_line) VALUES '
+      "('$id-$number', 1, 1, 'sale-$number', '$product', '$packaging', 'x', "
+      "'x', 1, 1, 1, $amount, $amount, 0, $returnable)",
+    );
+    await line('m', 'prod-rum', 'pack-rum', merchandise, 0);
+    if (deposit > 0) {
+      await line('d', 'prod-bottle', 'pack-bottle', deposit, 1);
+    }
+    for (final MapEntry(:key, :value) in payments.entries) {
+      await db.customStatement(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('p-$key-$number', 1, 1, 'sale-$number', "
+        "'$key', $value)",
+      );
+    }
+  }
+
   const hour = 3600 * 1000;
+
+  test('BR-102, BR-103: should add up completed sales only, with their '
+      'discount, deposits and mixed payments', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await sale(
+      1,
+      merchandise: 3200,
+      deposit: 50,
+      discount: 250,
+      payments: {'cash': 2000, 'yape': 1000},
+    );
+    await sale(2, merchandise: 1000, payments: {'cash': 600, 'card': 400});
+    await sale(
+      3,
+      merchandise: 9000,
+      deposit: 100,
+      discount: 500,
+      payments: {'cash': 8600},
+      voided: true,
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.completedSales, 2);
+    expect(summary.voidedSales, 1);
+    expect(summary.merchandise, 4200);
+    expect(summary.deposits, 50);
+    expect(summary.discounts, 250);
+    expect(summary.payments, const [
+      ReceiptPayment(method: PaymentMethod.cash, amount: 2600),
+      ReceiptPayment(method: PaymentMethod.yape, amount: 1000),
+      ReceiptPayment(method: PaymentMethod.plin, amount: 0),
+      ReceiptPayment(method: PaymentMethod.card, amount: 400),
+    ]);
+    expect(
+      summary.totalCharged,
+      summary.merchandise + summary.deposits - summary.discounts,
+    );
+  });
 
   test('should read a close with no sales as zeros, every method '
       'listed', () async {

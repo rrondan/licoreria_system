@@ -29,8 +29,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1382 passing, 0 failing**, across 167 test files (2026-12-11, on Windows, on
-  `phase-2/closing-summary`; 1354 across 164 on
+- `flutter test`: **1384 passing, 0 failing**, across 167 test files (2026-12-11, on Windows, on
+  `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
+  across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
   the printing layer walked through by the owner; 1217 across 143 on
   `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
@@ -650,8 +651,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Open, review and merge the closing summary's pull request** (`phase-2/closing-summary`, see
-Decisions made): a close prints its summary with every withdrawal and deposit, and "Reimprimir
+**Merge the closing summary's pull request** (PR #13, `phase-2/closing-summary`, approved and its
+review answered, see Decisions made): a close prints its summary with every withdrawal and deposit, and "Reimprimir
 último cierre" in Caja prints the latest one again. The owner walked it in the demo build on
 2026-12-11, printing to "Archivo (sin impresora)", and found nothing to fix.
 
@@ -792,6 +793,25 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The PR #13 review: approved, four of nine suggestions taken
+
+The review council approved PR #13 at `8bdad7c` with nothing blocking. Each suggestion was checked
+against the code, and the developer agreed to take four:
+
+- **1 and 3, missing tests.** The closing summary's reads are tested with a discount, a deposit,
+  mixed payments and a voided sale; a deleted close does not offer the reprint.
+- **4, the store's cutoff read in three places.** One read now, `AppDatabase.readCutoffMinutes`
+  (`core/database/store_cutoff.dart`).
+- **7, a double click printed two copies.** The button was off only while queueing, which takes
+  milliseconds. It now stays off two seconds after a copy is queued
+  (`ReceiptPrinting.reprintPause`), in Caja and in Ventas, which had the same defect. A copy that
+  could not be queued can be asked for again at once.
+
+Not taken, and why: **2**, `FALTAN` was already asserted by the template test and the end-to-end
+one; **5**, splitting `ReceiptPrinting` before the Boleta grows it, because the Boleta is recorded
+and never printed (BR-41); **6** and **8** asked for no change today; **9**, the assistant printing
+the close again, is the developer's decision of the same day, written in BR-74.
 
 ### 2026-12-11 — The closing summary: three questions answered before writing it
 

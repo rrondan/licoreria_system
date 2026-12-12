@@ -90,16 +90,15 @@ void main() {
       expect(find.text(CashStrings.reprintClose), findsNothing);
     });
 
-    testWidgets('should not take a second press while it queues', (
-      tester,
-    ) async {
+    testWidgets('should not take a second press for a moment, and still open '
+        'the session', (tester) async {
       // Act
       await pumpPage(
         tester,
         const CashSessionState.ready(
           session: null,
           hasClosedSession: true,
-          isSaving: true,
+          isReprinting: true,
         ),
       );
 
@@ -108,6 +107,10 @@ void main() {
         find.widgetWithText(OutlinedButton, CashStrings.reprintClose),
       );
       expect(button.onPressed, isNull);
+      final open = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, CashStrings.openSession),
+      );
+      expect(open.onPressed, isNotNull);
     });
 
     testWidgets('should open it with the float she types', (tester) async {

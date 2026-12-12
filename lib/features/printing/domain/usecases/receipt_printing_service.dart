@@ -5,8 +5,8 @@ import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/printing/domain/repositories/print_queue_repository.dart';
 
-/// The printing feature's side of [ReceiptPrinting]: the sales feature asks,
-/// this queues.
+/// The printing feature's side of [ReceiptPrinting]: the sales and cash
+/// features ask, this queues.
 @LazySingleton(as: ReceiptPrinting)
 class ReceiptPrintingService implements ReceiptPrinting {
   const ReceiptPrintingService(this._queue, this._logger);

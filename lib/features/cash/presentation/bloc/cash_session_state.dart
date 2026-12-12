@@ -15,6 +15,9 @@ sealed class CashSessionState with _$CashSessionState {
     @Default(false) bool hasClosedSession,
     @Default(false) bool isSaving,
 
+    /// The latest close is being queued again, or was a moment ago.
+    @Default(false) bool isReprinting,
+
     /// A refusal or a failure. What was shown stays.
     String? errorMessage,
 

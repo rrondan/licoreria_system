@@ -13,6 +13,11 @@ import 'package:licoreria_system/core/utils/result.dart';
 /// worker sends it to the printer, with retries (ADR-0027), so a printer out
 /// of paper never holds up a sale or a close (prohibition 10, BR-90).
 abstract interface class ReceiptPrinting {
+  /// How long a reprint button stays off once its paper is queued. Queueing
+  /// takes milliseconds, so without it the second press of a double click
+  /// prints another copy (PR #13 review, suggestion 7).
+  static const Duration reprintPause = Duration(seconds: 2);
+
   /// Queues the receipt of the sale just recorded. [change] is what she gave
   /// back from the cash, known only at checkout (BR-22 does not persist it);
   /// the receipt prints it under the cash paid.

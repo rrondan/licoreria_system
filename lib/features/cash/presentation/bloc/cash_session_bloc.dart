@@ -31,8 +31,9 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     this._openSession,
     this._recordMovement,
     this._closeSession,
-    this._printing,
-  ) : super(const CashSessionState.loading()) {
+    this._printing, {
+    @ignoreParam this.reprintPause = ReceiptPrinting.reprintPause,
+  }) : super(const CashSessionState.loading()) {
     on<CashSessionOpened>(_onOpened);
     on<CashSessionUpdated>(_onUpdated);
     on<CashSessionClosedSessionChecked>(_onClosedSessionChecked);
@@ -48,6 +49,9 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
   final RecordCashMovementUseCase _recordMovement;
   final CloseCashSessionUseCase _closeSession;
   final ReceiptPrinting _printing;
+
+  /// See [ReceiptPrinting.reprintPause]; shorter in tests.
+  final Duration reprintPause;
 
   StreamSubscription<OpenCashSession?>? _subscription;
   StreamSubscription<bool>? _closedSessions;
@@ -147,15 +151,33 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
   );
 
   /// Queued, never printed here (ADR-0027): a printer that then fails shows
-  /// on the dark bar.
+  /// on the dark bar. Apart from [_run], so the pause after it does not hold
+  /// up opening the session.
   Future<void> _onCloseReprintRequested(
     CashSessionCloseReprintRequested event,
     Emitter<CashSessionState> emit,
-  ) => _run(
-    emit,
-    _printing.reprintLastClose,
-    notice: CashStrings.closeReprintQueued,
-  );
+  ) async {
+    final before = state;
+    if (before is! CashSessionReady || before.isSaving || before.isReprinting) {
+      return;
+    }
+    emit(before.copyWith(isReprinting: true, errorMessage: null, notice: null));
+
+    final result = await _printing.reprintLastClose();
+    final after = state;
+    if (after is! CashSessionReady) return;
+    switch (result) {
+      case Success():
+        emit(after.copyWith(notice: CashStrings.closeReprintQueued));
+      case Error(:final error):
+        // Nothing was queued: she may press again at once.
+        emit(after.copyWith(isReprinting: false, errorMessage: error.message));
+        return;
+    }
+    await Future<void>.delayed(reprintPause);
+    final later = state;
+    if (later is CashSessionReady) emit(later.copyWith(isReprinting: false));
+  }
 
   /// Runs a command once at a time, and reports it.
   Future<void> _run<T>(

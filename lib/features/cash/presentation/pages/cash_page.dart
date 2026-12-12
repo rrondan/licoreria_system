@@ -104,6 +104,7 @@ class CashPageBody extends StatelessWidget {
             :final session,
             :final hasClosedSession,
             :final isSaving,
+            :final isReprinting,
             :final errorMessage,
             :final notice,
           ) =>
@@ -126,6 +127,7 @@ class CashPageBody extends StatelessWidget {
                         context,
                         hasClosedSession: hasClosedSession,
                         isSaving: isSaving,
+                        isReprinting: isReprinting,
                       )
                     else
                       ..._openView(context, session, isSaving: isSaving),
@@ -142,6 +144,7 @@ class CashPageBody extends StatelessWidget {
     BuildContext context, {
     required bool hasClosedSession,
     required bool isSaving,
+    required bool isReprinting,
   }) => [
     const Text(CashStrings.sessionClosed, style: AppTextStyles.pageTitle),
     AppSpacing.verticalSm,
@@ -163,7 +166,7 @@ class CashPageBody extends StatelessWidget {
         // prints again only from here (BR-74, decided 2026-12-11).
         if (hasClosedSession)
           OutlinedButton.icon(
-            onPressed: isSaving
+            onPressed: isSaving || isReprinting
                 ? null
                 : () => context.read<CashSessionBloc>().add(
                     const CashSessionEvent.closeReprintRequested(),

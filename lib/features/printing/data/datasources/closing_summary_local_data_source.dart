@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -119,12 +120,11 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
           ),
     ];
 
-    final store = await database.select(database.storeTable).getSingleOrNull();
     final openedAt = session.read<int>('opened_at');
     return ClosingSummary(
       businessDay: BusinessDay.of(
         openedAt,
-        cutoffMinutes: store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes,
+        cutoffMinutes: await database.readCutoffMinutes(),
       ),
       openedAt: openedAt,
       openedBy: session.read<String>('opened_by'),
