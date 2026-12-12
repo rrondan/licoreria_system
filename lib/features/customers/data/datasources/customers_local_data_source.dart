@@ -13,6 +13,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 import 'package:licoreria_system/features/customers/domain/entities/tab_movement.dart';
+import 'package:licoreria_system/features/customers/domain/usecases/customer_input_rules.dart';
 
 /// Registers customers, takes their tab payments and records what they owed
 /// before — F9, BR-80 to BR-84.
@@ -208,7 +209,8 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
     );
   }, context: 'recordPriorDebt');
 
-  /// See `CustomersRepository.voidMovement`.
+  /// See `CustomersRepository.voidMovement`. The reason is checked here too, as
+  /// for a sale: the table only refuses a `NULL`.
   Future<void> voidMovement({
     required String movementId,
     required String reason,
@@ -217,6 +219,11 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
     required bool mayManageCustomers,
     required bool allowOverdraw,
   }) => transaction(() async {
+    final unexplained = CustomerInputRules.reason(
+      reason,
+      context: 'voidMovement',
+    );
+    if (unexplained != null) throw unexplained;
     final movement =
         await (database.select(database.tabMovementsTable)
               ..where((m) => m.id.equals(movementId) & m.deletedAt.isNull()))

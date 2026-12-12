@@ -77,13 +77,14 @@ void main() {
 
   Future<void> voidIt(
     String id, {
+    String reason = 'Me equivoqué',
     String userId = 'user-admin',
     bool mayVoidOthers = true,
     bool mayManageCustomers = true,
     bool allowOverdraw = false,
   }) => dataSource.voidMovement(
     movementId: id,
-    reason: 'Me equivoqué',
+    reason: reason,
     userId: userId,
     mayVoidOthers: mayVoidOthers,
     mayManageCustomers: mayManageCustomers,
@@ -434,6 +435,24 @@ void main() {
       expect(await balanceOf(db), 0);
       final movement = (await dataSource.watchTab('customer-1').first).single;
       expect(movement.isVoided, isTrue);
+    });
+
+    test('BR-83, BR-84: with a blank reason nothing is voided', () async {
+      // Arrange
+      await openSalesSession(db);
+      await owe(4500);
+      final debt = await lastMovementId();
+      await pay(2000);
+      final payment = await lastMovementId();
+
+      // Act / Assert
+      for (final id in [debt, payment]) {
+        await expectLater(
+          voidIt(id, reason: '   '),
+          refusedWith('BR-83', CustomersStrings.reasonRequired),
+        );
+      }
+      expect(await balanceOf(db), 2500);
     });
 
     test('BR-24: a sale\'s charge goes with its sale', () async {
