@@ -840,57 +840,191 @@ void main() {
     });
   });
 
-  group('schema v1 → v7, chained', () {
-    // PR #5 review S13: every jump was tested alone. A store PC still at v1
-    // takes all six in one launch, and a step that only works on a database
-    // created at its own starting version would pass every single-jump test.
+  group('schema v7 → v8', () {
+    // The tab (F9), 2026-12-12: `tab_movements` is rebuilt, empty until now,
+    // and `cash_movements` gains a nullable link to it.
 
-    test(
-      'should migrate v1 to v7 in one open and match the reference',
-      () async {
-        // Arrange
-        final connection = await verifier.startAt(1);
-        final database = AppDatabase(connection);
-
-        // Act & Assert
-        await verifier.migrateAndValidate(database, 7);
-        await database.close();
-      },
-    );
-
-    test('should keep the data inserted at v1 through all six jumps', () async {
+    test('should migrate v7 to v8 and match the versioned reference', () async {
       // Arrange
-      final schema = await verifier.schemaAt(1);
-      final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
-      await _insertRepresentativeData(writer);
-      await writer.close();
+      final connection = await verifier.startAt(7);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 8);
+      await database.close();
+    });
+
+    test('should keep every customer, sale, payment and cash movement, and '
+        'leave a tab that can be written', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(7);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      for (final sql in const [
+        'INSERT INTO cash_movements (id, created_at, updated_at, '
+            'cash_session_id, type, amount, sale_id, occurred_at, user_id) '
+            "VALUES ('cm-1', 1, 1, 'sess-1', 'sale', 8700, 'sale-1', 1, "
+            "'user-assistant')",
+        'INSERT INTO cash_movements (id, created_at, updated_at, deleted_at, '
+            'cash_session_id, type, amount, reason, occurred_at, user_id) '
+            "VALUES ('cm-2', 1, 1, 9, 'sess-1', 'withdrawal', -2000, "
+            "'Proveedor', 2, 'user-admin')",
+      ]) {
+        raw.execute(sql);
+      }
+      final customersBefore = schema.rawDatabase
+          .select('SELECT * FROM customers ORDER BY id')
+          .map((row) => row.values.toList())
+          .toList();
+      expect(customersBefore, isNotEmpty);
       final database = AppDatabase(schema.newConnection());
 
       // Act
-      await verifier.migrateAndValidate(database, 7);
+      await verifier.migrateAndValidate(database, 8);
 
       // Assert
-      final store = await database.select(database.storeTable).getSingle();
-      expect(store.tradeName, 'Licorería Demo');
-      expect(store.cutoffHour, 300);
-      final products = await database.select(database.productsTable).get();
-      expect(products.single.currentStock, 48);
-      expect(products.single.pendingReview, isFalse);
-      expect(products.single.createdByUserId, isNull);
-      final packagings = await database.select(database.packagingsTable).get();
-      expect(packagings, hasLength(2));
-      expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
       expect(
-        await database.select(database.stockMovementsTable).get(),
-        hasLength(1),
+        schema.rawDatabase
+            .select('SELECT * FROM customers ORDER BY id')
+            .map((row) => row.values.toList())
+            .toList(),
+        customersBefore,
       );
-      expect(await database.select(database.usersTable).get(), isEmpty);
+      final movements = await (database.select(
+        database.cashMovementsTable,
+      )..orderBy([(m) => OrderingTerm(expression: m.id)])).get();
+      expect(movements.map((m) => (m.id, m.amount, m.reason, m.deletedAt)), [
+        ('cm-1', 8700, null, null),
+        ('cm-2', -2000, 'Proveedor', 9),
+      ]);
+      expect(movements.map((m) => m.tabMovementId), everyElement(isNull));
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.total, 8700);
+      final payment = await database
+          .select(database.salePaymentsTable)
+          .getSingle();
+      expect(payment.amount, 8700);
+
+      // A payment, and the cash movement it makes.
+      final customer = customersBefore.first.first! as String;
+      await database.customStatement('PRAGMA foreign_keys = ON');
+      await database.customStatement(
+        'INSERT INTO tab_movements (id, created_at, updated_at, customer_id, '
+        'type, amount, occurred_at, method, cash_session_id, user_id) VALUES '
+        "('tm-1', 1, 1, '$customer', 'payment', 500, 1, 'cash', 'sess-1', "
+        "'user-admin')",
+      );
+      await database.customStatement(
+        "UPDATE cash_movements SET tab_movement_id = 'tm-1' WHERE id = 'cm-2'",
+      );
       expect(
         await database.customSelect('PRAGMA foreign_key_check').get(),
         isEmpty,
       );
       await database.close();
     });
+
+    test('should refuse to migrate, and leave v7 intact, when the tab already '
+        'holds a movement with no author', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(7);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      raw.execute(
+        'INSERT INTO tab_movements (id, created_at, updated_at, customer_id, '
+        'type, amount, occurred_at) SELECT '
+        "'tm-1', 1, 1, id, 'charge', 4500, 1 FROM customers LIMIT 1",
+      );
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      Future<void> migrate() => verifier.migrateAndValidate(database, 8);
+
+      // Assert
+      await expectLater(
+        migrate,
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('Schema v8'), contains('tab_movements')),
+          ),
+        ),
+      );
+      final rawDb = schema.rawDatabase;
+      expect(rawDb.select('PRAGMA user_version').single.values.single, 7);
+      expect(
+        rawDb.select('SELECT amount FROM tab_movements').single['amount'],
+        4500,
+      );
+      expect(
+        rawDb
+            .select("PRAGMA table_info('cash_movements')")
+            .map((c) => c['name']),
+        isNot(contains('tab_movement_id')),
+      );
+      await database.close();
+    });
+  });
+
+  group('schema v1 → v8, chained', () {
+    // PR #5 review S13: every jump was tested alone. A store PC still at v1
+    // takes all seven in one launch, and a step that only works on a database
+    // created at its own starting version would pass every single-jump test.
+
+    test(
+      'should migrate v1 to v8 in one open and match the reference',
+      () async {
+        // Arrange
+        final connection = await verifier.startAt(1);
+        final database = AppDatabase(connection);
+
+        // Act & Assert
+        await verifier.migrateAndValidate(database, 8);
+        await database.close();
+      },
+    );
+
+    test(
+      'should keep the data inserted at v1 through all seven jumps',
+      () async {
+        // Arrange
+        final schema = await verifier.schemaAt(1);
+        final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+        await _insertRepresentativeData(writer);
+        await writer.close();
+        final database = AppDatabase(schema.newConnection());
+
+        // Act
+        await verifier.migrateAndValidate(database, 8);
+
+        // Assert
+        final store = await database.select(database.storeTable).getSingle();
+        expect(store.tradeName, 'Licorería Demo');
+        expect(store.cutoffHour, 300);
+        final products = await database.select(database.productsTable).get();
+        expect(products.single.currentStock, 48);
+        expect(products.single.pendingReview, isFalse);
+        expect(products.single.createdByUserId, isNull);
+        final packagings = await database
+            .select(database.packagingsTable)
+            .get();
+        expect(packagings, hasLength(2));
+        expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
+        expect(
+          await database.select(database.stockMovementsTable).get(),
+          hasLength(1),
+        );
+        expect(await database.select(database.usersTable).get(), isEmpty);
+        expect(
+          await database.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+        await database.close();
+      },
+    );
   });
 
   group('the code the app runs', () {

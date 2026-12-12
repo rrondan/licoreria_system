@@ -61,6 +61,7 @@ CashMovement buildCashMovement({
   reason: reason,
   occurredAt: occurredAt ?? morning,
   userId: userId,
+  tabMovementId: null,
   createdAt: occurredAt ?? morning,
   updatedAt: occurredAt ?? morning,
   deletedAt: null,

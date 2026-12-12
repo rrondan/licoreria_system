@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
@@ -535,6 +536,7 @@ void main() {
         reason: 'Pago al proveedor',
         occurredAt: occurredAt,
         userId: 'user-assistant',
+        tabMovementId: null,
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -578,14 +580,21 @@ void main() {
     test('tab_movements should round-trip every column', () async {
       // Arrange
       await _insertCustomer(db);
+      await _insertCashSession(db);
       const movement = TabMovementsTableData(
         id: 'tm-1',
         customerId: 'cust-1',
-        type: 'charge',
+        type: 'payment',
         amount: 4500,
         saleId: null,
         occurredAt: occurredAt,
         notes: 'Fiado del martes',
+        method: 'yape',
+        cashSessionId: 'sess-1',
+        userId: 'user-assistant',
+        voidedAt: updatedAt,
+        voidReason: 'Era de otro cliente',
+        voidedByUserId: 'user-admin',
         createdAt: createdAt,
         updatedAt: updatedAt,
         deletedAt: null,
@@ -598,6 +607,59 @@ void main() {
       // Assert
       expect(read, movement);
     });
+
+    // BR-83, BR-84: each row breaks one check and keeps the others.
+    for (final (what, columns, values) in const [
+      (
+        'a payment with no method',
+        'type, cash_session_id',
+        "'payment', 'sess-1'",
+      ),
+      ('a payment with no session', 'type, method', "'payment', 'cash'"),
+      (
+        'a charge with a method',
+        'type, notes, method',
+        "'charge', 'x', 'cash'",
+      ),
+      ('a charge with no sale and no note', 'type', "'charge'"),
+      (
+        'a payment made on the tab',
+        'type, method, cash_session_id',
+        "'payment', 'tab', 'sess-1'",
+      ),
+      (
+        'a void with no reason',
+        'type, notes, voided_at, voided_by_user_id',
+        "'charge', 'x', 2, 'user-admin'",
+      ),
+      (
+        'a void with no author',
+        'type, notes, voided_at, void_reason',
+        "'charge', 'x', 2, 'x'",
+      ),
+    ]) {
+      test('tab_movements should reject $what', () async {
+        // Arrange
+        await _insertCustomer(db);
+        await _insertCashSession(db);
+
+        // Act & Assert
+        await expectLater(
+          db.customStatement(
+            'INSERT INTO tab_movements (id, created_at, updated_at, '
+            'customer_id, amount, occurred_at, user_id, $columns) VALUES '
+            "('tm-1', 1, 1, 'cust-1', 100, 1, 'user-admin', $values)",
+          ),
+          throwsA(
+            isA<SqliteException>().having(
+              (e) => e.extendedResultCode,
+              'extendedResultCode',
+              275, // SQLITE_CONSTRAINT_CHECK
+            ),
+          ),
+        );
+      });
+    }
   });
 
   group('inventory table', () {

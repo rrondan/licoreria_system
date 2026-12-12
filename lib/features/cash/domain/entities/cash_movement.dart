@@ -26,6 +26,10 @@ sealed class CashMovement with _$CashMovement {
 
     /// Who recorded it (BR-112).
     required String userId,
+
+    /// The tab payment behind it, or behind the void that takes it back
+    /// (BR-83). `null` on every other movement.
+    required String? tabMovementId,
     required int createdAt,
     required int updatedAt,
     required int? deletedAt,

@@ -3,6 +3,7 @@ import 'package:licoreria_system/core/database/converters/cash_movement_type_con
 import 'package:licoreria_system/core/database/table_mixins.dart';
 import 'package:licoreria_system/core/database/tables/cash_sessions_table.dart';
 import 'package:licoreria_system/core/database/tables/sales_table.dart';
+import 'package:licoreria_system/core/database/tables/tab_movements_table.dart';
 import 'package:licoreria_system/core/database/tables/users_table.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 
@@ -44,6 +45,11 @@ class CashMovementsTable extends Table with AuditedTable {
 
   /// Who recorded the movement (BR-112). Added in v3 by rebuilding the table.
   TextColumn get userId => text().references(UsersTable, #id)();
+
+  /// The tab payment behind a `tab_payment`, and behind the `void` that takes it
+  /// back (BR-83). Added in v8.
+  TextColumn get tabMovementId =>
+      text().nullable().references(TabMovementsTable, #id)();
 
   @override
   List<String> get customConstraints => const [
