@@ -428,8 +428,9 @@ They are not applied to specific sales. The balance is a single number per custo
 Decided by the developer on 2026-12-12:
 - A payment is made in cash, or by Yape, Plin or card. The system keeps **how it was paid and who
   took it** (BR-112).
-- **It is never more than the customer owes**: it is refused. Only voiding a sale already paid leaves
-  a balance in the customer's favour (BR-24), which their next charges use up.
+- **It is never more than the customer owes**: it is refused. Only voiding a charge already paid, a
+  sale's (BR-24) or an earlier debt (BR-84), leaves a balance in the customer's favour, which their
+  next charges use up.
 - It needs an open session of today's business day, as a sale does (BR-20, BR-76).
 - **A payment recorded by mistake can be voided**, with the rules of a sale (BR-24): while its session
   is open, with a reason, and the assistant only those they took. The debt comes back, and the cash

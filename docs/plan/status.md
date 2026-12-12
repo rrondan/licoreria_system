@@ -32,8 +32,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1684 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
-  `phase-2/tab` with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1694 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
+  `phase-2/tab` with the PR #22 audit answered; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -493,11 +493,12 @@ form needs to see the store's book.
 
 ### 9. Can a balance in the customer's favour be given back in cash? — open since 2026-12-12, does not block
 
-Seen running the QA cases of the tab. Voiding a sale already paid leaves the customer with money in
-their favour (BR-24, BR-83), and nothing in the system gives it back. **For now it stays** for their next
-purchase on the tab, and the checkout says how much is left. If the customer wants it back, the
-shopkeeper can only record a withdrawal, and the balance does not go down. Deciding it needs: whether it
-can be given back at all, whether the assistant may do it, and how it shows at the close.
+Seen running the QA cases of the tab. Voiding a sale already paid (BR-24), or an earlier debt already
+paid (BR-84), leaves the customer with money in their favour (BR-83), and nothing in the system gives it
+back. **For now it stays** for their next purchase on the tab, and the checkout says how much is left. If
+the customer wants it back, the shopkeeper can only record a withdrawal, and the balance does not go
+down. Deciding it needs: whether it can be given back at all, whether the assistant may do it, and how it
+shows at the close.
 
 The second QA run found one case where it cannot even be spent: a customer who is **no longer allowed a
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
@@ -1011,6 +1012,18 @@ Whether a balance in the customer's favour can be given back in cash was not dec
   the confirm button now. **The detail of a customer with no tab allowed** said "puede pagar lo que debe"
   to who owed nothing, and "Sin límite".
 - Written down: D20, and one more case in open question 9.
+
+**The audit of PR #22**, at `cbd6602`, found two defects and made four suggestions. All of them held and
+were taken:
+
+- **Checkout listed four customers at most**, so one with four others before them in the alphabet could
+  not be picked. The list now scrolls to all of them. The developer also chose that the exact name comes
+  first, then those that start with what was typed: "Rosa" and Enter picked "Ana Rosa".
+- **A limit that could not be read was saved as no limit** when the tab was switched off before saving.
+  The one there was is kept.
+- Enter on "Puede llevar fiado" saved the customer instead of turning the switch; a void's reason is
+  checked in the transaction too; BR-83 and open question 9 name the earlier debt; and the tab's test
+  data are states the store can reach.
 
 ### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
 
