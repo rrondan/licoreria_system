@@ -239,6 +239,7 @@ at 00:30 belongs to the previous day. Never group by the raw date.
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 fvm flutter analyze
+fvm dart run tool/check_architecture.dart
 fvm flutter test
 fvm flutter run -d windows --dart-define=SEED=demo
 fvm flutter build windows --release

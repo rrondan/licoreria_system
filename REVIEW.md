@@ -40,7 +40,8 @@ Read the ones the change touches:
 
 ## Do not report
 
-- Formatting, import order, and anything `flutter analyze` already fails on.
+- Formatting, import order, and anything `flutter analyze` or
+  `tool/check_architecture.dart` already fails on.
 - Generated files that are missing: `*.g.dart`, `*.freezed.dart` and `*.config.dart` are not
   versioned (ADR-0016).
 - `AppLogger` ignoring its own write failures. It is the one accepted exception to prohibition 5.
@@ -54,5 +55,6 @@ Only for a pull request without a CI result.
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 fvm flutter analyze
+fvm dart run tool/check_architecture.dart
 fvm flutter test --reporter compact
 ```
