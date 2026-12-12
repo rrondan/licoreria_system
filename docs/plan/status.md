@@ -736,6 +736,19 @@ D17.2 and D17.3 were seen in the running app on 2026-12-12. **Why not now:** nei
 changes anything recorded. This said "and the tab reworks both screens"; the tab was written the same
 day without closing them, and D17.2 now happens in Clientes too.
 
+### D18 — Left out of PR #21 when it was merged — opened 2026-12-12
+
+The last PR #21 audit (`3b46c2e`, 2026-12-12) found nothing that blocks and gave two suggestions
+(D18.1, D18.2). D18.3 was seen in the running app while answering an earlier audit of the same PR.
+
+| # | What | Closes with |
+|---|---|---|
+| D18.1 | **"Poner lo que falta" works with an amount that cannot be read** (`checkout_dialog.dart`): the mixed panel shows "—", but the button stays on and counts that amount as zero. With the cursor in the refused field, it overwrites what was typed. No wrong sale can be recorded. | The button is off while any part cannot be read, with a test. |
+| D18.2 | **Two amount messages do not show the thousands** (`cash_strings.dart`, `customers_strings.dart`): they say "por ejemplo 50 o 12.50", while the checkout, price and surcharge messages show `1,526.50` (BR-120). | The same example as the others. |
+| D18.3 | **The Boleta's "Serie" message is cut at checkout** ("De 1 a 4 letras o nú…"), and ADR-0039 says a message is never cut. `boleta_fields.dart` limits its errors to two lines; the theme allows three. | The message fits, with a test at the store's screen size. |
+
+**Why not now:** none records anything wrong, and another push to PR #21 needed another audit.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
