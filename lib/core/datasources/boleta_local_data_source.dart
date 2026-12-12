@@ -22,12 +22,12 @@ class BoletaLocalDataSource extends BaseLocalDataSource {
   static const String _idNumberThreshold = 'id_number_threshold';
 
   /// Every Boleta recorded, on a sale or on a close. A voided sale's counts:
-  /// its paper left the book all the same. `recorded_at` is when the row was
-  /// last written, which is when the paper was recorded (BR-41, "recorded
-  /// last"), not when the sale happened (audit of PR #16, S2).
+  /// its paper left the book all the same. `recorded_at` is when the paper was
+  /// recorded (BR-41, "recorded last"): not when the sale happened, nor when
+  /// its row was last written (audit of PR #16).
   static const String _recorded =
       'SELECT document_series AS series, document_number AS number, '
-      'updated_at AS recorded_at, receipt_number, id AS sale_id '
+      'boleta_recorded_at AS recorded_at, receipt_number, id AS sale_id '
       "FROM sales WHERE issued_document = 'boleta' AND deleted_at IS NULL "
       'UNION ALL '
       'SELECT consolidated_boleta_series, consolidated_boleta_number, '

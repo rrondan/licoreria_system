@@ -25,10 +25,13 @@ import '../../../../support/test_database.dart';
 void main() {
   late AppDatabase db;
   late SalesLocalDataSource dataSource;
+  late BoletaLocalDataSource boletas;
+  late FakeClock clock;
 
   setUp(() async {
     db = openTestDatabase();
-    final clock = FakeClock();
+    clock = FakeClock();
+    boletas = BoletaLocalDataSource(db);
     final outbox = OutboxWriter(db, clock);
     dataSource = SalesLocalDataSource(
       db,
@@ -36,7 +39,7 @@ void main() {
       outbox,
       InventoryLocalDataSource(db, clock, outbox),
       CashSessionLocalDataSource(db, clock, outbox),
-      BoletaLocalDataSource(db),
+      boletas,
     );
     await seedSalesCatalog(db);
     await openSalesSession(db);
@@ -124,6 +127,64 @@ void main() {
         refused('BR-41'),
       );
       expect(await db.select(db.salesTable).get(), hasLength(1));
+    });
+  });
+
+  group('the series suggested after a change — BR-41', () {
+    // Sale A on the 001 book, then sale B opens the 002 book.
+    late String older;
+
+    setUp(() async {
+      older = await sell(
+        cartOf([(rum(), 1)]),
+        boleta: testBoleta.copyWith(number: '000050'),
+      );
+      clock.current = clock.current.add(const Duration(minutes: 1));
+      await sell(
+        cartOf([(rum(), 1)]),
+        boleta: testBoleta.copyWith(series: '002', number: '000001'),
+      );
+      clock.current = clock.current.add(const Duration(minutes: 1));
+    });
+
+    Future<(String?, String?)> suggested() async {
+      final book = await boletas.book();
+      return (book.nextSeries, book.nextNumber);
+    }
+
+    test('should stay on the new book when a sale of the old one is '
+        'voided', () async {
+      await dataSource.voidSale(
+        saleId: older,
+        reason: 'x',
+        userId: 'user-admin',
+        mayVoidOthers: true,
+        allowOverdraw: false,
+      );
+
+      expect(await suggested(), ('002', '000002'));
+    });
+
+    test('should stay on the new book when only the DNI of an old sale is '
+        'corrected', () async {
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(
+          number: '000050',
+          customerIdNumber: '01234567',
+        ),
+      );
+
+      expect(await suggested(), ('002', '000002'));
+    });
+
+    test('should follow an old sale whose paper is corrected', () async {
+      await dataSource.saveBoleta(
+        saleId: older,
+        boleta: testBoleta.copyWith(number: '000051'),
+      );
+
+      expect(await suggested(), ('001', '000052'));
     });
   });
 

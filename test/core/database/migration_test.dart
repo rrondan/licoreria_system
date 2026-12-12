@@ -799,6 +799,45 @@ void main() {
       );
       await database.close();
     });
+
+    test('should keep every sale, and take the last write of one with a '
+        'Boleta as the moment it was recorded', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(6);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      raw.execute(
+        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'cash_session_id, occurred_at, subtotal, total, user_id, '
+        'issued_document, document_series, document_number, '
+        "customer_id_number) VALUES ('sale-boleta', 1, 900, 2, 'sess-1', 2, "
+        "3200, 3200, 'user-admin', 'boleta', '001', '000046', '01234567')",
+      );
+      raw.execute(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('sp-2', 1, 1, 'sale-boleta', 'cash', 3200)",
+      );
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      await verifier.migrateAndValidate(database, 7);
+
+      // Assert
+      final sales = {
+        for (final s in await database.select(database.salesTable).get())
+          s.id: s,
+      };
+      expect(sales, hasLength(2));
+      expect(sales['sale-boleta']!.boletaRecordedAt, 900);
+      expect(sales['sale-boleta']!.documentSeries, '001');
+      expect(sales['sale-boleta']!.documentNumber, '000046');
+      expect(sales['sale-boleta']!.customerIdNumber, '01234567');
+      expect(sales['sale-boleta']!.total, 3200);
+      expect(sales['sale-1']!.boletaRecordedAt, isNull);
+      expect(sales['sale-1']!.total, 8700);
+      await database.close();
+    });
   });
 
   group('schema v1 → v7, chained', () {

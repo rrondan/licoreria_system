@@ -19,6 +19,7 @@ abstract final class SalesOutboxSerializer {
     'documentSeries': sale.documentSeries,
     'documentNumber': sale.documentNumber,
     'customerIdNumber': sale.customerIdNumber,
+    'boletaRecordedAt': sale.boletaRecordedAt,
     'status': sale.status,
     'voidReason': sale.voidReason,
     'voidedAt': sale.voidedAt,

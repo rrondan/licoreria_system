@@ -268,6 +268,7 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `document_series` | TEXT NULL | series of the physical Boleta book |
 | `document_number` | TEXT NULL | sequence number of the physical book |
 | `customer_id_number` | TEXT NULL | see BR-42, S/700 threshold |
+| `boleta_recorded_at` | INTEGER NULL | v7. When the series and number were recorded; decides the book the next one is suggested from (BR-41) |
 | `status` | TEXT | `CHECK IN ('completed','voided')` |
 | `void_reason` | TEXT NULL | |
 | `voided_at` | INTEGER NULL | |

@@ -30,7 +30,6 @@ void main() {
     String session = 'session-1',
     bool voided = false,
     (String, String)? boleta,
-    int? writtenAt,
   }) async {
     final status = voided
         ? "'voided', 'x', $morning, 'user-admin'"
@@ -42,11 +41,12 @@ void main() {
       'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
       'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
       'status, void_reason, voided_at, voided_by_user_id, issued_document, '
-      "document_series, document_number) VALUES ('sale-$number', 1, "
-      '${writtenAt ?? morning + number}, '
+      'document_series, document_number, boleta_recorded_at) VALUES '
+      "('sale-$number', 1, "
+      '${morning + number}, '
       "$number, '$session', ${morning + number}, ${merchandise + deposit}, "
       "$discount, ${merchandise + deposit - discount}, 'user-admin', "
-      '$status, $document)',
+      '$status, $document, ${boleta == null ? 'NULL' : morning + number})',
     );
     // INV-10: what was paid is the total.
     await db.customStatement(
@@ -124,7 +124,7 @@ void main() {
       await sale(2, merchandise: 3200, boleta: ('001', '000010'));
       await db.customStatement(
         "UPDATE sales SET issued_document = 'boleta', document_series = '002', "
-        "document_number = '000005', updated_at = ${morning + 1000} "
+        "document_number = '000005', boleta_recorded_at = ${morning + 1000} "
         "WHERE id = 'sale-1'",
       );
 

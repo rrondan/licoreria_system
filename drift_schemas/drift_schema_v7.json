@@ -2070,6 +2070,16 @@
             "dsl_features": []
           },
           {
+            "name": "boleta_recorded_at",
+            "getter_name": "boletaRecordedAt",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "status",
             "getter_name": "status",
             "moor_type": "string",
@@ -3664,7 +3674,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sales\" (\"id\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"deleted_at\" INTEGER NULL, \"receipt_number\" INTEGER NOT NULL UNIQUE, \"cash_session_id\" TEXT NOT NULL REFERENCES cash_sessions (id), \"occurred_at\" INTEGER NOT NULL, \"subtotal\" INTEGER NOT NULL, \"discount\" INTEGER NOT NULL DEFAULT 0, \"total\" INTEGER NOT NULL, \"customer_id\" TEXT NULL REFERENCES customers (id), \"issued_document\" TEXT NOT NULL DEFAULT 'none', \"document_series\" TEXT NULL, \"document_number\" TEXT NULL, \"customer_id_number\" TEXT NULL, \"status\" TEXT NOT NULL DEFAULT 'completed', \"void_reason\" TEXT NULL, \"voided_at\" INTEGER NULL, \"user_id\" TEXT NOT NULL REFERENCES users (id), \"voided_by_user_id\" TEXT NULL REFERENCES users (id), PRIMARY KEY (\"id\"), CHECK (status IN ('completed', 'voided')), CHECK (issued_document IN ('none', 'boleta')), CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL)));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sales\" (\"id\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"deleted_at\" INTEGER NULL, \"receipt_number\" INTEGER NOT NULL UNIQUE, \"cash_session_id\" TEXT NOT NULL REFERENCES cash_sessions (id), \"occurred_at\" INTEGER NOT NULL, \"subtotal\" INTEGER NOT NULL, \"discount\" INTEGER NOT NULL DEFAULT 0, \"total\" INTEGER NOT NULL, \"customer_id\" TEXT NULL REFERENCES customers (id), \"issued_document\" TEXT NOT NULL DEFAULT 'none', \"document_series\" TEXT NULL, \"document_number\" TEXT NULL, \"customer_id_number\" TEXT NULL, \"boleta_recorded_at\" INTEGER NULL, \"status\" TEXT NOT NULL DEFAULT 'completed', \"void_reason\" TEXT NULL, \"voided_at\" INTEGER NULL, \"user_id\" TEXT NOT NULL REFERENCES users (id), \"voided_by_user_id\" TEXT NULL REFERENCES users (id), PRIMARY KEY (\"id\"), CHECK (status IN ('completed', 'voided')), CHECK (issued_document IN ('none', 'boleta')), CHECK (status = 'completed' OR (void_reason IS NOT NULL AND voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL)));"
         }
       ]
     },

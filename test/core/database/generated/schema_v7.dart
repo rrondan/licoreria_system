@@ -1739,6 +1739,14 @@ class Sales extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> boletaRecordedAt = GeneratedColumn<int>(
+    'boleta_recorded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
     'status',
     aliasedName,
@@ -1797,6 +1805,7 @@ class Sales extends Table with TableInfo {
     documentSeries,
     documentNumber,
     customerIdNumber,
+    boletaRecordedAt,
     status,
     voidReason,
     voidedAt,
