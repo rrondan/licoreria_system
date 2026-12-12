@@ -517,6 +517,12 @@ void main() {
         "VALUES ('line-$number', 1, 1, 'sale-$number', 'pack-rum', 'Ron', "
         "'Botella', 1, 1, 1, $price, 0, 0, $price, 0, 'prod-rum')",
       );
+      // INV-10: what was paid is the total.
+      await db.customStatement(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('pay-$number', 1, 1, 'sale-$number', "
+        "'cash', $price)",
+      );
     }
 
     /// The store's own users and the catalog, over a fresh database.

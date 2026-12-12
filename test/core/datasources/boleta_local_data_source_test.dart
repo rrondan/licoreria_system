@@ -48,6 +48,12 @@ void main() {
       "$discount, ${merchandise + deposit - discount}, 'user-admin', "
       '$status, $document)',
     );
+    // INV-10: what was paid is the total.
+    await db.customStatement(
+      'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+      "method, amount) VALUES ('pay-$number', 1, 1, 'sale-$number', 'cash', "
+      '${merchandise + deposit - discount})',
+    );
     for (final (id, product, pack, name, amount, returnable) in [
       ('rum', 'prod-rum', 'pack-rum', 'Ron', merchandise, 0),
       ('dep', 'prod-bottle', 'pack-bottle', 'Botella', deposit, 1),
