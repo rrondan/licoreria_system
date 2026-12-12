@@ -32,8 +32,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1662 passing, 0 failing**, across 191 test files (2026-12-12, on Windows, on
-  `phase-2/tab` with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1668 passing, 0 failing**, across 192 test files (2026-12-12, on Windows, on
+  `phase-2/tab` with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -510,8 +510,8 @@ rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR 
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
-same day by the PR #19 audit and the Boleta's QA, one row closed by the tab) and D18 (opened the same
-day by the PR #21 audit). D4 gained a row on 2026-12-11 (the sales widgets,
+same day by the PR #19 audit and the Boleta's QA, one row closed by the tab) and D19 (opened the same
+day while closing D18). D18 was opened and closed on 2026-12-12. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
@@ -738,7 +738,12 @@ D17.2 and D17.3 were seen in the running app on 2026-12-12. **Why not now:** nei
 changes anything recorded. This said "and the tab reworks both screens"; the tab was written the same
 day without closing them, and D17.2 now happens in Clientes too.
 
-### D18 — Left out of PR #21 when it was merged — opened 2026-12-12
+### ~~D18 — Left out of PR #21 when it was merged~~ — opened 2026-12-12, closed 2026-12-12
+
+**Closed 2026-12-12** on `phase-2/tab`, before the tab's pull request: the button is off while an
+amount cannot be read; Caja and Clientes give the same example as the other forms; and the Boleta's
+fields use the theme's three lines, measured with the app's own font at checkout, in Ventas and at the
+close, where "Serie" was cut too. The record as it was opened:
 
 The last PR #21 audit (`3b46c2e`, 2026-12-12) found nothing that blocks and gave two suggestions
 (D18.1, D18.2). D18.3 was seen in the running app while answering an earlier audit of the same PR.
@@ -750,6 +755,15 @@ The last PR #21 audit (`3b46c2e`, 2026-12-12) found nothing that blocks and gave
 | D18.3 | **The Boleta's "Serie" message is cut at checkout** ("De 1 a 4 letras o nú…"), and ADR-0039 says a message is never cut. `boleta_fields.dart` limits its errors to two lines; the theme allows three. | The message fits, with a test at the store's screen size. |
 
 **Why not now:** none records anything wrong, and another push to PR #21 needed another audit.
+
+### D19 — At checkout, a click on an empty part leaves the keyboard dead — opened 2026-12-12
+
+Seen in the running app while closing D18. With the cursor in an amount, a click on an empty part of
+the dialog, or on a button that is off, takes the focus out of it: Enter and the F keys do nothing until
+a field or a method is clicked. It is older than the tab: `CallbackShortcuts` in `checkout_dialog.dart`
+only hears keys while the focus is inside it. **Closes with:** the dialog keeps the focus after such a
+click, with a test; check the other dialogs that take Enter. **Why not now:** it is outside what was
+agreed for D18, and nothing is recorded wrong: "Confirmar cobro" still works with the mouse.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
