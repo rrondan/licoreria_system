@@ -486,6 +486,13 @@ void main() {
     expect(find.text('Cuaderno'), findsOneWidget);
   });
 
+  testWidgets('a movement says its date as the receipt does, the day first', (
+    tester,
+  ) async {
+    await pumpPage(tester, movements: [buildTabPayment()]);
+    expect(find.textContaining('10/12/2026'), findsOneWidget);
+  });
+
   testWidgets('BR-77: voiding a payment says what to give back; when the '
       'drawer is short it asks, and the next press goes ahead', (tester) async {
     // Arrange

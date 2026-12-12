@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 import 'package:licoreria_system/features/customers/domain/entities/tab_movement.dart';
@@ -23,7 +24,7 @@ class TabMovementRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final at = DateTime.fromMillisecondsSinceEpoch(movement.occurredAt);
-    final when = '${DateFormat.yMd().format(at)} ${DateFormat.Hm().format(at)}';
+    final when = '${DayLabel.numeric(at)} ${DateFormat.Hm().format(at)}';
     final amount = movement.isPayment ? -movement.amount : movement.amount;
     return Padding(
       padding: AppSpacing.verticalPaddingSm,

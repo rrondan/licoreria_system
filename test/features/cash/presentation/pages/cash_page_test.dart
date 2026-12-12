@@ -285,7 +285,8 @@ void main() {
     // Assert
     expect(find.text(CashStrings.sessionFromEarlierDay), findsOneWidget);
     expect(find.text(CashStrings.earlierDayHelp), findsOneWidget);
-    expect(find.textContaining('Abierta el '), findsOneWidget);
+    // The day first, as the receipt prints it.
+    expect(find.textContaining('Abierta el 10/12/2026'), findsOneWidget);
     final withdrawal = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, CashStrings.recordWithdrawal),
     );
