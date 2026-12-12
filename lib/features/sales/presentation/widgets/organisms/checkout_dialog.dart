@@ -561,6 +561,9 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                             color: AppColors.textMuted,
                           ),
                         ),
+                        // A refused amount counts as zero, which keeps confirm
+                        // off: the field has to say why before any submit.
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         validator: SalesFieldValidators.part,
                         onChanged: (_) => setState(() {}),
                       ),

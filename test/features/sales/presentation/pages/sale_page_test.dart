@@ -299,6 +299,23 @@ void main() {
     verifyNever(() => recordSale(any()));
   });
 
+  testWidgets('BR-120: a refused mixed amount says so under its field as it '
+      'is typed', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+
+    // Act: three decimals, which used to be rounded to S/ 1.53.
+    await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+    await tester.pumpAndSettle();
+
+    // Assert: confirm is off, so Enter never reaches the validation.
+    expect(find.text(SalesStrings.amountInvalid), findsOneWidget);
+    verifyNever(() => recordSale(any()));
+  });
+
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
     // Arrange
     await pumpPage(tester);
