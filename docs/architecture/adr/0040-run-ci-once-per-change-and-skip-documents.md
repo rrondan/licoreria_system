@@ -1,8 +1,8 @@
 # ADR-0040: Run CI once per change, and not for changes to documents only
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-11
-Exit condition: `Accepted` once the project owner approves and merges the pull request that adds it.
+Accepted: 2026-12-11, by the project owner.
 
 > **Scope.** When the two workflows start. What they check does not change. This refines the
 > triggers in rule 3 of ADR-0019 ("`push` to any branch and `pull_request`") and in rule 2 of
