@@ -328,6 +328,23 @@ void main() {
     verifyNever(() => recordSale(any()));
   });
 
+  testWidgets('BR-120: a cash amount that cannot be read shows no change', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.enterText(find.byType(TextFormField), '50.000');
+    await tester.pumpAndSettle();
+
+    // Assert: "S/ 0.00" would read as if the amount were exact.
+    expect(find.text('S/ 0.00'), findsNothing);
+    expect(find.text(SalesStrings.noValue), findsOneWidget);
+  });
+
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
     // Arrange
     await pumpPage(tester);

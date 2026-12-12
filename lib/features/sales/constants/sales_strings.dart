@@ -5,6 +5,9 @@
 /// The screen's texts follow the 2026-12-10 redesign (the design canvas's
 /// "Propuesta" page).
 abstract final class SalesStrings {
+  /// A figure that cannot be worked out from what is typed.
+  static const String noValue = '—';
+
   // ------------------------------------------------------------------ Screen
   static const String searchLabel = 'Código o nombre';
   static const String searchHint = 'Escanea o escribe el nombre';

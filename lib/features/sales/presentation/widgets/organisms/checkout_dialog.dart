@@ -506,7 +506,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             label: (difference ?? 0) >= 0
                 ? SalesStrings.change
                 : SalesStrings.missing,
-            amount: (difference ?? 0).abs(),
+            amount: difference?.abs(),
             detail: received == null
                 ? null
                 : AppStrings.replace(SalesStrings.changeFormula, {
@@ -739,7 +739,9 @@ class _DarkFigure extends StatelessWidget {
   });
 
   final String label;
-  final int amount;
+
+  /// `null` when what is typed cannot be read.
+  final int? amount;
   final String? detail;
 
   @override
@@ -756,10 +758,10 @@ class _DarkFigure extends StatelessWidget {
         spacing: AppSpacing.xxs,
         children: [
           Text(label, style: onDark),
-          Text(
-            Money.format(amount),
-            style: AppTextStyles.figureXL.copyWith(color: AppColors.n0),
-          ),
+          Text(switch (amount) {
+            null => SalesStrings.noValue,
+            final amount => Money.format(amount),
+          }, style: AppTextStyles.figureXL.copyWith(color: AppColors.n0)),
           if (detail case final detail?)
             Text(
               detail,
