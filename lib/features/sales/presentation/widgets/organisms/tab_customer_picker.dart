@@ -150,6 +150,11 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: _onKey,
+          // Whom she can pick, as soon as the keyboard is here.
+          onFocusChange: (hasFocus) {
+            final count = _matches.length;
+            if (hasFocus && count > 0) _reveal(_rowKeys[count - 1]);
+          },
           child: TextField(
             controller: _query,
             focusNode: widget.focusNode,

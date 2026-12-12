@@ -442,17 +442,17 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           focusNode: _customerFocus,
           onChanged: _setCustomer,
         ),
-      const Divider(),
-      _boletaSection(),
     ],
   );
 
   /// Out of what scrolls: a mixed payment with a tab is taller than the
-  /// store's screen (ADR-0038), and confirming must stay in sight.
+  /// store's screen (ADR-0038), and confirming must stay in sight, as must
+  /// that a Boleta is due (BR-43).
   Widget _footer() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.lg,
     children: [
+      _boletaSection(),
       Row(
         spacing: AppSpacing.md,
         children: [

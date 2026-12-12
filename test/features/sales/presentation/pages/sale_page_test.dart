@@ -1229,6 +1229,11 @@ void main() {
       await tester.pumpAndSettle();
       await press(tester, LogicalKeyboardKey.enter);
 
+      // Assert: the keyboard is in the search, with all of them in sight.
+      for (final name in ['Ana', 'Beto', 'Carla', 'Dora']) {
+        expect(find.textContaining(name).hitTestable(), findsOneWidget);
+      }
+
       // Act / Assert
       for (final name in ['Ana', 'Beto', 'Carla', 'Dora']) {
         await press(tester, LogicalKeyboardKey.arrowDown);
@@ -1243,6 +1248,40 @@ void main() {
         find
             .text('Pasa su límite de S/ 10.00. Puedes fiarle igual.')
             .hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-43: that the Boleta is due, and the Boleta itself, are in '
+        'sight in a mixed payment with a tab, at the store screen', (
+      tester,
+    ) async {
+      // Arrange
+      when(repository.watchBoletaBook)
+          .thenAnswer((_) => Stream.value(testBoletaBook));
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.pumpAndSettle();
+
+      // Assert: while picking, and once picked.
+      final due = find.textContaining('corresponde darle boleta').hitTestable();
+      expect(due, findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(due, findsOneWidget);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Assert
+      expect(tester.takeException(), isNull);
+      expect(find.text(BoletaStrings.nextHelp).hitTestable(), findsOneWidget);
+      expect(
+        find.text(SalesStrings.confirmCheckout).hitTestable(),
         findsOneWidget,
       );
     });
