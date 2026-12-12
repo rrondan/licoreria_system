@@ -34,6 +34,7 @@ CashSession buildCashSession({
   consolidatedBoletaSeries: null,
   consolidatedBoletaNumber: null,
   consolidatedBoletaAmount: null,
+  consolidatedBoletaThreshold: null,
   openedByUserId: openedByUserId,
   closedByUserId: null,
   createdAt: openedAt ?? morning,

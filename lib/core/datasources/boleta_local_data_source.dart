@@ -53,7 +53,13 @@ class BoletaLocalDataSource extends BaseLocalDataSource {
 
   /// BR-43 for session [sessionId]: its completed sales with no Boleta. A
   /// sale of deposits alone sold nothing, so it is not one of them (BR-103).
-  Future<UndocumentedSales> undocumentedSales(String sessionId) async {
+  ///
+  /// [threshold] is the one stored at a close, for a reprint; without it the
+  /// parameter as it is now, for a session still open or closed before v7.
+  Future<UndocumentedSales> undocumentedSales(
+    String sessionId, {
+    int? threshold,
+  }) async {
     final rows = await database
         .customSelect(
           'SELECT SUM(l.subtotal) - s.discount AS amount '
@@ -67,7 +73,7 @@ class BoletaLocalDataSource extends BaseLocalDataSource {
         .get();
     return UndocumentedSales.of([
       for (final row in rows) row.read<int>('amount'),
-    ], threshold: await _parameter(_documentThreshold));
+    ], threshold: threshold ?? await _parameter(_documentThreshold));
   }
 
   /// Refuses a [boleta] that cannot be recorded: a field that is not valid, or

@@ -351,6 +351,7 @@ sales list and the void.
 | `consolidated_boleta_series` | TEXT NULL | Boleta book series used for the day's single document |
 | `consolidated_boleta_number` | TEXT NULL | sequence number from the book |
 | `consolidated_boleta_amount` | INTEGER NULL | céntimos, the amount the system computed |
+| `consolidated_boleta_threshold` | INTEGER NULL | v7. Céntimos, the `document_threshold` in force at the close; a reprint splits "up to / over" with it. NULL on a session closed before v7 with no consolidated Boleta, which reads the live parameter |
 | `opened_by_user_id` | TEXT FK → `users.id` | v3. Who opened it (BR-112) |
 | `closed_by_user_id` | TEXT NULL FK → `users.id` | v3. Who closed it and counted |
 

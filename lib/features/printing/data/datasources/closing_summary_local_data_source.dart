@@ -157,6 +157,7 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       notes: session.read<String?>('notes'),
       undocumented: await _boletas.undocumentedSales(
         session.read<String>('id'),
+        threshold: session.read<int?>('consolidated_boleta_threshold'),
       ),
       consolidatedBoleta:
           session.read<String?>('consolidated_boleta_number') == null

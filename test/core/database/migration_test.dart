@@ -711,62 +711,147 @@ void main() {
     });
   });
 
-  group('schema v1 → v6, chained', () {
+  group('schema v6 → v7', () {
+    // Audit of PR #16, S3: a close keeps the document threshold it was made
+    // with. One nullable column, backfilled only where a consolidated Boleta
+    // was recorded.
+
+    test('should migrate v6 to v7 and match the versioned reference', () async {
+      // Arrange
+      final connection = await verifier.startAt(6);
+      final database = AppDatabase(connection);
+
+      // Act & Assert
+      await verifier.migrateAndValidate(database, 7);
+      await database.close();
+    });
+
+    test('should keep every session and sale, give the closes that carry a '
+        'Boleta the threshold in force, and leave the others null', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(6);
+      final raw = (execute: schema.rawDatabase.execute);
+      _insertV2Data(raw);
+      _insertV3UsersAndSale(raw);
+      for (final sql in const [
+        // A threshold of S/ 8, not the seeded S/ 5: the backfill must read the
+        // parameter, not a literal.
+        'INSERT INTO parameters (key, value, description, created_at, '
+            "updated_at) VALUES ('document_threshold', 800, 'x', 1, 1)",
+        // Closed, with its consolidated Boleta.
+        'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+            'opening_float, closed_at, expected_amount, counted_amount, '
+            'variance, status, consolidated_boleta_series, '
+            'consolidated_boleta_number, consolidated_boleta_amount, '
+            'opened_by_user_id, closed_by_user_id) VALUES '
+            "('sess-boleta', 1, 1, 1, 10000, 2, 5000, 5000, 0, 'closed', "
+            "'B001', '000051', 300, 'user-admin', 'user-admin')",
+        // Closed, no Boleta, with an amount: a day she left undocumented.
+        'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+            'opening_float, closed_at, expected_amount, counted_amount, '
+            'variance, status, consolidated_boleta_amount, '
+            'opened_by_user_id, closed_by_user_id) VALUES '
+            "('sess-amount', 1, 1, 1, 10000, 2, 5000, 4800, -200, 'closed', "
+            "300, 'user-admin', 'user-admin')",
+        // Closed, nothing to consolidate.
+        'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+            'opening_float, closed_at, expected_amount, counted_amount, '
+            'variance, status, opened_by_user_id, closed_by_user_id) VALUES '
+            "('sess-plain', 1, 1, 1, 10000, 2, 5000, 5000, 0, 'closed', "
+            "'user-admin', 'user-admin')",
+      ]) {
+        raw.execute(sql);
+      }
+      final database = AppDatabase(schema.newConnection());
+
+      // Act
+      await verifier.migrateAndValidate(database, 7);
+
+      // Assert
+      final sessions = {
+        for (final s in await database.select(database.cashSessionsTable).get())
+          s.id: s,
+      };
+      expect(sessions, hasLength(4));
+      expect(sessions['sess-boleta']!.consolidatedBoletaThreshold, 800);
+      expect(sessions['sess-boleta']!.consolidatedBoletaSeries, 'B001');
+      expect(sessions['sess-boleta']!.consolidatedBoletaNumber, '000051');
+      expect(sessions['sess-boleta']!.consolidatedBoletaAmount, 300);
+      expect(sessions['sess-boleta']!.countedAmount, 5000);
+      expect(sessions['sess-amount']!.consolidatedBoletaThreshold, isNull);
+      expect(sessions['sess-amount']!.consolidatedBoletaAmount, 300);
+      expect(sessions['sess-amount']!.variance, -200);
+      expect(sessions['sess-plain']!.consolidatedBoletaThreshold, isNull);
+      // The session still open is untouched.
+      expect(sessions['sess-1']!.consolidatedBoletaThreshold, isNull);
+      expect(sessions['sess-1']!.openingFloat, 10000);
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.total, 8700);
+      final line = await database.select(database.saleLinesTable).getSingle();
+      expect(line.subtotal, 8700);
+      final payment = await database
+          .select(database.salePaymentsTable)
+          .getSingle();
+      expect(payment.amount, 8700);
+      expect(
+        await database.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await database.close();
+    });
+  });
+
+  group('schema v1 → v7, chained', () {
     // PR #5 review S13: every jump was tested alone. A store PC still at v1
-    // takes all five in one launch, and a step that only works on a database
+    // takes all six in one launch, and a step that only works on a database
     // created at its own starting version would pass every single-jump test.
 
     test(
-      'should migrate v1 to v6 in one open and match the reference',
+      'should migrate v1 to v7 in one open and match the reference',
       () async {
         // Arrange
         final connection = await verifier.startAt(1);
         final database = AppDatabase(connection);
 
         // Act & Assert
-        await verifier.migrateAndValidate(database, 6);
+        await verifier.migrateAndValidate(database, 7);
         await database.close();
       },
     );
 
-    test(
-      'should keep the data inserted at v1 through all five jumps',
-      () async {
-        // Arrange
-        final schema = await verifier.schemaAt(1);
-        final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
-        await _insertRepresentativeData(writer);
-        await writer.close();
-        final database = AppDatabase(schema.newConnection());
+    test('should keep the data inserted at v1 through all six jumps', () async {
+      // Arrange
+      final schema = await verifier.schemaAt(1);
+      final writer = _AppDatabaseAt(schema.newConnection(), version: 1);
+      await _insertRepresentativeData(writer);
+      await writer.close();
+      final database = AppDatabase(schema.newConnection());
 
-        // Act
-        await verifier.migrateAndValidate(database, 6);
+      // Act
+      await verifier.migrateAndValidate(database, 7);
 
-        // Assert
-        final store = await database.select(database.storeTable).getSingle();
-        expect(store.tradeName, 'Licorería Demo');
-        expect(store.cutoffHour, 300);
-        final products = await database.select(database.productsTable).get();
-        expect(products.single.currentStock, 48);
-        expect(products.single.pendingReview, isFalse);
-        expect(products.single.createdByUserId, isNull);
-        final packagings = await database
-            .select(database.packagingsTable)
-            .get();
-        expect(packagings, hasLength(2));
-        expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
-        expect(
-          await database.select(database.stockMovementsTable).get(),
-          hasLength(1),
-        );
-        expect(await database.select(database.usersTable).get(), isEmpty);
-        expect(
-          await database.customSelect('PRAGMA foreign_key_check').get(),
-          isEmpty,
-        );
-        await database.close();
-      },
-    );
+      // Assert
+      final store = await database.select(database.storeTable).getSingle();
+      expect(store.tradeName, 'Licorería Demo');
+      expect(store.cutoffHour, 300);
+      final products = await database.select(database.productsTable).get();
+      expect(products.single.currentStock, 48);
+      expect(products.single.pendingReview, isFalse);
+      expect(products.single.createdByUserId, isNull);
+      final packagings = await database.select(database.packagingsTable).get();
+      expect(packagings, hasLength(2));
+      expect(packagings.firstWhere((p) => p.factor == 12).barcode, isNull);
+      expect(
+        await database.select(database.stockMovementsTable).get(),
+        hasLength(1),
+      );
+      expect(await database.select(database.usersTable).get(), isEmpty);
+      expect(
+        await database.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await database.close();
+    });
   });
 
   group('the code the app runs', () {

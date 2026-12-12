@@ -247,6 +247,63 @@ void main() {
     expect(summary.expectedAmount, 5900);
   });
 
+  test('S3 of the PR #16 audit: should reprint a close with the threshold it '
+      'was made with, not the one in force now', () async {
+    // Arrange — sales of S/ 3 and S/ 6; the close split them at S/ 5.
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await db.customStatement(
+      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500 '
+      "WHERE id = 'session-1'",
+    );
+    await sale(1, merchandise: 300, payments: {'cash': 300});
+    await sale(2, merchandise: 600, payments: {'cash': 600});
+    // The threshold is raised afterwards.
+    await db.customStatement(
+      "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: true,
+    );
+
+    // Assert
+    expect(summary.undocumented.threshold, 500);
+    expect(summary.undocumented.smallCount, 1);
+    expect(summary.undocumented.smallAmount, 300);
+    expect(summary.undocumented.largeCount, 1);
+    expect(summary.undocumented.largeAmount, 600);
+  });
+
+  test('should read the threshold in force for a close made before v7, '
+      'which stored none', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await sale(1, merchandise: 600, payments: {'cash': 600});
+    await db.customStatement(
+      "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: true,
+    );
+
+    // Assert
+    expect(summary.undocumented.threshold, 1000);
+    expect(summary.undocumented.smallCount, 1);
+  });
+
   test('with no id, should read the close that ended last, its own '
       'movements only', () async {
     // Arrange — inserted in the other order.

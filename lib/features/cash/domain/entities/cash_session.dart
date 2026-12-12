@@ -34,6 +34,7 @@ sealed class CashSession with _$CashSession {
     required String? consolidatedBoletaSeries,
     required String? consolidatedBoletaNumber,
     required int? consolidatedBoletaAmount,
+    required int? consolidatedBoletaThreshold,
 
     /// Who opened it (BR-112).
     required String openedByUserId,

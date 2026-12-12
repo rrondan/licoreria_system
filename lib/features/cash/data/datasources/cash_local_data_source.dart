@@ -245,6 +245,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
         consolidatedBoletaAmount: Value(
           undocumented.callsForConsolidated ? undocumented.smallAmount : null,
         ),
+        consolidatedBoletaThreshold: Value(undocumented.threshold),
         closedByUserId: Value(userId),
         updatedAt: Value(now),
       ),
@@ -294,6 +295,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
           'consolidatedBoletaSeries': session.consolidatedBoletaSeries,
           'consolidatedBoletaNumber': session.consolidatedBoletaNumber,
           'consolidatedBoletaAmount': session.consolidatedBoletaAmount,
+          'consolidatedBoletaThreshold': session.consolidatedBoletaThreshold,
           'openedByUserId': session.openedByUserId,
           'closedByUserId': session.closedByUserId,
           'createdAt': session.createdAt,

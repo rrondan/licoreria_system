@@ -569,6 +569,21 @@ void main() {
       expect((await close()).consolidatedBoletaAmount, isNull);
     });
 
+    test('should store the threshold in force at the close, whether or not '
+        'a sale called for a Boleta (S3 of the PR #16 audit)', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE parameters SET value = 700 WHERE key = 'document_threshold'",
+      );
+      await sell(1, 3200);
+
+      // Act
+      final closed = await close();
+
+      // Assert
+      expect(closed.consolidatedBoletaThreshold, 700);
+    });
+
     test('should refuse a Boleta with nothing to consolidate, and leave the '
         'session open', () async {
       // Arrange
