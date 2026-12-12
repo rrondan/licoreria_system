@@ -295,6 +295,13 @@ void main() {
     expect(indexOf(lines, 'Boleta: B001-000045'), isNot(-1));
   });
 
+  test('BR-40: should not offer a Boleta the sale already has, and still say '
+      'the receipt is not one', () {
+    final lines = linesOf(buildReceipt(boleta: 'B001-000045'));
+    expect(indexOf(lines, PrintingStrings.receiptNoticeHelp), -1);
+    expect(indexOf(lines, PrintingStrings.receiptNotice), isNot(-1));
+  });
+
   test('should print accents as plain letters, the same on any code page', () {
     // Act
     final bytes = renderer.render(

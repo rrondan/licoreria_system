@@ -1,18 +1,16 @@
 import 'package:intl/intl.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 
-/// Formatting for amounts held as `int` céntimos.
+/// Amounts held as `int` céntimos, written for the screen ([format]) and read
+/// back from what she types ([parse]).
 ///
 /// **Money is never a `double` in this system** — prohibition 3 of `CLAUDE.md`. A
 /// sol is stored as 100, `S/ 4.50` as 450. This class is the only place the two
-/// representations meet, and it converts in one direction only: céntimos in,
-/// display string out. There is deliberately no parser here, because turning typed
-/// input into céntimos is a Phase 1 concern and needs validation rules that do not
-/// exist yet.
+/// representations meet.
 ///
-/// The division by 100 below is the one place a `double` appears anywhere near an
-/// amount, and it is contained: the value is consumed by the formatter on the same
-/// line and is never stored, compared or arithmetic'd on.
+/// The division by 100 in [format] is the one place a `double` appears anywhere
+/// near an amount, and it is contained: the value is consumed by the formatter on
+/// the same line and is never stored, compared or arithmetic'd on.
 ///
 /// **The symbol is placed by hand rather than by the locale.** `NumberFormat.
 /// currency` puts it where CLDR says, which for Peruvian Spanish is *after* the
@@ -29,33 +27,37 @@ abstract final class Money {
     AppStrings.numberLocale,
   );
 
-  /// Turns what she typed in a price field into céntimos, or `null` if it is
-  /// not a valid non-negative amount — the Phase 1 concern the class doc
-  /// above flagged before there was a form to need it.
+  /// Whole soles grouped by thousands as [format] writes them, `1,526.50`.
+  static final RegExp _grouped = RegExp(
+    r'^([1-9]\d{0,2}(?:,\d{3})+)(?:\.(\d{0,2}))?$',
+  );
+
+  /// Whole soles with no grouping, the decimals after a point or a comma.
+  static final RegExp _plain = RegExp(r'^(\d*)(?:[.,](\d{0,2}))?$');
+
+  /// Turns what she typed in an amount field into céntimos, or `null` if it is
+  /// not a valid non-negative amount — BR-120.
   ///
   /// Accepts both `.` and `,` as the decimal separator: the numpad types `.`,
   /// but muscle memory from other apps sometimes types `,`, and rejecting the
-  /// second is a paper cut with no upside at the counter.
-  ///
-  /// A `double` appears here too, exactly as it does in [format]: contained to
-  /// the one line that needs it, never stored or compared. `.round()` rather
-  /// than truncation absorbs the float imprecision `4.10 * 100` can produce
-  /// (`409.99999999994`), which truncating would silently turn into `409`.
+  /// second is a paper cut with no upside at the counter. A comma before
+  /// exactly three digits groups the thousands instead, as on the screen: until
+  /// 2026-12-12 `1,526` was read as S/ 1.53 and `1,526.50` was refused. More
+  /// than two decimals are refused, never rounded.
   static int? parse(String input) {
     final trimmed = input
         .trim()
         .replaceAll(AppStrings.currencySymbol, '')
         .trim();
-    if (trimmed.isEmpty) return null;
+    final match = _grouped.firstMatch(trimmed) ?? _plain.firstMatch(trimmed);
+    if (match == null) return null;
 
-    final value = double.tryParse(trimmed.replaceAll(',', '.'));
-    // `double.tryParse` also accepts `NaN`, `Infinity` and `1e300`; `.round()`
-    // then throws inside the BLoC handler and the form shows no error at all
-    // (PR #1 review, 2026-12-08). Rejected here like any other non-amount.
-    if (value == null || !value.isFinite || value < 0) return null;
-
-    final centimos = (value * 100).round();
-    return centimos > maxCentimos ? null : centimos;
+    final whole = match[1]!.replaceAll(',', '');
+    final decimals = match[2] ?? '';
+    if (whole.isEmpty && decimals.isEmpty) return null;
+    // The digits themselves, so no `double` is involved. `null` past 64 bits.
+    final centimos = int.tryParse('$whole${decimals.padRight(2, '0')}');
+    return centimos == null || centimos > maxCentimos ? null : centimos;
   }
 
   /// S/ 999,999.99 — the largest amount [parse] accepts.
@@ -77,12 +79,9 @@ abstract final class Money {
   }
 
   /// An amount written back into a field she can edit: two decimals, no symbol
-  /// and **no grouping**, so [parse] reads it back as the same céntimos.
-  ///
-  /// Until 2026-12-10 the packaging dialog filled its fields with a grouped
-  /// `1,250.00`, which [parse] reads as `1.250.00` and refuses: a packaging of
-  /// S/ 1,000 or more could not be saved untouched (PR #8 review, S1). Integer
-  /// arithmetic, so no `double` is involved.
+  /// and **no grouping**, so she edits digits alone and [parse] reads it back as
+  /// the same céntimos (PR #8 review, S1). Integer arithmetic, so no `double` is
+  /// involved.
   static String formatForInput(int centimos) {
     final sign = centimos < 0 ? '-' : '';
     final value = centimos.abs();

@@ -152,9 +152,10 @@ class EscPosReceiptRenderer {
       ..add(_alignCenter)
       ..add(_boldOn)
       ..line(PrintingStrings.receiptNotice)
-      ..add(_boldOff)
-      ..line(PrintingStrings.receiptNoticeHelp)
-      ..line(_rule('='));
+      ..add(_boldOff);
+    // A customer who already has their Boleta is not offered one (BR-40).
+    if (receipt.boleta == null) out.line(PrintingStrings.receiptNoticeHelp);
+    out.line(_rule('='));
     if (store?.footer case final footer? when footer.trim().isNotEmpty) {
       for (final text in footer.split('\n')) {
         out.line(text);

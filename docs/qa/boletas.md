@@ -1,13 +1,13 @@
 # QA cases: boletas
 
-Rules: BR-40 to BR-43, BR-74 and BR-103 (`docs/domain/02-business-rules.md`); INV-14
+Rules: BR-40 to BR-43, BR-74, BR-103 and BR-120 (`docs/domain/02-business-rules.md`); INV-14
 (`docs/domain/04-invariants.md`).
 Data: the demo catalog and users (`docs/domain/03-test-data.md`), with an empty cash history.
 
 Each run needs a new, empty data folder: on the data of an earlier run C3, C4 and the sale numbers
 fail with correct code. The project's [`verify` skill](../../.claude/skills/verify/SKILL.md) starts
-the app that way, and says where the receipts are written. The printer "Archivo (sin impresora)"
-exists only in that demo build.
+the app that way, and says where the receipts are written. On Windows, the printer "Archivo (sin
+impresora)" exists only in that demo build.
 
 Users: Dueña Demo, PIN 1234; Asistente Demo, PIN 5678. Both exist only in the demo data.
 
@@ -50,6 +50,7 @@ Expected:
 - Series and number are empty before typing: nothing is suggested before the first Boleta.
 - The receipt says `Boleta: 001-000046`.
 - The receipt says `ESTE DOCUMENTO NO ES COMPROBANTE DE PAGO`.
+- The receipt does not say `Solicite su boleta si la requiere`. The one of sale 1 does.
 
 ### C4: A paper already used is refused
 
@@ -122,7 +123,7 @@ Rule: BR-41
 1. Change the user to Asistente Demo and open sale 1 in Ventas.
 2. Record the suggested Boleta.
 3. Correct it to series `001`, number `60`.
-4. Take it off.
+4. Take it off, and confirm when asked.
 5. Change the user back to Dueña Demo.
 
 Expected:
@@ -180,9 +181,10 @@ Expected:
 
 ### C14: The close does not wait for the single Boleta
 
-Rule: BR-43, BR-74
+Rule: BR-43, BR-74, BR-120
 
-1. Go on from C13: count S/ 1,526.50 and close, without recording the single Boleta.
+1. Go on from C13: count `1,526.50`, typed with its comma, and close, without recording the single
+   Boleta.
 
 Expected:
 - The cash session is closed, with no variance: S/ 50.00 of float and S/ 1,476.50 of the sales that
@@ -198,5 +200,6 @@ Expected:
 - From Ventas: the DNI required over S/ 700 when the Boleta is recorded later (INV-14), and a paper
   already used (BR-41).
 - The DNI given at S/ 700 or less because the customer asks for it (BR-42).
-- The suggestion after changing the series of a Boleta, or taking off the only one of a new book
-  (BR-41).
+- The suggestion after changing the series of a Boleta, taking off the only one of a new book, or
+  recording one of a new book later, from Ventas, on an older sale (BR-41).
+- A voided sale with no Boleta, which stays out of the close (BR-43).
