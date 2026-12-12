@@ -216,6 +216,7 @@ Decided by the developer on 2026-12-11:
 - It is recorded **at checkout** (F4), and the receipt then prints it; or **later, from the sale's
   detail in Ventas**, while the session is open. There it can also be corrected or taken off. A
   voided sale takes none.
+  Taking one off in Ventas **asks to confirm first** (decided by the developer on 2026-12-12).
 - Both roles may record one, on any sale of the session: it changes nothing in the sale.
   Who recorded, corrected or took off a Boleta later is **not kept** (decided by the developer on
   2026-12-12): it moves no money and no stock, so it is not one of the operations of BR-112.

@@ -96,6 +96,37 @@ class _BoletaDialogState extends State<_BoletaDialog> {
     _submit(_fields.value);
   }
 
+  /// BR-41: nobody is recorded as having taken it off, so it asks first.
+  /// Enter goes back, so pressing it twice on "Quitar boleta" loses nothing.
+  Future<void> _remove(Boleta recorded) async {
+    if (_isSubmitting) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          AppStrings.replace(SalesStrings.boletaRemoveTitle, {
+            'boleta': recorded.label,
+            'number': '${widget.sale.receiptNumber}',
+          }),
+        ),
+        content: const Text(SalesStrings.boletaRemoveHelp),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(SalesStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(SalesStrings.boletaRemoveConfirm),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !(confirmed ?? false)) return;
+    await _submit(null);
+  }
+
   Future<void> _submit(Boleta? boleta) async {
     if (_isSubmitting) return;
     setState(() {
@@ -153,10 +184,10 @@ class _BoletaDialogState extends State<_BoletaDialog> {
           ),
         ),
         actions: [
-          if (sale.boleta != null)
+          if (sale.boleta case final recorded?)
             TextButton(
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              onPressed: () => _submit(null),
+              onPressed: () => _remove(recorded),
               child: const Text(SalesStrings.boletaRemove),
             ),
           TextButton(

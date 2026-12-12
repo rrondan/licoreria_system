@@ -467,8 +467,45 @@ void main() {
       await tester.tap(find.text(SalesStrings.boletaRemove));
       await tester.pumpAndSettle();
 
+      // Assert — BR-41: it asks first.
+      expect(
+        find.text('¿Quitar la boleta 001-000046 de la venta N° 2?'),
+        findsOneWidget,
+      );
+      verifyNever(() => saveBoleta(any()));
+
+      // Act
+      await tester.tap(find.text(SalesStrings.boletaRemoveConfirm));
+      await tester.pumpAndSettle();
+
       // Assert
       expect(sent(), const SaveBoletaParams(saleId: 'sale-2', boleta: null));
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('BR-41: a second Enter on "Quitar boleta" does not take it '
+        'off, and goes back to the Boleta', (tester) async {
+      // Arrange
+      await pumpPage(
+        tester,
+        sessionSales: SessionSales(
+          sales: [mixed.copyWith(boleta: testBoleta)],
+          expectedCash: 9000,
+        ),
+      );
+      await tester.tap(find.text(SalesStrings.boletaCorrect));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SalesStrings.boletaRemove));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // Assert
+      verifyNever(() => saveBoleta(any()));
+      expect(find.text('Boleta de la venta N° 2'), findsOneWidget);
+      expect(find.text(SalesStrings.boletaRemoveConfirm), findsNothing);
     });
 
     testWidgets('going back while it saves keeps the dialog until the answer, '
@@ -613,6 +650,7 @@ void main() {
 
       await open();
       await pressOn(SalesStrings.boletaRemove);
+      await pressOn(SalesStrings.boletaRemoveConfirm);
       expect(sent().boleta, isNull);
 
       await open();

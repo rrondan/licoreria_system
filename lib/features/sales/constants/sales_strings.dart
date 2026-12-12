@@ -378,6 +378,14 @@ abstract final class SalesStrings {
   static const String boletaCorrect = 'Corregir boleta';
   static const String boletaRemove = 'Quitar boleta';
 
+  /// Asked before taking one off in Ventas (BR-41). `{boleta}`, `{number}`.
+  static const String boletaRemoveTitle =
+      '¿Quitar la boleta {boleta} de la venta N° {number}?';
+  static const String boletaRemoveHelp =
+      'La venta quedará sin boleta. Puedes volver a anotarla mientras la caja '
+      'siga abierta.';
+  static const String boletaRemoveConfirm = 'Sí, quitarla';
+
   /// `{number}`.
   static const String boletaTitle = 'Boleta de la venta N° {number}';
   static const String boletaSave = 'Guardar';
