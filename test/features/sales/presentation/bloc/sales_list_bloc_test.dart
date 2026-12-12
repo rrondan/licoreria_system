@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -15,6 +16,7 @@ import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecas
 import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/user_fixtures.dart';
@@ -22,6 +24,7 @@ import '../../../../support/user_fixtures.dart';
 void main() {
   late MockSalesRepository repository;
   late MockVoidSaleUseCase voidSale;
+  late MockReceiptPrinting printing;
 
   final third = buildSale(id: 'sale-3', receiptNumber: 3);
   final twelfth = buildSale(
@@ -55,13 +58,14 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     voidSale = MockVoidSaleUseCase();
+    printing = MockReceiptPrinting();
     when(repository.watchSessionSales).thenAnswer((_) => Stream.value(listed));
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
   });
 
   SalesListBloc build([CurrentUser? user]) =>
-      SalesListBloc(repository, voidSale, user ?? signedInAdmin());
+      SalesListBloc(repository, voidSale, user ?? signedInAdmin(), printing);
 
   group('started', () {
     blocTest<SalesListBloc, SalesListState>(
@@ -341,4 +345,37 @@ void main() {
     act: (bloc) => bloc.add(const SalesListEvent.messageDismissed()),
     expect: () => [ready],
   );
+
+  group('reprintRequested — ADR-0027', () {
+    blocTest<SalesListBloc, SalesListState>(
+      'queues the receipt again and says so',
+      build: build,
+      seed: () => ready.copyWith(errorMessage: 'old'),
+      setUp: () =>
+          when(() => printing.reprintSale(any()))
+              .thenAnswer((_) async => const Success(null)),
+      act: (bloc) => bloc.add(SalesListEvent.reprintRequested(twelfth)),
+      expect: () => [
+        ready.copyWith(
+          notice: AppStrings.replace(SalesStrings.reprintQueued, {
+            'number': '12',
+          }),
+        ),
+      ],
+      verify: (_) => verify(() => printing.reprintSale('sale-12')).called(1),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'a receipt that could not be queued says why',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => printing.reprintSale(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(message: 'no', code: null, context: null),
+        ),
+      ),
+      act: (bloc) => bloc.add(SalesListEvent.reprintRequested(first)),
+      expect: () => [ready.copyWith(errorMessage: 'no')],
+    );
+  });
 }

@@ -35,6 +35,7 @@ void main() {
       '/categories': 'categories',
       '/bulk-load': 'bulk-load',
       '/users': 'users',
+      '/printer': 'printer',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -147,6 +148,7 @@ void _restrictedTests() {
       '/categories',
       '/bulk-load',
       '/users',
+      '/printer',
     ];
 
     // The route's own builder, called directly: mounting the stack would

@@ -14,10 +14,11 @@ start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The for
 (PR #8, D9) and the shared outbox writer (PR #9, D11) were merged the same day (`c9bf17a`).
 **The sales screen (F1 to F3) was merged on 2026-12-11** (PR #10, `6cf1622`, its review
 answered the same day): the cart, returnables and checkout, schema v5 (D10), laid out as the design
-canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) is
-walked by the owner and up for review as a pull request** (PR #11, on `phase-2/sales-list`,
-2026-12-11): a fourth tab, Ventas. Its review was answered the same day, which brought schema v6
-(three indexes for the sales list); see "What is half-finished".
+canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) was
+merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a fourth tab,
+Ventas, and schema v6 (three indexes for the sales list). **The printing layer is in review** on
+`phase-2/printing` (2026-12-11): written, walked through by the owner on Windows, and up as a pull
+request.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -28,7 +29,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1217 passing, 0 failing**, across 143 test files (2026-12-11, on Windows, on
+- `flutter test`: **1312 passing, 0 failing**, across 157 test files (2026-12-11, on Windows, on
+  `phase-2/printing` with the printing layer walked through by the owner; 1217 across 143 on
   `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
   1185 before the Caja UX review; 1120 across 134 on
   `main` after PR #10 merged, the same as its branch with the review answered; 1063 across 130
@@ -204,8 +206,7 @@ Genuinely finished, not merely created:
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
-- **The sales list with voiding (Phase 2, F7) is walked by the owner and in review as a pull
-  request** (PR #11, 2026-12-11, on `phase-2/sales-list`). `sales` had its void columns, and
+- **The sales list with voiding (Phase 2, F7) was merged on 2026-12-11** (PR #11, `5df6fad`). `sales` had its void columns, and
   `stock_movements` and `cash_movements` their `void` type, since v1; the review added schema v6,
   three indexes and no column. What it does:
   - the Ventas tab (`/sales`), the shell's fourth (ADR-0013, amended): the open session's sales,
@@ -631,9 +632,28 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the sales list and voiding pull request (`phase-2/sales-list`).** After it,
-the printing layer (ESC/POS behind its contract, the `FakePrinter`, the ticket, the print queue
-and the drawer), then the Boleta in a pull request of its own, then the tab (F9).
+**Review and merge the printing layer's pull request** (`phase-2/printing`, see Decisions made):
+- the sale receipt, rendered to ESC/POS bytes behind its contract with the `FakePrinter`;
+- the persistent queue, with its retries and its state in the shell bar;
+- the cash drawer;
+- reprinting from Ventas;
+- the administrator's "Impresora" screen.
+
+Then the closing summary (BR-74) in the next pull request, then the Boleta, then the tab (F9).
+Checking the layer on the store's printer waits for 2026-12-27 (open question 1).
+
+**Done 2026-12-11:** the step this section asked for before, "walk the printing layer on Windows,
+then open its pull request". The owner walked the demo build with "Archivo (sin impresora)": a sale
+with no printer chosen waiting in the queue and showing on the bar, discarding and retrying, the
+test page with its 48-column ruler, a cash receipt with the drawer pulse first and the `DEPOSITOS`
+block, a reprint with no pulse, and the assistant with no "Impresora". Reading the files found one
+defect, fixed the same day: the date line was padded with trailing spaces when there was no
+business day to print. The engine's `accessibility_bridge … AXTree` lines in the console are Flutter
+Windows noise, not the app.
+
+**Done 2026-12-11:** the step this section asked for before, "review and merge the sales list and
+voiding pull request". PR #11 was merged into `main` as `5df6fad` after its review and re-audit,
+and its branch was deleted locally and on origin. The re-audit's one nit is D15.
 
 **Done 2026-12-11:** the step this section asked for before, "the owner walks the sales list and
 voiding in the running app, then it goes up as a pull request". The owner walked it; the one
@@ -751,6 +771,49 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The printing layer: four questions answered before writing it
+
+The docs leave four things open about printing. The developer answered each before any code; the
+store's printer is not at hand until 2026-12-27 (open question 1), and the layer is written for
+ESC/POS behind its contract, as decided on 2026-12-10.
+
+1. **What this pull request covers.** The sale receipt, the persistent queue (ADR-0027) with its
+   retries and visible state, the cash drawer on cash payments (BR-94), and reprinting a sale from
+   Ventas. The closing summary (BR-74) is the next pull request.
+2. **Which Windows printer.** F10's first-run wizard does not exist yet. An administrator-only
+   "Impresora" screen lists the printers installed in Windows, keeps the chosen one as an app
+   preference in `shared_preferences` (it is not domain data), and prints a test receipt (F10
+   steps 2 and 3).
+3. **Where the queue's state is seen (BR-91).** In the shell's dark bar, always visible: nothing
+   when every receipt printed, the count of receipts not printed and a way to retry when one
+   failed. A click shows the queue.
+4. **Retries.** Automatic, every few seconds, three times; after the third failure the receipt is
+   `failed` and waits for her to retry by hand (after loading paper, say).
+
+A fifth question came up while writing the renderer, because the template contradicted the data:
+
+5. **Where the deposits print.** `escpos-printer.md` put each deposit indented under its product,
+   but a deposit line in `sale_lines` is not linked to the product that charged it (one line per
+   returnable type, BR-35), so the receipt cannot know where it came from. Asked, the developer
+   answered **a `DEPOSITOS` block of its own, after the merchandise**. The template rule was
+   corrected, not deleted: it says what it used to say and why it changed.
+
+Three smaller choices were made in writing it and are recorded in the template rules of
+`escpos-printer.md`, so they can be undone once the printer is at hand: the receipt is **ASCII**
+(`N°` became `Nro.`; accents are transliterated), because the code page is unknown; `DESCUENTO`
+prints only when the sale had one; and the drawer opens before the receipt prints. A sale's
+"Reimprimir ticket" stays offered on completed sales only — a voided sale is not reprinted.
+
+The architecture review of the layer raised two questions, answered by the developer the same day:
+
+- **`PrintJob` and `QueuedPrint` were not in the glossary.** Added to it and to the lexicon, under
+  "Local infrastructure".
+- **Three failures are not reported where they happen.** All three were accepted as written,
+  because each still reaches her (prohibition 5 is about an error nobody sees): the worker ignores
+  an error reading the queue's stream, which the dark bar's bloc shows from the same stream; it
+  stops draining when the queue cannot be read, until the queue next changes; and when the spooler
+  will not give the printer's status, the print is attempted anyway and fails, or not, on its own.
 
 ### 2026-12-11 — The PR #11 review: approved, ten suggestions, all taken
 

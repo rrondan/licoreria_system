@@ -194,6 +194,9 @@ abstract final class AppSpacing {
   /// The empties dialog (F4).
   static const double exchangeDialogWidth = 600;
 
+  /// The receipts not printed yet (2026-12-11).
+  static const double printQueueDialogWidth = 480;
+
   /// A label column beside a field or a count: the mixed payment's methods,
   /// "trae 8 de 12", a result's stock.
   static const double labelColumnWidth = 96;

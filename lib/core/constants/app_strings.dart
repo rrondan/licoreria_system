@@ -41,6 +41,7 @@ abstract final class AppStrings {
   static const String switchUser = 'Cambiar usuario';
 
   static const String manageUsers = 'Usuarios';
+  static const String printerSettings = 'Impresora';
 
   static const String roleAdmin = 'Administrador';
 

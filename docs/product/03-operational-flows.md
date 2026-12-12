@@ -219,3 +219,10 @@ optionally recording an associated cash inflow.
 4. Backup folder configuration.
 
 These values are **never versioned in git**. They live only in the local database.
+
+Steps 2 and 3 exist since 2026-12-11 as the administrator's "Impresora" screen, reached from the
+user menu, rather than as a step of the wizard: the printer is chosen again whenever it changes, not
+only on the first run. **The printer's name is the one value here kept outside the database**: it is
+an app preference of this PC, in `shared_preferences` (CLAUDE.md, prohibition 6 — not domain data),
+decided by the developer on 2026-12-11. Until one is chosen, every receipt waits in the queue
+(BR-90).

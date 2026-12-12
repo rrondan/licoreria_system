@@ -432,13 +432,25 @@ The Peruvian tax authority. **Not translated.**
 
 ## Local infrastructure
 
-Two technical terms used as if they were domain terms, which is why they are here.
+Technical terms used as if they were domain terms, which is why they are here.
 
 **Print queue** — *"cola de impresión"*
 Persistent list of receipts pending printing. A sale enqueues its receipt and is done; if the
 printer fails the receipt stays in the queue, visible and retryable, and the sale is not rolled
 back (BR-90, ADR-0027).
 → `PrintQueue`
+
+**Print job** — *"ticket sin imprimir"*, *"ticket en cola"*
+One entry of the print queue, as the shell and the queue dialog show it: which receipt it prints,
+whether it is waiting, being retried or `failed`, how many attempts it took and why the last one
+failed. She never sees the word; she sees "2 tickets sin imprimir". Added 2026-12-11.
+→ `PrintJob`
+
+**Queued print** — no Spanish word: she never sees it
+The bytes of one print job, ready to send to the printer, with its id and the attempts made so far.
+What the worker takes from the queue; the receipt was rendered to these bytes once, when it was
+queued (ADR-0027). Added 2026-12-11.
+→ `QueuedPrint`
 
 **Outbox** — *"outbox"*
 Table where every syncable operation leaves a record, written **in the same transaction** as the

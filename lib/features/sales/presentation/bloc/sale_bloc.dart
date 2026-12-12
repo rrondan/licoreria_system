@@ -294,7 +294,11 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
     emit(before.copyWith(isSaving: true, errorMessage: null));
 
     final result = await _recordSale(
-      RecordSaleParams(cart: before.cart, payments: event.payments),
+      RecordSaleParams(
+        cart: before.cart,
+        payments: event.payments,
+        change: event.change,
+      ),
     );
     // Re-read after the await: the streams may have emitted meanwhile.
     final after = state;

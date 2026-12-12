@@ -25,6 +25,10 @@ enum Permission {
   /// Voiding a sale someone else recorded. Both roles void their own (BR-24);
   /// only the administrator voids the others' (BR-110, decided 2026-12-10).
   voidOthersSales,
+
+  /// Choosing the receipt printer and printing its test page (F10, decided
+  /// 2026-12-11). A setting of the PC, not of a sale.
+  configurePrinter,
 }
 
 /// The whole permission model, as a pure function of the role.
@@ -37,6 +41,7 @@ extension RolePermissions on UserRole {
       Permission.recordPurchases => false,
       Permission.manageUsers => false,
       Permission.voidOthersSales => false,
+      Permission.configurePrinter => false,
     },
   };
 }

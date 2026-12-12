@@ -13,6 +13,7 @@ import '../../support/widget_host.dart';
 /// BR-113.
 void main() {
   const usersScreen = Key('users-screen');
+  const printerScreen = Key('printer-screen');
 
   Future<void> pumpMenu(WidgetTester tester, CurrentUser currentUser) async {
     tester.view
@@ -30,6 +31,10 @@ void main() {
         GoRoute(
           path: '/users',
           builder: (_, _) => const SizedBox(key: usersScreen),
+        ),
+        GoRoute(
+          path: '/printer',
+          builder: (_, _) => const SizedBox(key: printerScreen),
         ),
       ],
     );
@@ -83,7 +88,22 @@ void main() {
 
     // Assert
     expect(find.text(AppStrings.manageUsers), findsNothing);
+    expect(find.text(AppStrings.printerSettings), findsNothing);
     expect(find.text(AppStrings.switchUser), findsOneWidget);
+  });
+
+  testWidgets('F10: should offer "Impresora" to the administrator and take '
+      'her there', (tester) async {
+    // Arrange
+    await pumpMenu(tester, signedInAdmin());
+    await openMenu(tester);
+
+    // Act
+    await tester.tap(find.text(AppStrings.printerSettings));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(printerScreen), findsOneWidget);
   });
 
   testWidgets('BR-111: "Cambiar usuario" should sign her out', (tester) async {

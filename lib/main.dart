@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 
 Future<void> main() async {
   // Wraps everything, including `configureDependencies` itself: a failure while
@@ -30,6 +31,12 @@ Future<void> main() async {
         _report(details.exceptionAsString(), details.stack);
         FlutterError.presentError(details);
       };
+
+      // The print queue drains from here on, whoever is signed in (ADR-0027):
+      // receipts left over from a crash, or from a printer that was off, print
+      // now. It never throws: a queue that cannot be read shows on the dark
+      // bar, it does not keep the app from opening.
+      await getIt<PrintQueueWorker>().start();
 
       // The router needs the signed-in user, and `main()` is the composition
       // root: the one place that may resolve it from the container.

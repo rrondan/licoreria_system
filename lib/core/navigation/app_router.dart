@@ -15,6 +15,8 @@ import 'package:licoreria_system/features/catalog/presentation/pages/catalog_pag
 import 'package:licoreria_system/features/catalog/presentation/pages/category_management_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/printing/presentation/pages/print_status_entry.dart';
+import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/create_admin_page.dart';
@@ -94,6 +96,7 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
+          printStatus: const PrintStatusEntry(),
           cashStatus: const CashStatusEntry(),
           userMenu: UserMenu(currentUser: currentUser),
         ),
@@ -163,6 +166,15 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
                     builder: (context, state) => restricted(
                       Permission.manageUsers,
                       UsersPage(currentUserId: currentUser.value?.id),
+                    ),
+                  ),
+                  // F10 steps 2 and 3, the administrator's (decided
+                  // 2026-12-11).
+                  GoRoute(
+                    path: 'printer',
+                    builder: (context, state) => restricted(
+                      Permission.configurePrinter,
+                      const PrinterSettingsPage(),
                     ),
                   ),
                 ],
