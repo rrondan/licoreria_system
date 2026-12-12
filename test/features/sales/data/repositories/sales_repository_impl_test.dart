@@ -68,6 +68,7 @@ void main() {
     when(
       () => dataSource.recordSale(
         cart: any(named: 'cart'),
+        customerId: any(named: 'customerId'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
         boleta: any(named: 'boleta'),
@@ -77,6 +78,7 @@ void main() {
     // Act
     final result = await repository.recordSale(
       cart: cartOf([(rum(), 1)]),
+      customerId: null,
       payments: const [],
       userId: 'user-admin',
       boleta: null,
@@ -96,6 +98,7 @@ void main() {
     when(
       () => dataSource.recordSale(
         cart: any(named: 'cart'),
+        customerId: any(named: 'customerId'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
         boleta: any(named: 'boleta'),
@@ -105,6 +108,7 @@ void main() {
     // Act
     final result = await repository.recordSale(
       cart: cartOf([(rum(), 1)]),
+      customerId: null,
       payments: const [],
       userId: 'user-admin',
       boleta: null,

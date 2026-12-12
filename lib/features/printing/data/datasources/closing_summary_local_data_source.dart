@@ -28,8 +28,10 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
   static const String _cashDeposit = 'cash_deposit';
   static const String _withdrawal = 'withdrawal';
   static const String _returnableRefund = 'returnable_refund';
+  static const String _tabPayment = 'tab_payment';
   static const Set<String> _listed = {
     _sale,
+    _tabPayment,
     _void,
     _cashDeposit,
     _withdrawal,
@@ -95,12 +97,16 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
           variables: [id],
         )
         .get();
-    final paid = {
-      for (final row in paymentRows)
-        PaymentMethod.values.byName(row.read<String>('method')): row.read<int>(
-          'amount',
-        ),
-    };
+    final paid = _byMethod(paymentRows);
+    final tabPaymentRows = await database
+        .customSelect(
+          'SELECT method, SUM(amount) AS amount FROM tab_movements '
+          "WHERE cash_session_id = ? AND type = 'payment' "
+          'AND voided_at IS NULL AND deleted_at IS NULL GROUP BY method',
+          variables: [id],
+        )
+        .get();
+    final tabPaid = _byMethod(tabPaymentRows);
     final movements = await database
         .customSelect(
           'SELECT type, amount, reason FROM cash_movements '
@@ -140,12 +146,16 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       discounts: sales.read<int>('discounts'),
       payments: [
         for (final method in PaymentMethod.values)
-          if (PaymentMethod.offered.contains(method) ||
-              paid.containsKey(method))
-            ReceiptPayment(method: method, amount: paid[method] ?? 0),
+          ReceiptPayment(method: method, amount: paid[method] ?? 0),
+      ],
+      tabPayments: [
+        for (final method in PaymentMethod.settling)
+          if (tabPaid[method] case final amount?)
+            ReceiptPayment(method: method, amount: amount),
       ],
       openingFloat: session.read<int>('opening_float'),
       cashSales: totalWhere((type) => type == _sale),
+      cashTabPayments: totalWhere((type) => type == _tabPayment),
       voids: totalWhere((type) => type == _void),
       cashDeposits: listOf(_cashDeposit),
       withdrawals: listOf(_withdrawal),
@@ -167,4 +177,11 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       isReprint: reprint,
     );
   }, context: 'readClosingSummary');
+
+  static Map<PaymentMethod, int> _byMethod(List<QueryRow> rows) => {
+    for (final row in rows)
+      PaymentMethod.values.byName(row.read<String>('method')): row.read<int>(
+        'amount',
+      ),
+  };
 }

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 
-import '../../../../../support/widget_host.dart';
+import '../../../support/widget_host.dart';
 
 void main() {
   testWidgets('should report a tap and read as one of a group', (tester) async {

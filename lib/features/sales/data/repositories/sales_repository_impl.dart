@@ -3,6 +3,7 @@ import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -32,17 +33,23 @@ class SalesRepositoryImpl extends BaseRepository implements SalesRepository {
       _dataSource.watchBoletaBook().distinct();
 
   @override
+  Stream<List<TabCustomer>> watchTabCustomers() =>
+      distinctList(_dataSource.watchTabCustomers());
+
+  @override
   Future<Result<RecordedSale, AppError>> recordSale({
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
     required Boleta? boleta,
+    required String? customerId,
   }) => guard(
     () => _dataSource.recordSale(
       cart: cart,
       payments: payments,
       userId: userId,
       boleta: boleta,
+      customerId: customerId,
     ),
   );
 

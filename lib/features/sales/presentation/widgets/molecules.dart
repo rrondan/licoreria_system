@@ -10,3 +10,4 @@ export 'molecules/sale_list_row.dart';
 export 'molecules/search_result_row.dart';
 export 'molecules/shortcut_row.dart';
 export 'molecules/summary_row.dart';
+export 'molecules/tab_customer_row.dart';

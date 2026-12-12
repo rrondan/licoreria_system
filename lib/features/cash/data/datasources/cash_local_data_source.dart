@@ -54,10 +54,10 @@ class CashLocalDataSource extends BaseLocalDataSource {
   ///
   /// One query reading these tables is the trigger: drift re-runs it on any
   /// write to `cash_sessions`, `cash_movements`, `store`, `users`, `sales` (a
-  /// sale paid by Yape moves no cash but may need a Boleta) or `parameters`,
-  /// and each
-  /// emission then reads the current state. Simpler than chaining three
-  /// streams, and the repository deduplicates what comes out (ADR-0033).
+  /// sale paid by Yape moves no cash but may need a Boleta), `parameters` or
+  /// `customers` (whose name a tab payment shows), and each emission then reads
+  /// the current state. Simpler than chaining three streams, and the
+  /// repository deduplicates what comes out (ADR-0033).
   Stream<OpenCashSession?> watchOpenSession() {
     return database
         .watchTables({
@@ -67,6 +67,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
           database.usersTable,
           database.salesTable,
           database.parametersTable,
+          database.customersTable,
         })
         .asyncMap((_) => _readOpenSession());
   }
@@ -117,12 +118,26 @@ class CashLocalDataSource extends BaseLocalDataSource {
       database.salesTable,
     )..where((s) => s.id.isIn(saleIds))).get();
 
+    final tabMovementIds = {
+      for (final movement in movements)
+        if (movement.tabMovementId case final id?) id,
+    };
+    final tabMovement = database.tabMovementsTable;
+    final customer = database.customersTable;
+    final tabCustomers = await (database.select(tabMovement).join([
+      innerJoin(customer, customer.id.equalsExp(tabMovement.customerId)),
+    ])..where(tabMovement.id.isIn(tabMovementIds))).get();
+
     return OpenCashSession(
       session: session,
       movements: movements,
       cutoffMinutes: cutoffMinutes,
       userNames: {for (final user in users) user.id: user.name},
       receiptNumbers: {for (final sale in sales) sale.id: sale.receiptNumber},
+      tabCustomerNames: {
+        for (final row in tabCustomers)
+          row.readTable(tabMovement).id: row.readTable(customer).name,
+      },
       undocumented: await _boletas.undocumentedSales(session.id),
       boletaBook: await _boletas.book(),
     );

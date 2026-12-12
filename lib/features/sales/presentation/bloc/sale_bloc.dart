@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -40,6 +41,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
     on<SaleCatalogUpdated>(_onCatalogUpdated);
     on<SaleSellingStatusUpdated>(_onSellingStatusUpdated);
     on<SaleBoletaBookUpdated>(_onBoletaBookUpdated);
+    on<SaleTabCustomersUpdated>(_onTabCustomersUpdated);
     on<SaleLoadFailed>(_onLoadFailed);
     on<SaleQueryChanged>(_onQueryChanged);
     on<SaleResultHighlightMoved>(_onResultHighlightMoved);
@@ -62,9 +64,11 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
   final RecordSaleUseCase _recordSale;
 
   StreamSubscription<List<SellablePackaging>>? _catalog;
+  StreamSubscription<List<TabCustomer>>? _customers;
 
-  /// The last one read, kept while there is no state to hold it yet.
+  /// The last ones read, kept while there is no state to hold them yet.
   BoletaBook? _book;
+  List<TabCustomer> _tabCustomers = const [];
 
   @override
   SaleEvent boletaBookUpdated(BoletaBook book) =>
@@ -87,8 +91,21 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
       (catalog) => add(SaleEvent.catalogUpdated(catalog)),
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
+    await _customers?.cancel();
+    _customers = _repository.watchTabCustomers().listen(
+      (customers) => add(SaleEvent.tabCustomersUpdated(customers)),
+      onError: (Object _) => add(const SaleEvent.loadFailed()),
+    );
     watchSellingStatus();
     watchBoletaBook();
+  }
+
+  void _onTabCustomersUpdated(
+    SaleTabCustomersUpdated event,
+    Emitter<SaleState> emit,
+  ) {
+    _tabCustomers = event.customers;
+    _update(emit, (s) => s.copyWith(tabCustomers: event.customers));
   }
 
   void _onBoletaBookUpdated(
@@ -108,8 +125,11 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
             catalog: event.catalog,
             cart: current.cart.refreshedFrom(event.catalog),
           )
-        : SaleState.ready(catalog: event.catalog, boletaBook: _book)
-              as SaleReady;
+        : SaleState.ready(
+            catalog: event.catalog,
+            boletaBook: _book,
+            tabCustomers: _tabCustomers,
+          ) as SaleReady;
     emit(_resolveAwaiting(ready, last: true));
   }
 
@@ -127,6 +147,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
           catalog: const [],
           sellingStatus: event.status,
           boletaBook: _book,
+          tabCustomers: _tabCustomers,
         ),
       );
     }
@@ -325,6 +346,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
         payments: event.payments,
         change: event.change,
         boleta: event.boleta,
+        customerId: event.customerId,
       ),
     );
     // Re-read after the await: the streams may have emitted meanwhile.
@@ -434,6 +456,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
   @override
   Future<void> close() async {
     await _catalog?.cancel();
+    await _customers?.cancel();
     return super.close();
   }
 }

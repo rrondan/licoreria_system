@@ -26,6 +26,14 @@ enum Permission {
   /// only the administrator voids the others' (BR-110, decided 2026-12-10).
   voidOthersSales,
 
+  /// Registering and editing customers, allowing them a tab and setting its
+  /// limit (BR-80), and recording or voiding what they owed before the system
+  /// (BR-84). Decided 2026-12-12.
+  manageCustomers,
+
+  /// Voiding a tab payment someone else took (BR-83, decided 2026-12-12).
+  voidOthersTabPayments,
+
   /// Choosing the receipt printer and printing its test page (F10, decided
   /// 2026-12-11). A setting of the PC, not of a sale.
   configurePrinter,
@@ -41,6 +49,8 @@ extension RolePermissions on UserRole {
       Permission.recordPurchases => false,
       Permission.manageUsers => false,
       Permission.voidOthersSales => false,
+      Permission.manageCustomers => false,
+      Permission.voidOthersTabPayments => false,
       Permission.configurePrinter => false,
     },
   };

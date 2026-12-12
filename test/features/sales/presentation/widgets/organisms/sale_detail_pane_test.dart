@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/organisms/sale_detail_pane.dart';
 
 import '../../../../../support/boleta_fixtures.dart';
@@ -134,5 +136,33 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testWidgets('F9: a sale on the tab says whose', (tester) async {
+    await pumpHosted(
+      tester,
+      Row(
+        children: [
+          const Spacer(),
+          SaleDetailPane(
+            sale: buildSale(
+              customerName: 'Cliente Uno',
+              payments: const [
+                SalePayment(method: PaymentMethod.tab, amount: 3200),
+              ],
+            ),
+            whyCannotVoid: null,
+            isVoiding: false,
+            onVoid: () {},
+            isReprinting: false,
+            onReprint: () {},
+            isSavingBoleta: false,
+            onBoleta: () {},
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Fiado'), findsOneWidget);
+    expect(find.textContaining('Cliente Uno'), findsOneWidget);
   });
 }

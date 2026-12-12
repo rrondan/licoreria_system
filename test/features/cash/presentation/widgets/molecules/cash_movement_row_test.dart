@@ -92,4 +92,42 @@ void main() {
       expect(CashMovementRow.labelOf(type), isNotEmpty);
     }
   });
+
+  testWidgets('BR-83: a tab payment, and the void of one, name the '
+      'customer', (tester) async {
+    // Act
+    await pumpHosted(
+      tester,
+      Column(
+        children: [
+          CashMovementRow(
+            movement: buildCashMovement(
+              type: CashMovementType.tabPayment,
+              amount: 2000,
+              reason: null,
+            ),
+            userName: 'Rosa',
+            tabCustomerName: 'Cliente Uno',
+          ),
+          CashMovementRow(
+            movement: buildCashMovement(
+              id: 'movement-2',
+              type: CashMovementType.voidSale,
+              amount: -2000,
+              reason: 'Error',
+            ),
+            userName: 'Rosa',
+            tabCustomerName: 'Cliente Uno',
+          ),
+        ],
+      ),
+    );
+
+    // Assert
+    expect(find.text('Cobro de fiado · Cliente Uno'), findsOneWidget);
+    expect(
+      find.text('Anulación · Cobro de fiado de Cliente Uno'),
+      findsOneWidget,
+    );
+  });
 }

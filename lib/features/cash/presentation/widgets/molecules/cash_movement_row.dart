@@ -15,6 +15,7 @@ class CashMovementRow extends StatelessWidget {
     required this.movement,
     required this.userName,
     this.receiptNumber,
+    this.tabCustomerName,
     super.key,
   });
 
@@ -23,6 +24,9 @@ class CashMovementRow extends StatelessWidget {
 
   /// The sale a void reverses, so the row names it ("Venta N° 12").
   final int? receiptNumber;
+
+  /// Whose tab a payment, or the void of one, belongs to (BR-83).
+  final String? tabCustomerName;
 
   static String labelOf(CashMovementType type) => switch (type) {
     CashMovementType.sale => CashStrings.typeSale,
@@ -33,6 +37,21 @@ class CashMovementRow extends StatelessWidget {
     CashMovementType.returnableRefund => CashStrings.typeReturnableRefund,
     CashMovementType.externalWithdrawal => CashStrings.typeExternalWithdrawal,
   };
+
+  String get _label =>
+      switch ((movement.type, receiptNumber, tabCustomerName)) {
+        (CashMovementType.voidSale, final int number, _) => AppStrings.replace(
+          CashStrings.typeVoidOfSale,
+          {'number': '$number'},
+        ),
+        (CashMovementType.voidSale, _, final String name) => AppStrings.replace(
+          CashStrings.typeVoidOfTabPayment,
+          {'name': name},
+        ),
+        (CashMovementType.tabPayment, _, final String name) =>
+          AppStrings.replace(CashStrings.typeTabPaymentOf, {'name': name}),
+        _ => labelOf(movement.type),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -52,13 +71,7 @@ class CashMovementRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(switch ((movement.type, receiptNumber)) {
-                  (CashMovementType.voidSale, final int number) =>
-                    AppStrings.replace(CashStrings.typeVoidOfSale, {
-                      'number': '$number',
-                    }),
-                  _ => labelOf(movement.type),
-                }, style: AppTextStyles.bodyStrong),
+                Text(_label, style: AppTextStyles.bodyStrong),
                 Text(
                   [
                     if (movement.reason case final reason?) reason,

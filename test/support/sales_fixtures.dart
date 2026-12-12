@@ -175,6 +175,7 @@ Sale buildSale({
   String? voidReason,
   String? voidedByName,
   Boleta? boleta,
+  String? customerName,
 }) => Sale(
   id: id,
   receiptNumber: receiptNumber,
@@ -190,4 +191,5 @@ Sale buildSale({
   voidedAt: status == SaleStatus.voided ? morning : null,
   voidedByName: voidedByName,
   boleta: boleta,
+  customerName: customerName,
 );

@@ -200,7 +200,6 @@ class _BoletaFieldsState extends State<BoletaFields> {
             decoration: const InputDecoration(
               labelText: BoletaStrings.series,
               hintText: BoletaStrings.seriesHint,
-              errorMaxLines: 2,
             ),
             validator: BoletaRules.seriesError,
           ),
@@ -218,7 +217,6 @@ class _BoletaFieldsState extends State<BoletaFields> {
             decoration: const InputDecoration(
               labelText: BoletaStrings.number,
               hintText: BoletaStrings.numberHint,
-              errorMaxLines: 2,
             ),
             validator: BoletaRules.numberError,
           ),
@@ -240,7 +238,6 @@ class _BoletaFieldsState extends State<BoletaFields> {
       labelText: widget.idNumberRequiredOver == null
           ? BoletaStrings.idNumberOptional
           : BoletaStrings.idNumber,
-      errorMaxLines: 2,
     ),
     validator: _idNumberError,
   );

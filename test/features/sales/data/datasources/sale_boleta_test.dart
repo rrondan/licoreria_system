@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -40,6 +41,7 @@ void main() {
       InventoryLocalDataSource(db, clock, outbox),
       CashSessionLocalDataSource(db, clock, outbox),
       boletas,
+      TabLocalDataSource(db, clock, outbox),
     );
     await seedSalesCatalog(db);
     await openSalesSession(db);
@@ -50,6 +52,7 @@ void main() {
   Future<String> sell(Cart cart, {Boleta? boleta}) async {
     final recorded = await dataSource.recordSale(
       cart: cart,
+      customerId: null,
       payments: [SalePayment(method: PaymentMethod.yape, amount: cart.total)],
       userId: 'user-admin',
       boleta: boleta,

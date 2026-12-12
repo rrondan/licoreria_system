@@ -208,6 +208,8 @@ Template rules:
   right edge. A line of the header or footer wider than 48 columns wraps at a word.
 - If the sale recorded a Boleta from the book, add a line with its series and number
   (`Boleta: B001-000045`). The customer's DNI is never printed (BR-42).
+- A sale with a part on the tab adds `Cliente: <name>` after that line, and `Fiado` with its amount
+  among the payments. What the customer owes in all is never printed (BR-85).
 - `DESCUENTO` is printed between the subtotal and the total only when the sale had one.
 - The business day is printed when it differs from the calendar date (sales after midnight).
 - `Efectivo` is **what the customer handed over**: the cash the sale kept plus the change, as in the
@@ -242,16 +244,22 @@ Abierta 12/12/2026 09:02                    Rosa
 Cerrada 12/12/2026 23:10                    Luis
 ------------------------------------------------
 Ventas: 18                           Anuladas: 1
-Vendido                                   340.00
+Vendido                                   370.00
 Depositos de envases                       13.00
-TOTAL COBRADO                          S/ 353.00
+TOTAL VENDIDO                          S/ 383.00
   Efectivo                                218.00
   Yape                                     90.00
   Plin                                      0.00
   Tarjeta                                  45.00
+  Fiado                                    30.00
+------------------------------------------------
+COBROS DE FIADO                         S/ 35.00
+  Efectivo                                 20.00
+  Yape                                     15.00
 ------------------------------------------------
 Monto inicial                             100.00
 Ventas en efectivo                        250.00
+Fiado cobrado en efectivo                  20.00
 Anulaciones                               -32.00
 Ingresos                                   20.00
   Sencillo del banco                       20.00
@@ -259,8 +267,8 @@ Retiros                                   -80.00
   Pago de hielo                           -50.00
   Pasaje                                  -30.00
 Devolucion de envases                       0.00
-ESPERADO                               S/ 258.00
-CONTADO                                S/ 256.00
+ESPERADO                               S/ 278.00
+CONTADO                                S/ 276.00
 FALTAN                                   S/ 2.00
 Nota: di vuelto de mas
 ------------------------------------------------
@@ -278,9 +286,15 @@ Template rules:
   `Efectivo` above.
 - The last line of the count is `FALTAN`, `SOBRAN` or `CUADRA`. The three amounts are the ones
   stored at the close, never computed again (BR-72).
+- `TOTAL VENDIDO` includes what went on the tab, which is why it is not "cobrado" (BR-74). It read
+  `TOTAL COBRADO` until 2026-12-12.
+- `COBROS DE FIADO` prints only when a customer paid some of their tab, with the methods used and
+  without the voided payments. `Fiado cobrado en efectivo` is the cash that came in, the voided
+  ones included, as `Ventas en efectivo` is for the sales; `Anulaciones` takes theirs back too. It
+  prints only when there was any.
 - `Descuentos` prints after the deposits only when there was one. `Otros movimientos` prints after
-  the refunds only when a movement has no line of its own (a tab payment, once the tab exists), so
-  the page always adds up to `ESPERADO`.
+  the refunds only when a movement has no line of its own, so the page always adds up to
+  `ESPERADO`. No movement the app writes today needs it.
 - A reason longer than its column wraps under itself, with the amount on its first line.
 - A reprint says `*** REIMPRESION ***` under the title.
 - It never carries the drawer pulse.

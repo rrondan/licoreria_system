@@ -20,6 +20,7 @@ recorded here so the document never describes data the code does not produce.
 |---|---|---|
 | `store`, `parameters`, categories, products, packagings, `packaging_returnables`, customers, suppliers, `opening_stock` movements | **0** | Everything `catalog` reads, plus the eight regulatory rows Phase 0's exit criteria require. |
 | `users` — one administrator and one assistant, see "Users" below | **2** (added 2026-12-09) | Nothing opens without signing in from Phase 2 on (BR-111), so a demo without users is a demo that cannot be used. |
+| What two customers already owed, see "Customers" below | **2** (added 2026-12-12) | The Clientes tab needs a debt to show, and one over its limit. |
 | The 200 sales, the 45 cash sessions, the 6 purchases, and the shrinkage / own-use / external-withdrawal movements | **2** | Deferred, for two reasons below. |
 
 **Why the history is deferred.** The invariants that protect it — INV-10 (payments sum to the
@@ -115,6 +116,10 @@ and not per product.
 | Cliente Uno | yes | S/200.00 | S/45.00 |
 | Cliente Dos | yes | S/100.00 | **S/120.00** — over the limit, to test the warning |
 | Cliente Tres | no | 0 | 0 |
+
+The balances are seeded since 2026-12-12, each as a prior debt (BR-84) noted "Del cuaderno" and
+recorded by the administrator, through the app's own writer of tab movements, so INV-22 holds.
+Until then the three customers were seeded with a balance of zero.
 
 ---
 

@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 
 /// Finding a packaging at the counter — BR-04, BR-05, BR-08.
@@ -27,13 +28,12 @@ abstract final class PackagingSearch {
     List<SellablePackaging> catalog,
     String query,
   ) {
-    final words = _normalize(query).split(' ').where((w) => w.isNotEmpty);
-    if (words.isEmpty) return const [];
+    if (SearchText.words(query).isEmpty) return const [];
     final matches = [
       for (final packaging in catalog)
-        if (words.every(
-          _normalize('${packaging.productName} ${packaging.packagingName}')
-              .contains,
+        if (SearchText.matches(
+          '${packaging.productName} ${packaging.packagingName}',
+          query,
         ))
           packaging,
     ];
@@ -51,24 +51,4 @@ abstract final class PackagingSearch {
     });
     return matches.take(_maxResults).toList();
   }
-
-  static String _normalize(String text) {
-    final lower = text.toLowerCase();
-    final buffer = StringBuffer();
-    for (final rune in lower.runes) {
-      final char = String.fromCharCode(rune);
-      buffer.write(_unaccented[char] ?? char);
-    }
-    return buffer.toString();
-  }
-
-  static const Map<String, String> _unaccented = {
-    'á': 'a',
-    'é': 'e',
-    'í': 'i',
-    'ó': 'o',
-    'ú': 'u',
-    'ü': 'u',
-    'ñ': 'n',
-  };
 }

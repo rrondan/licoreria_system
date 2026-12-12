@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
@@ -94,6 +95,7 @@ void main() {
         InventoryLocalDataSource(db, clock, outbox),
         sessions,
         BoletaLocalDataSource(db),
+        TabLocalDataSource(db, clock, outbox),
       ),
     );
     final cash = CashRepositoryImpl(
@@ -206,7 +208,7 @@ void main() {
     hasLine('Ventas: 2', 'Anuladas: 1');
     hasLine('Vendido', '36.50');
     hasLine('Depositos de envases', '0.50');
-    hasLine('TOTAL COBRADO', 'S/ 37.00');
+    hasLine('TOTAL VENDIDO', 'S/ 37.00');
     hasLine('  Efectivo', '32.00');
     hasLine('  Yape', '5.00');
     hasLine('Ventas en efectivo', '64.00');

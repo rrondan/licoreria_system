@@ -279,8 +279,13 @@ A tab movement that increases the balance, normally originated by a sale.
 Partial or total settlement of a tab debt.
 → `payment`
 
+**Prior debt** — *"deuda anterior"*, *"lo del cuaderno"*
+What a customer owed before the system: a charge with no sale and a note saying where it comes from
+(BR-84).
+→ `priorDebt`
+
 **Balance** — *"saldo"*
-A single number per customer.
+A single number per customer. Below zero it is in their favour (BR-83).
 → `balance`
 
 **Credit limit** — *"límite de crédito"*

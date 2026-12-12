@@ -42,6 +42,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 
 part 'app_database.g.dart';
 
@@ -99,7 +100,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 7;
+  static const int latestSchemaVersion = 8;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -198,23 +199,19 @@ class AppDatabase extends _$AppDatabase {
           ]) {
             await _requireEmptyBeforeRebuild(table);
           }
-          // `sales` and `cash_sessions` are rebuilt from their v3 text, not from
-          // the current classes: v7 added a column to each, and `alterTable`
-          // would copy it out of a v2 table that never had it. Both are empty,
-          // as the guard above just checked, so dropping them loses nothing;
-          // an index goes with its table and is created again.
+          // `sales`, `cash_sessions` and `cash_movements` are rebuilt from their
+          // v3 text, not from the current classes: v7 and v8 added a column to
+          // each, and `alterTable` would copy it out of a v2 table that never
+          // had it. All are empty, as the guard above just checked, so dropping
+          // them loses nothing; an index goes with its table and is created
+          // again.
           await customStatement('DROP TABLE sales');
           await customStatement(_salesTableV3);
           await customStatement('DROP TABLE cash_sessions');
           await customStatement(_cashSessionsTableV3);
           await customStatement(_cashSessionOpenIndexV3);
-          await m.alterTable(
-            TableMigration(
-              cashMovementsTable,
-              newColumns: [cashMovementsTable.userId],
-              columnTransformer: {cashMovementsTable.userId: _noUser},
-            ),
-          );
+          await customStatement('DROP TABLE cash_movements');
+          await customStatement(_cashMovementsTableV3);
           await m.alterTable(
             TableMigration(
               purchasesTable,
@@ -325,6 +322,37 @@ class AppDatabase extends _$AppDatabase {
           );
         });
       }
+      if (from < 8 && to >= 8) {
+        // v7 → v8 — the tab (F9), decided 2026-12-12: how a payment was made,
+        // its session, who recorded each movement and its void (BR-83 to BR-85,
+        // BR-112), and the tab payment behind a cash movement.
+        //
+        // `tab_movements.user_id` is NOT NULL with no value to give it, so the
+        // table is rebuilt, from frozen text as v3 does. No version before this
+        // one writes it; if it holds a row anyway, the step stops and rolls
+        // back rather than inventing who recorded a debt.
+        //
+        // `cash_movements.tab_movement_id` is a nullable ADD COLUMN: every
+        // movement stays as it is.
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await transaction(() async {
+          await _requireEmptyBeforeRebuild(tabMovementsTable, version: 8);
+          await customStatement('DROP TABLE tab_movements');
+          await customStatement(_tabMovementsTableV8);
+          await customStatement(
+            'CREATE INDEX idx_tab_movement_customer '
+            'ON tab_movements (customer_id)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_tab_movement_session '
+            'ON tab_movements (cash_session_id)',
+          );
+          await m.addColumn(
+            cashMovementsTable,
+            cashMovementsTable.tabMovementId,
+          );
+        });
+      }
     },
     beforeOpen: (details) async {
       // SQLite has foreign keys **off by default**, per connection. Without this
@@ -398,22 +426,65 @@ class AppDatabase extends _$AppDatabase {
       'CREATE UNIQUE INDEX idx_cash_session_open '
       "ON cash_sessions (status) WHERE status = 'open'";
 
+  /// `cash_movements` exactly as schema v3 created it —
+  /// `drift_schemas/drift_schema_v3.json`. The migration tests compare it
+  /// against that dump.
+  static const String _cashMovementsTableV3 =
+      'CREATE TABLE "cash_movements" ("id" TEXT NOT NULL, '
+      '"created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, '
+      '"deleted_at" INTEGER NULL, '
+      '"cash_session_id" TEXT NOT NULL REFERENCES cash_sessions(id), '
+      '"type" TEXT NOT NULL, "amount" INTEGER NOT NULL, '
+      '"sale_id" TEXT NULL REFERENCES sales(id), "reason" TEXT NULL, '
+      '"occurred_at" INTEGER NOT NULL, '
+      '"user_id" TEXT NOT NULL REFERENCES users(id), '
+      'PRIMARY KEY(id), '
+      "CHECK(type IN ('sale', 'void', 'withdrawal', 'cash_deposit', "
+      "'tab_payment', 'returnable_refund', 'external_withdrawal')), "
+      "CHECK(type NOT IN ('withdrawal', 'cash_deposit', 'void', "
+      "'external_withdrawal') OR reason IS NOT NULL))";
+
+  /// `tab_movements` exactly as schema v8 created it —
+  /// `drift_schemas/drift_schema_v8.json`. The migration tests compare it
+  /// against that dump.
+  static const String _tabMovementsTableV8 =
+      'CREATE TABLE "tab_movements" ("id" TEXT NOT NULL, '
+      '"created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, '
+      '"deleted_at" INTEGER NULL, '
+      '"customer_id" TEXT NOT NULL REFERENCES customers(id), '
+      '"type" TEXT NOT NULL, "amount" INTEGER NOT NULL CHECK(amount > 0), '
+      '"sale_id" TEXT NULL REFERENCES sales(id), '
+      '"occurred_at" INTEGER NOT NULL, "notes" TEXT NULL, "method" TEXT NULL, '
+      '"cash_session_id" TEXT NULL REFERENCES cash_sessions(id), '
+      '"user_id" TEXT NOT NULL REFERENCES users(id), '
+      '"voided_at" INTEGER NULL, "void_reason" TEXT NULL, '
+      '"voided_by_user_id" TEXT NULL REFERENCES users(id), '
+      'PRIMARY KEY(id), '
+      "CHECK(type IN ('charge', 'payment')), "
+      "CHECK(method IS NULL OR method IN ('cash', 'yape', 'plin', 'card')), "
+      "CHECK((type = 'payment')=(method IS NOT NULL)), "
+      "CHECK((type = 'payment')=(cash_session_id IS NOT NULL)), "
+      "CHECK(type = 'payment' OR sale_id IS NOT NULL OR notes IS NOT NULL), "
+      'CHECK((voided_at IS NULL)=(void_reason IS NULL)), '
+      'CHECK((voided_at IS NULL)=(voided_by_user_id IS NULL)))';
+
   /// What the v3 rebuild copies into a "who did it" column: nothing, because there
   /// is no one to name. See the step for why that is safe.
   static const Expression<String> _noUser = CustomExpression<String>('NULL');
 
-  /// The guard on the v3 rebuild: a table about to gain a `NOT NULL` column with
-  /// no value to fill it must have no rows to fill.
+  /// The guard on the v3 and v8 rebuilds: a table about to gain a `NOT NULL`
+  /// column with no value to fill it must have no rows to fill.
   Future<void> _requireEmptyBeforeRebuild(
-    TableInfo<Table, Object?> table,
-  ) async {
+    TableInfo<Table, Object?> table, {
+    int version = 3,
+  }) async {
     final count = await customSelect(
       'SELECT COUNT(*) AS c FROM ${table.actualTableName}',
     ).getSingle();
     final rows = count.read<int>('c');
     if (rows > 0) {
       throw StateError(
-        'Schema v3 cannot add "who did it" to ${table.actualTableName}: it holds '
+        'Schema v$version cannot add "who did it" to ${table.actualTableName}: it holds '
         '$rows rows and there is no record of who created them. Nothing was '
         'changed; the backup taken before opening is intact.',
       );

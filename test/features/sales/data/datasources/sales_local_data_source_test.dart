@@ -1,20 +1,23 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
+import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 
+import '../../../../support/customers_fixtures.dart';
 import '../../../../support/fake_clock.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
@@ -36,6 +39,7 @@ void main() {
       InventoryLocalDataSource(database, clock, outbox),
       CashSessionLocalDataSource(database, clock, outbox),
       BoletaLocalDataSource(database),
+      TabLocalDataSource(database, clock, outbox),
     );
     await seedSalesCatalog(database);
   });
@@ -115,6 +119,7 @@ void main() {
       // Act
       await dataSource.recordSale(
         cart: cartOf([(rum(), 2)]),
+        customerId: null,
         payments: cash(6400),
         userId: 'user-admin',
         boleta: null,
@@ -211,6 +216,7 @@ void main() {
       // Act
       final sale = await dataSource.recordSale(
         cart: cart,
+        customerId: null,
         payments: cash(9200),
         userId: 'user-admin',
         boleta: null,
@@ -292,6 +298,7 @@ void main() {
       // Act
       final sale = await dataSource.recordSale(
         cart: cart,
+        customerId: null,
         payments: cash(cart.total),
         userId: 'user-admin',
         boleta: null,
@@ -327,6 +334,7 @@ void main() {
       // Act
       await dataSource.recordSale(
         cart: cart,
+        customerId: null,
         payments: cash(4500),
         userId: 'user-admin',
         boleta: null,
@@ -346,12 +354,14 @@ void main() {
       // Act
       final first = await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
       );
       final second = await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -367,6 +377,7 @@ void main() {
       await openSalesSession(database);
       final first = await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -382,6 +393,7 @@ void main() {
       // Act
       final next = await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -401,6 +413,7 @@ void main() {
         // Act
         final attempt = dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3000),
           userId: 'user-admin',
           boleta: null,
@@ -423,6 +436,7 @@ void main() {
       // Act
       await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: const [
           SalePayment(method: PaymentMethod.cash, amount: 1200),
           SalePayment(method: PaymentMethod.yape, amount: 1000),
@@ -445,6 +459,7 @@ void main() {
       // Act
       await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: const [SalePayment(method: PaymentMethod.yape, amount: 3200)],
         userId: 'user-admin',
         boleta: null,
@@ -466,6 +481,7 @@ void main() {
       // Act
       await dataSource.recordSale(
         cart: cartOf([(rum(), 2)]),
+        customerId: null,
         payments: const [
           SalePayment(method: PaymentMethod.cash, amount: 2000),
           SalePayment(method: PaymentMethod.plin, amount: 4400),
@@ -495,6 +511,7 @@ void main() {
         // Act
         await dataSource.recordSale(
           cart: cartOf([(rum(), 15)]),
+          customerId: null,
           payments: cash(48000),
           userId: 'user-admin',
           boleta: null,
@@ -509,6 +526,7 @@ void main() {
       // Act
       final attempt = dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -536,6 +554,7 @@ void main() {
         // Act
         final attempt = dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3200),
           userId: 'user-admin',
           boleta: null,
@@ -568,6 +587,7 @@ void main() {
         // Act
         final attempt = dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3200),
           userId: 'user-admin',
           boleta: null,
@@ -600,6 +620,7 @@ void main() {
         // Act
         final attempt = dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3200),
           userId: 'user-admin',
           boleta: null,
@@ -623,6 +644,7 @@ void main() {
         // Act
         final attempt = dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3200),
           userId: 'user-admin',
           boleta: null,
@@ -647,6 +669,7 @@ void main() {
           // Act
           await dataSource.recordSale(
             cart: cartOf([(rum(), 1)]),
+            customerId: null,
             payments: cash(3200),
             userId: 'user-admin',
             boleta: null,
@@ -696,6 +719,7 @@ void main() {
       // Act
       final attempt = dataSource.recordSale(
         cart: cart,
+        customerId: null,
         payments: cash(cart.total),
         userId: 'user-admin',
         boleta: null,
@@ -723,6 +747,7 @@ void main() {
         // Act
         final sale = await dataSource.recordSale(
           cart: cartOf([(rum(), 1)]),
+          customerId: null,
           payments: cash(3200),
           userId: 'user-admin',
           boleta: null,
@@ -752,6 +777,7 @@ void main() {
       await openSalesSession(database);
       await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -759,6 +785,7 @@ void main() {
       final cart = cartOf([(pilsenBottle(), 2)]).toggleChilled(0);
       await dataSource.recordSale(
         cart: cart,
+        customerId: null,
         payments: [
           const SalePayment(method: PaymentMethod.cash, amount: 500),
           SalePayment(method: PaymentMethod.yape, amount: cart.total - 500),
@@ -792,6 +819,7 @@ void main() {
       await openSalesSession(database);
       await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
+        customerId: null,
         payments: cash(3200),
         userId: 'user-admin',
         boleta: null,
@@ -807,10 +835,12 @@ void main() {
     Future<String> sell({
       List<(SellablePackaging, int)>? items,
       List<SalePayment>? payments,
+      String? customerId,
     }) async {
       final cart = cartOf(items ?? [(rum(), 2)]);
       final sale = await dataSource.recordSale(
         cart: cart,
+        customerId: customerId,
         payments: payments ?? cash(cart.total),
         userId: 'user-admin',
         boleta: null,
@@ -884,6 +914,7 @@ void main() {
             .setExchanged(0, {'prod-bottle': 8});
         final sale = await dataSource.recordSale(
           cart: cart,
+          customerId: null,
           payments: cash(cart.total),
           userId: 'user-admin',
           boleta: null,
@@ -1122,21 +1153,165 @@ void main() {
         final saleId = await sell();
         await expectLater(voidIt(saleId, reason: '   '), refusedWith('INV-13'));
       });
+    });
 
-      test('a sale with a tab part is refused until the tab can take the '
-          'debt back (decided 2026-12-11)', () async {
-        // Arrange
-        await openSalesSession(database);
-        final saleId = await sell();
-        await database.customStatement(
-          "UPDATE sale_payments SET method = 'tab' WHERE sale_id = ?",
-          [saleId],
-        );
+    test('BR-24: takes the debt of a sale on the tab back, and only its cash '
+        'part leaves the drawer', () async {
+      // Arrange
+      await openSalesSession(database);
+      await insertTestCustomer(database);
+      final saleId = await sell(
+        payments: const [
+          SalePayment(method: PaymentMethod.cash, amount: 2000),
+          SalePayment(method: PaymentMethod.tab, amount: 4400),
+        ],
+        customerId: 'customer-1',
+      );
+      expect(await balanceOf(database), 4400);
 
-        // Act / Assert
-        await expectLater(voidIt(saleId), refusedWith('BR-24'));
-        expect(await stockOf('prod-rum'), 10);
-      });
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      expect(await balanceOf(database), 0);
+      final charge = await database
+          .select(database.tabMovementsTable)
+          .getSingle();
+      expect(charge.voidedAt, isNotNull);
+      expect(charge.voidReason, 'Se equivocó de producto');
+      expect((await dataSource.watchSessionSales().first)!.expectedCash, 5000);
+      expect(await stockOf('prod-rum'), 12);
+    });
+
+    test('BR-24: voided after the customer paid it, the balance is in their '
+        'favour', () async {
+      // Arrange
+      await openSalesSession(database);
+      await insertTestCustomer(database);
+      final saleId = await sell(
+        payments: const [SalePayment(method: PaymentMethod.tab, amount: 6400)],
+        customerId: 'customer-1',
+      );
+      final outbox = OutboxWriter(database, clock);
+      await TabLocalDataSource(database, clock, outbox).recordPayment(
+        customerId: 'customer-1',
+        amount: 1000,
+        method: PaymentMethod.yape,
+        sessionId: 'session-1',
+        userId: 'user-admin',
+        occurredAt: clock.current.millisecondsSinceEpoch,
+      );
+
+      // Act
+      await voidIt(saleId);
+
+      // Assert
+      expect(await balanceOf(database), -1000);
+    });
+  });
+
+  group('recordSale on the tab', () {
+    Future<RecordedSale> sellOnTab(
+      List<SalePayment> payments, {
+      String? customerId = 'customer-1',
+    }) => dataSource.recordSale(
+      cart: cartOf([(rum(), 1)]),
+      customerId: customerId,
+      payments: payments,
+      userId: 'user-admin',
+      boleta: null,
+    );
+
+    const allOnTab = [SalePayment(method: PaymentMethod.tab, amount: 3200)];
+
+    setUp(() async {
+      await openSalesSession(database);
+      await insertTestCustomer(database);
+    });
+
+    test('BR-81: the customer owes it and no cash moves', () async {
+      // Act
+      final sale = await sellOnTab(allOnTab);
+
+      // Assert
+      expect(await balanceOf(database), 3200);
+      expect(await database.select(database.cashMovementsTable).get(), isEmpty);
+      final charge = await database
+          .select(database.tabMovementsTable)
+          .getSingle();
+      expect(
+        (charge.type, charge.amount, charge.saleId),
+        ('charge', 3200, sale.id),
+      );
+      final listed = (await dataSource.watchSessionSales().first)!.sales.single;
+      expect(listed.customerName, 'Cliente Uno');
+      expect(listed.tabPart, 3200);
+    });
+
+    test('BR-22: only the tab part of a mixed sale is owed', () async {
+      // Act
+      await sellOnTab(const [
+        SalePayment(method: PaymentMethod.cash, amount: 2000),
+        SalePayment(method: PaymentMethod.tab, amount: 1200),
+      ]);
+
+      // Assert
+      expect(await balanceOf(database), 1200);
+      final cash = await database
+          .select(database.cashMovementsTable)
+          .getSingle();
+      expect(cash.amount, 2000);
+    });
+
+    test('BR-82: going over the limit does not stop the sale', () async {
+      await database.customStatement('UPDATE customers SET credit_limit = 100');
+      await sellOnTab(allOnTab);
+      expect(await balanceOf(database), 3200);
+    });
+
+    test('INV-23, BR-80: with no customer, or one not allowed, nothing is '
+        'written', () async {
+      // Act / Assert
+      await expectLater(
+        sellOnTab(allOnTab, customerId: null),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'INV-23')),
+      );
+      await database.customStatement('UPDATE customers SET tab_enabled = 0');
+      await expectLater(
+        sellOnTab(allOnTab),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-80')),
+      );
+      expect(await database.select(database.salesTable).get(), isEmpty);
+      expect(await stockOf('prod-rum'), 12);
+    });
+
+    test('a customer picked for a sale that leaves nothing on the tab is not '
+        'written on it', () async {
+      await sellOnTab(cash(3200));
+      final sale = await database.select(database.salesTable).getSingle();
+      expect(sale.customerId, isNull);
+    });
+
+    test('a failure halfway leaves no debt', () async {
+      // Arrange
+      await database.customStatement(
+        'CREATE TEMP TRIGGER fail_tab AFTER INSERT ON tab_movements '
+        "BEGIN SELECT RAISE(ABORT, 'failed'); END",
+      );
+
+      // Act
+      await expectLater(sellOnTab(allOnTab), throwsA(isA<AppError>()));
+
+      // Assert
+      expect(await balanceOf(database), 0);
+      expect(await database.select(database.salesTable).get(), isEmpty);
+    });
+
+    test('watchTabCustomers: who may take a tab, with what they owe '
+        'now', () async {
+      await sellOnTab(allOnTab);
+      final customers = await dataSource.watchTabCustomers().first;
+      expect(customers.single.balance, 3200);
     });
   });
 }

@@ -15,6 +15,9 @@ abstract final class TextLimits {
   /// The reason of a cash movement, the note of a close.
   static const int reason = 200;
 
+  /// A customer's phone, with room for a country code and spaces.
+  static const int phone = 20;
+
   /// A barcode as scanned or typed. GTIN-14 is the longest standard one; the
   /// rest is room for a store's own codes.
   static const int barcode = 32;

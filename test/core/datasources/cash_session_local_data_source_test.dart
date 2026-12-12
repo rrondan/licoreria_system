@@ -147,6 +147,7 @@ void main() {
         'reason': 'Hielo',
         'occurredAt': morning,
         'userId': 'user-admin',
+        'tabMovementId': null,
         'createdAt': morning,
         'updatedAt': morning,
         'deletedAt': null,

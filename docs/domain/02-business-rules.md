@@ -114,9 +114,11 @@ session** can be voided.
 - **Its receipt stops waiting for the printer.** If it had not printed yet, it leaves the queue with
   the void, and it cannot be reprinted: nobody should be handed a valid-looking receipt for a voided
   sale. Decided by the developer on 2026-12-11 (PR #12 review).
-- **A sale with a tab part is not voided yet.** Its void would have to take the debt back from the
-  customer's tab as well, which waits for the tab (F9). Until then the void is refused and the list
-  says why. Decided by the developer on 2026-12-11, from the PR #11 review.
+- **A sale with a tab part takes its debt back** from the customer's tab in the same transaction: the
+  charge stays in the customer's history, marked as voided. If the customer had already paid it, the
+  balance goes below zero, and that is money in their favour (BR-83). Decided by the developer on
+  2026-12-12. Until the tab was built that day, such a void was refused (decided on 2026-12-11, PR
+  #11 review).
 - If the drawer loses cash while the void dialog is open, the refusal at submit reopens the dialog
   with the reason already typed and the BR-77 warning, so she confirms instead of starting over
   (PR #11 review, 2026-12-11).
@@ -365,6 +367,13 @@ Decided by the developer on 2026-12-11:
   in and takes the voided ones back, so it adds up to the expected amount.
 - It never opens the drawer, and the close does not wait for it (BR-90).
 
+Decided by the developer on 2026-12-12, with the tab:
+- **What went on the tab is a line among the methods, "Fiado", and the total reads "TOTAL
+  VENDIDO"**: it is what was sold, not what was collected.
+- **What customers paid of their tabs prints apart, by method**, without the voided payments, and
+  only when there was any. It is not a sale of the day (BR-81). Its cash has a line of its own in
+  the drawer's sum.
+
 **BR-75 — After signing in with no open session, the app offers to open one.**
 Decided by the shopkeeper on 2026-12-10. F6 says the system asks for the opening float on start;
 since Phase 2 "start" means "after signing in".
@@ -397,15 +406,50 @@ system does not ask for bills and coins one by one.
 ## 10. Tab
 
 **BR-80 — A tab requires a registered customer.** There is no anonymous tab.
+- The customer also has to be **allowed a tab** (`tab_enabled`). One who is not allowed takes no new
+  charge, and can still pay what they owe. An earlier debt (BR-84) is a charge too: the tab has to be
+  allowed first. Decided by the developer on 2026-12-12.
+- **A new customer starts allowed a tab**: it is what they are registered for. Decided by the
+  developer on 2026-12-12.
+- **Only the administrator** registers and edits customers, allows them a tab and sets their limit.
+  The assistant sells on the tab and takes tab payments. Decided by the developer on 2026-12-12.
+- Any part of a sale can go on the tab, the rest paid by any other method (BR-22).
 
 **BR-81 — A tab does not enter the day's cash.**
-A `tab` payment generates no cash movement. The tab payment does.
+A `tab` payment generates no cash movement. The tab payment does, when it is made in cash.
 
 **BR-82 — The credit limit warns, it does not block.**
 She knows her customers better than the system does.
+- **An empty limit, or a limit of zero, is no limit**: the customer can owe any amount and the system
+  does not warn. The form says so. Decided by the developer on 2026-12-12.
 
 **BR-83 — Tab payments are independent movements.**
 They are not applied to specific sales. The balance is a single number per customer.
+Decided by the developer on 2026-12-12:
+- A payment is made in cash, or by Yape, Plin or card. The system keeps **how it was paid and who
+  took it** (BR-112).
+- **It is never more than the customer owes**: it is refused. Only voiding a charge already paid, a
+  sale's (BR-24) or an earlier debt (BR-84), leaves a balance in the customer's favour, which their
+  next charges use up.
+- It needs an open session of today's business day, as a sale does (BR-20, BR-76).
+- **A payment recorded by mistake can be voided**, with the rules of a sale (BR-24): while its session
+  is open, with a reason, and the assistant only those they took. The debt comes back, and the cash
+  goes back out of the drawer. It stays in the history, marked as voided.
+
+**BR-84 — What a customer already owed before the system can be recorded.**
+Decided by the developer on 2026-12-12. It is how the notebook's debts get in: a charge with no sale
+and a required note. Only the administrator records one, and only for a customer who is allowed a tab
+(BR-80). It moves no cash and no stock, so it needs no open session.
+- **A wrong one is corrected by voiding it**, with a reason, and recording it again. Only the
+  administrator, and at any time: there is no session to be open. It stays in the history, marked
+  as voided.
+
+**BR-85 — The receipt of a tab sale names the customer, not their balance.**
+Decided by the developer on 2026-12-12. It prints the customer's name and the amount left on the tab.
+What they owe in all is left out: a receipt lies around in sight, as the DNI would (BR-42).
+
+**A tab payment prints no receipt** for now, so it does not open the cash drawer either (BR-94).
+Decided by the developer on 2026-12-12; it can be added later.
 
 ---
 
@@ -467,6 +511,9 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 - see reports, costs and margins;
 - record purchases without the administrator's PIN (BR-115);
 - void a sale someone else recorded;
+- register or edit a customer, allow them a tab, set their limit (BR-80), or record what they already
+  owed (BR-84);
+- void a tab payment someone else took (BR-83);
 - choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
   Decided by the developer on 2026-12-11: it is a setting of the PC, like the users.
 
@@ -486,7 +533,8 @@ never in plain text and never in `shared_preferences` (ADR-0021 rule 5).
 
 **BR-112 — One shared cash session; every operation records who did it.**
 The assistant does not open a shift of their own: BR-70's single open session stays. Every sale,
-void and cash movement, and the opening and closing of the session, records the user who did it.
+void, cash movement and tab movement, and the opening and closing of the session, records the user
+who did it.
 The count at close is one count for the whole drawer.
 
 **BR-113 — A restricted action is hidden, not refused after the fact.**

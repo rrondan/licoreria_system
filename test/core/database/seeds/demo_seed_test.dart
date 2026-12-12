@@ -19,8 +19,8 @@ import '../../../support/test_database.dart';
 /// with a permanent second use: it exercises the real indexes and `CHECK`s against
 /// realistic data instead of against hand-built cases.
 ///
-/// Invariants that need rows this instalment does not seed — sales, cash sessions,
-/// tab movements — are asserted as "no violations among zero rows". That looks
+/// Invariants that need rows this instalment does not seed — sales, cash
+/// sessions — are asserted as "no violations among zero rows". That looks
 /// vacuous and is not: the queries are written now, so the day Phase 2 seeds the
 /// history they start failing rather than start existing.
 void main() {
@@ -32,6 +32,12 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  /// A database with the catalog and no users: what they recorded goes first.
+  Future<void> removeUsers() async {
+    await db.delete(db.tabMovementsTable).go();
+    await db.delete(db.usersTable).go();
+  }
 
   group('what the seed loads', () {
     test(
@@ -87,7 +93,7 @@ void main() {
 
     test('should add the users to a database seeded before Phase 2', () async {
       // Arrange
-      await db.delete(db.usersTable).go();
+      await removeUsers();
 
       // Act
       final seeded = await DemoSeed.apply(db);
@@ -102,7 +108,7 @@ void main() {
         'demo one', () async {
       // Arrange — her store, with its catalog, and no users yet: a SEED=demo
       // build launched on the store's PC.
-      await db.delete(db.usersTable).go();
+      await removeUsers();
       await db.customStatement(
         "UPDATE store SET trade_name = 'Bodega Ficticia'",
       );
@@ -604,15 +610,22 @@ void main() {
               SELECT SUM(CASE WHEN t.type = 'charge' THEN t.amount ELSE -t.amount END)
               FROM tab_movements t
               WHERE t.customer_id = c.id AND t.deleted_at IS NULL
+                AND t.voided_at IS NULL
             ), 0)
           ''').get();
 
       // Assert
-      // Seeded balances are zero and there are no tab movements yet, so the two
-      // sides agree. `03-test-data.md` gives Cliente Uno and Dos non-zero balances
-      // as part of the Phase 2 history, which is where the movements that justify
-      // them arrive.
       expect(violations.map((row) => row.read<String>('name')), isEmpty);
+      // Not because every balance is zero: two customers owe from before
+      // (BR-84, `03-test-data.md`).
+      final customers = await db.select(db.customersTable).get();
+      expect(
+        {
+          for (final c in customers)
+            if (c.tabBalance != 0) c.name: c.tabBalance,
+        },
+        {'Cliente Uno': 4500, 'Cliente Dos': 12000},
+      );
     });
 
     test('INV-23: a tab payment always has a customer', () async {

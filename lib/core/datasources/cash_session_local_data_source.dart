@@ -13,7 +13,7 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart
 import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 
 /// The open cash session and the movements written into it — shared by the
-/// cash and sales features.
+/// cash, sales and customers features.
 ///
 /// **Why this sits in `core/`.** Two features write into the session: cash
 /// records withdrawals and deposits, and a sale records its `sale` movement
@@ -30,8 +30,8 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 ///
 /// Rules stay with their feature: this checks nothing and raises nothing. The
 /// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20,
-/// BR-24, BR-76 and, for a void, BR-77. Called inside a caller's
-/// transaction, every write joins it.
+/// BR-24, BR-76 and, for a void, BR-77; the customers one the same for a tab
+/// payment. Called inside a caller's transaction, every write joins it.
 @lazySingleton
 class CashSessionLocalDataSource extends BaseLocalDataSource {
   const CashSessionLocalDataSource(super.database, this._clock, this._outbox);
@@ -89,9 +89,9 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
   }
 
   /// Writes a movement of [amount] (signed) into session [sessionId], with its
-  /// `sync_outbox` row (ADR-0029). [saleId] links a `sale` movement to its
-  /// sale; [reason] is required by INV-16 on the four types that move cash by
-  /// hand.
+  /// `sync_outbox` row (ADR-0029). [saleId] links a movement to its sale and
+  /// [tabMovementId] to its tab payment; [reason] is required by INV-16 on the
+  /// four types that move cash by hand.
   Future<CashMovement> recordMovement({
     required String sessionId,
     required CashMovementType type,
@@ -100,6 +100,7 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
     required int occurredAt,
     String? reason,
     String? saleId,
+    String? tabMovementId,
   }) async {
     final now = _clock.now().millisecondsSinceEpoch;
     final movement = await database
@@ -113,6 +114,7 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
             reason: Value(reason),
             occurredAt: occurredAt,
             userId: userId,
+            tabMovementId: Value(tabMovementId),
             createdAt: now,
             updatedAt: now,
           ),
@@ -130,6 +132,7 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
         'reason': movement.reason,
         'occurredAt': movement.occurredAt,
         'userId': movement.userId,
+        'tabMovementId': movement.tabMovementId,
         'createdAt': movement.createdAt,
         'updatedAt': movement.updatedAt,
         'deletedAt': movement.deletedAt,
@@ -173,5 +176,40 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
     occurredAt: occurredAt,
     reason: reason,
     saleId: saleId,
+  );
+
+  /// Tab payment [tabMovementId], made in cash, entering the drawer (BR-81).
+  Future<void> recordTabPayment({
+    required String sessionId,
+    required String tabMovementId,
+    required int amount,
+    required String userId,
+    required int occurredAt,
+  }) => recordMovement(
+    sessionId: sessionId,
+    type: CashMovementType.tabPayment,
+    amount: amount,
+    userId: userId,
+    occurredAt: occurredAt,
+    tabMovementId: tabMovementId,
+  );
+
+  /// The cash of voided tab payment [tabMovementId] leaving the drawer
+  /// (BR-83), as [recordVoid] does for a sale.
+  Future<void> recordTabPaymentVoid({
+    required String sessionId,
+    required String tabMovementId,
+    required int amount,
+    required String reason,
+    required String userId,
+    required int occurredAt,
+  }) => recordMovement(
+    sessionId: sessionId,
+    type: CashMovementType.voidSale,
+    amount: -amount,
+    userId: userId,
+    occurredAt: occurredAt,
+    reason: reason,
+    tabMovementId: tabMovementId,
   );
 }

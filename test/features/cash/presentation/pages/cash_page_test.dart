@@ -436,4 +436,16 @@ void main() {
     );
     expect(find.text('65'), findsOneWidget);
   });
+
+  testWidgets('what it announced goes away on leaving the tab', (tester) async {
+    // Arrange
+    await pumpPage(tester, const CashSessionState.ready(session: null));
+    verifyNever(() => bloc.add(const CashSessionEvent.messageDismissed()));
+
+    // Act
+    await setTabShown(tester, shown: false);
+
+    // Assert
+    verify(() => bloc.add(const CashSessionEvent.messageDismissed())).called(1);
+  });
 }

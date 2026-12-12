@@ -19,8 +19,23 @@ Future<void> pumpHosted(
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme,
-      home: Scaffold(body: child),
+      home: Scaffold(
+        body: ValueListenableBuilder(
+          valueListenable: _isTabShown,
+          builder: (_, shown, _) => TickerMode(enabled: shown, child: child),
+        ),
+      ),
     ),
   );
   await tester.pump();
+}
+
+final _isTabShown = ValueNotifier(true);
+
+/// Leaves the hosted tab for another one, or comes back, as the shell does: it
+/// stays mounted with its tickers off.
+Future<void> setTabShown(WidgetTester tester, {required bool shown}) async {
+  addTearDown(() => _isTabShown.value = true);
+  _isTabShown.value = shown;
+  await tester.pumpAndSettle();
 }

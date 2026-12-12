@@ -61,6 +61,7 @@ CashMovement buildCashMovement({
   reason: reason,
   occurredAt: occurredAt ?? morning,
   userId: userId,
+  tabMovementId: null,
   createdAt: occurredAt ?? morning,
   updatedAt: occurredAt ?? morning,
   deletedAt: null,
@@ -73,6 +74,7 @@ OpenCashSession buildOpenSession({
   int cutoffMinutes = BusinessDay.defaultCutoffMinutes,
   Map<String, String> userNames = const {'user-admin': 'Rosa'},
   Map<String, int> receiptNumbers = const {},
+  Map<String, String> tabCustomerNames = const {},
   UndocumentedSales undocumented = noUndocumentedSales,
 }) => OpenCashSession(
   session: session ?? buildCashSession(),
@@ -80,6 +82,7 @@ OpenCashSession buildOpenSession({
   cutoffMinutes: cutoffMinutes,
   userNames: userNames,
   receiptNumbers: receiptNumbers,
+  tabCustomerNames: tabCustomerNames,
   undocumented: undocumented,
   boletaBook: testBoletaBook,
 );

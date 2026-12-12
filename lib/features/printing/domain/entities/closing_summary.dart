@@ -31,14 +31,24 @@ sealed class ClosingSummary with _$ClosingSummary {
     required int discounts,
 
     /// What the completed sales were paid with: every method checkout offers,
-    /// those with nothing included. Only cash reaches the drawer (BR-71).
+    /// those with nothing included. Only cash reaches the drawer (BR-71); what
+    /// went on the tab is sold and not yet paid (BR-81).
     required List<ReceiptPayment> payments,
+
+    /// What customers paid of their tabs in this session, by method, the
+    /// voided ones left out (BR-83). Apart from [payments]: what it settles
+    /// was sold before. Empty when nobody paid.
+    required List<ReceiptPayment> tabPayments,
 
     required int openingFloat,
 
     /// The cash every sale brought in, the ones voided later included: their
     /// cash going back out is [voids].
     required int cashSales,
+
+    /// The cash every tab payment brought in, the ones voided later included,
+    /// as in [cashSales].
+    required int cashTabPayments,
     required int voids,
 
     /// Each with its reason, as stored (decided 2026-12-11).
@@ -69,9 +79,12 @@ sealed class ClosingSummary with _$ClosingSummary {
 
   const ClosingSummary._();
 
-  /// What the completed sales charged, whatever the method.
-  int get totalCharged =>
+  /// What the completed sales sold, paid or on the tab.
+  int get totalSold =>
       payments.fold(0, (total, payment) => total + payment.amount);
+
+  int get totalTabPaid =>
+      tabPayments.fold(0, (total, payment) => total + payment.amount);
 }
 
 /// A withdrawal or a cash deposit: its reason and its signed amount.

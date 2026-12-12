@@ -41,6 +41,10 @@ sealed class Receipt with _$Receipt {
     /// or `null` when none was (BR-41).
     required String? boleta,
 
+    /// Whose tab part of it went on, or `null` when none did. Their balance is
+    /// left out: a receipt lies around in sight (BR-85).
+    required String? customerName,
+
     /// What she gave back from the cash, known at checkout only. `null` on a
     /// reprint: it was never stored (BR-22).
     required int? change,

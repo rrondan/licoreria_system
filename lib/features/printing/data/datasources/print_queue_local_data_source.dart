@@ -134,6 +134,11 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
           amount: row.read<int>('amount'),
         ),
     ];
+    final customer = sale.customerId == null
+        ? null
+        : await (database.select(
+            database.customersTable,
+          )..where((c) => c.id.equals(sale.customerId!))).getSingleOrNull();
     return Receipt(
       store: store == null
           ? null
@@ -165,6 +170,7 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
       boleta: sale.issuedDocument == _boleta
           ? [sale.documentSeries, sale.documentNumber].nonNulls.join('-')
           : null,
+      customerName: customer?.name,
       change: change,
       isReprint: reprint,
       opensCashDrawer:

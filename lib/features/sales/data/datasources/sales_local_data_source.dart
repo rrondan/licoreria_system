@@ -9,8 +9,10 @@ import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
@@ -41,8 +43,8 @@ import 'package:licoreria_system/features/sales/domain/entities/session_sales.da
 /// [CashSessionLocalDataSource], in `core/`, which names the cash types.
 ///
 /// **One transaction per sale (BR-21)**: the sale, its lines, its deposit
-/// lines, its payments, its stock movements, the cash movement and every
-/// outbox row commit together or not at all. Stock movements go through
+/// lines, its payments, its stock movements, the cash movement, the charge on
+/// the customer's tab and every outbox row commit together or not at all. Stock movements go through
 /// [InventoryLocalDataSource], the one writer of movements, which joins this
 /// transaction.
 @lazySingleton
@@ -54,6 +56,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     this._inventory,
     this._sessions,
     this._boletas,
+    this._tab,
   );
 
   final Clock _clock;
@@ -66,6 +69,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
   /// The Boleta book, shared with the close and its summary (BR-41 to BR-43).
   final BoletaLocalDataSource _boletas;
+
+  /// The customers' tabs, shared with the customers feature (BR-80 to BR-84).
+  final TabLocalDataSource _tab;
 
   /// `sales.issued_document`.
   static const String _noDocument = 'none';
@@ -208,12 +214,18 @@ class SalesLocalDataSource extends BaseLocalDataSource {
       })
       .asyncMap((_) => database.transaction(_boletas.book));
 
+  /// See `SalesRepository.watchTabCustomers`.
+  Stream<List<TabCustomer>> watchTabCustomers() => database
+      .watchTables({database.customersTable})
+      .asyncMap((_) => _tab.tabCustomers());
+
   /// Records the sale — see the class comment and `SalesRepository.recordSale`.
   Future<RecordedSale> recordSale({
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
     required Boleta? boleta,
+    required String? customerId,
   }) => transaction(() async {
     // INV-10, where `04-invariants.md` puts it: inside the transaction. The
     // use case refuses the same thing first, with a message under the field;
@@ -254,6 +266,10 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         context: 'recordSale',
       );
     }
+    final onTab = SalePayment.tabPartOf(payments);
+    if (onTab > 0) {
+      await _tab.requireTabAllowed(customerId, context: 'recordSale');
+    }
 
     final now = _now();
     final sale = await database
@@ -267,6 +283,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             // Discount is switched off (BR-26): subtotal and total agree.
             subtotal: current.total,
             total: current.total,
+            customerId: Value(onTab > 0 ? customerId : null),
             issuedDocument: Value(boleta == null ? _noDocument : _boleta),
             documentSeries: Value(boleta?.series),
             documentNumber: Value(boleta?.number),
@@ -349,6 +366,17 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         amount: cash,
         userId: userId,
         occurredAt: now,
+      );
+    }
+
+    // What was not paid is owed (BR-81): no cash, one charge on the tab.
+    if (onTab > 0) {
+      await _tab.recordCharge(
+        customerId: customerId!,
+        amount: onTab,
+        userId: userId,
+        occurredAt: now,
+        saleId: sale.id,
       );
     }
 
@@ -486,6 +514,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           database.cashSessionsTable,
           database.cashMovementsTable,
           database.usersTable,
+          database.customersTable,
         })
         .asyncMap(
           (_) => database.transaction(() async {
@@ -558,9 +587,11 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           SELECT s.id, s.receipt_number, s.occurred_at, s.total, s.status,
                  s.user_id, u.name AS user_name, s.void_reason, s.voided_at,
                  v.name AS voided_by_name, s.issued_document,
-                 s.document_series, s.document_number, s.customer_id_number
+                 s.document_series, s.document_number, s.customer_id_number,
+                 c.name AS customer_name
           FROM sales s
           JOIN users u ON u.id = s.user_id
+          LEFT JOIN customers c ON c.id = s.customer_id
           LEFT JOIN users v ON v.id = s.voided_by_user_id
           WHERE s.cash_session_id = ? AND s.deleted_at IS NULL
           ORDER BY s.receipt_number DESC
@@ -580,6 +611,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           userName: row.read<String>('user_name'),
           lines: lines[row.read<String>('id')] ?? const [],
           payments: payments[row.read<String>('id')] ?? const [],
+          customerName: row.read<String?>('customer_name'),
           voidReason: row.read<String?>('void_reason'),
           voidedAt: row.read<int?>('voided_at'),
           voidedByName: row.read<String?>('voided_by_name'),
@@ -675,9 +707,8 @@ class SalesLocalDataSource extends BaseLocalDataSource {
 
   /// Voids a sale — see `SalesRepository.voidSale`. Every rule is checked
   /// here, against the stored rows, whatever the caller checked before (PR
-  /// #11 review, suggestions 3 and 4): who may void it (BR-110), that there
-  /// is a reason (INV-13, whose `CHECK` only refuses a `NULL`), and that no
-  /// part of it is on the tab.
+  /// #11 review, suggestions 3 and 4): who may void it (BR-110) and that there
+  /// is a reason (INV-13, whose `CHECK` only refuses a `NULL`).
   Future<void> voidSale({
     required String saleId,
     required String reason,
@@ -753,15 +784,6 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           amount: row.amount,
         ),
     ];
-    // A tab sale's void would have to take the debt back too (INV-22), which
-    // waits for the tab (F9). Refused until then (decided 2026-12-11).
-    if (payments.any((p) => p.method == PaymentMethod.tab)) {
-      throw const AppError.business(
-        message: SalesStrings.cannotVoidTab,
-        code: 'BR-24',
-        context: 'voidSale',
-      );
-    }
     final cash = SalePayment.cashPartOf(payments);
     // Decided 2026-12-11: a refund larger than the expected cash is
     // confirmed first, as a withdrawal is (BR-77). The dialog asks before
@@ -837,6 +859,14 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         occurredAt: now,
       );
     }
+    // The tab part was never paid: the debt goes, and if the customer paid it
+    // since, the balance is in their favour (BR-24).
+    await _tab.voidSaleCharge(
+      saleId: saleId,
+      reason: reason,
+      userId: userId,
+      occurredAt: now,
+    );
   }, context: 'voidSale');
 
   int _now() => _clock.now().millisecondsSinceEpoch;

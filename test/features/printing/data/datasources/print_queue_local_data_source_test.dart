@@ -113,6 +113,7 @@ void main() {
           receiptNumber: 7,
           occurredAt: morning,
           businessDay: null,
+          customerName: null,
           lines: const [
             ReceiptLine(
               quantity: 2,

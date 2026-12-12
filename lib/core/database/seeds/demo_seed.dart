@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
@@ -19,7 +20,8 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 /// ## What is here and what is not
 ///
 /// This is the **Phase 0 instalment**: store, catalog, returnable links, customers,
-/// suppliers and opening stock. The 200 sales, 45 cash sessions and 6 purchases are
+/// suppliers and opening stock, plus what two customers owed from before (BR-82, BR-84).
+/// The 200 sales, 45 cash sessions and 6 purchases are
 /// **Phase 2**, and they are deferred for a reason worth keeping written down: the
 /// invariants that protect them — INV-10, 11, 12, 15, 17, 22, 23 — are all Phase 2. A
 /// generator written now would have to uphold them on its own, which is a second,
@@ -102,6 +104,7 @@ abstract final class DemoSeed {
     // by the code INV-18 covers rather than by a second path that only the seed
     // knows about.
     await _seedOpeningStock(database, now, await _productIdsByName(database));
+    await _seedTabs(database, now);
 
     return true;
   }
@@ -572,6 +575,35 @@ abstract final class DemoSeed {
           updatedAt: now,
         ),
       ]);
+    });
+  }
+
+  /// What two customers already owed — `03-test-data.md`, "Customers" — as
+  /// BR-84 records it, through the writer the app uses, so INV-22 holds.
+  static Future<void> _seedTabs(AppDatabase database, int now) async {
+    const owed = {'Cliente Uno': 4500, 'Cliente Dos': 12000};
+    const clock = Clock();
+    final tab = TabLocalDataSource(
+      database,
+      clock,
+      OutboxWriter(database, clock),
+    );
+    final admin = await (database.select(
+      database.usersTable,
+    )..where((u) => u.role.equals('admin'))).getSingle();
+    final customers = await database.select(database.customersTable).get();
+    await database.transaction(() async {
+      for (final customer in customers) {
+        final amount = owed[customer.name];
+        if (amount == null) continue;
+        await tab.recordCharge(
+          customerId: customer.id,
+          amount: amount,
+          userId: admin.id,
+          occurredAt: now,
+          notes: 'Del cuaderno',
+        );
+      }
     });
   }
 

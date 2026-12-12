@@ -247,6 +247,13 @@ void main() {
       ),
     ).called(1);
     expect(find.text('Venta N° 2 anulada.'), findsOneWidget);
+
+    // Act: on leaving the tab, it has been read.
+    await setTabShown(tester, shown: false);
+    await setTabShown(tester, shown: true);
+
+    // Assert
+    expect(find.text('Venta N° 2 anulada.'), findsNothing);
   });
 
   testWidgets('BR-77: a cash refund over the expected cash is confirmed '

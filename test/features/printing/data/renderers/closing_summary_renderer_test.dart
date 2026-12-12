@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
+import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
 import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/printing_fixtures.dart';
@@ -32,11 +34,12 @@ Cerrada 10/12/2026 23:00                    Luis
 Ventas: 18                           Anuladas: 1
 Vendido                                   340.00
 Depositos de envases                       13.00
-TOTAL COBRADO                          S/ 353.00
+TOTAL VENDIDO                          S/ 353.00
   Efectivo                                218.00
   Yape                                     90.00
   Plin                                      0.00
   Tarjeta                                  45.00
+  Fiado                                     0.00
 ------------------------------------------------
 Monto inicial                             100.00
 Ventas en efectivo                        250.00
@@ -158,5 +161,36 @@ Sin boleta, mas de S/ 5.00 (0)              0.00
       expect(bytes.sublist(i, i + drawer.length), isNot(drawer));
     }
     expect(bytes.skip(bytes.length - 3), [0x1D, 0x56, 0x00]);
+  });
+
+  test('BR-74: should print the tab payments apart, by method, only when '
+      'there were any', () {
+    // Act
+    final plain = linesOf(buildClosingSummary());
+    final full = linesOf(
+      buildClosingSummary(
+        tabPayments: const [
+          ReceiptPayment(method: PaymentMethod.cash, amount: 2000),
+          ReceiptPayment(method: PaymentMethod.yape, amount: 1500),
+        ],
+        cashTabPayments: 2000,
+      ),
+    );
+
+    // Assert
+    int at(List<String> lines, String label, String amount) => lines.indexWhere(
+      (line) => line.startsWith(label) && line.trimRight().endsWith(amount),
+    );
+    expect(at(plain, PrintingStrings.closeTabPayments, ''), -1);
+    expect(at(plain, PrintingStrings.closeCashTabPayments, ''), -1);
+    final title = at(full, PrintingStrings.closeTabPayments, ' 35.00');
+    expect(title, isNot(-1));
+    expect(full[title + 1], startsWith('  Efectivo'));
+    expect(full[title + 1].trimRight(), endsWith(' 20.00'));
+    expect(full[title + 2], startsWith('  Yape'));
+    expect(full[title + 2].trimRight(), endsWith(' 15.00'));
+    // In the drawer's sum, only its cash.
+    expect(at(full, PrintingStrings.closeCashTabPayments, ' 20.00'), isNot(-1));
+    expect(at(full, 'ESPERADO', ' 278.00'), isNot(-1));
   });
 }

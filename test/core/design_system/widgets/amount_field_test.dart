@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoreria_system/features/cash/presentation/widgets/atoms/amount_field.dart';
+import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 
-import '../../../../../support/widget_host.dart';
+import '../../../support/widget_host.dart';
 
 void main() {
   testWidgets('should keep digits and the decimal separators only', (

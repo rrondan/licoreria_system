@@ -295,6 +295,24 @@ void main() {
     expect(indexOf(lines, 'Boleta: B001-000045'), isNot(-1));
   });
 
+  test('F9: a sale on the tab should print whose it is, and what went on '
+      'it', () {
+    final lines = linesOf(
+      buildReceipt(
+        customerName: 'Cliente Uno',
+        payments: const [
+          ReceiptPayment(method: PaymentMethod.cash, amount: 600),
+          ReceiptPayment(method: PaymentMethod.tab, amount: 500),
+        ],
+        change: null,
+      ),
+    );
+    expect(indexOf(lines, 'Cliente: Cliente Uno'), isNot(-1));
+    final tab = lines.singleWhere((line) => line.contains('Fiado'));
+    expect(tab.trimRight(), endsWith(' 5.00'));
+    expect(indexOf(linesOf(buildReceipt()), 'Cliente:'), -1);
+  });
+
   test('BR-40: should not offer a Boleta the sale already has, and still say '
       'the receipt is not one', () {
     final lines = linesOf(buildReceipt(boleta: 'B001-000045'));

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/presentation/forms/cash_field_validators.dart';
 
@@ -62,5 +63,13 @@ void main() {
         CashStrings.validationReasonRequired,
       );
     });
+  });
+
+  test('BR-120: the refusal shows how to write an amount, both separators', () {
+    final examples = RegExp(r'\d[\d,.]*\d')
+        .allMatches(CashFieldValidators.positiveAmount('1.526')!)
+        .map((match) => Money.parse(match[0]!));
+
+    expect(examples, [1250, 152650]);
   });
 }

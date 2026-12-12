@@ -169,8 +169,8 @@ you discover a product is being sold at nearly cost.
 1. Find the sale by receipt number or from the day's list: the **Ventas** tab, which lists the
    open session's sales, newest first, for both roles.
 2. It can only be voided if it belongs to the **current cash session** (BR-24). The assistant voids
-   only a sale of their own; the administrator, any (BR-110). A sale with a tab part is not voided
-   until the tab (F9) exists (BR-24).
+   only a sale of their own; the administrator, any (BR-110). A sale with a tab part takes its debt
+   back from the customer (BR-24).
 3. A written reason is required. The dialog says what to give back, by each way it was paid: the
    cash leaves the drawer, and Yape, Plin and card go back outside the system (BR-24).
 4. On confirm, in one transaction: reversing stock movements, reversing cash movement, and
@@ -202,16 +202,30 @@ optionally recording an associated cash inflow.
 
 ### Tab sale
 
-1. At checkout, method "tab". Requires picking a customer (BR-80).
-2. If the balance exceeds the limit, it warns but allows continuing (BR-82).
+1. At checkout, method "tab" (F3), or the tab amount of a mixed payment. Requires picking a customer
+   (BR-80): part of the name or the arrows, then Enter. Enter alone picks nobody. The name that is
+   exactly what she typed comes first, then those that start with it.
+2. It shows what they will owe, or what stays in their favour. If that exceeds the limit, it warns but allows continuing (BR-82).
 3. The sale is recorded normally, but **generates no cash movement** (BR-81).
-4. It generates a `charge` in `tab_movements`.
+4. It generates a `charge` in `tab_movements`. The receipt names the customer (BR-85).
 
 ### Tab payment
 
-1. From the customer, "Record payment".
-2. Amount and method. Generates a `payment` and a cash movement if it was cash.
+1. From the customer, in the **Clientes** tab, "Cobrar fiado". It needs an open session (BR-83).
+2. Amount, up to what the customer owes, and method. Generates a `payment` and a cash movement if it
+   was cash.
 3. It is not applied to specific sales: the balance is a single number (BR-83).
+4. Recorded by mistake, it can be voided with a reason while its session is open (BR-83).
+
+### What was owed before the system
+
+The administrator records it from the customer, "Anotar deuda anterior", with a note (BR-84): a
+`charge` with no sale, so the customer has to be allowed a tab (BR-80). A wrong one is voided with a reason and recorded again.
+
+### Customers
+
+The **Clientes** tab lists them with what each one owes, both roles alike. Only the administrator
+registers and edits them: name, phone, note, whether they may take a tab and its limit (BR-80).
 
 ---
 

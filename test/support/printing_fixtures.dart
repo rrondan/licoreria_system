@@ -34,6 +34,7 @@ Receipt buildReceipt({
   int discount = 0,
   List<ReceiptPayment>? payments,
   String? boleta,
+  String? customerName,
   int? change = 1300,
   bool isReprint = false,
   bool opensCashDrawer = true,
@@ -69,6 +70,7 @@ Receipt buildReceipt({
       payments ??
       [ReceiptPayment(method: PaymentMethod.cash, amount: 1100 - discount)],
   boleta: boleta,
+  customerName: customerName,
   change: change,
   isReprint: isReprint,
   opensCashDrawer: opensCashDrawer,
@@ -80,6 +82,8 @@ ClosingSummary buildClosingSummary({
   int discounts = 0,
   int countedAmount = 25600,
   int otherMovements = 0,
+  List<ReceiptPayment> tabPayments = const [],
+  int cashTabPayments = 0,
   List<ClosingMovement> withdrawals = const [
     ClosingMovement(reason: 'Pago de hielo', amount: -5000),
     ClosingMovement(reason: 'Pasaje', amount: -3000),
@@ -95,6 +99,7 @@ ClosingSummary buildClosingSummary({
       3200 +
       2000 +
       withdrawals.fold<int>(0, (sum, m) => sum + m.amount) +
+      cashTabPayments +
       otherMovements;
   return ClosingSummary(
     businessDay: DateTime(2026, 12, 10),
@@ -112,7 +117,10 @@ ClosingSummary buildClosingSummary({
       ReceiptPayment(method: PaymentMethod.yape, amount: 9000),
       ReceiptPayment(method: PaymentMethod.plin, amount: 0),
       ReceiptPayment(method: PaymentMethod.card, amount: 4500),
+      ReceiptPayment(method: PaymentMethod.tab, amount: 0),
     ],
+    tabPayments: tabPayments,
+    cashTabPayments: cashTabPayments,
     openingFloat: 10000,
     cashSales: 25000,
     voids: -3200,

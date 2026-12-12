@@ -49,8 +49,8 @@ class FactoryReset {
       // Children before parents. Every one of these is a business table.
       await database.delete(database.saleLinesTable).go();
       await database.delete(database.salePaymentsTable).go();
-      await database.delete(database.tabMovementsTable).go();
       await database.delete(database.cashMovementsTable).go();
+      await database.delete(database.tabMovementsTable).go();
       await database.delete(database.salesTable).go();
       await database.delete(database.cashSessionsTable).go();
       await database.delete(database.purchaseLinesTable).go();

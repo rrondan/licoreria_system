@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_outbox_serializer.dart';
@@ -38,8 +39,10 @@ void main() {
       InventoryLocalDataSource(database, clock, outbox),
       CashSessionLocalDataSource(database, clock, outbox),
       BoletaLocalDataSource(database),
+      TabLocalDataSource(database, clock, outbox),
     ).recordSale(
       cart: cart,
+      customerId: null,
       payments: [
         const SalePayment(method: PaymentMethod.cash, amount: 2000),
         SalePayment(method: PaymentMethod.yape, amount: cart.total - 2000),

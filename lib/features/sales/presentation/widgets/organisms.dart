@@ -13,4 +13,5 @@ export 'organisms/sale_search_field.dart';
 export 'organisms/sale_summary.dart';
 export 'organisms/search_hints.dart';
 export 'organisms/search_results.dart';
+export 'organisms/tab_customer_picker.dart';
 export 'organisms/void_sale_dialog.dart';

@@ -92,6 +92,7 @@ how they land in the code without losing anything.
 | Fiado | Tab | `Tab` |
 | Cargo (de fiado) | Charge | `charge` |
 | Abono | Payment | `payment` |
+| Deuda anterior | Prior debt | `priorDebt` |
 | Saldo | Balance | `balance` |
 | Límite de crédito | Credit limit | `creditLimit` |
 

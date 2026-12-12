@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +9,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -231,7 +233,7 @@ void main() {
     ]);
     expect(state().cart.isEmpty, isTrue);
     expect(state().lastChange, 1800);
-    expect(find.text('Venta N.º 12 registrada'), findsOneWidget);
+    expect(find.text('Venta N° 12 registrada'), findsOneWidget);
     expect(find.text('Recibió S/ 50.00 · Efectivo'), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
   });
@@ -328,6 +330,39 @@ void main() {
     verifyNever(() => recordSale(any()));
   });
 
+  testWidgets('a click on an empty part of the checkout keeps the '
+      'keyboard', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.tap(
+      find.text(SalesStrings.receivedHelp),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.f6);
+
+    // Assert
+    expect(find.text('Cobra S/ 32.00 con Yape.'), findsOneWidget);
+
+    // Act
+    await tester.tap(
+      find.text('Cobra S/ 32.00 con Yape.'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    final params =
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+    expect(params.payments.single.method, PaymentMethod.yape);
+  });
+
   testWidgets('BR-120: a cash amount that cannot be read shows no change', (
     tester,
   ) async {
@@ -362,6 +397,40 @@ void main() {
     expect(find.text(SalesStrings.mixedComplete), findsNothing);
     expect(find.text(SalesStrings.noValue), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('BR-120: what is missing is not filled in while an amount '
+      'cannot be read, and what she typed stays', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+    final fillRest = find.widgetWithText(
+      OutlinedButton,
+      'Poner lo que falta en Yape',
+    );
+    final yape = find.byType(TextFormField).at(1);
+
+    // Act
+    await tester.tap(yape);
+    await tester.enterText(yape, '1.526');
+    await tester.pumpAndSettle();
+    await tester.tap(fillRest);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.widget<OutlinedButton>(fillRest).onPressed, isNull);
+    expect(tester.widget<TextFormField>(yape).controller!.text, '1.526');
+
+    // Act: once it can be read, the rest is worked out again.
+    await tester.enterText(yape, '2');
+    await tester.pumpAndSettle();
+    await tester.tap(fillRest);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.widget<TextFormField>(yape).controller!.text, '32.00');
   });
 
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
@@ -978,6 +1047,477 @@ void main() {
       // Assert
       expect(find.textContaining('hace falta el DNI'), findsOneWidget);
       verifyNever(() => recordSale(any()));
+    });
+  });
+
+  group('checkout: the tab — F9, BR-80 to BR-82', () {
+    const ana = TabCustomer(
+      id: 'c-ana',
+      name: 'Ana',
+      phone: '900 000 000',
+      balance: 1000,
+      creditLimit: 4000,
+    );
+    const beto = TabCustomer(
+      id: 'c-beto',
+      name: 'Beto',
+      phone: null,
+      balance: 0,
+      creditLimit: 0,
+    );
+
+    Future<void> checkout(
+      WidgetTester tester, {
+      List<TabCustomer> customers = const [ana, beto],
+    }) async {
+      when(repository.watchTabCustomers)
+          .thenAnswer((_) => Stream.value(customers));
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+    }
+
+    RecordSaleParams sent() =>
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+
+    testWidgets('F3, the arrows and Enter put it all on a customer\'s tab, '
+        'with no mouse', (tester) async {
+      // Arrange
+      await checkout(tester);
+
+      // Act — nobody picked yet: confirming is off.
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert — picked, not charged.
+      verifyNever(() => recordSale(any()));
+      expect(find.text('Con esta venta deberá S/ 32.00'), findsOneWidget);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsNothing);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      final params = sent();
+      expect(params.customerId, 'c-beto');
+      expect(params.payments, const [
+        SalePayment(method: PaymentMethod.tab, amount: 3200),
+      ]);
+      // The last sale owes nothing back.
+      expect(find.text('Fiado: S/ 32.00'), findsOneWidget);
+      expect(find.text(SalesStrings.change), findsNothing);
+    });
+
+    testWidgets('BR-80: Enter alone picks nobody: she has to type or use the '
+        'arrows', (tester) async {
+      // Arrange
+      await checkout(tester);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      verifyNever(() => recordSale(any()));
+
+      // Act: the first arrow starts at the first one.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text('Con esta venta deberá S/ 42.00'), findsOneWidget);
+    });
+
+    testWidgets('BR-80: with the search cleared, Enter picks nobody '
+        'again', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      final search = find.widgetWithText(
+        TextField,
+        SalesStrings.tabCustomerLabel,
+      );
+
+      // Act
+      await tester.enterText(search, 'be');
+      await tester.enterText(search, ' ');
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+    });
+
+    testWidgets('BR-83: says what will be left in their favour', (
+      tester,
+    ) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          ana.copyWith(balance: -5000),
+          beto.copyWith(balance: -3200),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.tap(find.textContaining('Ana'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.text('Con esta venta le quedan S/ 18.00 a su favor'),
+        findsOneWidget,
+      );
+
+      // Act
+      await tester.tap(find.text(SalesStrings.tabChange));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beto'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('Con esta venta queda sin deuda'), findsOneWidget);
+    });
+
+    testWidgets('confirming is in sight in a mixed payment with a tab, at the '
+        'store screen (ADR-0038)', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act
+      await tester.enterText(find.byType(TextFormField).at(4), '12');
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.text(SalesStrings.confirmCheckout).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text(SalesStrings.back).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('in a mixed payment, the customer the arrows reach and where '
+        'the sale leaves them are in sight, at the store screen', (
+      tester,
+    ) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          ana,
+          beto,
+          beto.copyWith(id: 'c-carla', name: 'Carla'),
+          beto.copyWith(
+            id: 'c-dora',
+            name: 'Dora',
+            balance: 1000,
+            creditLimit: 1000,
+          ),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert: the keyboard is in the search, with all of them in sight.
+      for (final name in ['Ana', 'Beto', 'Carla', 'Dora']) {
+        expect(find.textContaining(name).hitTestable(), findsOneWidget);
+      }
+
+      // Act / Assert
+      for (final name in ['Ana', 'Beto', 'Carla', 'Dora']) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(find.textContaining(name).hitTestable(), findsOneWidget);
+      }
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(
+        find
+            .text('Pasa su límite de S/ 10.00. Puedes fiarle igual.')
+            .hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-80: the arrows reach every customer found, also past the '
+        'ones that fit', (tester) async {
+      // Arrange
+      const names = ['Ana Rosa', 'Carmen Rosa', 'Elena Rosales', 'Maria Rosa'];
+      await checkout(
+        tester,
+        customers: [
+          for (final name in [...names, 'Zoila Rosa'])
+            beto.copyWith(id: 'c-$name', name: name),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+      final search = find.widgetWithText(
+        TextField,
+        SalesStrings.tabCustomerLabel,
+      );
+      await tester.enterText(search, 'rosa');
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Rosa').hitTestable(), findsOneWidget);
+      expect(find.text('Zoila Rosa').hitTestable(), findsNothing);
+
+      // Act — typing highlights the first one.
+      for (var i = 0; i < names.length; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+
+      // Assert
+      expect(find.text('Zoila Rosa').hitTestable(), findsOneWidget);
+      expect(find.text('Ana Rosa').hitTestable(), findsNothing);
+
+      // Act: another search starts again from the top.
+      await tester.enterText(search, 'ros');
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Rosa').hitTestable(), findsOneWidget);
+      for (var i = 0; i < names.length; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-Zoila Rosa');
+    });
+
+    testWidgets('BR-80: a whole name and Enter pick its owner, not whoever '
+        'holds that name before in the alphabet', (tester) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          for (final name in ['Ana Rosa', 'Rosa'])
+            beto.copyWith(id: 'c-$name', name: name),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.enterText(
+        find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+        'rosa',
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-Rosa');
+    });
+
+    testWidgets('BR-80: the mouse reaches them too, and the bar says there '
+        'are more', (tester) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          for (var i = 1; i <= 9; i++)
+            beto.copyWith(id: 'c-$i', name: 'Cliente $i'),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text('Cliente 9').hitTestable(), findsNothing);
+      expect(
+        tester
+            .widget<Scrollbar>(
+              find.ancestor(
+                of: find.text('Cliente 1'),
+                matching: find.byType(Scrollbar),
+              ),
+            )
+            .thumbVisibility,
+        isTrue,
+      );
+
+      // Act
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(find.text('Cliente 1')));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 400)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cliente 9'));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().customerId, 'c-9');
+    });
+
+    testWidgets('BR-43: that the Boleta is due, and the Boleta itself, are in '
+        'sight in a mixed payment with a tab, at the store screen', (
+      tester,
+    ) async {
+      // Arrange
+      when(repository.watchBoletaBook)
+          .thenAnswer((_) => Stream.value(testBoletaBook));
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.pumpAndSettle();
+
+      // Assert: while picking, and once picked.
+      final due = find.textContaining('corresponde darle boleta').hitTestable();
+      expect(due, findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(due, findsOneWidget);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Assert
+      expect(tester.takeException(), isNull);
+      expect(find.text(BoletaStrings.nextHelp).hitTestable(), findsOneWidget);
+      expect(
+        find.text(SalesStrings.confirmCheckout).hitTestable(),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-82: over the limit it warns, and charges all the '
+        'same', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.enterText(
+        find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+        'an',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Beto'), findsNothing);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text('Con esta venta deberá S/ 42.00'), findsOneWidget);
+      expect(
+        find.text('Pasa su límite de S/ 40.00. Puedes fiarle igual.'),
+        findsOneWidget,
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(sent().customerId, 'c-ana');
+    });
+
+    testWidgets('BR-120: an amount that cannot be read is named before asking '
+        'for the customer', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act: the tab covers the total, the Yape part is unreadable.
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.amountInvalid), findsOneWidget);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsNothing);
+      verifyNever(() => recordSale(any()));
+    });
+
+    testWidgets('BR-22: part in cash, the rest on the tab', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(0), '20');
+      await tester.enterText(find.byType(TextFormField).at(4), '12');
+      await tester.pumpAndSettle();
+
+      // Act — it adds up, but nobody was picked: Enter goes to pick them, the
+      // arrow and Enter pick, and the last one charges.
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, SalesStrings.tabCustomerLabel),
+            )
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      verifyNever(() => recordSale(any()));
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      final params = sent();
+      expect(params.customerId, 'c-ana');
+      expect(params.payments, const [
+        SalePayment(method: PaymentMethod.cash, amount: 2000),
+        SalePayment(method: PaymentMethod.tab, amount: 1200),
+      ]);
+    });
+
+    testWidgets('a customer picked and then paid in cash is not sent', (
+      tester,
+    ) async {
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.f5);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(sent().customerId, isNull);
+    });
+
+    testWidgets('"Cambiar cliente" goes back to the search', (tester) async {
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.tap(find.text(SalesStrings.tabChange));
+      await tester.pumpAndSettle();
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Beto'), findsOneWidget);
+    });
+
+    testWidgets('with nobody allowed a tab it says who registers them', (
+      tester,
+    ) async {
+      await checkout(tester, customers: const []);
+      await press(tester, LogicalKeyboardKey.f3);
+      expect(find.text(SalesStrings.tabNoCustomers), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      verifyNever(() => recordSale(any()));
+    });
+
+    testWidgets('mixed, the customers and the Boleta fit the store screen '
+        '(ADR-0038)', (tester) async {
+      await checkout(
+        tester,
+        customers: [
+          for (var i = 0; i < 9; i++)
+            ana.copyWith(id: 'c-$i', name: 'Cliente con un nombre largo $i'),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await press(tester, LogicalKeyboardKey.f4);
+      expect(tester.takeException(), isNull);
     });
   });
 }

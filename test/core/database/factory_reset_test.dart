@@ -3,9 +3,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/factory_reset.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 
+import '../../support/cash_fixtures.dart';
+import '../../support/fake_clock.dart';
 import '../../support/test_database.dart';
 import '../../support/user_fixtures.dart';
 
@@ -24,7 +30,31 @@ void main() {
   tearDown(() => db.close());
 
   test('should empty every business table', () async {
-    // Arrange
+    // Arrange — with a tab payment in the drawer, which points at its tab
+    // movement.
+    await db.customStatement(
+      'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+      "opening_float, status, opened_by_user_id) SELECT 'session-1', 1, 1, "
+      "$morning, 0, 'open', id FROM users WHERE role = 'admin'",
+    );
+    final clock = FakeClock();
+    final outbox = OutboxWriter(db, clock);
+    final debt = await (db.select(db.tabMovementsTable)..limit(1)).getSingle();
+    final paymentId = await TabLocalDataSource(db, clock, outbox).recordPayment(
+      customerId: debt.customerId,
+      amount: 1000,
+      method: PaymentMethod.cash,
+      sessionId: 'session-1',
+      userId: debt.userId,
+      occurredAt: morning,
+    );
+    await CashSessionLocalDataSource(db, clock, outbox).recordTabPayment(
+      sessionId: 'session-1',
+      tabMovementId: paymentId,
+      amount: 1000,
+      userId: debt.userId,
+      occurredAt: morning,
+    );
     expect(await db.select(db.productsTable).get(), isNotEmpty);
     expect(await db.select(db.usersTable).get(), isNotEmpty);
 
@@ -40,6 +70,8 @@ void main() {
     expect(await db.select(db.packagingsTable).get(), isEmpty);
     expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
     expect(await db.select(db.customersTable).get(), isEmpty);
+    expect(await db.select(db.tabMovementsTable).get(), isEmpty);
+    expect(await db.select(db.cashMovementsTable).get(), isEmpty);
     expect(await db.select(db.suppliersTable).get(), isEmpty);
     expect(await db.select(db.stockMovementsTable).get(), isEmpty);
     expect(await db.select(db.printQueueTable).get(), isEmpty);

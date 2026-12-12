@@ -20,6 +20,8 @@ Ventas, and schema v6 (three indexes for the sales list). **The printing layer w
 2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) was
 merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **The Boleta (BR-40 to
 BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered), with schema v7.
+**The tab (F9, BR-80 to BR-85) was written on 2026-12-12**, on `phase-2/tab`, with schema v8: a fifth
+tab, Clientes, and "Fiado" at checkout. It is not merged yet.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -30,8 +32,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1540 passing, 0 failing**, across 174 test files (2026-12-12, on Windows, on
-  `phase-2/pre-tab-fixes`; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
+- `flutter test`: **1694 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
+  `phase-2/tab` with the PR #22 audit answered; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+  was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
@@ -55,6 +58,9 @@ session, which will probably have no context at all.
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
 - Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
+- QA of the tab (`docs/qa/fiados.md`): **all 22 cases passed** in the running app on 2026-12-12, at
+  `f7fbd6a`. C1 to C18 had passed before, at `8a16002`; C19 to C22 came with the fixes that run led to.
+  Two fixes of screen details came after the second run, checked with tests and by hand in the app.
 - Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
   every migrated form with the demo seed (errors under each field, focus, live clearing, the text
   limits and their counter) and everything worked. The first administrator's form was not walked:
@@ -64,7 +70,15 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **7** since 2026-12-12 (PR #16): two nullable columns,
+- Walkthrough of the tab on Windows: **pending**, by the owner. On 2026-12-12 the demo build was driven
+  from inside (the `verify` skill): a new customer, sales on the tab alone and mixed with cash, payments
+  in cash and by Yape, a payment over the debt refused, a payment and a paid sale voided, the assistant,
+  and a close that balanced, with its printed summary.
+- Database `schemaVersion`: **8** since 2026-12-12 (`phase-2/tab`): `tab_movements` gains the payment
+  method, its cash session, who recorded it and its void, and `cash_movements` the tab payment behind a
+  movement. The step rebuilds `tab_movements`, which nothing wrote before, and stops if it holds a row.
+  Dumped to `drift_schemas/drift_schema_v8.json`. Before that: **7** since 2026-12-12 (PR #16): two
+  nullable columns,
   `cash_sessions.consolidated_boleta_threshold` (2026-12-11) and `sales.boleta_recorded_at`
   (2026-12-12, added to the step before it was released). The v3 step now rebuilds both tables from
   their frozen v3 text. Dumped to `drift_schemas/drift_schema_v7.json`; migration tests cover v6 → v7
@@ -219,7 +233,8 @@ Genuinely finished, not merely created:
     `phase-2/boleta`: at checkout, from Ventas, and the single one at the close.
   - ~~**The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.~~
     **Written 2026-12-11** on `phase-2/sales-list`; see below.
-  - **The tab** (F2, `tab` payment) and **BR-114's review side** in the catalog.
+  - ~~**The tab** (F2, `tab` payment)~~ **Written 2026-12-12** on `phase-2/tab`; see below.
+  - **BR-114's review side** in the catalog.
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
@@ -246,11 +261,32 @@ Genuinely finished, not merely created:
     older sales (BR-102) belongs to reports. Voiding one stays open question 3.
   - ~~**Reprinting the receipt of a sale.** Waits for printing.~~ **Written 2026-12-11**, merged in
     PR #12.
-  - **Voiding a sale with a tab part.** Refused, and the list says why, until the tab (F9) can take
-    the debt back (PR #11 review, 2026-12-11).
+  - ~~**Voiding a sale with a tab part.** Refused, and the list says why, until the tab (F9) can take
+    the debt back (PR #11 review, 2026-12-11).~~ **Written 2026-12-12** on `phase-2/tab`: the void
+    takes the debt back (BR-24).
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-11.** The owner walked it, asked why Caja lists voids but not sales, and the answer
     became the UX review in Decisions made; with its four changes in, everything else passed.
+
+- **The tab (Phase 2, F9, BR-80 to BR-85) was written on 2026-12-12** on `phase-2/tab`, not merged. What
+  it does:
+  - the Clientes tab (`/customers`), the shell's fifth (ADR-0013, amended): the customers with what
+    each one owes, a search, and each one's movements;
+  - "Fiado" (F3) at checkout, alone or as part of a mixed payment, with the customer, what they owe
+    and the warning over their limit;
+  - a payment with its method, of no more than the debt; in cash it enters the drawer and Caja names
+    the customer;
+  - the debt from the old notebook, with its note;
+  - voiding a payment, an old debt, or a sale on the tab, each with its reason;
+  - the administrator registers customers and sets who may take on a tab; the assistant sells on it,
+    takes payments and voids only their own;
+  - the receipt names the customer, and the printed close separates what was sold from what was
+    collected of the tab.
+  What it does **not** do yet:
+  - **A receipt for a payment.** Decided so (Decisions made, 2026-12-12). With nothing printed, a cash
+    payment does not open the drawer by itself.
+  - **The customer's DNI.** The column exists and the form does not ask for it.
+  - **A walkthrough by the owner.**
 
 Nothing else is half-finished: no code left uncompiling, no red test, no file mid-edit.
 
@@ -455,6 +491,19 @@ Audit of PR #16, suggestion 3. Numbers are zero-padded but series are only trimm
 so `001` and `1` are two series, and the same paper can be recorded twice. Deciding the canonical
 form needs to see the store's book.
 
+### 9. Can a balance in the customer's favour be given back in cash? — open since 2026-12-12, does not block
+
+Seen running the QA cases of the tab. Voiding a sale already paid (BR-24), or an earlier debt already
+paid (BR-84), leaves the customer with money in their favour (BR-83), and nothing in the system gives it
+back. **For now it stays** for their next purchase on the tab, and the checkout says how much is left. If
+the customer wants it back, the shopkeeper can only record a withdrawal, and the balance does not go
+down. Deciding it needs: whether it can be given back at all, whether the assistant may do it, and how it
+shows at the close.
+
+The second QA run found one case where it cannot even be spent: a customer who is **no longer allowed a
+tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
+allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
+
 ### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
 
 **Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
@@ -471,17 +520,19 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Ten findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eleven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
-a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check) and D17 (opened the
-same day by the PR #19 audit and the Boleta's QA). D4 gained a row on 2026-12-11 (the sales widgets,
+a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
+same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
+(opened the same day by the tab's QA, two screen details). D18 and D19 were opened and closed on
+2026-12-12. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven, then eight, then nine, then ten. D1 and
+then seven, then eight, then nine, then ten, then eleven. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -696,12 +747,55 @@ fixtures the store cannot record. Three are fixed. The rest is here:
 
 | # | What | Closes with |
 |---|---|---|
-| D17.1 | **A tab sale made by hand** (`sales_local_data_source_test.dart`, "a sale with a tab part is refused…"): a cash sale is turned into a tab with an `UPDATE`, which leaves a tab with no customer (INV-23) and its cash still in the drawer. | The tab (F9): the test records a real one. |
-| D17.2 | **"Venta N° 2 anulada." is still in Ventas** after going to another tab and back. | The message goes away when the tab is left. |
+| ~~D17.1~~ | ~~**A tab sale made by hand** (`sales_local_data_source_test.dart`, "a sale with a tab part is refused…"): a cash sale is turned into a tab with an `UPDATE`, which leaves a tab with no customer (INV-23) and its cash still in the drawer.~~ | **Closed 2026-12-12** on `phase-2/tab`: the tests record real tab sales, and voiding one is no longer refused. |
+| ~~D17.2~~ | ~~**"Venta N° 2 anulada." is still in Ventas** after going to another tab and back.~~ | **Closed 2026-12-12** on `phase-2/tab`: the message goes away when the tab is left, in Ventas, Clientes and Caja. |
 | D17.3 | **"Recibido" keeps its blue border at checkout** while the cursor is in the Boleta's fields, so two fields look focused. | The border follows the focus. |
 
 D17.2 and D17.3 were seen in the running app on 2026-12-12. **Why not now:** neither hides or
-changes anything recorded, and the tab reworks both screens.
+changes anything recorded. This said "and the tab reworks both screens"; the tab was written the same
+day without closing them, and D17.2 then happened in Clientes too, until it was closed. D17.3 is still
+open.
+
+### ~~D18 — Left out of PR #21 when it was merged~~ — opened 2026-12-12, closed 2026-12-12
+
+**Closed 2026-12-12** on `phase-2/tab`, before the tab's pull request: the button is off while an
+amount cannot be read; Caja and Clientes give the same example as the other forms; and the Boleta's
+fields use the theme's three lines, measured with the app's own font at checkout, in Ventas and at the
+close, where "Serie" was cut too. The record as it was opened:
+
+The last PR #21 audit (`3b46c2e`, 2026-12-12) found nothing that blocks and gave two suggestions
+(D18.1, D18.2). D18.3 was seen in the running app while answering an earlier audit of the same PR.
+
+| # | What | Closes with |
+|---|---|---|
+| D18.1 | **"Poner lo que falta" works with an amount that cannot be read** (`checkout_dialog.dart`): the mixed panel shows "—", but the button stays on and counts that amount as zero. With the cursor in the refused field, it overwrites what was typed. No wrong sale can be recorded. | The button is off while any part cannot be read, with a test. |
+| D18.2 | **Two amount messages do not show the thousands** (`cash_strings.dart`, `customers_strings.dart`): they say "por ejemplo 50 o 12.50", while the checkout, price and surcharge messages show `1,526.50` (BR-120). | The same example as the others. |
+| D18.3 | **The Boleta's "Serie" message is cut at checkout** ("De 1 a 4 letras o nú…"), and ADR-0039 says a message is never cut. `boleta_fields.dart` limits its errors to two lines; the theme allows three. | The message fits, with a test at the store's screen size. |
+
+**Why not now:** none records anything wrong, and another push to PR #21 needed another audit.
+
+### ~~D19 — At checkout, a click on an empty part leaves the keyboard dead~~ — opened 2026-12-12, closed 2026-12-12
+
+**Closed 2026-12-12** on `phase-2/tab`, before its pull request: the dialogs that take Enter (checkout,
+quantity, returnables brought back, voiding a sale, and the customers ones) use `DialogShortcuts`, which
+keeps the focus inside them after such a click. With a test of the widget and one of checkout. The record
+as it was opened:
+
+Seen in the running app while closing D18. With the cursor in an amount, a click on an empty part of
+the dialog, or on a button that is off, takes the focus out of it: Enter and the F keys do nothing until
+a field or a method is clicked. It is older than the tab: `CallbackShortcuts` in `checkout_dialog.dart`
+only hears keys while the focus is inside it. **Closes with:** the dialog keeps the focus after such a
+click, with a test; check the other dialogs that take Enter. **Why not now:** it is outside what was
+agreed for D18, and nothing is recorded wrong: "Confirmar cobro" still works with the mouse.
+
+### D20 — Two screen details seen in the tab's second QA run — opened 2026-12-12
+
+| # | What | Closes with |
+|---|---|---|
+| D20.1 | **The last sale of a closed session is still in Venta** ("Venta N° 6 registrada", with its change) after closing that session and opening another (`sale_bloc.dart`). | It goes away when its session closes, with a test. |
+| D20.2 | **Impresora shows "Catálogo" as the open tab**, wherever it was opened from: its route is under the catalog's (`app_router.dart`). The other screens of the user's menu should be looked at too. | A decision on which tab they belong to, or none, and a test. |
+
+**Why not now:** neither hides or changes anything recorded, and D20.2 is older than the tab.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -712,15 +806,18 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge the fixes found while testing the Boleta** (`phase-2/pre-tab-fixes`), **then the tab (F9)**.
-Checking the printing on the store's printer waits for 2026-12-27 (open
+**The owner reviews schema v8 and walks the tab on Windows, and the pull request of `phase-2/tab` is
+audited and merged.** Checking the printing on the store's printer waits for 2026-12-27 (open
 question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "merge the follow-up to the last audit of
+**Done 2026-12-12:** the step this section asked for before, "merge the fixes found while testing the
+Boleta". PR #21 was merged into `main` as `f988c9a`, its audits answered; what was left out is D18.
+
+**Done 2026-12-12:** the step this section asked for before that, "merge the follow-up to the last audit of
 PR #16". PR #19 was merged into `main` as `60b74e3`, and the Boleta's QA cases (PR #20) as `b33ed06`.
 
-**Done 2026-12-12:** the step this section asked for before that, "finish walking the Boleta on Windows,
+**Done 2026-12-12:** the step before that one, "finish walking the Boleta on Windows,
 then open its pull request". PR #16 was merged into `main` as `c59c3ca`. The
 developer confirmed the same day that the walkthrough is finished.
 
@@ -861,6 +958,72 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — The tab: eleven questions answered
+
+The rules are in BR-24, BR-74, BR-80 to BR-85 and BR-120. The developer decided:
+
+1. **A typed comma before exactly three digits groups thousands** (the entry below).
+2. **The assistant sells on the tab and takes payments.** Only the administrator registers customers,
+   allows a tab and sets limits.
+3. **The debt in the old notebook is entered as one amount with a note**, by the administrator, so it
+   is not mistaken for a sale of the day.
+4. **A payment cannot be more than the debt.** The rest is change.
+5. **Voiding a sale on the tab takes its debt back.** If it was already paid, the customer is left with
+   a balance in their favour.
+6. **A mistaken payment is voided like a sale:** with the session open, with a reason, and the
+   assistant only their own.
+7. **Each payment keeps its method and who took it**, and needs the open session of today, so the close
+   balances.
+8. **The receipt says the customer's name and what went on the tab**, not what they owe in total: other
+   people see the paper.
+9. **A wrong old debt is voided by the administrator at any time.** It moved no money in any session.
+10. **The printed close says "TOTAL VENDIDO"**, with "Fiado" among the methods, and lists apart the tab
+    payments of the day. "TOTAL COBRADO" would be false with a sale nobody has paid.
+11. **A payment prints nothing for now.**
+
+Also approved: the fifth tab, Clientes, and rebuilding `tab_movements` in schema v8.
+
+### 2026-12-12 — The tab's QA: three rules confirmed, and what it found
+
+The 18 cases of `docs/qa/fiados.md` passed at `8a16002`. Writing them raised three rules nobody had
+confirmed. The developer decided:
+
+1. **An earlier debt needs the tab allowed** (BR-80, BR-84). It is a charge like any other.
+2. **A new customer starts allowed a tab** (BR-80).
+3. **A limit of zero, or empty, is no limit** (BR-82), and the form says so where it is typed: an empty
+   field looked like something left to fill in.
+
+The run also showed what no case asked about. Fixed before the pull request, as the developer asked:
+
+- **Enter alone put the sale on the first customer's tab** (F3, Enter, Enter). Now Enter picks nobody
+  until she types or uses the arrows.
+- **Confirming was below the edge of the dialog** in a mixed payment with a tab. It no longer scrolls
+  away, and the customer the arrows reach is brought into view.
+- **Voiding a sale already paid said "Se descuenta de lo que debe"**, when nothing was owed.
+- **Checkout did not say what stays in the customer's favour** after the sale.
+- **D17.2 and D19**, closed here.
+
+Whether a balance in the customer's favour can be given back in cash was not decided: open question 9.
+
+**The second run**, at `f7fbd6a`, passed the 22 cases. The developer chose what to do with what it showed:
+
+- Fixed: **that a Boleta is due was out of sight** in a mixed payment with a tab (BR-43); it stays with
+  the confirm button now. **The detail of a customer with no tab allowed** said "puede pagar lo que debe"
+  to who owed nothing, and "Sin límite".
+- Written down: D20, and one more case in open question 9.
+
+**The audit of PR #22**, at `cbd6602`, found two defects and made four suggestions. All of them held and
+were taken:
+
+- **Checkout listed four customers at most**, so one with four others before them in the alphabet could
+  not be picked. The list now scrolls to all of them. The developer also chose that the exact name comes
+  first, then those that start with what was typed: "Rosa" and Enter picked "Ana Rosa".
+- **A limit that could not be read was saved as no limit** when the tab was switched off before saving.
+  The one there was is kept.
+- Enter on "Puede llevar fiado" saved the customer instead of turning the switch; a void's reason is
+  checked in the transaction too; BR-83 and open question 9 name the earlier debt; and the tab's test
+  data are states the store can reach.
 
 ### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
 

@@ -152,10 +152,13 @@ abstract final class SalesStrings {
   static const String reasonOnDay = 'del {day}';
 
   /// `{number}`.
-  static const String lastSale = 'Venta N.º {number} registrada';
+  static const String lastSale = 'Venta N° {number} registrada';
 
   /// `{amount}`, `{method}`.
   static const String lastReceived = 'Recibió {amount} · {method}';
+
+  /// `{amount}`: what went on the tab.
+  static const String lastOnTab = 'Fiado: {amount}';
 
   // --------------------------------------------------------- Session banner
 
@@ -187,10 +190,6 @@ abstract final class SalesStrings {
 
   // --------------------------------------------------------------- Checkout
   static const String checkoutTitle = 'Cobrar';
-  static const String methodCash = 'Efectivo';
-  static const String methodYape = 'Yape';
-  static const String methodPlin = 'Plin';
-  static const String methodCard = 'Tarjeta';
 
   /// The mixed payment, as a method label (the last sale, F9).
   static const String methodMixed = 'Mixto';
@@ -207,12 +206,16 @@ abstract final class SalesStrings {
   static const String payWith = 'Cobra {amount} con {method}.';
   static const String confirmNote = 'Al confirmar se guarda la venta.';
   static const String confirmNoteMixed =
-      'Al confirmar se guarda la venta con los cuatro montos.';
+      'Al confirmar se guarda la venta con todos los montos.';
+
+  /// `{amount}`, `{name}`.
+  static const String confirmNoteTab =
+      'Al confirmar, {amount} quedan en la cuenta de {name}.';
   static const String back = 'Volver';
   static const String confirmCheckout = 'Confirmar cobro';
 
   static const String mixedHelp =
-      'pasa al siguiente monto · los cuatro deben sumar el total';
+      'pasa al siguiente monto · todos deben sumar el total';
   static const String mixedMissing = 'Falta asignar';
   static const String mixedOver = 'Te pasaste por';
   static const String mixedComplete = 'Completo';
@@ -228,6 +231,42 @@ abstract final class SalesStrings {
   /// `{total}`.
   static const String mustBalance =
       'Para confirmar, los montos tienen que sumar {total}.';
+
+  // The tab at checkout (F9).
+  static const String tabCustomerLabel = '¿A quién le fías?';
+  static const String tabCustomerHint = 'Escribe el nombre';
+  static const String tabPickHint = 'elige cliente';
+  static const String tabChange = 'Cambiar cliente';
+
+  /// BR-80: nobody is allowed a tab yet.
+  static const String tabNoCustomers =
+      'Todavía no hay clientes con fiado. El administrador los registra en '
+      'Clientes.';
+
+  /// `{query}`.
+  static const String tabNoMatches =
+      'Ningún cliente con fiado coincide con «{query}».';
+
+  /// `{amount}`.
+  static const String tabOwes = 'Debe {amount}';
+  static const String tabOwesNothing = 'No debe nada';
+
+  /// BR-83. `{amount}`.
+  static const String tabInFavour = 'Tiene {amount} a su favor';
+
+  /// `{amount}`: with this sale on it.
+  static const String tabWillOwe = 'Con esta venta deberá {amount}';
+  static const String tabWillOweNothing = 'Con esta venta queda sin deuda';
+
+  /// `{amount}`: what is left in their favour (BR-83).
+  static const String tabWillBeInFavour =
+      'Con esta venta le quedan {amount} a su favor';
+
+  /// BR-82, never blocking. `{limit}`.
+  static const String tabOverLimit =
+      'Pasa su límite de {limit}. Puedes fiarle igual.';
+  static const String tabPickToConfirm = 'Elige un cliente para confirmar.';
+
   static const String cancel = 'Cancelar';
   static const String amountInvalid =
       'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
@@ -360,8 +399,9 @@ abstract final class SalesStrings {
       'Solo puedes anular tus propias ventas. Pídeselo al administrador.';
   static const String cannotVoidEarlierDay =
       'La caja abierta es de un día anterior: ciérrala antes de anular.';
-  static const String cannotVoidTab =
-      'Esta venta tiene una parte fiada: aún no se puede anular desde aquí.';
+
+  /// `{name}`: whose tab a sale went on.
+  static const String saleCustomer = 'Fiado a {name}';
 
   // ------------------------------------------------------ Boleta (BR-41)
 
@@ -420,6 +460,14 @@ abstract final class SalesStrings {
   /// `{amount}`, `{method}`: given back outside the system (decided
   /// 2026-12-11).
   static const String refundOther = '{amount} por {method}, fuera del sistema';
+
+  /// BR-24, instead of money. Whoever paid it already owes nothing, so this
+  /// does not say it comes off a debt.
+  static const String tabTitle = 'Se quita del fiado';
+
+  /// `{amount}`, `{name}`.
+  static const String tabTakenBack = '{amount} de la cuenta de {name}';
+  static const String tabTakenBackHelp = 'Si ya lo pagó, queda a su favor.';
   static const String voidReasonLabel = 'Motivo';
   static const String voidReasonHint = 'Por ejemplo: el cliente se arrepintió';
 
