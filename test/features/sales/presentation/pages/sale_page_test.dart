@@ -830,7 +830,12 @@ void main() {
       when(() => recordSale(any())).thenAnswer((_) => first.future);
       await checkout(tester, '7751234000011');
       await press(tester, LogicalKeyboardKey.f6);
-      bloc.add(const SaleEvent.checkoutConfirmed(payments: [], change: 0));
+      bloc.add(
+        const SaleEvent.checkoutConfirmed(
+          payments: [SalePayment(method: PaymentMethod.yape, amount: 3200)],
+          change: 0,
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Act
