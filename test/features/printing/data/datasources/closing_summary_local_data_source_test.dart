@@ -338,7 +338,13 @@ void main() {
       openedAt: morning + 3 * hour,
       closedAt: morning + 4 * hour,
     );
-    await closedSession('older', openedAt: morning, closedAt: morning + hour);
+    await closedSession(
+      'older',
+      openedAt: morning,
+      closedAt: morning + hour,
+      expected: 5000 - 1000,
+      counted: 5000 - 1000,
+    );
     await movement('m1', 'older', 'withdrawal', -1000, reason: 'Hielo');
 
     // Act
