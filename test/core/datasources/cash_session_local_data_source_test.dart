@@ -230,6 +230,12 @@ void main() {
         occurredAt: morning,
       );
 
+      // The store marks the sale first (INV-13).
+      await db.customStatement(
+        "UPDATE sales SET status = 'voided', void_reason = 'Error de cobro', "
+        "voided_at = $morning, voided_by_user_id = 'user-admin'",
+      );
+
       // Act
       await dataSource.recordVoid(
         sessionId: 'session-1',
