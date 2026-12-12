@@ -205,7 +205,11 @@ The store is registered under the **Nuevo RUS** and is **not required to issue e
 documents** (art. 3 of *R.S. 279-2019/SUNAT* and amendments — Peruvian tax authority resolution).
 
 **BR-40 — What the system prints is an internal receipt with no tax validity.**
-The receipt footer must say so explicitly, so nobody is misled.
+The receipt footer must say so explicitly, so nobody is misled. It also tells the customer to ask
+for their Boleta, except when the sale already has one (decided by the developer on 2026-12-12).
+That is decided when the receipt is queued, and the stored bytes are what prints (ADR-0027): a
+receipt still waiting keeps the line even if the Boleta is recorded meanwhile (accepted by the
+developer on 2026-12-12).
 
 **BR-41 — The physical Boleta is recorded, not generated.**
 It is filled in from a printer-authorized book; the shopkeeper records its series and number.
@@ -215,6 +219,7 @@ Decided by the developer on 2026-12-11:
 - It is recorded **at checkout** (F4), and the receipt then prints it; or **later, from the sale's
   detail in Ventas**, while the session is open. There it can also be corrected or taken off. A
   voided sale takes none.
+  Taking one off in Ventas **asks to confirm first** (decided by the developer on 2026-12-12).
 - Both roles may record one, on any sale of the session: it changes nothing in the sale.
   Who recorded, corrected or took off a Boleta later is **not kept** (decided by the developer on
   2026-12-12): it moves no money and no stock, so it is not one of the operations of BR-112.
@@ -559,6 +564,16 @@ paste could store a name that breaks every list and receipt it appears in.
   to one unit. Unlike the text limits, the sale's use case checks it too, together with a cart
   total no larger than the cap on amounts, because a wrong quantity there becomes stock, cash and
   a sale. Chosen by the developer on 2026-12-11 (PR #10 review, B2 and suggestion 5).
+
+**BR-120 — How a typed amount is read.**
+Decided by the developer on 2026-12-12. Until then every comma was a decimal point: `1,526` became
+S/ 1.53, and `1,526.50`, as the screen itself shows an amount, was refused. It holds for every field
+that takes an amount: the cash session, the checkout and the prices.
+- A **comma before exactly three digits** groups the thousands, as the screen shows them: `1,526` is
+  S/ 1,526.00 and `1,526.50` is S/ 1,526.50.
+- A comma before one or two digits is the decimal separator, like the point: `4,50` is S/ 4.50.
+- **More than two decimals are refused**, never rounded: `1.526` is not an amount. So is a comma that
+  neither groups nor starts the decimals.
 
 ---
 

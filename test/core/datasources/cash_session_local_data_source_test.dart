@@ -32,6 +32,19 @@ void main() {
     "'00000000000', 'Calle', '1', $minutes)",
   );
 
+  /// A sale of S/ 32.00, paid in cash (INV-10).
+  Future<void> insertCashSale() async {
+    await db.customStatement(
+      'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+      'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
+      "('sale-1', 1, 1, 1, $morning, 3200, 3200, 'user-admin', 'session-1')",
+    );
+    await db.customStatement(
+      'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+      "method, amount) VALUES ('pay-1', 1, 1, 'sale-1', 'cash', 3200)",
+    );
+  }
+
   group('openSession', () {
     test('should be null with no session open', () async {
       expect(await dataSource.openSession(), isNull);
@@ -145,11 +158,7 @@ void main() {
     test('should write a sale movement linked to its sale', () async {
       // Arrange
       await openSalesSession(db);
-      await db.customStatement(
-        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
-        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
-        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
-      );
+      await insertCashSale();
 
       // Act
       await dataSource.recordSale(
@@ -212,10 +221,19 @@ void main() {
         'the sale', () async {
       // Arrange
       await openSalesSession(db);
+      await insertCashSale();
+      await dataSource.recordSale(
+        sessionId: 'session-1',
+        saleId: 'sale-1',
+        amount: 3200,
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+
+      // The store marks the sale first (INV-13).
       await db.customStatement(
-        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
-        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
-        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
+        "UPDATE sales SET status = 'voided', void_reason = 'Error de cobro', "
+        "voided_at = $morning, voided_by_user_id = 'user-admin'",
       );
 
       // Act
@@ -229,11 +247,15 @@ void main() {
       );
 
       // Assert
-      final row = await db.select(db.cashMovementsTable).getSingle();
-      expect(row.type, CashMovementType.voidSale);
+      final row = (await db.select(db.cashMovementsTable).get()).singleWhere(
+        (movement) => movement.type == CashMovementType.voidSale,
+      );
       expect(row.amount, -3200);
       expect(row.reason, 'Error de cobro');
       expect(row.saleId, 'sale-1');
+      // The drawer is back to its float: what went out had come in (BR-71).
+      final session = (await dataSource.openSession())!;
+      expect(await dataSource.expectedCash(session), 5000);
     });
   });
 }

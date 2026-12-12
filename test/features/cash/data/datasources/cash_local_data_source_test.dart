@@ -474,8 +474,12 @@ void main() {
       await db.customStatement(
         'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
         'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
-        "('sale-1', 1, 1, 12, 1, 3200, 3200, 'user-admin', ?)",
+        "('sale-1', 1, 1, 12, $morning, 3200, 3200, 'user-admin', ?)",
         [session.id],
+      );
+      await db.customStatement(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('pay-1', 1, 1, 'sale-1', 'cash', 3200)",
       );
       await CashSessionLocalDataSource(
         db,
