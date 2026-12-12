@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sales_field_validators.dart';
 
@@ -59,5 +60,13 @@ void main() {
       SalesStrings.voidReasonRequired,
     );
     expect(SalesFieldValidators.voidReason('Se arrepintió'), isNull);
+  });
+
+  test('BR-120: the refusal shows how to write an amount, both separators', () {
+    final examples = RegExp(r'\d[\d,.]*\d')
+        .allMatches(SalesFieldValidators.part('1.526')!)
+        .map((match) => Money.parse(match[0]!));
+
+    expect(examples, [1250, 152650]);
   });
 }

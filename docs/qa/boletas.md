@@ -1,6 +1,6 @@
 # QA cases: boletas
 
-Rules: BR-40 to BR-43, BR-74 and BR-103 (`docs/domain/02-business-rules.md`); INV-14
+Rules: BR-40 to BR-43, BR-74, BR-103 and BR-120 (`docs/domain/02-business-rules.md`); INV-14
 (`docs/domain/04-invariants.md`).
 Data: the demo catalog and users (`docs/domain/03-test-data.md`), with an empty cash history.
 

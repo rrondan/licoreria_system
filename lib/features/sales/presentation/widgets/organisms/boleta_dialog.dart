@@ -50,6 +50,11 @@ class _BoletaDialogState extends State<_BoletaDialog> {
   final _fields = BoletaFieldsController();
   final _saveFocus = FocusNode();
   bool _isSubmitting = false;
+
+  /// Set from the press on "Quitar boleta" until the question is answered:
+  /// the question takes the keyboard only once it is built, so a second Enter
+  /// before that frame would open another (PR #21 audit).
+  bool _isAsking = false;
   String? _refusal;
 
   int? get _idNumberRequiredOver {
@@ -99,7 +104,8 @@ class _BoletaDialogState extends State<_BoletaDialog> {
   /// BR-41: nobody is recorded as having taken it off, so it asks first.
   /// Enter goes back, so pressing it twice on "Quitar boleta" loses nothing.
   Future<void> _remove(Boleta recorded) async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _isAsking) return;
+    _isAsking = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -123,6 +129,7 @@ class _BoletaDialogState extends State<_BoletaDialog> {
         ],
       ),
     );
+    _isAsking = false;
     if (!mounted || !(confirmed ?? false)) return;
     await _submit(null);
   }

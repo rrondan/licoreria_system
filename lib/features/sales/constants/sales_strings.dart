@@ -5,6 +5,9 @@
 /// The screen's texts follow the 2026-12-10 redesign (the design canvas's
 /// "Propuesta" page).
 abstract final class SalesStrings {
+  /// A figure that cannot be worked out from what is typed.
+  static const String noValue = '—';
+
   // ------------------------------------------------------------------ Screen
   static const String searchLabel = 'Código o nombre';
   static const String searchHint = 'Escanea o escribe el nombre';
@@ -260,7 +263,8 @@ abstract final class SalesStrings {
   static const String tabPickToConfirm = 'Elige un cliente para confirmar.';
 
   static const String cancel = 'Cancelar';
-  static const String amountInvalid = 'Escribe un monto válido.';
+  static const String amountInvalid =
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
   static const String receivedTooLow = 'El monto recibido no alcanza.';
 
   // --------------------------------------------------- Quantity and exchange

@@ -300,6 +300,71 @@ void main() {
     verifyNever(() => recordSale(any()));
   });
 
+  testWidgets('BR-120, ADR-0039: a refused mixed amount is quiet while she '
+      'types, and Enter says so under its field', (tester) async {
+    // Arrange: the Boleta open with nothing typed in it.
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f4);
+    await press(tester, LogicalKeyboardKey.f9);
+    final yape = find.ancestor(
+      of: find.text(SalesStrings.amountInvalid),
+      matching: find.byType(TextFormField),
+    );
+
+    // Act: three decimals, which used to be rounded to S/ 1.53.
+    await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.amountInvalid), findsNothing);
+
+    // Act: the parts do not add up, and Enter still says what is wrong.
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(yape, findsOneWidget);
+    expect(tester.widget<TextFormField>(yape).controller!.text, '1.526');
+    verifyNever(() => recordSale(any()));
+  });
+
+  testWidgets('BR-120: a cash amount that cannot be read shows no change', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.enterText(find.byType(TextFormField), '50.000');
+    await tester.pumpAndSettle();
+
+    // Assert: "S/ 0.00" would read as if the amount were exact.
+    expect(find.text('S/ 0.00'), findsNothing);
+    expect(find.text(SalesStrings.noValue), findsOneWidget);
+  });
+
+  testWidgets('BR-120: a mixed amount that cannot be read never shows the '
+      'payment as complete', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+
+    // Act: the cash alone covers the total.
+    await tester.enterText(find.byType(TextFormField).at(0), '32');
+    await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.mixedComplete), findsNothing);
+    expect(find.text(SalesStrings.noValue), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
     // Arrange
     await pumpPage(tester);
@@ -1001,6 +1066,25 @@ void main() {
       );
       await press(tester, LogicalKeyboardKey.enter);
       expect(sent().customerId, 'c-ana');
+    });
+
+    testWidgets('BR-120: an amount that cannot be read is named before asking '
+        'for the customer', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act: the tab covers the total, the Yape part is unreadable.
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.amountInvalid), findsOneWidget);
+      expect(find.text(SalesStrings.tabPickToConfirm), findsNothing);
+      verifyNever(() => recordSale(any()));
     });
 
     testWidgets('BR-22: part in cash, the rest on the tab', (tester) async {
