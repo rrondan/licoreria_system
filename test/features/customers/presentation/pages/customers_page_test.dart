@@ -129,6 +129,48 @@ void main() {
     expect(find.text(CustomersStrings.recordPayment), findsNothing);
   });
 
+  testWidgets('the list follows the arrows, also after the wheel left the '
+      'one picked behind', (tester) async {
+    // Arrange
+    await pumpPage(
+      tester,
+      customers: [
+        for (var i = 10; i < 50; i++)
+          buildCustomer(id: 'c-$i', name: 'Cliente $i'),
+      ],
+    );
+    final picked = find.byWidgetPredicate(
+      (w) => w is CustomerListRow && w.isSelected,
+    );
+    String name() => tester.widget<CustomerListRow>(picked).customer.name;
+
+    // Act / Assert — past the bottom edge, one at a time.
+    for (var i = 11; i < 40; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(name(), 'Cliente $i');
+      expect(isInSight(tester, picked), isTrue, reason: name());
+    }
+
+    // The wheel goes back to the top; ↑ brings the list to the one picked.
+    tester
+        .state<ScrollableState>(
+          find.ancestor(of: picked, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(name(), 'Cliente 38');
+    expect(isInSight(tester, picked), isTrue);
+
+    // And past the top edge.
+    for (var i = 37; i >= 10; i--) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(name(), 'Cliente $i');
+      expect(isInSight(tester, picked), isTrue, reason: name());
+    }
+  });
+
   testWidgets('BR-80, BR-113: the assistant takes payments and manages no '
       'one', (tester) async {
     await pumpPage(tester, user: signedInAssistant());
