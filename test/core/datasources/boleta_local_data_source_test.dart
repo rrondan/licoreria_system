@@ -30,6 +30,7 @@ void main() {
     String session = 'session-1',
     bool voided = false,
     (String, String)? boleta,
+    int? writtenAt,
   }) async {
     final status = voided
         ? "'voided', 'x', $morning, 'user-admin'"
@@ -41,7 +42,8 @@ void main() {
       'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
       'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
       'status, void_reason, voided_at, voided_by_user_id, issued_document, '
-      "document_series, document_number) VALUES ('sale-$number', 1, 1, "
+      "document_series, document_number) VALUES ('sale-$number', 1, "
+      '${writtenAt ?? morning + number}, '
       "$number, '$session', ${morning + number}, ${merchandise + deposit}, "
       "$discount, ${merchandise + deposit - discount}, 'user-admin', "
       '$status, $document)',
@@ -106,6 +108,25 @@ void main() {
 
       // Assert
       expect((book.nextSeries, book.nextNumber), ('002', '000013'));
+    });
+
+    test('should suggest the series of the Boleta recorded last, not of the '
+        'sale that happened last (S2 of the PR #16 audit)', () async {
+      // Arrange — the 001 book is on the later sale; the 002 Boleta was added
+      // afterwards to the earlier one.
+      await sale(1, merchandise: 3200);
+      await sale(2, merchandise: 3200, boleta: ('001', '000010'));
+      await db.customStatement(
+        "UPDATE sales SET issued_document = 'boleta', document_series = '002', "
+        "document_number = '000005', updated_at = ${morning + 1000} "
+        "WHERE id = 'sale-1'",
+      );
+
+      // Act
+      final book = await dataSource.book();
+
+      // Assert
+      expect((book.nextSeries, book.nextNumber), ('002', '000006'));
     });
 
     test('should count the consolidated Boleta of a close, and the paper of '
