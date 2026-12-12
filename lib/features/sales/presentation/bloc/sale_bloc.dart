@@ -338,6 +338,8 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
         emit(
           after.copyWith(
             isSaving: false,
+            // Any message here would read as a refusal of a recorded sale.
+            errorMessage: null,
             cart: left,
             selectedLine: left.isEmpty ? null : left.lines.length - 1,
             lastSale: data,

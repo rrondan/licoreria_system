@@ -207,7 +207,10 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     if (after is! CashSessionReady) return;
     switch (result) {
       case Success():
-        emit(after.copyWith(isSaving: false, notice: notice));
+        // Any message here would read as a refusal of what was recorded.
+        emit(
+          after.copyWith(isSaving: false, errorMessage: null, notice: notice),
+        );
       case Error(:final error):
         emit(after.copyWith(isSaving: false, errorMessage: error.message));
     }

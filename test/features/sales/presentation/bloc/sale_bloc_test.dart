@@ -544,6 +544,30 @@ void main() {
     );
 
     blocTest<SaleBloc, SaleState>(
+      'a read that fails while it saves does not make the recorded sale look '
+      'refused',
+      build: build,
+      seed: () => withRum,
+      setUp: () => when(() => recordSale(any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return const Success(recorded);
+      }),
+      act: (bloc) async {
+        bloc.add(
+          const SaleEvent.checkoutConfirmed(payments: cashPayment, change: 0),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const SaleEvent.loadFailed());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) {
+        final state = bloc.state as SaleReady;
+        expect(state.lastSale, recorded);
+        expect(state.errorMessage, isNull);
+      },
+    );
+
+    blocTest<SaleBloc, SaleState>(
       'BR-21: a refused sale keeps the cart and shows why; a session refusal '
       'reads the session again (PR #10 review, suggestion 6)',
       build: build,
