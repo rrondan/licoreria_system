@@ -4,9 +4,9 @@
 # commented out, so not one of its conventions was machine-verifiable. It then
 # accumulated 12 domain purity violations, 107 hardcoded design values and 35 text
 # literals, all prohibited by its own documentation. This file is the first half of
-# the answer; the second half is the architecture-rule script of ADR-0019 point 2,
-# which covers what no linter expresses (layer imports, tokens, the use case
-# contract) and is not built yet.
+# the answer; the second half is `tool/check_architecture.dart`, the script of ADR-0019
+# point 2, which covers what no linter expresses (layer imports, tokens, the use
+# case contract).
 #
 # A rule is enabled here only if it is enforceable today. A lint nobody can satisfy
 # gets suppressed file by file, and then the whole file loses its authority.

@@ -147,6 +147,10 @@ dev_dependencies:
   # so the ordering our root `build.yaml` imposes for ADR-0023 keeps applying.
   injectable_generator: ^3.0.2
 
+  # Read by the architecture check (ADR-0019, point 2). It is the version `freezed`
+  # holds back, as above, so this caret moves with it.
+  analyzer: ^10.2.0
+
   # Tests (ADR-0017 rule 1). Hand-written doubles, no mock codegen: the build_runner
   # cycle stays at three generators, not four.
   bloc_test: ^10.0.0
