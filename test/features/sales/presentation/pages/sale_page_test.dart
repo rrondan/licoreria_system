@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/boleta_strings.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -18,6 +20,7 @@ import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dar
 import 'package:licoreria_system/features/sales/presentation/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/widget_host.dart';
@@ -248,6 +251,32 @@ void main() {
     expect(params.payments, const [
       SalePayment(method: PaymentMethod.yape, amount: 3200),
     ]);
+  });
+
+  testWidgets('Enter on "Volver" goes back and charges nothing (found driving '
+      'the app, 2026-12-11)', (tester) async {
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+    ]) {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+
+      // Act — Tab from the amount lands on "Volver".
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(
+        Focus.of(tester.element(find.text(SalesStrings.back))).hasFocus,
+        isTrue,
+      );
+      await press(tester, key);
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(state().cart.total, 3200);
+      verifyNever(() => recordSale(any()));
+    }
   });
 
   testWidgets('BR-22: a mixed payment that does not add up is not sent', (
@@ -579,5 +608,277 @@ void main() {
 
     // Assert
     expect(tester.takeException(), isNull);
+  });
+
+  group('checkout: the Boleta — BR-41 to BR-43', () {
+    const due = 'Venta de más de S/ 5.00: corresponde darle boleta al cliente.';
+
+    Future<void> checkout(WidgetTester tester, String scanned) async {
+      when(repository.watchBoletaBook)
+          .thenAnswer((_) => Stream.value(testBoletaBook));
+      await pumpPage(tester);
+      await scan(tester, scanned);
+      await press(tester, LogicalKeyboardKey.f12);
+    }
+
+    RecordSaleParams sent() =>
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+
+    testWidgets('a sale over S/ 5 says it is due, and Enter still '
+        'charges', (tester) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      expect(find.text(due), findsOneWidget);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, isNull);
+    });
+
+    testWidgets('a beer of S/ 4.50 is not due, though its deposit takes the '
+        'total to S/ 5.00', (tester) async {
+      await checkout(tester, '7750182000123');
+      expect(find.text(due), findsNothing);
+      expect(find.text(SalesStrings.boletaToggle), findsOneWidget);
+    });
+
+    testWidgets('F4 takes the next number by itself, and Enter records it '
+        'with the sale', (tester) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+      expect(find.text('Boleta 001-000046'), findsOneWidget);
+      expect(find.text(BoletaStrings.series), findsNothing);
+      expect(find.text(due), findsNothing);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, testBoleta);
+    });
+
+    testWidgets('F4 starts at the series before the first Boleta', (
+      tester,
+    ) async {
+      // Arrange
+      when(repository.watchBoletaBook).thenAnswer(
+        (_) => Stream.value(
+          testBoletaBook.copyWith(nextSeries: null, nextNumber: null),
+        ),
+      );
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Assert
+      final series = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, BoletaStrings.series),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(series.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('the number can be changed when the paper is another: Enter '
+        'on the button opens the fields, and charges nothing', (tester) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Act
+      Focus.of(tester.element(find.text(BoletaStrings.changeWithId)))
+          .requestFocus();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.enter);
+      verifyNever(() => recordSale(any()));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.number),
+        '60',
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, testBoleta.copyWith(number: '000060'));
+    });
+
+    testWidgets('a refused sale says why in the dialog, with what she typed '
+        'still there, and nothing on the screen behind', (tester) async {
+      // Arrange
+      const why = 'La boleta 001-000046 ya está anotada en la venta N° 7.';
+      when(() => recordSale(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(message: why, code: 'BR-41', context: null),
+        ),
+      );
+      await checkout(tester, '7751234000011');
+      await tester.enterText(find.byType(TextFormField).first, '50');
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(
+        find.descendant(of: find.byType(Dialog), matching: find.text(why)),
+        findsOneWidget,
+      );
+      expect(find.text(why), findsOneWidget);
+      expect(find.text('50'), findsOneWidget);
+
+      // Act — the second attempt goes through.
+      when(() => recordSale(any()))
+          .thenAnswer((_) async => const Success(recorded));
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(state().lastChange, 1800);
+    });
+
+    testWidgets('a DNI typed before F4 put the Boleta away is not kept, '
+        'unseen, when F4 brings it back', (tester) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.f4);
+      await tester.tap(find.text(BoletaStrings.changeWithId));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.idNumberOptional),
+        '01234567',
+      );
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, testBoleta);
+    });
+
+    testWidgets('going back while it saves keeps the dialog until the answer, '
+        'so a refusal is still read', (tester) async {
+      // Arrange
+      const why = 'La boleta 001-000046 ya está anotada en la venta N° 7.';
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.tap(find.text(SalesStrings.back));
+      await tester.pumpAndSettle();
+      answer.complete(
+        const Error(
+          AppError.business(message: why, code: 'BR-41', context: null),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(why), findsOneWidget);
+
+      // Act — with the answer read, she can go back.
+      await press(tester, LogicalKeyboardKey.escape);
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SalePageBody), findsOneWidget);
+    });
+
+    testWidgets('Esc in the same instant as Enter closes the dialog alone, '
+        'not the page behind', (tester) async {
+      // Arrange
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+
+      // Act — no frame between the keys; the sale is recorded while the
+      // dialog fades out.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      answer.complete(const Success(recorded));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SalePageBody), findsOneWidget);
+      expect(state().lastSale, recorded);
+    });
+
+    testWidgets('F4 again puts it away: the sale goes without one', (
+      tester,
+    ) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, isNull);
+    });
+
+    testWidgets('INV-14: over S/ 700 it asks for the DNI, and does not '
+        'charge until it has it', (tester) async {
+      // Arrange
+      await checkout(tester, '22*7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(
+        find.text('Para una boleta de más de S/ 700.00 hace falta el DNI.'),
+        findsOneWidget,
+      );
+      verifyNever(() => recordSale(any()));
+
+      // Act
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.idNumber),
+        '01234567',
+      );
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta?.customerIdNumber, '01234567');
+    });
+
+    testWidgets('mixed payment, the Boleta and its errors fit the store '
+        'screen (ADR-0038)', (tester) async {
+      // Arrange
+      await checkout(tester, '22*7751234000011');
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(0), '704');
+      await press(tester, LogicalKeyboardKey.f4);
+
+      // Act — an overflow would fail the test.
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.textContaining('hace falta el DNI'), findsOneWidget);
+      verifyNever(() => recordSale(any()));
+    });
   });
 }

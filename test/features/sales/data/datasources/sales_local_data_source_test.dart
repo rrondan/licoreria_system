@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -34,6 +35,7 @@ void main() {
       outbox,
       InventoryLocalDataSource(database, clock, outbox),
       CashSessionLocalDataSource(database, clock, outbox),
+      BoletaLocalDataSource(database),
     );
     await seedSalesCatalog(database);
   });
@@ -113,6 +115,7 @@ void main() {
         cart: cartOf([(rum(), 2)]),
         payments: cash(6400),
         userId: 'user-admin',
+        boleta: null,
       );
       await pumpEventQueue();
 
@@ -208,6 +211,7 @@ void main() {
         cart: cart,
         payments: cash(9200),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -288,6 +292,7 @@ void main() {
         cart: cart,
         payments: cash(cart.total),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -322,6 +327,7 @@ void main() {
         cart: cart,
         payments: cash(4500),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -340,11 +346,13 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
       final second = await dataSource.recordSale(
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -359,6 +367,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
       await database.customStatement(
         "UPDATE sales SET status = 'voided', void_reason = 'Error', "
@@ -371,6 +380,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -389,6 +399,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3000),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -414,6 +425,7 @@ void main() {
           SalePayment(method: PaymentMethod.card, amount: 1000),
         ],
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -431,6 +443,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: const [SalePayment(method: PaymentMethod.yape, amount: 3200)],
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -454,6 +467,7 @@ void main() {
           SalePayment(method: PaymentMethod.plin, amount: 4400),
         ],
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -479,6 +493,7 @@ void main() {
           cart: cartOf([(rum(), 15)]),
           payments: cash(48000),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -492,6 +507,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -518,6 +534,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3200),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -549,6 +566,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3200),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -580,6 +598,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3200),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -602,6 +621,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3200),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -625,6 +645,7 @@ void main() {
             cart: cartOf([(rum(), 1)]),
             payments: cash(3200),
             userId: 'user-admin',
+            boleta: null,
           );
 
           // Assert
@@ -673,6 +694,7 @@ void main() {
         cart: cart,
         payments: cash(cart.total),
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Assert
@@ -699,6 +721,7 @@ void main() {
           cart: cartOf([(rum(), 1)]),
           payments: cash(3200),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Assert
@@ -727,6 +750,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
       final cart = cartOf([(pilsenBottle(), 2)]).toggleChilled(0);
       await dataSource.recordSale(
@@ -736,6 +760,7 @@ void main() {
           SalePayment(method: PaymentMethod.yape, amount: cart.total - 500),
         ],
         userId: 'user-admin',
+        boleta: null,
       );
 
       // Act
@@ -765,6 +790,7 @@ void main() {
         cart: cartOf([(rum(), 1)]),
         payments: cash(3200),
         userId: 'user-admin',
+        boleta: null,
       );
       await closeAndOpenAnother();
 
@@ -783,6 +809,7 @@ void main() {
         cart: cart,
         payments: payments ?? cash(cart.total),
         userId: 'user-admin',
+        boleta: null,
       );
       return sale.id;
     }
@@ -855,6 +882,7 @@ void main() {
           cart: cart,
           payments: cash(cart.total),
           userId: 'user-admin',
+          boleta: null,
         );
 
         // Act

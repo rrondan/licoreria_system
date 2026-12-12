@@ -70,6 +70,7 @@ void main() {
         cart: any(named: 'cart'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
+        boleta: any(named: 'boleta'),
       ),
     ).thenAnswer((_) async => sale);
 
@@ -78,6 +79,7 @@ void main() {
       cart: cartOf([(rum(), 1)]),
       payments: const [],
       userId: 'user-admin',
+      boleta: null,
     );
 
     // Assert
@@ -96,6 +98,7 @@ void main() {
         cart: any(named: 'cart'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
+        boleta: any(named: 'boleta'),
       ),
     ).thenThrow(refused);
 
@@ -104,6 +107,7 @@ void main() {
       cart: cartOf([(rum(), 1)]),
       payments: const [],
       userId: 'user-admin',
+      boleta: null,
     );
 
     // Assert

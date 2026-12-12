@@ -74,8 +74,15 @@ persisted first; the receipt is enqueued.
 
 ## Additional checks
 
-**Relative imports.** Any `import '../` or `import './` **inside `lib/`**. They must all be
-absolute (ADR-0001, rule 5).
+**Relative imports.** Any `import` **inside `lib/`** whose path does not start with `package:` or
+`dart:`, which includes a file of the same folder (`import 'other.dart'`), not only `'../` and `'./`.
+They must all be absolute (ADR-0001, rule 5):
+
+```bash
+grep -rnE "^import ['\"]" lib --include=*.dart | grep -vE "['\"](package|dart):"
+```
+
+A barrel's `export` of its own folder is not a finding (same rule).
 
 Scoped to `lib/` on purpose, and this is not a leniency. Dart exposes a `package:` URI only for
 `lib/`, so a test importing `test/support/` has no absolute form available — the import is

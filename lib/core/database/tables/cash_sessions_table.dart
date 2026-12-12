@@ -60,6 +60,12 @@ class CashSessionsTable extends Table with AuditedTable {
 
   IntColumn get consolidatedBoletaAmount => integer().nullable()();
 
+  /// The `document_threshold` (céntimos) in force when the session closed. A
+  /// reprint splits "up to / over" with it, so a threshold changed later does
+  /// not change a close already made (audit of PR #16, S3). Added in v7; null
+  /// on a session closed before it with no consolidated Boleta.
+  IntColumn get consolidatedBoletaThreshold => integer().nullable()();
+
   /// Who opened the session (BR-112). Added in v3 by rebuilding the table.
   TextColumn get openedByUserId => text().references(UsersTable, #id)();
 

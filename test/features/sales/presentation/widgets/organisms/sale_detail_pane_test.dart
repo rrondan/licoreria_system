@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/organisms/sale_detail_pane.dart';
 
+import '../../../../../support/boleta_fixtures.dart';
 import '../../../../../support/sales_fixtures.dart';
 import '../../../../../support/widget_host.dart';
 
@@ -15,6 +17,7 @@ void main() {
     bool isReprinting = false,
     VoidCallback? onVoid,
     VoidCallback? onReprint,
+    Boleta? boleta,
   }) => pumpHosted(
     tester,
     Row(
@@ -23,6 +26,7 @@ void main() {
         SaleDetailPane(
           sale: buildSale(
             total: 3800,
+            boleta: boleta,
             lines: [
               rumLine,
               const SaleLine(
@@ -41,6 +45,8 @@ void main() {
           onVoid: onVoid ?? () {},
           isReprinting: isReprinting,
           onReprint: onReprint ?? () {},
+          isSavingBoleta: false,
+          onBoleta: () {},
         ),
       ],
     ),
@@ -54,6 +60,18 @@ void main() {
     expect(find.text('Botella 650ml retornable'), findsOneWidget);
     expect(find.text(SalesStrings.depositBadge), findsOneWidget);
     expect(find.text('S/ 38.00'), findsNWidgets(2));
+  });
+
+  testWidgets("BR-42: shows the Boleta, and the customer's DNI when there "
+      'is one', (tester) async {
+    await pump(tester, boleta: testBoleta);
+    expect(find.text('Boleta 001-000046'), findsOneWidget);
+
+    await pump(
+      tester,
+      boleta: testBoleta.copyWith(customerIdNumber: '01234567'),
+    );
+    expect(find.text('Boleta 001-000046 · DNI 01234567'), findsOneWidget);
   });
 
   testWidgets('"Anular venta" calls back', (tester) async {

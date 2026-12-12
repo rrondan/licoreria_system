@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -42,6 +43,7 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     on<CashSessionMovementSubmitted>(_onMovementSubmitted);
     on<CashSessionClosingSubmitted>(_onClosingSubmitted);
     on<CashSessionCloseReprintRequested>(_onCloseReprintRequested);
+    on<CashSessionMessageDismissed>(_onMessageDismissed);
   }
 
   final CashRepository _repository;
@@ -145,6 +147,7 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
       CloseCashSessionParams(
         countedAmount: event.countedAmount,
         notes: event.notes,
+        consolidatedBoleta: event.consolidatedBoleta,
       ),
     ),
     notice: CashStrings.sessionClosedNotice,
@@ -179,6 +182,15 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     if (later is CashSessionReady) emit(later.copyWith(isReprinting: false));
   }
 
+  void _onMessageDismissed(
+    CashSessionMessageDismissed event,
+    Emitter<CashSessionState> emit,
+  ) {
+    final current = state;
+    if (current is! CashSessionReady) return;
+    emit(current.copyWith(errorMessage: null, notice: null));
+  }
+
   /// Runs a command once at a time, and reports it.
   Future<void> _run<T>(
     Emitter<CashSessionState> emit,
@@ -195,7 +207,10 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     if (after is! CashSessionReady) return;
     switch (result) {
       case Success():
-        emit(after.copyWith(isSaving: false, notice: notice));
+        // Any message here would read as a refusal of what was recorded.
+        emit(
+          after.copyWith(isSaving: false, errorMessage: null, notice: notice),
+        );
       case Error(:final error):
         emit(after.copyWith(isSaving: false, errorMessage: error.message));
     }

@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
@@ -33,6 +35,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
     this._clock,
     this._outbox,
     this._sessions,
+    this._boletas,
   );
 
   /// What time it is — BR-76 depends on it, and the timestamps come from it.
@@ -44,10 +47,15 @@ class CashLocalDataSource extends BaseLocalDataSource {
   /// The open session and the movement writer, shared with the sales feature.
   final CashSessionLocalDataSource _sessions;
 
+  /// The Boleta book, shared with the sales feature (BR-41 to BR-43).
+  final BoletaLocalDataSource _boletas;
+
   /// The open session with its movements, or `null`.
   ///
-  /// One query reading the three tables is the trigger: drift re-runs it on any
-  /// write to `cash_sessions`, `cash_movements`, `store` or `users`, and each
+  /// One query reading these tables is the trigger: drift re-runs it on any
+  /// write to `cash_sessions`, `cash_movements`, `store`, `users`, `sales` (a
+  /// sale paid by Yape moves no cash but may need a Boleta) or `parameters`,
+  /// and each
   /// emission then reads the current state. Simpler than chaining three
   /// streams, and the repository deduplicates what comes out (ADR-0033).
   Stream<OpenCashSession?> watchOpenSession() {
@@ -57,6 +65,8 @@ class CashLocalDataSource extends BaseLocalDataSource {
           database.cashMovementsTable,
           database.storeTable,
           database.usersTable,
+          database.salesTable,
+          database.parametersTable,
         })
         .asyncMap((_) => _readOpenSession());
   }
@@ -113,6 +123,8 @@ class CashLocalDataSource extends BaseLocalDataSource {
       cutoffMinutes: cutoffMinutes,
       userNames: {for (final user in users) user.id: user.name},
       receiptNumbers: {for (final sale in sales) sale.id: sale.receiptNumber},
+      undocumented: await _boletas.undocumentedSales(session.id),
+      boletaBook: await _boletas.book(),
     );
   });
 
@@ -194,12 +206,28 @@ class CashLocalDataSource extends BaseLocalDataSource {
   /// Closes the open session. The expected amount is summed here, inside the
   /// transaction, so a movement recorded while she counted is in it; the
   /// variance is `counted − expected`, stored as it is (BR-72).
+  ///
+  /// The amount of the day's consolidated Boleta is computed here too and
+  /// stored whether or not she issued it, so a day left without one can be
+  /// told (BR-43); [consolidatedBoleta] is the paper, if she did.
   Future<CashSession> closeSession({
     required int countedAmount,
     required String? notes,
     required String userId,
+    required Boleta? consolidatedBoleta,
   }) => transaction(() async {
     final session = await _requireOpenSession('closeSession');
+    final undocumented = await _boletas.undocumentedSales(session.id);
+    if (consolidatedBoleta != null) {
+      if (!undocumented.callsForConsolidated) {
+        throw const AppError.business(
+          message: CashStrings.nothingToConsolidate,
+          code: 'BR-43',
+          context: 'closeSession',
+        );
+      }
+      await _boletas.requireUsable(consolidatedBoleta, context: 'closeSession');
+    }
     final expected = await _sessions.expectedCash(session);
     final now = _now();
     await (database.update(
@@ -212,6 +240,12 @@ class CashLocalDataSource extends BaseLocalDataSource {
         countedAmount: Value(countedAmount),
         variance: Value(countedAmount - expected),
         notes: Value(notes),
+        consolidatedBoletaSeries: Value(consolidatedBoleta?.series),
+        consolidatedBoletaNumber: Value(consolidatedBoleta?.number),
+        consolidatedBoletaAmount: Value(
+          undocumented.callsForConsolidated ? undocumented.smallAmount : null,
+        ),
+        consolidatedBoletaThreshold: Value(undocumented.threshold),
         closedByUserId: Value(userId),
         updatedAt: Value(now),
       ),
@@ -261,6 +295,7 @@ class CashLocalDataSource extends BaseLocalDataSource {
           'consolidatedBoletaSeries': session.consolidatedBoletaSeries,
           'consolidatedBoletaNumber': session.consolidatedBoletaNumber,
           'consolidatedBoletaAmount': session.consolidatedBoletaAmount,
+          'consolidatedBoletaThreshold': session.consolidatedBoletaThreshold,
           'openedByUserId': session.openedByUserId,
           'closedByUserId': session.closedByUserId,
           'createdAt': session.createdAt,

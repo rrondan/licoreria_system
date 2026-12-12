@@ -1,4 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
+import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -29,6 +31,11 @@ sealed class OpenCashSession with _$OpenCashSession {
     /// The receipt number of each sale a movement belongs to, by sale id, so a
     /// void names the sale it reverses ("Venta N° 12").
     required Map<String, int> receiptNumbers,
+
+    /// Its sales with no Boleta, for the day's consolidated one (BR-43), and
+    /// the next number of the book to record it with.
+    required UndocumentedSales undocumented,
+    required BoletaBook boletaBook,
   }) = _OpenCashSession;
 
   const OpenCashSession._();

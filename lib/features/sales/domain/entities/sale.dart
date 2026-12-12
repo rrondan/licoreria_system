@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
@@ -25,6 +26,9 @@ sealed class Sale with _$Sale {
     required String? voidReason,
     required int? voidedAt,
     required String? voidedByName,
+
+    /// The one she filled in from the book for this sale (BR-41).
+    required Boleta? boleta,
   }) = _Sale;
 
   const Sale._();

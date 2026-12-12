@@ -24,6 +24,8 @@ class SaleDetailPane extends StatelessWidget {
     required this.onVoid,
     required this.isReprinting,
     required this.onReprint,
+    required this.isSavingBoleta,
+    required this.onBoleta,
     super.key,
   });
 
@@ -38,6 +40,10 @@ class SaleDetailPane extends StatelessWidget {
 
   /// "Reimprimir ticket", on a completed sale (ADR-0027).
   final VoidCallback onReprint;
+  final bool isSavingBoleta;
+
+  /// Records or corrects the Boleta of a completed sale (BR-41).
+  final VoidCallback onBoleta;
 
   static String _time(int millis) =>
       DateFormat.Hm().format(DateTime.fromMillisecondsSinceEpoch(millis));
@@ -152,6 +158,20 @@ class SaleDetailPane extends StatelessWidget {
                   Text(Money.format(sale.total), style: AppTextStyles.price),
                 ],
               ),
+              if (sale.boleta case final boleta?) ...[
+                const Divider(),
+                Text(
+                  boleta.customerIdNumber == null
+                      ? AppStrings.replace(SalesStrings.boletaShown, {
+                          'boleta': boleta.label,
+                        })
+                      : AppStrings.replace(SalesStrings.boletaShownWithId, {
+                          'boleta': boleta.label,
+                          'id': boleta.customerIdNumber!,
+                        }),
+                  style: AppTextStyles.bodyStrong,
+                ),
+              ],
             ],
           ),
         ),
@@ -161,6 +181,16 @@ class SaleDetailPane extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                OutlinedButton.icon(
+                  onPressed: isSavingBoleta ? null : onBoleta,
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(
+                    sale.boleta == null
+                        ? SalesStrings.boletaRecord
+                        : SalesStrings.boletaCorrect,
+                  ),
+                ),
+                AppSpacing.verticalMd,
                 OutlinedButton.icon(
                   onPressed: isReprinting ? null : onReprint,
                   icon: const Icon(Icons.print_outlined),

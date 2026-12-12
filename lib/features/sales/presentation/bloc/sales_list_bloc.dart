@@ -5,6 +5,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -13,6 +15,7 @@ import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/save_boleta_usecase.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/selling_status_watch.dart';
 
@@ -31,6 +34,7 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
   SalesListBloc(
     this._repository,
     this._voidSale,
+    this._saveBoleta,
     this._currentUser,
     this._printing, {
     @ignoreParam this.reprintPause = ReceiptPrinting.reprintPause,
@@ -38,11 +42,13 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
     on<SalesListStarted>(_onStarted);
     on<SalesListSalesUpdated>(_onSalesUpdated);
     on<SalesListSellingStatusUpdated>(_onSellingStatusUpdated);
+    on<SalesListBoletaBookUpdated>(_onBoletaBookUpdated);
     on<SalesListLoadFailed>(_onLoadFailed);
     on<SalesListQueryChanged>(_onQueryChanged);
     on<SalesListSaleSelected>(_onSaleSelected);
     on<SalesListSelectionMoved>(_onSelectionMoved);
     on<SalesListVoidSubmitted>(_onVoidSubmitted);
+    on<SalesListBoletaSubmitted>(_onBoletaSubmitted);
     on<SalesListReprintRequested>(_onReprintRequested);
     on<SalesListOverdrawRetryShown>(_onOverdrawRetryShown);
     on<SalesListMessageDismissed>(_onMessageDismissed);
@@ -50,6 +56,7 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
 
   final SalesRepository _repository;
   final VoidSaleUseCase _voidSale;
+  final SaveBoletaUseCase _saveBoleta;
   final CurrentUser _currentUser;
   final ReceiptPrinting _printing;
 
@@ -62,6 +69,13 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
   /// state has nowhere to hold it until then, and the stream does not say
   /// it again until a table changes (PR #11 review, suggestion 2).
   SellingStatus? _status;
+
+  /// The same for the Boleta book.
+  BoletaBook? _book;
+
+  @override
+  SalesListEvent boletaBookUpdated(BoletaBook book) =>
+      SalesListEvent.boletaBookUpdated(book);
 
   @override
   SalesRepository get statusSource => _repository;
@@ -84,6 +98,15 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
       onError: (Object _) => add(const SalesListEvent.loadFailed()),
     );
     watchSellingStatus();
+    watchBoletaBook();
+  }
+
+  void _onBoletaBookUpdated(
+    SalesListBoletaBookUpdated event,
+    Emitter<SalesListState> emit,
+  ) {
+    _book = event.book;
+    _update(emit, (s) => s.copyWith(boletaBook: event.book));
   }
 
   void _onSalesUpdated(
@@ -99,6 +122,7 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
               userId: _currentUser.value?.id,
               mayVoidOthers: _currentUser.can(Permission.voidOthersSales),
               sellingStatus: _status,
+              boletaBook: _book,
             ),
     );
   }
@@ -191,6 +215,44 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
         rewatchSellingStatusAfter(error);
         emit(after.copyWith(isVoiding: false, errorMessage: error.message));
     }
+  }
+
+  Future<void> _onBoletaSubmitted(
+    SalesListBoletaSubmitted event,
+    Emitter<SalesListState> emit,
+  ) async {
+    final current = state;
+    if (current is! SalesListReady || current.isSavingBoleta) return;
+    emit(
+      current.copyWith(isSavingBoleta: true, errorMessage: null, notice: null),
+    );
+    final boleta = event.boleta;
+    final result = await _saveBoleta(
+      SaveBoletaParams(saleId: event.sale.id, boleta: boleta),
+    );
+    final number = '${event.sale.receiptNumber}';
+    _update(
+      emit,
+      (s) => switch (result) {
+        Success() => s.copyWith(
+          isSavingBoleta: false,
+          // Any message here would read as a refusal of a recorded Boleta.
+          errorMessage: null,
+          notice: boleta == null
+              ? AppStrings.replace(SalesStrings.boletaRemoved, {
+                  'number': number,
+                })
+              : AppStrings.replace(SalesStrings.boletaSaved, {
+                  'boleta': boleta.label,
+                  'number': number,
+                }),
+        ),
+        Error(:final error) => s.copyWith(
+          isSavingBoleta: false,
+          errorMessage: error.message,
+        ),
+      },
+    );
   }
 
   /// "Reimprimir ticket": queued, never printed here (ADR-0027). A printer

@@ -1,4 +1,5 @@
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -57,11 +58,13 @@ class CashRepositoryImpl extends BaseRepository implements CashRepository {
     required int countedAmount,
     required String? notes,
     required String userId,
+    required Boleta? consolidatedBoleta,
   }) => guard(
     () => _dataSource.closeSession(
       countedAmount: countedAmount,
       notes: notes,
       userId: userId,
+      consolidatedBoleta: consolidatedBoleta,
     ),
   );
 }

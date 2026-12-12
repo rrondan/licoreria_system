@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
@@ -64,6 +65,22 @@ class _SalePageBodyState extends State<SalePageBody> {
   /// True while a dialog or quick add is open, so a second key press does
   /// not open another on top.
   bool _busy = false;
+
+  /// Whether the Venta tab is the one shown: the shell keeps the others built,
+  /// with their tickers off.
+  bool _isShown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasShown = _isShown;
+    _isShown = TickerMode.valuesOf(context).enabled;
+    if (!_isShown || wasShown) return;
+    // Back from another tab: a scan must land in the field, with no click.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isShown && !_busy) _fieldFocus.requestFocus();
+    });
+  }
 
   SaleBloc get _bloc => context.read<SaleBloc>();
 
@@ -200,19 +217,37 @@ class _SalePageBodyState extends State<SalePageBody> {
   Future<void> _openCheckout() => _whileBusy(() async {
     final ready = _ready;
     if (ready == null || !ready.canCheckout) return;
-    final result = await showCheckoutDialog(
+    await showCheckoutDialog(
       context,
       total: ready.cart.total,
+      merchandise: ready.cart.merchandiseTotal,
       counts: SaleLabels.counts(ready.cart),
+      boletaBook: ready.boletaBook,
+      onSubmit: _record,
     );
-    if (result == null || !mounted) return;
-    _bloc.add(
+  });
+
+  /// Records the sale and answers why it was refused, or `null`. The dialog
+  /// says it, so it leaves the screen behind.
+  Future<String?> _record(CheckoutResult result) async {
+    final bloc = _bloc;
+    final settled = bloc.stream.settled(
+      (state) => state is SaleReady && state.isSaving,
+      orElse: () => bloc.state,
+    );
+    bloc.add(
       SaleEvent.checkoutConfirmed(
         payments: result.payments,
         change: result.change,
+        boleta: result.boleta,
       ),
     );
-  });
+    final state = await settled;
+    if (state == null) return AppStrings.notAnswered;
+    final refusal = state is SaleReady ? state.errorMessage : null;
+    if (refusal != null) bloc.add(const SaleEvent.messageDismissed());
+    return refusal;
+  }
 
   Future<void> _openHelp() => _whileBusy(() => showKeyboardHelpDialog(context));
 

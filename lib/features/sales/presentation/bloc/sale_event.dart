@@ -11,6 +11,9 @@ sealed class SaleEvent with _$SaleEvent {
   const factory SaleEvent.sellingStatusUpdated(SellingStatus status) =
       SaleSellingStatusUpdated;
 
+  const factory SaleEvent.boletaBookUpdated(BoletaBook book) =
+      SaleBoletaBookUpdated;
+
   const factory SaleEvent.loadFailed() = SaleLoadFailed;
 
   /// The text in the search field changed (BR-08).
@@ -70,6 +73,9 @@ sealed class SaleEvent with _$SaleEvent {
   const factory SaleEvent.checkoutConfirmed({
     required List<SalePayment> payments,
     required int change,
+
+    /// The Boleta she filled in for it, if any (BR-41).
+    Boleta? boleta,
   }) = SaleCheckoutConfirmed;
 
   /// Enter on a quantity that is not one: `0*`, `-3*`, or digits typed by

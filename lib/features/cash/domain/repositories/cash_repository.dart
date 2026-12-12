@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
@@ -43,10 +44,13 @@ abstract interface class CashRepository {
 
   /// Closes the open session with what she counted. The expected amount and
   /// the variance are computed inside the same transaction, from the movements
-  /// as they are at that moment (BR-72).
+  /// as they are at that moment (BR-72), and so is the amount of the day's
+  /// consolidated Boleta (BR-43). [consolidatedBoleta] is the paper she
+  /// filled in for it, `null` if she has not: the close never waits for it.
   Future<Result<CashSession, AppError>> closeSession({
     required int countedAmount,
     required String? notes,
     required String userId,
+    required Boleta? consolidatedBoleta,
   });
 }

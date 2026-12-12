@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/data/datasources/file_printer_data_source.dart';
 import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
@@ -6,6 +7,7 @@ import 'package:licoreria_system/features/printing/domain/entities/print_job_sta
 import 'package:licoreria_system/features/printing/domain/entities/print_job_type.dart';
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
+import 'boleta_fixtures.dart';
 import 'fake_clock.dart';
 
 /// The fictional store of `docs/domain/03-test-data.md` — never real data.
@@ -83,6 +85,8 @@ ClosingSummary buildClosingSummary({
     ClosingMovement(reason: 'Pasaje', amount: -3000),
   ],
   String? notes = 'di vuelto de más',
+  UndocumentedSales undocumented = noUndocumentedSales,
+  String? consolidatedBoleta,
   bool isReprint = false,
 }) {
   final expected =
@@ -122,6 +126,8 @@ ClosingSummary buildClosingSummary({
     countedAmount: countedAmount,
     variance: countedAmount - expected,
     notes: notes,
+    undocumented: undocumented,
+    consolidatedBoleta: consolidatedBoleta,
     isReprint: isReprint,
   );
 }

@@ -359,6 +359,40 @@ abstract final class SalesStrings {
   static const String cannotVoidTab =
       'Esta venta tiene una parte fiada: aún no se puede anular desde aquí.';
 
+  // ------------------------------------------------------ Boleta (BR-41)
+
+  /// Checkout, on the button that opens the fields.
+  static const String boletaToggle = 'Anotar boleta';
+
+  /// Checkout: the sale calls for one and none is being recorded. It does not
+  /// stop her (decided 2026-12-11). `{amount}`.
+  static const String boletaDue =
+      'Venta de más de {amount}: corresponde darle boleta al cliente.';
+
+  /// `{boleta}`.
+  static const String boletaShown = 'Boleta {boleta}';
+
+  /// `{boleta}`, `{id}`.
+  static const String boletaShownWithId = 'Boleta {boleta} · DNI {id}';
+  static const String boletaRecord = 'Anotar boleta';
+  static const String boletaCorrect = 'Corregir boleta';
+  static const String boletaRemove = 'Quitar boleta';
+
+  /// `{number}`.
+  static const String boletaTitle = 'Boleta de la venta N° {number}';
+  static const String boletaSave = 'Guardar';
+
+  /// `{boleta}`, `{number}`.
+  static const String boletaSaved =
+      'Boleta {boleta} anotada en la venta N° {number}.';
+
+  /// `{number}`.
+  static const String boletaRemoved = 'La venta N° {number} quedó sin boleta.';
+  static const String boletaOnlyOpenSession =
+      'Solo se anota la boleta de una venta de la caja abierta.';
+  static const String boletaNotOnVoided =
+      'La venta está anulada: ya no se le anota boleta.';
+
   // -------------------------------------------------------- Void dialog
 
   /// `{number}`.

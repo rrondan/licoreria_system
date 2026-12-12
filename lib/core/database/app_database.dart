@@ -99,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The version the code expects. Read by `DatabaseBackup` **before** the file is
   /// opened, to decide whether a migration is about to run.
-  static const int latestSchemaVersion = 6;
+  static const int latestSchemaVersion = 7;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -198,23 +198,16 @@ class AppDatabase extends _$AppDatabase {
           ]) {
             await _requireEmptyBeforeRebuild(table);
           }
-          await m.alterTable(
-            TableMigration(
-              salesTable,
-              newColumns: [salesTable.userId, salesTable.voidedByUserId],
-              columnTransformer: {salesTable.userId: _noUser},
-            ),
-          );
-          await m.alterTable(
-            TableMigration(
-              cashSessionsTable,
-              newColumns: [
-                cashSessionsTable.openedByUserId,
-                cashSessionsTable.closedByUserId,
-              ],
-              columnTransformer: {cashSessionsTable.openedByUserId: _noUser},
-            ),
-          );
+          // `sales` and `cash_sessions` are rebuilt from their v3 text, not from
+          // the current classes: v7 added a column to each, and `alterTable`
+          // would copy it out of a v2 table that never had it. Both are empty,
+          // as the guard above just checked, so dropping them loses nothing;
+          // an index goes with its table and is created again.
+          await customStatement('DROP TABLE sales');
+          await customStatement(_salesTableV3);
+          await customStatement('DROP TABLE cash_sessions');
+          await customStatement(_cashSessionsTableV3);
+          await customStatement(_cashSessionOpenIndexV3);
           await m.alterTable(
             TableMigration(
               cashMovementsTable,
@@ -296,6 +289,42 @@ class AppDatabase extends _$AppDatabase {
           );
         });
       }
+      if (from < 7 && to >= 7) {
+        // v6 → v7 — audit of PR #16, S3, decided 2026-12-11: a close stores the
+        // `document_threshold` it was made with, so a reprint after the
+        // parameter changes shows the same "up to / over" split.
+        //
+        // Also `sales.boleta_recorded_at` (same PR, before v7 was released):
+        // a sale that already has a Boleta takes its `updated_at`.
+        //
+        // Two nullable ADD COLUMNs; no rebuild. The threshold backfill is scoped to the
+        // closes that carry a consolidated Boleta: they take the threshold as
+        // it is now, which is what a reprint already used, so no printed
+        // figure changes. Closes without a Boleta stay null and keep reading
+        // the live parameter. A session still open is not touched: it takes
+        // the threshold when it closes.
+        //
+        // No released code writes `consolidated_boleta_*`, so the backfill
+        // only matches development data.
+        await transaction(() async {
+          await m.addColumn(
+            cashSessionsTable,
+            cashSessionsTable.consolidatedBoletaThreshold,
+          );
+          await customStatement(
+            'UPDATE cash_sessions SET consolidated_boleta_threshold = '
+            "(SELECT value FROM parameters WHERE key = 'document_threshold' "
+            'AND deleted_at IS NULL) '
+            'WHERE consolidated_boleta_number IS NOT NULL '
+            'AND consolidated_boleta_threshold IS NULL',
+          );
+          await m.addColumn(salesTable, salesTable.boletaRecordedAt);
+          await customStatement(
+            'UPDATE sales SET boleta_recorded_at = updated_at '
+            "WHERE issued_document = 'boleta'",
+          );
+        });
+      }
     },
     beforeOpen: (details) async {
       // SQLite has foreign keys **off by default**, per connection. Without this
@@ -318,6 +347,56 @@ class AppDatabase extends _$AppDatabase {
       "CHECK(role IN ('admin', 'assistant')), "
       "CHECK(role = 'admin' OR(recovery_hash IS NULL AND recovery_salt IS NULL)), "
       'CHECK((recovery_hash IS NULL)=(recovery_salt IS NULL)))';
+
+  /// `sales` exactly as schema v3 created it —
+  /// `drift_schemas/drift_schema_v3.json`. The migration tests compare it
+  /// against that dump.
+  static const String _salesTableV3 =
+      'CREATE TABLE "sales" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, '
+      '"updated_at" INTEGER NOT NULL, "deleted_at" INTEGER NULL, '
+      '"receipt_number" INTEGER NOT NULL UNIQUE, '
+      '"cash_session_id" TEXT NOT NULL REFERENCES cash_sessions(id), '
+      '"occurred_at" INTEGER NOT NULL, "subtotal" INTEGER NOT NULL, '
+      '"discount" INTEGER NOT NULL DEFAULT 0, "total" INTEGER NOT NULL, '
+      '"customer_id" TEXT NULL REFERENCES customers(id), '
+      '"issued_document" TEXT NOT NULL DEFAULT \'none\', '
+      '"document_series" TEXT NULL, "document_number" TEXT NULL, '
+      '"customer_id_number" TEXT NULL, '
+      '"status" TEXT NOT NULL DEFAULT \'completed\', '
+      '"void_reason" TEXT NULL, "voided_at" INTEGER NULL, '
+      '"user_id" TEXT NOT NULL REFERENCES users(id), '
+      '"voided_by_user_id" TEXT NULL REFERENCES users(id), '
+      'PRIMARY KEY(id), '
+      "CHECK(status IN ('completed', 'voided')), "
+      "CHECK(issued_document IN ('none', 'boleta')), "
+      "CHECK(status = 'completed' OR(void_reason IS NOT NULL "
+      'AND voided_at IS NOT NULL AND voided_by_user_id IS NOT NULL)))';
+
+  /// `cash_sessions` exactly as schema v3 created it —
+  /// `drift_schemas/drift_schema_v3.json`. The migration tests compare it
+  /// against that dump.
+  static const String _cashSessionsTableV3 =
+      'CREATE TABLE "cash_sessions" ("id" TEXT NOT NULL, '
+      '"created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, '
+      '"deleted_at" INTEGER NULL, "opened_at" INTEGER NOT NULL, '
+      '"opening_float" INTEGER NOT NULL, "closed_at" INTEGER NULL, '
+      '"expected_amount" INTEGER NULL, "counted_amount" INTEGER NULL, '
+      '"variance" INTEGER NULL, "status" TEXT NOT NULL, "notes" TEXT NULL, '
+      '"consolidated_boleta_series" TEXT NULL, '
+      '"consolidated_boleta_number" TEXT NULL, '
+      '"consolidated_boleta_amount" INTEGER NULL, '
+      '"opened_by_user_id" TEXT NOT NULL REFERENCES users(id), '
+      '"closed_by_user_id" TEXT NULL REFERENCES users(id), '
+      'PRIMARY KEY(id), '
+      "CHECK(status IN ('open', 'closed')), "
+      "CHECK(status = 'open' OR(counted_amount IS NOT NULL "
+      'AND variance IS NOT NULL AND expected_amount IS NOT NULL '
+      'AND closed_at IS NOT NULL AND closed_by_user_id IS NOT NULL)))';
+
+  /// The partial unique index of INV-15, as v3 created it.
+  static const String _cashSessionOpenIndexV3 =
+      'CREATE UNIQUE INDEX idx_cash_session_open '
+      "ON cash_sessions (status) WHERE status = 'open'";
 
   /// What the v3 rebuild copies into a "who did it" column: nothing, because there
   /// is no one to name. See the step for why that is safe.

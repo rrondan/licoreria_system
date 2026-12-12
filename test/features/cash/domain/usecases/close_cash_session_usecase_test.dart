@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/cash/domain/usecases/close_cash_session_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/cash_fixtures.dart';
 import '../../../../support/cash_mocks.dart';
 import '../../../../support/printing_mocks.dart';
@@ -25,6 +26,7 @@ void main() {
         countedAmount: any(named: 'countedAmount'),
         notes: any(named: 'notes'),
         userId: any(named: 'userId'),
+        consolidatedBoleta: any(named: 'consolidatedBoleta'),
       ),
     ).thenAnswer((_) async => Success(buildCashSession()));
   });
@@ -36,6 +38,7 @@ void main() {
       const CloseCashSessionParams(
         countedAmount: 6950,
         notes: ' Faltó un sol ',
+        consolidatedBoleta: testBoleta,
       ),
     );
 
@@ -45,6 +48,7 @@ void main() {
         countedAmount: 6950,
         notes: 'Faltó un sol',
         userId: 'user-assistant',
+        consolidatedBoleta: testBoleta,
       ),
     ).called(1);
   });
@@ -61,6 +65,7 @@ void main() {
         countedAmount: 7000,
         notes: null,
         userId: 'user-admin',
+        consolidatedBoleta: null,
       ),
     ).called(1);
   });
@@ -111,6 +116,7 @@ void main() {
         countedAmount: any(named: 'countedAmount'),
         notes: any(named: 'notes'),
         userId: any(named: 'userId'),
+        consolidatedBoleta: any(named: 'consolidatedBoleta'),
       ),
     ).thenAnswer(
       (_) async => const Error(

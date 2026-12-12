@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -36,6 +37,7 @@ void main() {
       outbox,
       InventoryLocalDataSource(database, clock, outbox),
       CashSessionLocalDataSource(database, clock, outbox),
+      BoletaLocalDataSource(database),
     ).recordSale(
       cart: cart,
       payments: [
@@ -43,6 +45,7 @@ void main() {
         SalePayment(method: PaymentMethod.yape, amount: cart.total - 2000),
       ],
       userId: 'user-admin',
+      boleta: null,
     );
   });
 

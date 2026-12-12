@@ -123,6 +123,7 @@ void main() {
         countedAmount: 6000,
         notes: 'Nota',
         userId: 'user-admin',
+        consolidatedBoleta: null,
       ),
     ).thenAnswer((_) async => closed);
 
@@ -131,6 +132,7 @@ void main() {
       countedAmount: 6000,
       notes: 'Nota',
       userId: 'user-admin',
+      consolidatedBoleta: null,
     );
 
     // Assert

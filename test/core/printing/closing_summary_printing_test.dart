@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
@@ -31,6 +32,7 @@ import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecas
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/boleta_fixtures.dart';
 import '../../support/fake_clock.dart';
 import '../../support/sales_fixtures.dart';
 import '../../support/test_database.dart';
@@ -69,7 +71,7 @@ void main() {
         .thenAnswer((_) async => FilePrinterDataSource.printerName);
     final queue = PrintQueueRepositoryImpl(
       PrintQueueLocalDataSource(db, clock),
-      ClosingSummaryLocalDataSource(db),
+      ClosingSummaryLocalDataSource(db, BoletaLocalDataSource(db)),
       renderer,
     );
     worker = PrintQueueWorker(
@@ -91,10 +93,17 @@ void main() {
         outbox,
         InventoryLocalDataSource(db, clock, outbox),
         sessions,
+        BoletaLocalDataSource(db),
       ),
     );
     final cash = CashRepositoryImpl(
-      CashLocalDataSource(db, clock, outbox, sessions),
+      CashLocalDataSource(
+        db,
+        clock,
+        outbox,
+        sessions,
+        BoletaLocalDataSource(db),
+      ),
     );
     final admin = signedInAdmin();
     recordSale = RecordSaleUseCase(sales, admin, printing);
@@ -178,7 +187,11 @@ void main() {
 
     // Act — 50 + 64 − 32 + 20 − 10 = 92.00 expected.
     final closed = await closeSession(
-      const CloseCashSessionParams(countedAmount: 9000, notes: 'Faltó contar'),
+      const CloseCashSessionParams(
+        countedAmount: 9000,
+        notes: 'Faltó contar',
+        consolidatedBoleta: testBoleta,
+      ),
     );
     expect(closed.errorOrNull, isNull);
     final first = (await closesPrinted(1)).single;
@@ -203,6 +216,10 @@ void main() {
     hasLine('ESPERADO', 'S/ 92.00');
     hasLine('CONTADO', 'S/ 90.00');
     hasLine('FALTAN', 'S/ 2.00');
+    // BR-43: the Pilsen without its deposit; the rum apart, the voided one out.
+    hasLine('Sin boleta hasta S/ 5.00 (1)', '4.50');
+    hasLine('  Boleta unica', '001-000046');
+    hasLine('Sin boleta, mas de S/ 5.00 (1)', '32.00');
     expect(first, contains('Nota: Falto contar'));
     expect(first, isNot(contains('REIMPRESION')));
 

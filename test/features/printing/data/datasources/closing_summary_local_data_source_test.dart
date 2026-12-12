@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
@@ -20,7 +21,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    dataSource = ClosingSummaryLocalDataSource(db);
+    dataSource = ClosingSummaryLocalDataSource(db, BoletaLocalDataSource(db));
     await seedSalesCatalog(db);
     await insertTestUser(
       db,
@@ -244,6 +245,63 @@ void main() {
     expect(summary.returnableRefunds, -300);
     expect(summary.otherMovements, 700);
     expect(summary.expectedAmount, 5900);
+  });
+
+  test('S3 of the PR #16 audit: should reprint a close with the threshold it '
+      'was made with, not the one in force now', () async {
+    // Arrange — sales of S/ 3 and S/ 6; the close split them at S/ 5.
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await db.customStatement(
+      'UPDATE cash_sessions SET consolidated_boleta_threshold = 500 '
+      "WHERE id = 'session-1'",
+    );
+    await sale(1, merchandise: 300, payments: {'cash': 300});
+    await sale(2, merchandise: 600, payments: {'cash': 600});
+    // The threshold is raised afterwards.
+    await db.customStatement(
+      "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: true,
+    );
+
+    // Assert
+    expect(summary.undocumented.threshold, 500);
+    expect(summary.undocumented.smallCount, 1);
+    expect(summary.undocumented.smallAmount, 300);
+    expect(summary.undocumented.largeCount, 1);
+    expect(summary.undocumented.largeAmount, 600);
+  });
+
+  test('should read the threshold in force for a close made before v7, '
+      'which stored none', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await sale(1, merchandise: 600, payments: {'cash': 600});
+    await db.customStatement(
+      "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: true,
+    );
+
+    // Assert
+    expect(summary.undocumented.threshold, 1000);
+    expect(summary.undocumented.smallCount, 1);
   });
 
   test('with no id, should read the close that ended last, its own '

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
@@ -51,6 +52,7 @@ class CloseCashSessionUseCase
       countedAmount: params.countedAmount,
       notes: notes == null || notes.isEmpty ? null : notes,
       userId: who.userId!,
+      consolidatedBoleta: params.consolidatedBoleta,
     );
     // F6 step 6, after the commit and never awaited, as a sale's receipt: a
     // printer out of paper does not hold the close up (BR-90).
@@ -67,5 +69,8 @@ sealed class CloseCashSessionParams with _$CloseCashSessionParams {
     /// Céntimos, the one total she counted (BR-78).
     required int countedAmount,
     String? notes,
+
+    /// The day's consolidated Boleta, if she filled it in (BR-43).
+    Boleta? consolidatedBoleta,
   }) = _CloseCashSessionParams;
 }

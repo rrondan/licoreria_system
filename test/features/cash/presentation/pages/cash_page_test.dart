@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -355,5 +357,46 @@ void main() {
       verify(() => bloc.add(const CashSessionEvent.opened())).called(1);
       expect(find.byType(CashStatusChip), findsOneWidget);
     });
+  });
+
+  testWidgets('a refused close says why in the dialog, with her count still '
+      'there, and not on the screen behind (walkthrough, 2026-12-11)', (
+    tester,
+  ) async {
+    // Arrange
+    final ready = CashSessionState.ready(session: open) as CashSessionReady;
+    final states = StreamController<CashSessionState>.broadcast();
+    addTearDown(states.close);
+    await pumpPage(tester, ready);
+    when(() => bloc.stream).thenAnswer((_) => states.stream);
+    await tester.tap(find.text(CashStrings.closeSession));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, CashStrings.countedLabel),
+      '65',
+    );
+
+    // Act
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, CashStrings.closeSession),
+      ),
+    );
+    states
+      ..add(ready.copyWith(isSaving: true))
+      ..add(ready.copyWith(errorMessage: 'Repetida'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Repetida'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('65'), findsOneWidget);
+    verify(() => bloc.add(const CashSessionEvent.messageDismissed())).called(1);
   });
 }

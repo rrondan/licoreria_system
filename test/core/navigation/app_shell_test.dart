@@ -130,7 +130,12 @@ void main() {
               ),
               StatefulShellBranch(
                 routes: [
-                  GoRoute(path: '/cash', builder: (_, _) => const Text('cash')),
+                  GoRoute(
+                    path: '/cash',
+                    builder: (_, _) => const Material(
+                      child: TextField(key: Key('cash-field')),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -172,5 +177,28 @@ void main() {
       // Assert
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
     });
+
+    // The scanner types into whatever has the focus.
+    for (final usesOtherField in [false, true]) {
+      testWidgets('coming back to Venta puts the focus in its field, so a scan '
+          'lands there (other field used: $usesOtherField)', (tester) async {
+        // Arrange
+        await pumpShell(tester);
+        await tester.tap(find.text(AppStrings.tabCash));
+        await tester.pumpAndSettle();
+        if (usesOtherField) {
+          await tester.tap(find.byKey(const Key('cash-field')));
+          await tester.pumpAndSettle();
+        }
+
+        // Act
+        await tester.tap(find.text(AppStrings.tabSale));
+        await tester.pumpAndSettle();
+
+        // Assert
+        final field = tester.widget<EditableText>(find.byType(EditableText));
+        expect(field.focusNode.hasPrimaryFocus, isTrue);
+      });
+    }
   });
 }

@@ -136,7 +136,17 @@ Internal printed slip, **with no tax validity**. Do not call it a Boleta.
 **Boleta** — *"boleta"*
 Physical tax document from the SUNAT-authorized book. The system only records its series and
 number; it neither generates nor prints it. **Not translated** — see false friends.
-→ `issuedDocument`, `documentSeries`, `documentNumber`
+→ `Boleta`; on the sale, `issuedDocument`, `documentSeries`, `documentNumber`
+
+**Boleta book** — *"talonario"*
+The printer-authorized book the Boletas are filled in from. The system knows the thresholds and the
+next number, which it fills in (BR-41).
+→ `BoletaBook`
+
+**Undocumented sales** — *"ventas sin boleta"*
+Completed sales with no Boleta of their own. Those of up to S/ 5 go on the day's **consolidated
+Boleta** (*"boleta única"*), recorded at the close (BR-43).
+→ `UndocumentedSales`, `consolidatedBoleta`
 
 **Void** — *"anular"*
 Cancelling a sale that was already recorded, generating reversing movements. Sales are never

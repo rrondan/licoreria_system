@@ -268,6 +268,7 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `document_series` | TEXT NULL | series of the physical Boleta book |
 | `document_number` | TEXT NULL | sequence number of the physical book |
 | `customer_id_number` | TEXT NULL | see BR-42, S/700 threshold |
+| `boleta_recorded_at` | INTEGER NULL | v7. When the series and number were recorded; decides the book the next one is suggested from (BR-41) |
 | `status` | TEXT | `CHECK IN ('completed','voided')` |
 | `void_reason` | TEXT NULL | |
 | `voided_at` | INTEGER NULL | |
@@ -351,6 +352,7 @@ sales list and the void.
 | `consolidated_boleta_series` | TEXT NULL | Boleta book series used for the day's single document |
 | `consolidated_boleta_number` | TEXT NULL | sequence number from the book |
 | `consolidated_boleta_amount` | INTEGER NULL | céntimos, the amount the system computed |
+| `consolidated_boleta_threshold` | INTEGER NULL | v7. Céntimos, the `document_threshold` in force at the close; a reprint splits "up to / over" with it. NULL on a session closed before v7 with no consolidated Boleta, which reads the live parameter |
 | `opened_by_user_id` | TEXT FK → `users.id` | v3. Who opened it (BR-112) |
 | `closed_by_user_id` | TEXT NULL FK → `users.id` | v3. Who closed it and counted |
 
@@ -360,7 +362,9 @@ it at close (F6); the shopkeeper fills in the physical Boleta and records series
 Without these columns the amount was computed and lost, with no way to know whether the Boleta was
 ever issued.
 
-They are nullable because a day with no undocumented sales produces no Boleta.
+They are nullable because a day with no undocumented sales produces no Boleta. The amount is stored
+at every close with undocumented sales of up to S/ 5 (BR-43), so an amount with no number means the
+Boleta was not recorded.
 
 **Invariant:** at most one session with `status = 'open'` in the whole table (INV-15).
 

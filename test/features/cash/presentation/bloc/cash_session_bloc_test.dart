@@ -163,6 +163,31 @@ void main() {
   );
 
   blocTest<CashSessionBloc, CashSessionState>(
+    'a read that fails while it saves does not make the command look refused',
+    build: build,
+    seed: () => ready,
+    setUp: () =>
+        when(() => openSession(const OpenCashSessionParams(openingFloat: 5000)))
+            .thenAnswer((_) async {
+              await Future<void>.delayed(const Duration(milliseconds: 10));
+              return Success(buildCashSession());
+            }),
+    act: (bloc) async {
+      bloc.add(const CashSessionEvent.openingSubmitted(5000));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const CashSessionEvent.loadFailed());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    },
+    verify: (bloc) => expect(
+      bloc.state,
+      const CashSessionState.ready(
+        session: null,
+        notice: CashStrings.sessionOpened,
+      ),
+    ),
+  );
+
+  blocTest<CashSessionBloc, CashSessionState>(
     'should ignore a second command while the first is saving',
     build: build,
     seed: () => const CashSessionState.ready(session: null, isSaving: true),

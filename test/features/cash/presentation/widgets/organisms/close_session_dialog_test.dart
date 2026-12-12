@@ -1,33 +1,49 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
+import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/presentation/widgets/organisms/close_session_dialog.dart';
 
+import '../../../../../support/boleta_fixtures.dart';
 import '../../../../../support/cash_fixtures.dart';
 import '../../../../../support/widget_host.dart';
 
 void main() {
   // 50.00 float + 20.00 deposit − 10.00 withdrawal = 60.00 expected.
-  final session = buildOpenSession(
-    movements: [
-      buildCashMovement(id: 'm1', amount: 2000),
-      buildCashMovement(
-        id: 'm2',
-        type: CashMovementType.withdrawal,
-        amount: -1000,
-      ),
-    ],
-  );
+  final movements = [
+    buildCashMovement(id: 'm1', amount: 2000),
+    buildCashMovement(
+      id: 'm2',
+      type: CashMovementType.withdrawal,
+      amount: -1000,
+    ),
+  ];
+  final session = buildOpenSession(movements: movements);
 
-  Future<CashCountInput? Function()> show(WidgetTester tester) async {
+  Future<CashCountInput? Function()> show(
+    WidgetTester tester, {
+    UndocumentedSales undocumented = noUndocumentedSales,
+    String? refusal,
+    Future<String?>? answer,
+  }) async {
     CashCountInput? result;
     await pumpHosted(
       tester,
       Builder(
         builder: (context) => TextButton(
-          onPressed: () async =>
-              result = await showCloseSessionDialog(context, session: session),
+          onPressed: () => showCloseSessionDialog(
+            context,
+            session: session.copyWith(undocumented: undocumented),
+            onSubmit: (count) async {
+              result = count;
+              return answer ?? refusal;
+            },
+          ),
           child: const Text('show'),
         ),
       ),
@@ -86,7 +102,56 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(result(), (countedAmount: 6000, notes: 'Todo en orden'));
+    expect(result(), (
+      countedAmount: 6000,
+      notes: 'Todo en orden',
+      consolidatedBoleta: null,
+    ));
+  });
+
+  testWidgets('going back while it saves keeps the dialog until the answer, '
+      'and never closes the page behind', (tester) async {
+    // Arrange
+    final answer = Completer<String?>();
+    await show(tester, answer: answer.future);
+    await tester.enterText(counted(), '60');
+    await tester.tap(closeButton());
+    await tester.pump();
+
+    // Act
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.text(CashStrings.cancel));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // Act
+    answer.complete(null);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('show'), findsOneWidget);
+  });
+
+  testWidgets('Cancelar in the same instant as Cerrar caja closes the dialog '
+      'alone, not the page behind', (tester) async {
+    // Arrange
+    final answer = Completer<String?>();
+    await show(tester, answer: answer.future);
+    await tester.enterText(counted(), '60');
+
+    // Act — no frame between the two.
+    await tester.tap(closeButton());
+    await tester.tap(find.text(CashStrings.cancel));
+    await tester.pump();
+    answer.complete(null);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('show'), findsOneWidget);
   });
 
   testWidgets('BR-72: a shortfall warns with both amounts, and closes once '
@@ -120,7 +185,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert — stored as typed, never adjusted.
-    expect(result(), (countedAmount: 5950, notes: 'Faltó medio sol'));
+    expect(result(), (
+      countedAmount: 5950,
+      notes: 'Faltó medio sol',
+      consolidatedBoleta: null,
+    ));
   });
 
   testWidgets('BR-72: a surplus says "Sobran"', (tester) async {
@@ -194,6 +263,139 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(result(), (countedAmount: 0, notes: null));
+    expect(result(), (countedAmount: 0, notes: null, consolidatedBoleta: null));
+  });
+
+  group('BR-43: the sales with no Boleta', () {
+    const both = UndocumentedSales(
+      threshold: 500,
+      smallCount: 12,
+      smallAmount: 3800,
+      largeCount: 3,
+      largeAmount: 12000,
+    );
+    const issued = 'Ya llené la boleta única por S/ 38.00';
+
+    testWidgets('should say nothing when every sale has its own', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(find.text(CashStrings.undocumentedTitle), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+    });
+
+    testWidgets('should show both groups, and close without the Boleta', (
+      tester,
+    ) async {
+      // Arrange
+      final result = await show(tester, undocumented: both);
+      expect(find.text('Hasta S/ 5.00 (12)'), findsOneWidget);
+      expect(find.text('S/ 38.00'), findsOneWidget);
+      expect(find.text('De más de S/ 5.00 (3)'), findsOneWidget);
+      expect(find.text('S/ 120.00'), findsOneWidget);
+
+      // Act
+      await tester.enterText(counted(), '60');
+      await tester.ensureVisible(closeButton());
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(result()?.countedAmount, 6000);
+      expect(result()?.consolidatedBoleta, isNull);
+    });
+
+    testWidgets('should take the consolidated Boleta on the suggested '
+        'number, with no DNI to ask', (tester) async {
+      // Arrange
+      final result = await show(tester, undocumented: both);
+      await tester.enterText(counted(), '60');
+
+      // Act
+      await tester.ensureVisible(find.text(issued));
+      await tester.tap(find.text(issued));
+      await tester.pumpAndSettle();
+      expect(find.text('Boleta 001-000046'), findsOneWidget);
+      expect(find.text(BoletaStrings.idNumberOptional), findsNothing);
+      await tester.ensureVisible(closeButton());
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(result()?.consolidatedBoleta, testBoleta);
+    });
+
+    testWidgets('should ask for the number she said she used (ADR-0039)', (
+      tester,
+    ) async {
+      // Arrange
+      final result = await show(tester, undocumented: both);
+      await tester.enterText(counted(), '60');
+      await tester.ensureVisible(find.text(issued));
+      await tester.tap(find.text(issued));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.ensureVisible(find.text(BoletaStrings.change));
+      await tester.tap(find.text(BoletaStrings.change));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.number),
+        '',
+      );
+      await tester.ensureVisible(closeButton());
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(BoletaStrings.numberInvalid), findsOneWidget);
+      expect(result(), isNull);
+    });
+
+    testWidgets('should have the consolidated Boleta in view without '
+        'scrolling, on a window smaller than the store screen', (tester) async {
+      // Arrange
+      await show(tester, undocumented: both);
+      tester.view.physicalSize = const Size(1265, 683);
+      await tester.pumpAndSettle();
+      await tester.enterText(counted(), '59');
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(issued).hitTestable(), findsOneWidget);
+
+      // Act
+      await tester.tap(find.text(issued));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(BoletaStrings.change).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('should stay open with her count when the close is '
+        'refused, and say why (walkthrough, 2026-12-11)', (tester) async {
+      // Arrange
+      await show(tester, undocumented: both, refusal: 'No se pudo');
+      await tester.enterText(counted(), '60');
+
+      // Act
+      await tester.tap(closeButton());
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('No se pudo'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+    });
+
+    testWidgets('should offer no consolidated Boleta when only larger sales '
+        'lack one', (tester) async {
+      await show(
+        tester,
+        undocumented: both.copyWith(smallCount: 0, smallAmount: 0),
+      );
+      expect(find.text('De más de S/ 5.00 (3)'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+    });
   });
 }

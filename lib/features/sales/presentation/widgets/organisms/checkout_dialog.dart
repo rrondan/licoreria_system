@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -25,18 +28,41 @@ import 'package:licoreria_system/features/sales/presentation/widgets/molecules.d
 /// says how much is missing or over and confirming is off. Enter confirms
 /// from anywhere, Esc goes back to the cart.
 ///
-/// Returns the payments, which add up to the total (BR-22), and the change to
-/// show, which is not stored; `null` if she went back.
-Future<({List<SalePayment> payments, int change})?> showCheckoutDialog(
+/// F4 records the next Boleta of the book with the sale (BR-41): the system
+/// fills in its number, and she types one only if the paper differs. When
+/// [merchandise] calls for one, a line says so and does not stop her (BR-43,
+/// decided 2026-12-11). [boletaBook] is `null` until it has been read: no
+/// reminder then, and no number filled in.
+///
+/// The result is the payments, which add up to the total (BR-22), the change
+/// to show, which is not stored, and the Boleta.
+///
+/// [onSubmit] records it and answers `null`, or why it was refused: the dialog
+/// then stays open and says so, with what she typed still there.
+Future<void> showCheckoutDialog(
   BuildContext context, {
   required int total,
+  required int merchandise,
   required String counts,
-}) => showDialog<_Result>(
+  required BoletaBook? boletaBook,
+  required Future<String?> Function(CheckoutResult) onSubmit,
+}) => showDialog<void>(
   context: context,
-  builder: (_) => _CheckoutDialog(total: total, counts: counts),
+  builder: (_) => _CheckoutDialog(
+    total: total,
+    merchandise: merchandise,
+    counts: counts,
+    boletaBook: boletaBook,
+    onSubmit: onSubmit,
+  ),
 );
 
-typedef _Result = ({List<SalePayment> payments, int change});
+typedef CheckoutResult = ({
+  List<SalePayment> payments,
+  int change,
+  Boleta? boleta,
+});
+typedef _Paid = ({List<SalePayment> payments, int change});
 
 enum _Mode {
   cash(SalesStrings.keyF5, SalesStrings.methodCash, LogicalKeyboardKey.f5),
@@ -62,10 +88,19 @@ const OutlineInputBorder _activeBorder = OutlineInputBorder(
 );
 
 class _CheckoutDialog extends StatefulWidget {
-  const _CheckoutDialog({required this.total, required this.counts});
+  const _CheckoutDialog({
+    required this.total,
+    required this.merchandise,
+    required this.counts,
+    required this.boletaBook,
+    required this.onSubmit,
+  });
 
   final int total;
+  final int merchandise;
   final String counts;
+  final BoletaBook? boletaBook;
+  final Future<String?> Function(CheckoutResult) onSubmit;
 
   @override
   State<_CheckoutDialog> createState() => _CheckoutDialogState();
@@ -86,6 +121,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   /// Enter and the F keys still reach it.
   final _dialogFocus = FocusNode();
   _Mode _mode = _Mode.cash;
+
+  final _boleta = BoletaFieldsController();
+  bool _withBoleta = false;
+
+  bool _isSubmitting = false;
+
+  /// Why the last attempt was refused.
+  String? _refusal;
 
   /// The mixed amount she is on: "Poner lo que falta" fills this one.
   PaymentMethod _current = PaymentMethod.offered.first;
@@ -113,6 +156,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       node.dispose();
     }
     _dialogFocus.dispose();
+    _boleta.dispose();
     super.dispose();
   }
 
@@ -127,6 +171,36 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           _partFocus[_current]!.requestFocus();
         case _Mode.yape || _Mode.plin || _Mode.card:
           _dialogFocus.requestFocus();
+      }
+    });
+  }
+
+  /// The threshold the total went over, when the Boleta needs the DNI (BR-42).
+  int? get _idNumberRequiredOver {
+    final book = widget.boletaBook;
+    return book != null && book.requiresIdNumber(widget.total)
+        ? book.idNumberThreshold
+        : null;
+  }
+
+  /// F4: takes the next Boleta of the book, or puts it away. The keyboard
+  /// stays on the payment unless there is something to type.
+  void _toggleBoleta() {
+    setState(() {
+      _refusal = null;
+      _withBoleta = !_withBoleta;
+      if (_withBoleta) _boleta.suggest(widget.boletaBook);
+    });
+    if (!_withBoleta || (!_boleta.isEditing && _idNumberRequiredOver == null)) {
+      _select(_mode);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_boleta.isEditing) {
+        _boleta.focusFirst();
+      } else {
+        _boleta.idNumberFocus.requestFocus();
       }
     });
   }
@@ -159,11 +233,11 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     setState(() {});
   }
 
-  void _submit() {
-    if (!_canConfirm) return;
+  Future<void> _submit() async {
+    if (!_canConfirm || _isSubmitting) return;
     if (!_formKey.currentState!.validateAndFocusFirstError()) return;
     final total = widget.total;
-    final _Result result;
+    final _Paid result;
     switch (_mode) {
       case _Mode.cash:
         result = (
@@ -184,94 +258,174 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       case _Mode.mixed:
         result = (payments: CheckoutAmounts.mixedPayments(_amounts), change: 0);
     }
-    Navigator.of(context).pop(result);
+    setState(() {
+      _isSubmitting = true;
+      _refusal = null;
+    });
+    final refusal = await widget.onSubmit((
+      payments: result.payments,
+      change: result.change,
+      boleta: _withBoleta ? _boleta.value : null,
+    ));
+    // Already on its way out: closing it again would close the page behind.
+    if (!mounted || !ModalRoute.of(context)!.isActive) return;
+    if (refusal == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _isSubmitting = false;
+      _refusal = refusal;
+    });
   }
 
-  _Result _single(PaymentMethod method) => (
+  _Paid _single(PaymentMethod method) => (
     payments: [SalePayment(method: method, amount: widget.total)],
     change: 0,
   );
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter): _submit,
-        const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
-        for (final mode in _Mode.values)
-          SingleActivator(mode.key): () => _select(mode),
-      },
-      child: Focus(
-        focusNode: _dialogFocus,
-        child: Dialog(
-          child: SizedBox(
-            width: AppSpacing.checkoutDialogWidth,
-            child: SingleChildScrollView(
-              padding: AppSpacing.paddingXl,
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpacing.lg,
-                  children: [
-                    _Header(total: widget.total, counts: widget.counts),
-                    Row(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        for (final mode in _Mode.values)
+    // Leaving while it saves would lose the answer, a refusal included.
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): _submit,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
+          for (final mode in _Mode.values)
+            SingleActivator(mode.key): () => _select(mode),
+          const SingleActivator(LogicalKeyboardKey.f4): _toggleBoleta,
+        },
+        child: Focus(
+          focusNode: _dialogFocus,
+          child: Dialog(
+            child: SizedBox(
+              width: AppSpacing.checkoutDialogWidth,
+              child: SingleChildScrollView(
+                padding: AppSpacing.paddingXl,
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.lg,
+                    children: [
+                      _Header(total: widget.total, counts: widget.counts),
+                      Row(
+                        spacing: AppSpacing.sm,
+                        children: [
+                          for (final mode in _Mode.values)
+                            Expanded(
+                              child: _MethodButton(
+                                mode: mode,
+                                isSelected: mode == _mode,
+                                onPressed: () => _select(mode),
+                              ),
+                            ),
+                        ],
+                      ),
+                      switch (_mode) {
+                        _Mode.cash => _cash(),
+                        _Mode.yape || _Mode.plin || _Mode.card => _payWith(),
+                        _Mode.mixed => _mixed(),
+                      },
+                      const Divider(),
+                      _boletaSection(),
+                      const Divider(),
+                      Row(
+                        spacing: AppSpacing.md,
+                        children: [
                           Expanded(
-                            child: _MethodButton(
-                              mode: mode,
-                              isSelected: mode == _mode,
-                              onPressed: () => _select(mode),
-                            ),
-                          ),
-                      ],
-                    ),
-                    switch (_mode) {
-                      _Mode.cash => _cash(),
-                      _Mode.yape || _Mode.plin || _Mode.card => _payWith(),
-                      _Mode.mixed => _mixed(),
-                    },
-                    const Divider(),
-                    Row(
-                      spacing: AppSpacing.md,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _mode == _Mode.mixed
-                                ? SalesStrings.confirmNoteMixed
-                                : SalesStrings.confirmNote,
-                            style: AppTextStyles.caption,
-                          ),
-                        ),
-                        if (!_canConfirm)
-                          Flexible(
                             child: Text(
-                              AppStrings.replace(SalesStrings.mustBalance, {
-                                'total': Money.format(widget.total),
-                              }),
-                              style: AppTextStyles.bodySmall,
-                              textAlign: TextAlign.end,
+                              _mode == _Mode.mixed
+                                  ? SalesStrings.confirmNoteMixed
+                                  : SalesStrings.confirmNote,
+                              style: AppTextStyles.caption,
                             ),
                           ),
-                      ],
-                    ),
-                    DialogActions(
-                      backLabel: SalesStrings.back,
-                      confirmLabel: SalesStrings.confirmCheckout,
-                      onBack: () => Navigator.of(context).pop(),
-                      onConfirm: _canConfirm ? _submit : null,
-                    ),
-                  ],
+                          if (!_canConfirm)
+                            Flexible(
+                              child: Text(
+                                AppStrings.replace(SalesStrings.mustBalance, {
+                                  'total': Money.format(widget.total),
+                                }),
+                                style: AppTextStyles.bodySmall,
+                                textAlign: TextAlign.end,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (_refusal case final refusal?)
+                        Text(refusal, style: AppTextStyles.error),
+                      DialogActions(
+                        backLabel: SalesStrings.back,
+                        confirmLabel: SalesStrings.confirmCheckout,
+                        onBack: () => Navigator.of(context).maybePop(),
+                        onConfirm: _canConfirm ? _submit : null,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _boletaSection() {
+    final book = widget.boletaBook;
+    final isDue =
+        !_withBoleta && (book?.callsForBoleta(widget.merchandise) ?? false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        Row(
+          spacing: AppSpacing.md,
+          children: [
+            ExcludeFocus(
+              child: Semantics(
+                toggled: _withBoleta,
+                child: OutlinedButton(
+                  onPressed: _toggleBoleta,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      const KeyCap(SalesStrings.keyF4),
+                      Text(
+                        _withBoleta
+                            ? SalesStrings.boletaRemove
+                            : SalesStrings.boletaToggle,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (isDue)
+              Expanded(
+                child: Text(
+                  AppStrings.replace(SalesStrings.boletaDue, {
+                    'amount': Money.format(book!.documentThreshold),
+                  }),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.warning,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (_withBoleta)
+          BoletaFields(
+            controller: _boleta,
+            idNumberRequiredOver: _idNumberRequiredOver,
+          ),
+      ],
     );
   }
 

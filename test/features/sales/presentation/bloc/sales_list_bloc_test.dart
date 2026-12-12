@@ -12,10 +12,12 @@ import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dar
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/save_boleta_usecase.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
@@ -24,6 +26,7 @@ import '../../../../support/user_fixtures.dart';
 void main() {
   late MockSalesRepository repository;
   late MockVoidSaleUseCase voidSale;
+  late MockSaveBoletaUseCase saveBoleta;
   late MockReceiptPrinting printing;
 
   final third = buildSale(id: 'sale-3', receiptNumber: 3);
@@ -49,15 +52,17 @@ void main() {
     mayVoidOthers: false,
   );
 
-  setUpAll(
-    () => registerFallbackValue(
+  setUpAll(() {
+    registerFallbackValue(
       const VoidSaleParams(saleId: '', reason: '', allowOverdraw: false),
-    ),
-  );
+    );
+    registerFallbackValue(const SaveBoletaParams(saleId: '', boleta: null));
+  });
 
   setUp(() {
     repository = MockSalesRepository();
     voidSale = MockVoidSaleUseCase();
+    saveBoleta = MockSaveBoletaUseCase();
     printing = MockReceiptPrinting();
     when(repository.watchSessionSales).thenAnswer((_) => Stream.value(listed));
     when(repository.watchSellingStatus)
@@ -67,6 +72,7 @@ void main() {
   SalesListBloc build([CurrentUser? user]) => SalesListBloc(
     repository,
     voidSale,
+    saveBoleta,
     user ?? signedInAdmin(),
     printing,
     reprintPause: const Duration(milliseconds: 60),
@@ -411,6 +417,98 @@ void main() {
       },
       wait: const Duration(milliseconds: 200),
       verify: (_) => verify(() => printing.reprintSale('sale-12')).called(1),
+    );
+  });
+
+  group('Boleta — BR-41', () {
+    blocTest<SalesListBloc, SalesListState>(
+      'keeps the book it reads, even before the sales arrive',
+      build: build,
+      setUp: () =>
+          when(repository.watchBoletaBook)
+              .thenAnswer((_) => Stream.value(testBoletaBook)),
+      act: (bloc) => bloc.add(const SalesListEvent.started()),
+      verify: (bloc) =>
+          expect((bloc.state as SalesListReady).boletaBook, testBoletaBook),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'records it and says so; a double click sends it once',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => saveBoleta(any())).thenAnswer((_) async {
+        await pumpEventQueue();
+        return const Success(null);
+      }),
+      act: (bloc) => bloc
+        ..add(SalesListEvent.boletaSubmitted(sale: third, boleta: testBoleta))
+        ..add(SalesListEvent.boletaSubmitted(sale: third, boleta: testBoleta)),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [
+        ready.copyWith(isSavingBoleta: true),
+        ready.copyWith(notice: 'Boleta 001-000046 anotada en la venta N° 3.'),
+      ],
+      verify: (_) => verify(
+        () => saveBoleta(
+          const SaveBoletaParams(saleId: 'sale-3', boleta: testBoleta),
+        ),
+      ).called(1),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'a read that fails while it saves does not make the recorded Boleta '
+      'look refused',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => saveBoleta(any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return const Success(null);
+      }),
+      act: (bloc) async {
+        bloc.add(
+          SalesListEvent.boletaSubmitted(sale: third, boleta: testBoleta),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const SalesListEvent.loadFailed());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) => expect(
+        bloc.state,
+        ready.copyWith(notice: 'Boleta 001-000046 anotada en la venta N° 3.'),
+      ),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'says the sale was left without one',
+      build: build,
+      seed: () => ready,
+      setUp: () =>
+          when(() => saveBoleta(any()))
+              .thenAnswer((_) async => const Success(null)),
+      act: (bloc) =>
+          bloc.add(SalesListEvent.boletaSubmitted(sale: third, boleta: null)),
+      expect: () => [
+        ready.copyWith(isSavingBoleta: true),
+        ready.copyWith(notice: 'La venta N° 3 quedó sin boleta.'),
+      ],
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
+      'shows why it was refused',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => saveBoleta(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(message: 'no', code: 'BR-41', context: null),
+        ),
+      ),
+      act: (bloc) => bloc.add(
+        SalesListEvent.boletaSubmitted(sale: third, boleta: testBoleta),
+      ),
+      expect: () => [
+        ready.copyWith(isSavingBoleta: true),
+        ready.copyWith(errorMessage: 'no'),
+      ],
     );
   });
 }
