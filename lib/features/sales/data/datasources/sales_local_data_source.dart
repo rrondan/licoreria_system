@@ -654,9 +654,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             documentNumber: Value(boleta?.number),
             customerIdNumber: Value(boleta?.customerIdNumber),
             boletaRecordedAt: Value(
-              boleta == null
-                  ? null
-                  : (samePaper ? sale.boletaRecordedAt : now),
+              boleta == null ? null : (samePaper ? sale.boletaRecordedAt : now),
             ),
             updatedAt: Value(now),
           ),
