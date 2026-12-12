@@ -229,7 +229,8 @@ abstract final class SalesStrings {
   static const String mustBalance =
       'Para confirmar, los montos tienen que sumar {total}.';
   static const String cancel = 'Cancelar';
-  static const String amountInvalid = 'Escribe un monto válido.';
+  static const String amountInvalid =
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
   static const String receivedTooLow = 'El monto recibido no alcanza.';
 
   // --------------------------------------------------- Quantity and exchange

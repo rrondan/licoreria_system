@@ -367,9 +367,11 @@ abstract final class CatalogStrings {
 
   static const String validationCategoryRequired = 'Elige una categoría.';
 
-  static const String validationPriceInvalid = 'Escribe un precio válido.';
+  static const String validationPriceInvalid =
+      'Escribe un precio válido, por ejemplo 12.50 o 1,526.50.';
 
-  static const String validationSurchargeInvalid = 'Escribe un recargo válido.';
+  static const String validationSurchargeInvalid =
+      'Escribe un recargo válido, por ejemplo 12.50 o 1,526.50.';
 
   /// `{name}` is replaced with the product that already owns this barcode.
   /// Shown instead of the raw persistence-duplicate message so she can tell

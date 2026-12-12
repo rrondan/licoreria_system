@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
@@ -101,5 +102,18 @@ void main() {
       CatalogStrings.validationReturnableQuantityInvalid,
     );
     expect(CatalogFieldValidators.returnableQuantity('6'), isNull);
+  });
+
+  test('BR-120: a refused price or surcharge shows how to write it', () {
+    for (final message in [
+      CatalogFieldValidators.price('1.526')!,
+      CatalogFieldValidators.surcharge('1.526')!,
+    ]) {
+      final examples = RegExp(r'\d[\d,.]*\d')
+          .allMatches(message)
+          .map((match) => Money.parse(match[0]!));
+
+      expect(examples, [1250, 152650]);
+    }
   });
 }
