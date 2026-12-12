@@ -24,7 +24,19 @@ void main() {
   tearDown(() => db.close());
 
   test('should empty every business table', () async {
-    // Arrange
+    // Arrange — with a tab payment in the drawer, which points at its tab
+    // movement.
+    await db.customStatement(
+      'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+      "opening_float, status, opened_by_user_id) SELECT 'session-1', 1, 1, 1, "
+      "0, 'open', id FROM users WHERE role = 'admin'",
+    );
+    await db.customStatement(
+      'INSERT INTO cash_movements (id, created_at, updated_at, '
+      'cash_session_id, type, amount, occurred_at, user_id, tab_movement_id) '
+      "SELECT 'cash-1', 1, 1, 'session-1', 'tab_payment', amount, 1, user_id, "
+      'id FROM tab_movements LIMIT 1',
+    );
     expect(await db.select(db.productsTable).get(), isNotEmpty);
     expect(await db.select(db.usersTable).get(), isNotEmpty);
 
@@ -40,6 +52,8 @@ void main() {
     expect(await db.select(db.packagingsTable).get(), isEmpty);
     expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
     expect(await db.select(db.customersTable).get(), isEmpty);
+    expect(await db.select(db.tabMovementsTable).get(), isEmpty);
+    expect(await db.select(db.cashMovementsTable).get(), isEmpty);
     expect(await db.select(db.suppliersTable).get(), isEmpty);
     expect(await db.select(db.stockMovementsTable).get(), isEmpty);
     expect(await db.select(db.printQueueTable).get(), isEmpty);

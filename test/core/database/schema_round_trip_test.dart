@@ -12,6 +12,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 
 import '../../support/test_database.dart';
 
@@ -555,7 +556,7 @@ void main() {
   group('customer and tab tables', () {
     test('customers should round-trip every column', () async {
       // Arrange
-      const customer = CustomersTableData(
+      const customer = Customer(
         id: 'cust-2',
         name: 'Cliente Dos',
         idNumber: '87654321',
@@ -570,7 +571,7 @@ void main() {
       );
 
       // Act
-      await db.into(db.customersTable).insert(customer);
+      await db.into(db.customersTable).insert(customer.toInsertable());
       final read = await db.select(db.customersTable).getSingle();
 
       // Assert
@@ -891,7 +892,7 @@ Future<void> _insertCashSession(AppDatabase db) => db
 Future<void> _insertCustomer(AppDatabase db) => db
     .into(db.customersTable)
     .insert(
-      const CustomersTableData(
+      const Customer(
         id: 'cust-1',
         name: 'Cliente Uno',
         idNumber: null,
@@ -903,7 +904,7 @@ Future<void> _insertCustomer(AppDatabase db) => db
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
-      ),
+      ).toInsertable(),
     );
 
 Future<void> _insertSale(AppDatabase db) => db

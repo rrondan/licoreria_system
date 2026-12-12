@@ -15,6 +15,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/catalog_pag
 import 'package:licoreria_system/features/catalog/presentation/pages/category_management_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/customers/presentation/pages/customers_page.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/print_status_entry.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
@@ -33,9 +34,9 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// commit on.
 ///
 /// **The persistent shell (Phase 2, 2026-12-10).** The `StatefulShellRoute` the
-/// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo, Caja
-/// and Ventas (F7, 2026-12-11) are its branches, under [AppShell]'s dark
-/// bar. Each branch keeps its own stack and state, so leaving a half-built
+/// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo,
+/// Caja, Ventas (F7, 2026-12-11) and Clientes (F9, 2026-12-12) are its
+/// branches, under [AppShell]'s dark bar. Each branch keeps its own stack and state, so leaving a half-built
 /// sale for the catalog and coming back finds the cart as it was. The catalog
 /// is still the home screen (`/`). Sign-in, setup and recovery stay outside
 /// the shell: nobody is at the counter yet.
@@ -92,7 +93,8 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
       ),
       // The persistent shell (ADR-0013, 2026-12-10): one branch per tab, each
       // keeping its own stack, so a cart half built survives a trip to the
-      // catalog. Branch order is tab order: Venta, Catálogo, Caja, Ventas.
+      // catalog. Branch order is tab order: Venta, Catálogo, Caja, Ventas,
+      // Clientes.
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
@@ -198,6 +200,17 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
               GoRoute(
                 path: '/sales',
                 builder: (context, state) => const SalesListPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              // F9. Both roles see every customer and take tab payments; the
+              // rest is the administrator's (BR-80, BR-113). The page hides
+              // those buttons and the use cases check who.
+              GoRoute(
+                path: '/customers',
+                builder: (context, state) => const CustomersPage(),
               ),
             ],
           ),

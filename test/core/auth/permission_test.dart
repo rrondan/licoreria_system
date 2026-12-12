@@ -12,8 +12,8 @@ void main() {
   });
 
   test('BR-110: the assistant cannot edit the catalog, see reports, record '
-      'purchases on their own, manage users, void the others\' sales or '
-      'configure the printer', () {
+      'purchases on their own, manage users or customers, void the others\' '
+      'sales or tab payments, or configure the printer', () {
     for (final permission in Permission.values) {
       expect(
         UserRole.assistant.can(permission),

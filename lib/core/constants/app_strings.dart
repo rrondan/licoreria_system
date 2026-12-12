@@ -61,6 +61,7 @@ abstract final class AppStrings {
   static const String tabCatalog = 'Catálogo';
   static const String tabCash = 'Caja';
   static const String tabSales = 'Ventas';
+  static const String tabCustomers = 'Clientes';
 
   // ------------------------------------------------------------------- Dates
 

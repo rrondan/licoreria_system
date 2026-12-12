@@ -42,6 +42,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 
 part 'app_database.g.dart';
 
