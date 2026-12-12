@@ -115,6 +115,12 @@ Future<void> main() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8791);
   server.listen((r) async {
     String res;
+    // A browser names the page it posts from: no web page drives the app.
+    if (r.headers['origin'] != null) {
+      r.response.statusCode = HttpStatus.forbidden;
+      await r.response.close();
+      return;
+    }
     try {
       final body = await utf8.decodeStream(r);
       res = await run(body.trim().split('~'));
