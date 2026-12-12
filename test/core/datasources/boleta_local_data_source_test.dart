@@ -48,10 +48,10 @@ void main() {
       "$discount, ${merchandise + deposit - discount}, 'user-admin', "
       '$status, $document, ${boleta == null ? 'NULL' : morning + number})',
     );
-    // INV-10: what was paid is the total.
+    // INV-10: what was paid is the total. By Yape, so no cash movement is due.
     await db.customStatement(
       'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
-      "method, amount) VALUES ('pay-$number', 1, 1, 'sale-$number', 'cash', "
+      "method, amount) VALUES ('pay-$number', 1, 1, 'sale-$number', 'yape', "
       '${merchandise + deposit - discount})',
     );
     for (final (id, product, pack, name, amount, returnable) in [

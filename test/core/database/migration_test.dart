@@ -744,20 +744,20 @@ void main() {
             'variance, status, consolidated_boleta_series, '
             'consolidated_boleta_number, consolidated_boleta_amount, '
             'opened_by_user_id, closed_by_user_id) VALUES '
-            "('sess-boleta', 1, 1, 1, 10000, 2, 5000, 5000, 0, 'closed', "
+            "('sess-boleta', 1, 1, 1, 5000, 2, 5000, 5000, 0, 'closed', "
             "'B001', '000051', 300, 'user-admin', 'user-admin')",
         // Closed, no Boleta, with an amount: a day she left undocumented.
         'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
             'opening_float, closed_at, expected_amount, counted_amount, '
             'variance, status, consolidated_boleta_amount, '
             'opened_by_user_id, closed_by_user_id) VALUES '
-            "('sess-amount', 1, 1, 1, 10000, 2, 5000, 4800, -200, 'closed', "
+            "('sess-amount', 1, 1, 1, 5000, 2, 5000, 4800, -200, 'closed', "
             "300, 'user-admin', 'user-admin')",
         // Closed, nothing to consolidate.
         'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
             'opening_float, closed_at, expected_amount, counted_amount, '
             'variance, status, opened_by_user_id, closed_by_user_id) VALUES '
-            "('sess-plain', 1, 1, 1, 10000, 2, 5000, 5000, 0, 'closed', "
+            "('sess-plain', 1, 1, 1, 5000, 2, 5000, 5000, 0, 'closed', "
             "'user-admin', 'user-admin')",
       ]) {
         raw.execute(sql);
@@ -816,7 +816,7 @@ void main() {
       );
       raw.execute(
         'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
-        "method, amount) VALUES ('sp-2', 1, 1, 'sale-boleta', 'cash', 3200)",
+        "method, amount) VALUES ('sp-2', 1, 1, 'sale-boleta', 'yape', 3200)",
       );
       final database = AppDatabase(schema.newConnection());
 
