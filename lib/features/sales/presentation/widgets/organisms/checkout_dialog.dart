@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
+import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/money.dart';
@@ -371,7 +372,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     // Leaving while it saves would lose the answer, a refusal included.
     return PopScope(
       canPop: !_isSubmitting,
-      child: CallbackShortcuts(
+      child: DialogShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.enter): _submit,
           const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
@@ -384,76 +385,22 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
           child: Dialog(
             child: SizedBox(
               width: AppSpacing.checkoutDialogWidth,
-              child: SingleChildScrollView(
-                padding: AppSpacing.paddingXl,
-                child: Form(
-                  key: _formKey,
-                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpacing.lg,
-                    children: [
-                      _Header(total: widget.total, counts: widget.counts),
-                      Row(
-                        spacing: AppSpacing.sm,
-                        children: [
-                          for (final mode in _Mode.values)
-                            Expanded(
-                              child: _MethodButton(
-                                mode: mode,
-                                isSelected: mode == _mode,
-                                onPressed: () => _select(mode),
-                              ),
-                            ),
-                        ],
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: AppSpacing.paddingXl,
+                        child: _content(),
                       ),
-                      ?switch (_mode) {
-                        _Mode.cash => _cash(),
-                        _Mode.yape || _Mode.plin || _Mode.card => _payWith(),
-                        _Mode.mixed => _mixed(),
-                        _Mode.tab => null,
-                      },
-                      if (_onTab > 0)
-                        TabCustomerPicker(
-                          customers: widget.tabCustomers,
-                          selected: _customer,
-                          charge: _onTab,
-                          focusNode: _customerFocus,
-                          onChanged: _setCustomer,
-                        ),
-                      const Divider(),
-                      _boletaSection(),
-                      const Divider(),
-                      Row(
-                        spacing: AppSpacing.md,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _confirmNote,
-                              style: AppTextStyles.caption,
-                            ),
-                          ),
-                          if (_whyNot case final reason?)
-                            Flexible(
-                              child: Text(
-                                reason,
-                                style: AppTextStyles.bodySmall,
-                                textAlign: TextAlign.end,
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (_refusal case final refusal?)
-                        Text(refusal, style: AppTextStyles.error),
-                      DialogActions(
-                        backLabel: SalesStrings.back,
-                        confirmLabel: SalesStrings.confirmCheckout,
-                        onBack: () => Navigator.of(context).maybePop(),
-                        onConfirm: _canConfirm ? _submit : null,
-                      ),
-                    ],
-                  ),
+                    ),
+                    const Divider(),
+                    Padding(padding: AppSpacing.paddingXl, child: _footer()),
+                  ],
                 ),
               ),
             ),
@@ -462,6 +409,74 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
       ),
     );
   }
+
+  Widget _content() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpacing.lg,
+    children: [
+      _Header(total: widget.total, counts: widget.counts),
+      Row(
+        spacing: AppSpacing.sm,
+        children: [
+          for (final mode in _Mode.values)
+            Expanded(
+              child: _MethodButton(
+                mode: mode,
+                isSelected: mode == _mode,
+                onPressed: () => _select(mode),
+              ),
+            ),
+        ],
+      ),
+      ?switch (_mode) {
+        _Mode.cash => _cash(),
+        _Mode.yape || _Mode.plin || _Mode.card => _payWith(),
+        _Mode.mixed => _mixed(),
+        _Mode.tab => null,
+      },
+      if (_onTab > 0)
+        TabCustomerPicker(
+          customers: widget.tabCustomers,
+          selected: _customer,
+          charge: _onTab,
+          focusNode: _customerFocus,
+          onChanged: _setCustomer,
+        ),
+      const Divider(),
+      _boletaSection(),
+    ],
+  );
+
+  /// Out of what scrolls: a mixed payment with a tab is taller than the
+  /// store's screen (ADR-0038), and confirming must stay in sight.
+  Widget _footer() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpacing.lg,
+    children: [
+      Row(
+        spacing: AppSpacing.md,
+        children: [
+          Expanded(child: Text(_confirmNote, style: AppTextStyles.caption)),
+          if (_whyNot case final reason?)
+            Flexible(
+              child: Text(
+                reason,
+                style: AppTextStyles.bodySmall,
+                textAlign: TextAlign.end,
+              ),
+            ),
+        ],
+      ),
+      if (_refusal case final refusal?)
+        Text(refusal, style: AppTextStyles.error),
+      DialogActions(
+        backLabel: SalesStrings.back,
+        confirmLabel: SalesStrings.confirmCheckout,
+        onBack: () => Navigator.of(context).maybePop(),
+        onConfirm: _canConfirm ? _submit : null,
+      ),
+    ],
+  );
 
   Widget _boletaSection() {
     final book = widget.boletaBook;

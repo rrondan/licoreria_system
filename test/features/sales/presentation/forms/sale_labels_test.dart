@@ -42,4 +42,14 @@ void main() {
       'La caja abierta es del lunes 7 dic. Ciérrala y abre la de hoy.',
     );
   });
+
+  test('balanceAfter says what they will owe, nothing, or what stays in their '
+      'favour (BR-83)', () {
+    expect(SaleLabels.balanceAfter(4200), 'Con esta venta deberá S/ 42.00');
+    expect(SaleLabels.balanceAfter(0), 'Con esta venta queda sin deuda');
+    expect(
+      SaleLabels.balanceAfter(-1800),
+      'Con esta venta le quedan S/ 18.00 a su favor',
+    );
+  });
 }

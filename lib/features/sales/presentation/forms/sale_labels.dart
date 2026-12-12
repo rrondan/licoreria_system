@@ -26,6 +26,17 @@ abstract final class SaleLabels {
     }),
   };
 
+  /// Where this sale leaves that balance, once a customer is picked.
+  static String balanceAfter(int centimos) => switch (centimos) {
+    > 0 => AppStrings.replace(SalesStrings.tabWillOwe, {
+      'amount': Money.format(centimos),
+    }),
+    0 => SalesStrings.tabWillOweNothing,
+    _ => AppStrings.replace(SalesStrings.tabWillBeInFavour, {
+      'amount': Money.format(-centimos),
+    }),
+  };
+
   /// "4 líneas · 8 unidades", or "Sin productos".
   static String counts(Cart cart) {
     if (cart.isEmpty) return SalesStrings.noProducts;

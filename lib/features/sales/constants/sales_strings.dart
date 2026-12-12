@@ -152,7 +152,7 @@ abstract final class SalesStrings {
   static const String reasonOnDay = 'del {day}';
 
   /// `{number}`.
-  static const String lastSale = 'Venta N.º {number} registrada';
+  static const String lastSale = 'Venta N° {number} registrada';
 
   /// `{amount}`, `{method}`.
   static const String lastReceived = 'Recibió {amount} · {method}';
@@ -256,6 +256,11 @@ abstract final class SalesStrings {
 
   /// `{amount}`: with this sale on it.
   static const String tabWillOwe = 'Con esta venta deberá {amount}';
+  static const String tabWillOweNothing = 'Con esta venta queda sin deuda';
+
+  /// `{amount}`: what is left in their favour (BR-83).
+  static const String tabWillBeInFavour =
+      'Con esta venta le quedan {amount} a su favor';
 
   /// BR-82, never blocking. `{limit}`.
   static const String tabOverLimit =

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -232,7 +233,7 @@ void main() {
     ]);
     expect(state().cart.isEmpty, isTrue);
     expect(state().lastChange, 1800);
-    expect(find.text('Venta N.º 12 registrada'), findsOneWidget);
+    expect(find.text('Venta N° 12 registrada'), findsOneWidget);
     expect(find.text('Recibió S/ 50.00 · Efectivo'), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
   });
@@ -327,6 +328,39 @@ void main() {
     expect(yape, findsOneWidget);
     expect(tester.widget<TextFormField>(yape).controller!.text, '1.526');
     verifyNever(() => recordSale(any()));
+  });
+
+  testWidgets('a click on an empty part of the checkout keeps the '
+      'keyboard', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+
+    // Act
+    await tester.tap(
+      find.text(SalesStrings.receivedHelp),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.f6);
+
+    // Assert
+    expect(find.text('Cobra S/ 32.00 con Yape.'), findsOneWidget);
+
+    // Act
+    await tester.tap(
+      find.text('Cobra S/ 32.00 con Yape.'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    final params =
+        verify(() => recordSale(captureAny())).captured.single
+            as RecordSaleParams;
+    expect(params.payments.single.method, PaymentMethod.yape);
   });
 
   testWidgets('BR-120: a cash amount that cannot be read shows no change', (
@@ -1056,6 +1090,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.f3);
       expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
       await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
 
       // Assert — picked, not charged.
@@ -1075,6 +1110,141 @@ void main() {
       // The last sale owes nothing back.
       expect(find.text('Fiado: S/ 32.00'), findsOneWidget);
       expect(find.text(SalesStrings.change), findsNothing);
+    });
+
+    testWidgets('BR-80: Enter alone picks nobody: she has to type or use the '
+        'arrows', (tester) async {
+      // Arrange
+      await checkout(tester);
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      verifyNever(() => recordSale(any()));
+
+      // Act: the first arrow starts at the first one.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text('Con esta venta deberá S/ 42.00'), findsOneWidget);
+    });
+
+    testWidgets('BR-80: with the search cleared, Enter picks nobody '
+        'again', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f3);
+      final search = find.widgetWithText(
+        TextField,
+        SalesStrings.tabCustomerLabel,
+      );
+
+      // Act
+      await tester.enterText(search, 'be');
+      await tester.enterText(search, ' ');
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+    });
+
+    testWidgets('BR-83: says what will be left in their favour', (
+      tester,
+    ) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          ana.copyWith(balance: -5000),
+          beto.copyWith(balance: -3200),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f3);
+
+      // Act
+      await tester.tap(find.textContaining('Ana'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.text('Con esta venta le quedan S/ 18.00 a su favor'),
+        findsOneWidget,
+      );
+
+      // Act
+      await tester.tap(find.text(SalesStrings.tabChange));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beto'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('Con esta venta queda sin deuda'), findsOneWidget);
+    });
+
+    testWidgets('confirming is in sight in a mixed payment with a tab, at the '
+        'store screen (ADR-0038)', (tester) async {
+      // Arrange
+      await checkout(tester);
+      await press(tester, LogicalKeyboardKey.f9);
+
+      // Act
+      await tester.enterText(find.byType(TextFormField).at(4), '12');
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        find.text(SalesStrings.confirmCheckout).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text(SalesStrings.back).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('in a mixed payment, the customer the arrows reach and where '
+        'the sale leaves them are in sight, at the store screen', (
+      tester,
+    ) async {
+      // Arrange
+      await checkout(
+        tester,
+        customers: [
+          ana,
+          beto,
+          beto.copyWith(id: 'c-carla', name: 'Carla'),
+          beto.copyWith(
+            id: 'c-dora',
+            name: 'Dora',
+            balance: 1000,
+            creditLimit: 1000,
+          ),
+        ],
+      );
+      await press(tester, LogicalKeyboardKey.f9);
+      await tester.enterText(find.byType(TextFormField).at(4), '32');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Act / Assert
+      for (final name in ['Ana', 'Beto', 'Carla', 'Dora']) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(find.textContaining(name).hitTestable(), findsOneWidget);
+      }
+
+      // Act
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(
+        find
+            .text('Pasa su límite de S/ 10.00. Puedes fiarle igual.')
+            .hitTestable(),
+        findsOneWidget,
+      );
     });
 
     testWidgets('BR-82: over the limit it warns, and charges all the '
@@ -1130,7 +1300,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Act — it adds up, but nobody was picked: Enter goes to pick them, the
-      // next one picks and the last one charges.
+      // arrow and Enter pick, and the last one charges.
       await press(tester, LogicalKeyboardKey.enter);
       expect(
         tester
@@ -1141,6 +1311,7 @@ void main() {
             .hasFocus,
         isTrue,
       );
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       verifyNever(() => recordSale(any()));
       await press(tester, LogicalKeyboardKey.enter);
@@ -1159,6 +1330,7 @@ void main() {
     ) async {
       await checkout(tester);
       await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       await press(tester, LogicalKeyboardKey.f5);
       await press(tester, LogicalKeyboardKey.enter);
@@ -1168,10 +1340,12 @@ void main() {
     testWidgets('"Cambiar cliente" goes back to the search', (tester) async {
       await checkout(tester);
       await press(tester, LogicalKeyboardKey.f3);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       await tester.tap(find.text(SalesStrings.tabChange));
       await tester.pumpAndSettle();
       expect(find.text(SalesStrings.tabPickToConfirm), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
       expect(find.text('Beto'), findsOneWidget);
