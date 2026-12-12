@@ -508,6 +508,35 @@ void main() {
       expect(find.text(SalesStrings.boletaRemoveConfirm), findsNothing);
     });
 
+    testWidgets('BR-41: two presses before the next frame ask only once', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(
+        tester,
+        sessionSales: SessionSales(
+          sales: [mixed.copyWith(boleta: testBoleta)],
+          expectedCash: 9000,
+        ),
+      );
+      await tester.tap(find.text(SalesStrings.boletaCorrect));
+      await tester.pumpAndSettle();
+
+      Focus.of(tester.element(find.text(SalesStrings.boletaRemove)))
+          .requestFocus();
+      await tester.pump();
+
+      // Act — no frame between the two: the question is not built yet, and
+      // the button still has the keyboard. A second click would be absorbed.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // Assert: with two, the dialog behind stayed stuck after confirming.
+      expect(find.text(SalesStrings.boletaRemoveConfirm), findsOneWidget);
+      verifyNever(() => saveBoleta(any()));
+    });
+
     testWidgets('going back while it saves keeps the dialog until the answer, '
         'and never closes the page behind', (tester) async {
       // Arrange
