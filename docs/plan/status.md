@@ -433,6 +433,20 @@ Ctrl+1/2/3 or Alt+letters now. Until decided, the tabs are reached by mouse only
 of the keyboard's Tab order so the sale's field keeps the focus. Deciding it needs: which keys, and
 whether they work while a dialog is open (they should not).
 
+### 7. A Boleta number typed too high stays in the suggestion — open since 2026-12-12, does not block
+
+Audit of PR #16, suggestion 1. A number typed too high (`000460` for `000046`) on a sale that can no
+longer be corrected, because it was voided or its session closed, keeps being the highest of its
+series, so `000461` is suggested. This follows BR-41 as written. **For now it stays**: the shopkeeper
+types the paper's number each time until the book passes it. The alternative is to suggest after the
+number recorded *last*, which changes BR-41 and goes backwards when an older paper is recorded late.
+
+### 8. How are the series on the store's book written? — open since 2026-12-12, does not block
+
+Audit of PR #16, suggestion 3. Numbers are zero-padded but series are only trimmed and uppercased,
+so `001` and `1` are two series, and the same paper can be recorded twice. Deciding the canonical
+form needs to see the store's book.
+
 ### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
 
 **Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
