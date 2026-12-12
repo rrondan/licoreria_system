@@ -214,7 +214,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   int get _missing =>
       CheckoutAmounts.missing(total: widget.total, parts: _amounts);
 
-  bool get _canConfirm => _mode != _Mode.mixed || _missing == 0;
+  /// An amount that cannot be read counts as zero, so the parts do not add up:
+  /// confirm stays on for it, to say so under its field (ADR-0039).
+  bool get _canConfirm =>
+      _mode != _Mode.mixed ||
+      _missing == 0 ||
+      _parts.values.any(
+        (controller) => SalesFieldValidators.part(controller.text) != null,
+      );
 
   void _setReceived(int amount) {
     _received.text = Money.formatForInput(amount);
@@ -561,9 +568,6 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
                             color: AppColors.textMuted,
                           ),
                         ),
-                        // A refused amount counts as zero, which keeps confirm
-                        // off: the field has to say why before any submit.
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         validator: SalesFieldValidators.part,
                         onChanged: (_) => setState(() {}),
                       ),

@@ -299,20 +299,32 @@ void main() {
     verifyNever(() => recordSale(any()));
   });
 
-  testWidgets('BR-120: a refused mixed amount says so under its field as it '
-      'is typed', (tester) async {
-    // Arrange
+  testWidgets('BR-120, ADR-0039: a refused mixed amount is quiet while she '
+      'types, and Enter says so under its field', (tester) async {
+    // Arrange: the Boleta open with nothing typed in it.
     await pumpPage(tester);
     await scan(tester, '7751234000011');
     await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f4);
     await press(tester, LogicalKeyboardKey.f9);
+    final yape = find.ancestor(
+      of: find.text(SalesStrings.amountInvalid),
+      matching: find.byType(TextFormField),
+    );
 
     // Act: three decimals, which used to be rounded to S/ 1.53.
     await tester.enterText(find.byType(TextFormField).at(1), '1.526');
     await tester.pumpAndSettle();
 
-    // Assert: confirm is off, so Enter never reaches the validation.
-    expect(find.text(SalesStrings.amountInvalid), findsOneWidget);
+    // Assert
+    expect(find.text(SalesStrings.amountInvalid), findsNothing);
+
+    // Act: the parts do not add up, and Enter still says what is wrong.
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(yape, findsOneWidget);
+    expect(tester.widget<TextFormField>(yape).controller!.text, '1.526');
     verifyNever(() => recordSale(any()));
   });
 
