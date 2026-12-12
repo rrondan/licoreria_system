@@ -30,8 +30,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1528 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
-  `phase-2/boleta-audit-follow-up`; 1521 on `phase-2/boleta` as it was merged; 1384 across 167 on
+- `flutter test`: **1534 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
+  `phase-2/pre-tab-fixes`; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
+  `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
@@ -470,16 +471,17 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Ten findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
-a test name) and D16 (opened 2026-12-12 by the PR #17 audit, the architecture check). D4 gained a row on 2026-12-11 (the sales widgets,
+a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check) and D17 (opened the
+same day by the PR #19 audit and the Boleta's QA). D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven, then eight, then nine. D1 and
+then seven, then eight, then nine, then ten. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -687,6 +689,20 @@ no build fails. **Closes:** D16.1 to D16.4 in the next pull request that touches
 soon as one of them hides a violation or fails a build. D16.1 and D16.2 come first: they let
 violations through in silence.
 
+### D17 — A test that makes a tab sale by hand, and two screen details — opened 2026-12-12
+
+The last PR #19 audit (`271f156`, 2026-12-12) found nothing that blocks and named four older
+fixtures the store cannot record. Three are fixed. The rest is here:
+
+| # | What | Closes with |
+|---|---|---|
+| D17.1 | **A tab sale made by hand** (`sales_local_data_source_test.dart`, "a sale with a tab part is refused…"): a cash sale is turned into a tab with an `UPDATE`, which leaves a tab with no customer (INV-23) and its cash still in the drawer. | The tab (F9): the test records a real one. |
+| D17.2 | **"Venta N° 2 anulada." is still in Ventas** after going to another tab and back. | The message goes away when the tab is left. |
+| D17.3 | **"Recibido" keeps its blue border at checkout** while the cursor is in the Boleta's fields, so two fields look focused. | The border follows the focus. |
+
+D17.2 and D17.3 were seen in the running app on 2026-12-12. **Why not now:** neither hides or
+changes anything recorded, and the tab reworks both screens.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -696,12 +712,15 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge the follow-up to the last audit of PR #16** (`phase-2/boleta-audit-follow-up`), **then the tab
-(F9)**. Checking the printing on the store's printer waits for 2026-12-27 (open
+**Merge the fixes found while testing the Boleta** (`phase-2/pre-tab-fixes`), **then the tab (F9)**.
+Checking the printing on the store's printer waits for 2026-12-27 (open
 question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "finish walking the Boleta on Windows,
+**Done 2026-12-12:** the step this section asked for before, "merge the follow-up to the last audit of
+PR #16". PR #19 was merged into `main` as `60b74e3`, and the Boleta's QA cases (PR #20) as `b33ed06`.
+
+**Done 2026-12-12:** the step this section asked for before that, "finish walking the Boleta on Windows,
 then open its pull request". PR #16 was merged into `main` as `c59c3ca`. The
 developer confirmed the same day that the walkthrough is finished.
 
@@ -842,6 +861,20 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
+
+Found while running the QA cases of the Boleta and in the audits of PR #19 and PR #20. The developer
+decided each one, before starting the tab, which takes amounts too:
+
+- **A typed comma can group the thousands.** `1,526` was stored as S/ 1.53, with no warning when
+  opening the cash session or setting a price, and `1,526.50` was refused although the screen shows
+  it so. Now BR-120. `Money.parse` no longer uses a `double`.
+- **The receipt does not offer a Boleta the sale already has** (BR-40). "ESTE DOCUMENTO NO ES
+  COMPROBANTE DE PAGO" is always printed.
+- **Taking a Boleta off in Ventas asks first** (BR-41): it took one press, and who did it is not kept.
+
+The fixtures the PR #19 audit named and what was left for later are in D17.
 
 ### 2026-12-12 — The third audit of PR #16: merged, five of seven suggestions taken after it
 
