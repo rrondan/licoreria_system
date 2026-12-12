@@ -407,7 +407,10 @@ system does not ask for bills and coins one by one.
 
 **BR-80 — A tab requires a registered customer.** There is no anonymous tab.
 - The customer also has to be **allowed a tab** (`tab_enabled`). One who is not allowed takes no new
-  charge, and can still pay what they owe.
+  charge, and can still pay what they owe. An earlier debt (BR-84) is a charge too: the tab has to be
+  allowed first. Decided by the developer on 2026-12-12.
+- **A new customer starts allowed a tab**: it is what they are registered for. Decided by the
+  developer on 2026-12-12.
 - **Only the administrator** registers and edits customers, allows them a tab and sets their limit.
   The assistant sells on the tab and takes tab payments. Decided by the developer on 2026-12-12.
 - Any part of a sale can go on the tab, the rest paid by any other method (BR-22).
@@ -417,6 +420,8 @@ A `tab` payment generates no cash movement. The tab payment does, when it is mad
 
 **BR-82 — The credit limit warns, it does not block.**
 She knows her customers better than the system does.
+- **An empty limit, or a limit of zero, is no limit**: the customer can owe any amount and the system
+  does not warn. The form says so. Decided by the developer on 2026-12-12.
 
 **BR-83 — Tab payments are independent movements.**
 They are not applied to specific sales. The balance is a single number per customer.
@@ -432,8 +437,8 @@ Decided by the developer on 2026-12-12:
 
 **BR-84 — What a customer already owed before the system can be recorded.**
 Decided by the developer on 2026-12-12. It is how the notebook's debts get in: a charge with no sale
-and a required note. Only the administrator records one. It moves no cash and no stock, so it needs
-no open session.
+and a required note. Only the administrator records one, and only for a customer who is allowed a tab
+(BR-80). It moves no cash and no stock, so it needs no open session.
 - **A wrong one is corrected by voiding it**, with a reason, and recording it again. Only the
   administrator, and at any time: there is no session to be open. It stays in the history, marked
   as voided.

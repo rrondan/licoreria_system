@@ -203,8 +203,8 @@ optionally recording an associated cash inflow.
 ### Tab sale
 
 1. At checkout, method "tab" (F3), or the tab amount of a mixed payment. Requires picking a customer
-   (BR-80): part of the name, the arrows, Enter.
-2. It shows what they will owe. If that exceeds the limit, it warns but allows continuing (BR-82).
+   (BR-80): part of the name or the arrows, then Enter. Enter alone picks nobody.
+2. It shows what they will owe, or what stays in their favour. If that exceeds the limit, it warns but allows continuing (BR-82).
 3. The sale is recorded normally, but **generates no cash movement** (BR-81).
 4. It generates a `charge` in `tab_movements`. The receipt names the customer (BR-85).
 
@@ -219,7 +219,7 @@ optionally recording an associated cash inflow.
 ### What was owed before the system
 
 The administrator records it from the customer, "Anotar deuda anterior", with a note (BR-84): a
-`charge` with no sale. A wrong one is voided with a reason and recorded again.
+`charge` with no sale, so the customer has to be allowed a tab (BR-80). A wrong one is voided with a reason and recorded again.
 
 ### Customers
 
