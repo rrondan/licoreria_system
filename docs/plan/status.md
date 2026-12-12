@@ -30,7 +30,7 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1527 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
+- `flutter test`: **1528 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
   `phase-2/boleta-audit-follow-up`; 1521 on `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
@@ -849,8 +849,10 @@ The audit of `43f6009` found nothing that blocks, so PR #16 was merged first and
 to `phase-2/boleta-audit-follow-up`:
 
 - **1, what "the series recorded last" means.** Correcting the number of an old book's sale moved the
-  suggestion back to that book. The developer chose: only recording a Boleta, or changing its series,
-  moves it. Written in BR-41.
+  suggestion back to that book. The developer chose: recording a Boleta, or changing its series,
+  moves it; correcting its number does not. Written in BR-41. The audit of PR #19 (`ae58d6e`) found
+  one more case, taking off the only Boleta of a new book: the developer chose to keep what the app
+  does, going back to the book before, rather than store the last book for it.
 - **3** and **4**, tests that were missing: a dialog whose save was not taken, and every column of a
   closed session in the outbox. **6**, three fixtures the store cannot reach. **7**, this document.
 

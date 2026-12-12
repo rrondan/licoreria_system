@@ -222,8 +222,10 @@ Decided by the developer on 2026-12-11:
   the series recorded last, and the number after its highest. She checks it against the paper and
   types nothing. She types the series and number only for the first Boleta, for a new book, or when
   the paper has another number. The paper's number rules: it is printed there beforehand.
-  Correcting a Boleta's number does not move the suggestion to its book: only recording one, or
-  changing its series, does (decided by the developer on 2026-12-12).
+  Correcting a Boleta's number does not move the suggestion to its book; recording one, or changing
+  its series, does. Taking one off leaves the suggestion to the Boletas still recorded: without the
+  only one of a new book, it goes back to the book before (both decided by the developer on
+  2026-12-12).
 - A refused Boleta says why **in the dialog**, with everything she typed still there.
 - A series and number already recorded, on a sale or on a close, are refused. A voided sale keeps
   its number used: that paper left the book.

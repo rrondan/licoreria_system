@@ -133,6 +133,7 @@ void main() {
   group('the series suggested after a change — BR-41', () {
     // Sale A on the 001 book, then sale B opens the 002 book.
     late String older;
+    late String newer;
 
     setUp(() async {
       older = await sell(
@@ -140,7 +141,7 @@ void main() {
         boleta: testBoleta.copyWith(number: '000050'),
       );
       clock.current = clock.current.add(const Duration(minutes: 1));
-      await sell(
+      newer = await sell(
         cartOf([(rum(), 1)]),
         boleta: testBoleta.copyWith(series: '002', number: '000001'),
       );
@@ -203,6 +204,13 @@ void main() {
         saleId: older,
         boleta: testBoleta.copyWith(number: '000050'),
       );
+
+      expect(await suggested(), ('001', '000051'));
+    });
+
+    test('should go back to the old book when the only Boleta of the new one '
+        'is taken off', () async {
+      await dataSource.saveBoleta(saleId: newer, boleta: null);
 
       expect(await suggested(), ('001', '000051'));
     });
