@@ -673,7 +673,11 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
               ),
               ExcludeFocus(
                 child: OutlinedButton(
-                  onPressed: missing > 0 ? _fillRest : null,
+                  // What is missing is not known while an amount cannot be
+                  // read, and filling would overwrite what she typed.
+                  onPressed: missing > 0 && !_hasUnreadablePart
+                      ? _fillRest
+                      : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.link,
                     side: const BorderSide(color: AppColors.link),

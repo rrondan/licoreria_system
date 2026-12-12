@@ -365,6 +365,40 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
+  testWidgets('BR-120: what is missing is not filled in while an amount '
+      'cannot be read, and what she typed stays', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+    final fillRest = find.widgetWithText(
+      OutlinedButton,
+      'Poner lo que falta en Yape',
+    );
+    final yape = find.byType(TextFormField).at(1);
+
+    // Act
+    await tester.tap(yape);
+    await tester.enterText(yape, '1.526');
+    await tester.pumpAndSettle();
+    await tester.tap(fillRest);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.widget<OutlinedButton>(fillRest).onPressed, isNull);
+    expect(tester.widget<TextFormField>(yape).controller!.text, '1.526');
+
+    // Act: once it can be read, the rest is worked out again.
+    await tester.enterText(yape, '2');
+    await tester.pumpAndSettle();
+    await tester.tap(fillRest);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(tester.widget<TextFormField>(yape).controller!.text, '32.00');
+  });
+
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
     // Arrange
     await pumpPage(tester);
