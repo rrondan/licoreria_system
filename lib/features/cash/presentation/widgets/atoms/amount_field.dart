@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A money input in soles: digits and one decimal separator. What she typed is
-/// turned into céntimos with `Money.parse` by whoever reads it.
+/// A money input in soles: digits, points and commas. What she typed is turned
+/// into céntimos with `Money.parse` (BR-120) by whoever reads it.
 ///
 /// A form field (ADR-0039): its [validator]'s message is written under it.
 class AmountField extends StatelessWidget {

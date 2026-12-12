@@ -560,6 +560,16 @@ paste could store a name that breaks every list and receipt it appears in.
   total no larger than the cap on amounts, because a wrong quantity there becomes stock, cash and
   a sale. Chosen by the developer on 2026-12-11 (PR #10 review, B2 and suggestion 5).
 
+**BR-120 — How a typed amount is read.**
+Decided by the developer on 2026-12-12. Until then every comma was a decimal point: `1,526` became
+S/ 1.53, and `1,526.50`, as the screen itself shows an amount, was refused. It holds for every field
+that takes an amount: the cash session, the checkout and the prices.
+- A **comma before exactly three digits** groups the thousands, as the screen shows them: `1,526` is
+  S/ 1,526.00 and `1,526.50` is S/ 1,526.50.
+- A comma before one or two digits is the decimal separator, like the point: `4,50` is S/ 4.50.
+- **More than two decimals are refused**, never rounded: `1.526` is not an amount. So is a comma that
+  neither groups nor starts the decimals.
+
 ---
 
 ## Rules not yet decided
