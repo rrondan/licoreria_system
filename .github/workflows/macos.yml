@@ -8,10 +8,18 @@ name: macOS
 # Compilation only. analyze and test already run on Windows; repeating them here
 # would double the minutes and prove nothing platform-specific.
 
+# One run per change, and none when only documents change (ADR-0040). The two
+# lists must stay equal.
 on:
   push:
-    branches: ['**']
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
