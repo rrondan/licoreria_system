@@ -53,6 +53,7 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
 - Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
   every migrated form with the demo seed (errors under each field, focus, live clearing, the text
   limits and their counter) and everything worked. The first administrator's form was not walked:
@@ -681,8 +682,8 @@ question 1). **Before the store uses the Boleta, the accountant confirms BR-43's
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
 **Done 2026-12-12:** the step this section asked for before, "finish walking the Boleta on Windows,
-then open its pull request". PR #16 was merged into `main` as `c59c3ca`. No document records that the
-developer's walkthrough was finished.
+then open its pull request". PR #16 was merged into `main` as `c59c3ca`. The
+developer confirmed the same day that the walkthrough is finished.
 
 **Done 2026-12-11:** the step this section asked for before, "merge the closing summary's pull
 request". PR #13 was merged into `main` as `5932335` after its review was answered, and its branch
