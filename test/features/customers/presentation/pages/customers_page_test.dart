@@ -486,6 +486,37 @@ void main() {
     expect(find.text('Cuaderno'), findsOneWidget);
   });
 
+  testWidgets('BR-76: with an earlier day still open, a payment says why it '
+      'cannot be voided instead of offering it', (tester) async {
+    await pumpPage(
+      tester,
+      movements: [
+        buildTabPayment(id: 'p-1', isOfEarlierDaySession: true),
+        buildTabPayment(
+          id: 'p-2',
+          isOfEarlierDaySession: true,
+          voidReason: 'Error',
+        ),
+        // At any time: it is of no session (BR-84).
+        buildTabCharge(receiptNumber: null, notes: 'Cuaderno'),
+      ],
+      size: const Size(1366, 1400),
+    );
+    expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsOneWidget);
+    expect(find.text(CustomersStrings.voidAction), findsOneWidget);
+  });
+
+  testWidgets('BR-76, BR-110: the assistant is not told to close it for a '
+      'payment that is not theirs to void', (tester) async {
+    await pumpPage(
+      tester,
+      user: signedInAssistant(),
+      movements: [buildTabPayment(isOfEarlierDaySession: true)],
+    );
+    expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsNothing);
+    expect(find.text(CustomersStrings.voidAction), findsNothing);
+  });
+
   testWidgets('a movement says its date as the receipt does, the day first', (
     tester,
   ) async {

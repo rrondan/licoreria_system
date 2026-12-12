@@ -395,6 +395,27 @@ void main() {
       await expectLater(voidIt(id), refusedWith('BR-76'));
     });
 
+    test('BR-76: the history says which payments wait for the close of an '
+        'earlier day', () async {
+      // Arrange
+      await openSalesSession(db);
+      await owe(4500);
+      await pay(2000);
+      Future<List<bool>> waiting() async => [
+        for (final m in await dataSource.watchTab('customer-1').first)
+          m.isOfEarlierDaySession,
+      ];
+
+      // Act / Assert — the payment first, then the earlier debt, of no session.
+      expect(await waiting(), [false, false]);
+      clock.current = DateTime(2026, 12, 11, 9);
+      db.markTablesUpdated({db.cashSessionsTable});
+      expect(await waiting(), [true, false]);
+      await closeSession();
+      db.markTablesUpdated({db.cashSessionsTable});
+      expect(await waiting(), [false, false]);
+    });
+
     test('BR-77: more cash than the drawer should hold is asked '
         'first', () async {
       // Arrange — S/ 50.00 + 20.00 paid − 60.00 taken out = S/ 10.00.

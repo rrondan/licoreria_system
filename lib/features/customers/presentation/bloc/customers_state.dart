@@ -56,7 +56,17 @@ extension CustomersReadyView on CustomersReady {
       .where((c) => c.tabBalance > 0)
       .fold(0, (total, c) => total + c.tabBalance);
 
-  bool canVoid(TabMovement movement) => movement.isVoidableBy(
+  bool canVoid(TabMovement movement) =>
+      _mayVoid(movement) && !movement.isOfEarlierDaySession;
+
+  /// Why [movement], which they could void otherwise, has to wait (BR-76). The
+  /// page shows it in place of the button; the transaction checks again.
+  String? whyCannotVoid(TabMovement movement) =>
+      _mayVoid(movement) && movement.isOfEarlierDaySession
+      ? CustomersStrings.voidPaymentEarlierDay
+      : null;
+
+  bool _mayVoid(TabMovement movement) => movement.isVoidableBy(
     userId: userId,
     mayVoidOthers: mayVoidOthers,
     mayManageCustomers: mayManage,

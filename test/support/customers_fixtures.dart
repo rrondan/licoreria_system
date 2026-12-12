@@ -38,6 +38,7 @@ TabMovement buildTabPayment({
   String userId = 'user-admin',
   String userName = 'Rosa',
   bool isOfOpenSession = true,
+  bool isOfEarlierDaySession = false,
   String? voidReason,
 }) => TabMovement(
   id: id,
@@ -50,6 +51,7 @@ TabMovement buildTabPayment({
   userId: userId,
   userName: userName,
   isOfOpenSession: isOfOpenSession,
+  isOfEarlierDaySession: isOfEarlierDaySession,
   voidedAt: voidReason == null ? null : morning,
   voidReason: voidReason,
   voidedByName: voidReason == null ? null : 'Rosa',
@@ -74,6 +76,7 @@ TabMovement buildTabCharge({
   userId: 'user-admin',
   userName: 'Rosa',
   isOfOpenSession: false,
+  isOfEarlierDaySession: false,
   voidedAt: voidReason == null ? null : morning,
   voidReason: voidReason,
   voidedByName: voidReason == null ? null : 'Rosa',

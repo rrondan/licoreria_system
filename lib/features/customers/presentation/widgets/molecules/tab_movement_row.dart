@@ -14,9 +14,17 @@ import 'package:licoreria_system/features/customers/presentation/forms/customer_
 /// how much. A payment takes from the debt and shows with a minus, in green. A
 /// voided one stays, struck through, with who voided it and why (BR-83).
 class TabMovementRow extends StatelessWidget {
-  const TabMovementRow({required this.movement, this.onVoid, super.key});
+  const TabMovementRow({
+    required this.movement,
+    this.whyCannotVoid,
+    this.onVoid,
+    super.key,
+  });
 
   final TabMovement movement;
+
+  /// Shown when they could void it but for the open session (BR-76).
+  final String? whyCannotVoid;
 
   /// `null` hides the button: whoever is looking may not void it (BR-113).
   final VoidCallback? onVoid;
@@ -55,6 +63,8 @@ class TabMovementRow extends StatelessWidget {
                       color: AppColors.danger,
                     ),
                   ),
+                if (whyCannotVoid case final reason?)
+                  Text(reason, style: AppTextStyles.bodySmall),
               ],
             ),
           ),

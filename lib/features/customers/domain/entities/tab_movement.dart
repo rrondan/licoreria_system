@@ -29,6 +29,10 @@ sealed class TabMovement with _$TabMovement {
     /// A payment of the session that is open now: the only ones that can be
     /// voided (BR-83).
     required bool isOfOpenSession,
+
+    /// That open session is of an earlier business day: it is closed before
+    /// anything in it is voided (BR-76).
+    required bool isOfEarlierDaySession,
     required int? voidedAt,
     required String? voidReason,
     required String? voidedByName,
