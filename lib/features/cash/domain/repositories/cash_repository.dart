@@ -12,6 +12,10 @@ abstract interface class CashRepository {
   /// changes.
   Stream<OpenCashSession?> watchOpenSession();
 
+  /// Whether any session was ever closed: there is a closing summary to print
+  /// again (BR-74).
+  Stream<bool> watchHasClosedSession();
+
   /// Opens a session with [openingFloat] (BR-70). Refused while another one is
   /// open (BR-70, INV-15).
   Future<Result<CashSession, AppError>> openSession({

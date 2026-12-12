@@ -7,7 +7,15 @@ sealed class CashSessionEvent with _$CashSessionEvent {
   const factory CashSessionEvent.sessionUpdated(OpenCashSession? session) =
       CashSessionUpdated;
 
+  /// Whether there is a close to print again (BR-74).
+  const factory CashSessionEvent.closedSessionChecked({required bool exists}) =
+      CashSessionClosedSessionChecked;
+
   const factory CashSessionEvent.loadFailed() = CashSessionLoadFailed;
+
+  /// "Reimprimir último cierre".
+  const factory CashSessionEvent.closeReprintRequested() =
+      CashSessionCloseReprintRequested;
 
   /// She typed the opening float (BR-70). Céntimos.
   const factory CashSessionEvent.openingSubmitted(int openingFloat) =

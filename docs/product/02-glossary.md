@@ -440,6 +440,12 @@ printer fails the receipt stays in the queue, visible and retryable, and the sal
 back (BR-90, ADR-0027).
 → `PrintQueue`
 
+**Closing summary** — *"cierre de caja"* (the paper)
+What prints when a cash session is closed: what was sold, by payment method, every withdrawal and
+cash deposit with its reason, and the count (BR-74). It is not a receipt: no customer sees it. Each
+of its withdrawals and cash deposits is a closing movement. Added 2026-12-11.
+→ `ClosingSummary`, `ClosingMovement`
+
 **Print job** — *"ticket sin imprimir"*, *"ticket en cola"*
 One entry of the print queue, as the shell and the queue dialog show it: which receipt it prints,
 whether it is waiting, being retried or `failed`, how many attempts it took and why the last one

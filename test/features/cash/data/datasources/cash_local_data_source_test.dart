@@ -77,6 +77,47 @@ void main() {
   Future<List<SyncOutboxTableData>> outbox() =>
       db.select(db.syncOutboxTable).get();
 
+  test('BR-74: watchHasClosedSession should turn true with the first '
+      'close', () async {
+    // Arrange
+    final seen = <bool>[];
+    final subscription = dataSource.watchHasClosedSession().listen(seen.add);
+    await open();
+    await pumpEventQueue();
+    expect(seen.last, isFalse);
+
+    // Act
+    await dataSource.closeSession(
+      countedAmount: 5000,
+      notes: null,
+      userId: 'user-admin',
+    );
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen.last, isTrue);
+    await subscription.cancel();
+  });
+
+  test('watchHasClosedSession should not count a deleted close', () async {
+    // Arrange
+    await open();
+    final closed = await dataSource.closeSession(
+      countedAmount: 5000,
+      notes: null,
+      userId: 'user-admin',
+    );
+    expect(await dataSource.watchHasClosedSession().first, isTrue);
+
+    // Act
+    await (db.update(db.cashSessionsTable)
+          ..where((s) => s.id.equals(closed.id)))
+        .write(const CashSessionsTableCompanion(deletedAt: Value(1)));
+
+    // Assert
+    expect(await dataSource.watchHasClosedSession().first, isFalse);
+  });
+
   group('openSession — BR-70', () {
     test('should open a session with the float and who opened it', () async {
       // Act

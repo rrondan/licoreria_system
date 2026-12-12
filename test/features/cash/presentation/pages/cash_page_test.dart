@@ -67,6 +67,52 @@ void main() {
       expect(find.text(CashStrings.openSession), findsOneWidget);
     });
 
+    testWidgets('BR-74: should offer the latest close again', (tester) async {
+      // Arrange
+      await pumpPage(
+        tester,
+        const CashSessionState.ready(session: null, hasClosedSession: true),
+      );
+
+      // Act
+      await tester.tap(find.text(CashStrings.reprintClose));
+
+      // Assert
+      verify(() => bloc.add(const CashSessionEvent.closeReprintRequested()))
+          .called(1);
+    });
+
+    testWidgets('should not offer it before the first close', (tester) async {
+      // Act
+      await pumpPage(tester, const CashSessionState.ready(session: null));
+
+      // Assert
+      expect(find.text(CashStrings.reprintClose), findsNothing);
+    });
+
+    testWidgets('should not take a second press for a moment, and still open '
+        'the session', (tester) async {
+      // Act
+      await pumpPage(
+        tester,
+        const CashSessionState.ready(
+          session: null,
+          hasClosedSession: true,
+          isReprinting: true,
+        ),
+      );
+
+      // Assert
+      final button = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, CashStrings.reprintClose),
+      );
+      expect(button.onPressed, isNull);
+      final open = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, CashStrings.openSession),
+      );
+      expect(open.onPressed, isNotNull);
+    });
+
     testWidgets('should open it with the float she types', (tester) async {
       // Arrange
       await pumpPage(tester, const CashSessionState.ready(session: null));
@@ -93,7 +139,10 @@ void main() {
     testWidgets('should show who opened it, the summary and the hand-typed '
         'movements with who did them', (tester) async {
       // Act
-      await pumpPage(tester, CashSessionState.ready(session: open));
+      await pumpPage(
+        tester,
+        CashSessionState.ready(session: open, hasClosedSession: true),
+      );
 
       // Assert
       expect(find.text(CashStrings.sessionOpen), findsOneWidget);
@@ -101,6 +150,8 @@ void main() {
       // 50.00 + 25.00 − 10.00
       expect(find.text('S/ 65.00'), findsOneWidget);
       expect(find.text('Pago al proveedor · Luis'), findsOneWidget);
+      // The latest close prints again only with no session open (BR-74).
+      expect(find.text(CashStrings.reprintClose), findsNothing);
       // A sale is in the summary, not in the hand-typed list.
       expect(find.text(CashStrings.typeSale), findsNothing);
     });

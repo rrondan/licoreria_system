@@ -102,7 +102,9 @@ class CashPageBody extends StatelessWidget {
           ),
           CashSessionReady(
             :final session,
+            :final hasClosedSession,
             :final isSaving,
+            :final isReprinting,
             :final errorMessage,
             :final notice,
           ) =>
@@ -121,7 +123,12 @@ class CashPageBody extends StatelessWidget {
                       AppSpacing.verticalMd,
                     ],
                     if (session == null)
-                      ..._closedView(context, isSaving: isSaving)
+                      ..._closedView(
+                        context,
+                        hasClosedSession: hasClosedSession,
+                        isSaving: isSaving,
+                        isReprinting: isReprinting,
+                      )
                     else
                       ..._openView(context, session, isSaving: isSaving),
                   ],
@@ -133,7 +140,12 @@ class CashPageBody extends StatelessWidget {
     );
   }
 
-  List<Widget> _closedView(BuildContext context, {required bool isSaving}) => [
+  List<Widget> _closedView(
+    BuildContext context, {
+    required bool hasClosedSession,
+    required bool isSaving,
+    required bool isReprinting,
+  }) => [
     const Text(CashStrings.sessionClosed, style: AppTextStyles.pageTitle),
     AppSpacing.verticalSm,
     const Text(
@@ -141,13 +153,28 @@ class CashPageBody extends StatelessWidget {
       style: AppTextStyles.bodySecondary,
     ),
     AppSpacing.verticalLg,
-    Align(
-      alignment: Alignment.centerLeft,
-      child: FilledButton.icon(
-        onPressed: isSaving ? null : () => _open(context),
-        icon: const Icon(Icons.point_of_sale),
-        label: Text(isSaving ? CashStrings.saving : CashStrings.openSession),
-      ),
+    Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        FilledButton.icon(
+          onPressed: isSaving ? null : () => _open(context),
+          icon: const Icon(Icons.point_of_sale),
+          label: Text(isSaving ? CashStrings.saving : CashStrings.openSession),
+        ),
+        // Once a session is open its screen is about today; the latest close
+        // prints again only from here (BR-74, decided 2026-12-11).
+        if (hasClosedSession)
+          OutlinedButton.icon(
+            onPressed: isSaving || isReprinting
+                ? null
+                : () => context.read<CashSessionBloc>().add(
+                    const CashSessionEvent.closeReprintRequested(),
+                  ),
+            icon: const Icon(Icons.print_outlined),
+            label: const Text(CashStrings.reprintClose),
+          ),
+      ],
     ),
   ];
 

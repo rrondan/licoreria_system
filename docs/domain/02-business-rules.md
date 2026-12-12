@@ -310,6 +310,16 @@ Taking money out to pay a supplier is a `withdrawal` with a reason, not a discre
 **BR-74 — Closing prints the summary.**
 Total per payment method, number of sales, expected, counted, variance, undocumented-sales
 consolidation (BR-43) and total returnable refunds.
+Decided by the developer on 2026-12-11:
+- Every withdrawal and cash deposit prints with its reason, under its total.
+- With no session open, the cash screen offers **"Reimprimir último cierre"** to both roles. It
+  prints the latest close only, marked as a reprint; older closes wait for the reports.
+- **The undocumented-sales line is not printed yet.** It comes with the Boleta (BR-40 to BR-43):
+  until a sale can be documented, the line would count every sale as undocumented.
+- What was sold and the totals per method cover completed sales only (BR-102), with the returnable
+  deposits on a line of their own (BR-103). The cash part starts from the cash every sale brought
+  in and takes the voided ones back, so it adds up to the expected amount.
+- It never opens the drawer, and the close does not wait for it (BR-90).
 
 **BR-75 — After signing in with no open session, the app offers to open one.**
 Decided by the shopkeeper on 2026-12-10. F6 says the system asks for the opening float on start;

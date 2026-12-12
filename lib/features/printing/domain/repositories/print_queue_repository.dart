@@ -23,6 +23,13 @@ abstract interface class PrintQueueRepository {
     required bool reprint,
   });
 
+  /// Renders the closing summary of [sessionId] and queues it (BR-74).
+  /// `null` means the latest close. Refused when there is none.
+  Future<Result<void, AppError>> enqueueSessionClose({
+    required String? sessionId,
+    required bool reprint,
+  });
+
   /// The oldest pending print, or `null` with none.
   Future<Result<QueuedPrint?, AppError>> nextPending();
 

@@ -161,6 +161,8 @@ how they land in the code without losing anything.
 | Spanish | English | Identifier |
 |---|---|---|
 | Cola de impresión | Print queue | `PrintQueue` |
+| Cierre de caja (el papel) | Closing summary | `ClosingSummary` |
+| Retiro o ingreso en el cierre | Closing movement | `ClosingMovement` |
 | Ticket sin imprimir / ticket en cola | Print job | `PrintJob` |
 | — (not seen by her) | Queued print | `QueuedPrint` |
 | Parámetros | Parameters | `Parameter` |

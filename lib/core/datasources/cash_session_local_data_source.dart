@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/cash_overdraw.dart';
@@ -48,10 +49,7 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
           .getSingleOrNull();
 
   /// `store.cutoff_hour`, in minutes — ADR-0030.
-  Future<int> cutoffMinutes() async {
-    final store = await database.select(database.storeTable).getSingleOrNull();
-    return store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
-  }
+  Future<int> cutoffMinutes() => database.readCutoffMinutes();
 
   /// BR-76: whether [session] belongs to an earlier business day than now.
   Future<bool> isFromEarlierDay(CashSession session) async =>

@@ -38,6 +38,15 @@ void main() {
     ]);
   });
 
+  test('ADR-0033: should say only once that a close exists', () async {
+    // Arrange
+    when(() => dataSource.watchHasClosedSession())
+        .thenAnswer((_) => Stream.fromIterable([false, true, true]));
+
+    // Act & assert
+    expect(await repository.watchHasClosedSession().toList(), [false, true]);
+  });
+
   test('should wrap the opened session in Success', () async {
     // Arrange
     final session = buildCashSession();

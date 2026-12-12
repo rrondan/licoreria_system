@@ -64,8 +64,13 @@ void main() {
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
   });
 
-  SalesListBloc build([CurrentUser? user]) =>
-      SalesListBloc(repository, voidSale, user ?? signedInAdmin(), printing);
+  SalesListBloc build([CurrentUser? user]) => SalesListBloc(
+    repository,
+    voidSale,
+    user ?? signedInAdmin(),
+    printing,
+    reprintPause: const Duration(milliseconds: 60),
+  );
 
   group('started', () {
     blocTest<SalesListBloc, SalesListState>(
@@ -355,8 +360,15 @@ void main() {
           when(() => printing.reprintSale(any()))
               .thenAnswer((_) async => const Success(null)),
       act: (bloc) => bloc.add(SalesListEvent.reprintRequested(twelfth)),
+      wait: const Duration(milliseconds: 200),
       expect: () => [
         ready.copyWith(errorMessage: 'old', isReprinting: true),
+        ready.copyWith(
+          isReprinting: true,
+          notice: AppStrings.replace(SalesStrings.reprintQueued, {
+            'number': '12',
+          }),
+        ),
         ready.copyWith(
           notice: AppStrings.replace(SalesStrings.reprintQueued, {
             'number': '12',
@@ -383,16 +395,21 @@ void main() {
     );
 
     blocTest<SalesListBloc, SalesListState>(
-      'a double press queues it once',
+      'a double click queues it once, the second press coming after the '
+      'first was queued (PR #13 review)',
       build: build,
       seed: () => ready,
-      setUp: () => when(() => printing.reprintSale(any())).thenAnswer(
-        (_) => Future.delayed(Duration.zero, () => const Success(null)),
-      ),
-      act: (bloc) => bloc
-        ..add(SalesListEvent.reprintRequested(twelfth))
-        ..add(SalesListEvent.reprintRequested(twelfth)),
-      wait: const Duration(milliseconds: 1),
+      setUp: () =>
+          when(() => printing.reprintSale(any()))
+              .thenAnswer((_) async => const Success(null)),
+      act: (bloc) async {
+        bloc
+          ..add(SalesListEvent.reprintRequested(twelfth))
+          ..add(SalesListEvent.reprintRequested(twelfth));
+        await pumpEventQueue();
+        bloc.add(SalesListEvent.reprintRequested(twelfth));
+      },
+      wait: const Duration(milliseconds: 200),
       verify: (_) => verify(() => printing.reprintSale('sale-12')).called(1),
     );
   });

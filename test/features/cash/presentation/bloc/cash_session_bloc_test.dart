@@ -14,12 +14,14 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/cash_fixtures.dart';
 import '../../../../support/cash_mocks.dart';
+import '../../../../support/printing_mocks.dart';
 
 void main() {
   late MockCashRepository repository;
   late MockOpenCashSessionUseCase openSession;
   late MockRecordCashMovementUseCase recordMovement;
   late MockCloseCashSessionUseCase closeSession;
+  late MockReceiptPrinting printing;
 
   const ready = CashSessionState.ready(session: null);
   final open = buildOpenSession();
@@ -29,10 +31,19 @@ void main() {
     openSession = MockOpenCashSessionUseCase();
     recordMovement = MockRecordCashMovementUseCase();
     closeSession = MockCloseCashSessionUseCase();
+    printing = MockReceiptPrinting();
+    when(() => repository.watchHasClosedSession())
+        .thenAnswer((_) => const Stream.empty());
   });
 
-  CashSessionBloc build() =>
-      CashSessionBloc(repository, openSession, recordMovement, closeSession);
+  CashSessionBloc build() => CashSessionBloc(
+    repository,
+    openSession,
+    recordMovement,
+    closeSession,
+    printing,
+    reprintPause: const Duration(milliseconds: 60),
+  );
 
   blocTest<CashSessionBloc, CashSessionState>(
     'should show what the stream brings: no session, then the open one',
@@ -160,9 +171,85 @@ void main() {
     verify: (_) => verifyZeroInteractions(openSession),
   );
 
+  group('the latest close again — BR-74', () {
+    const printable = CashSessionReady(session: null, hasClosedSession: true);
+
+    blocTest<CashSessionBloc, CashSessionState>(
+      'should know there is one, though the answer came before the session',
+      build: build,
+      setUp: () {
+        when(() => repository.watchOpenSession()).thenAnswer(
+          (_) => Stream.fromFuture(
+            Future.delayed(const Duration(milliseconds: 10), () => null),
+          ),
+        );
+        when(() => repository.watchHasClosedSession())
+            .thenAnswer((_) => Stream.value(true));
+      },
+      act: (bloc) => bloc.add(const CashSessionEvent.opened()),
+      wait: const Duration(milliseconds: 50),
+      expect: () => [printable],
+    );
+
+    blocTest<CashSessionBloc, CashSessionState>(
+      'should know of the first one once it is closed',
+      build: build,
+      seed: () => ready,
+      act: (bloc) =>
+          bloc.add(const CashSessionEvent.closedSessionChecked(exists: true)),
+      expect: () => [printable],
+    );
+
+    blocTest<CashSessionBloc, CashSessionState>(
+      'should queue it once for a double click, the second press coming '
+      'after the first was queued',
+      build: build,
+      seed: () => printable,
+      setUp: () =>
+          when(() => printing.reprintLastClose())
+              .thenAnswer((_) async => const Success(null)),
+      act: (bloc) async {
+        bloc
+          ..add(const CashSessionEvent.closeReprintRequested())
+          ..add(const CashSessionEvent.closeReprintRequested());
+        await pumpEventQueue();
+        bloc.add(const CashSessionEvent.closeReprintRequested());
+      },
+      wait: const Duration(milliseconds: 200),
+      expect: () => [
+        printable.copyWith(isReprinting: true),
+        printable.copyWith(
+          isReprinting: true,
+          notice: CashStrings.closeReprintQueued,
+        ),
+        printable.copyWith(notice: CashStrings.closeReprintQueued),
+      ],
+      verify: (_) => verify(() => printing.reprintLastClose()).called(1),
+    );
+
+    blocTest<CashSessionBloc, CashSessionState>(
+      'should say why it could not be queued',
+      build: build,
+      seed: () => printable,
+      setUp: () => when(() => printing.reprintLastClose()).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(message: 'db', code: null, context: null),
+        ),
+      ),
+      act: (bloc) => bloc.add(const CashSessionEvent.closeReprintRequested()),
+      expect: () => [
+        printable.copyWith(isReprinting: true),
+        printable.copyWith(errorMessage: 'db'),
+      ],
+    );
+  });
+
   test('should stop listening when closed', () async {
     // Arrange
     final controller = StreamController<Never>();
+    final closes = StreamController<bool>();
+    when(() => repository.watchHasClosedSession())
+        .thenAnswer((_) => closes.stream);
     when(() => repository.watchOpenSession())
         .thenAnswer((_) => controller.stream);
     final bloc = build()..add(const CashSessionEvent.opened());
@@ -173,6 +260,8 @@ void main() {
 
     // Assert
     expect(controller.hasListener, isFalse);
+    expect(closes.hasListener, isFalse);
     await controller.close();
+    await closes.close();
   });
 }

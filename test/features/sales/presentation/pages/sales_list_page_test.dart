@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
@@ -113,13 +114,29 @@ void main() {
         .thenAnswer((_) async => const Success(null));
     await pumpPage(tester);
 
-    // Act
+    VoidCallback? onPressed() => tester
+        .widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, SalesStrings.reprintAction),
+        )
+        .onPressed;
+
+    // Act — a double click, the first press already queued.
+    await tester.tap(find.text(SalesStrings.reprintAction));
+    await tester.pumpAndSettle();
+    expect(onPressed(), isNull);
     await tester.tap(find.text(SalesStrings.reprintAction));
     await tester.pumpAndSettle();
 
     // Assert
     verify(() => printing.reprintSale('sale-2')).called(1);
     expect(find.text('Ticket N° 2 enviado a imprimir.'), findsOneWidget);
+
+    // Act — and once the pause is over she can ask for another copy.
+    await tester.pump(ReceiptPrinting.reprintPause);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(onPressed(), isNotNull);
   });
 
   testWidgets('a voided sale says when, who and why (INV-13), and offers no '

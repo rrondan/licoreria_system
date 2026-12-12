@@ -67,6 +67,7 @@ abstract final class PrintingStrings {
   /// `{number}`.
   static const String saleVoided =
       'La venta N° {number} está anulada: su ticket no se imprime.';
+  static const String closeNotFound = 'Todavía no hay ningún cierre de caja.';
   static const String printersNotListed =
       'Windows no pudo listar las impresoras.';
   static const String printerNotFound =
@@ -121,6 +122,30 @@ abstract final class PrintingStrings {
   static const String receiptPlin = 'Plin';
   static const String receiptCard = 'Tarjeta';
   static const String receiptTab = 'Fiado';
+
+  // --------------------------------------- Closing summary (ASCII, printed)
+  static const String closeTitle = 'CIERRE DE CAJA';
+  static const String closeOpened = 'Abierta ';
+  static const String closeClosed = 'Cerrada ';
+  static const String closeSales = 'Ventas: ';
+  static const String closeVoidedSales = 'Anuladas: ';
+  static const String closeSold = 'Vendido';
+  static const String closeDeposits = 'Depositos de envases';
+  static const String closeDiscounts = 'Descuentos';
+  static const String closeCharged = 'TOTAL COBRADO';
+  static const String closeOpeningFloat = 'Monto inicial';
+  static const String closeCashSales = 'Ventas en efectivo';
+  static const String closeVoids = 'Anulaciones';
+  static const String closeCashDeposits = 'Ingresos';
+  static const String closeWithdrawals = 'Retiros';
+  static const String closeRefunds = 'Devolucion de envases';
+  static const String closeOthers = 'Otros movimientos';
+  static const String closeExpected = 'ESPERADO';
+  static const String closeCounted = 'CONTADO';
+  static const String closeShort = 'FALTAN';
+  static const String closeOver = 'SOBRAN';
+  static const String closeBalanced = 'CUADRA';
+  static const String closeNotes = 'Nota: ';
 
   static const String testTitle = 'PRUEBA DE IMPRESION';
   static const String testBody = 'Si se lee esto, la impresora funciona.';

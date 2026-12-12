@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -123,7 +124,7 @@ class PrintQueueLocalDataSource extends BaseLocalDataSource {
       );
     }
 
-    final cutoff = store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
+    final cutoff = await database.readCutoffMinutes();
     final soldAt = DateTime.fromMillisecondsSinceEpoch(sale.occurredAt);
     final businessDay = BusinessDay.of(sale.occurredAt, cutoffMinutes: cutoff);
     final receiptPayments = [

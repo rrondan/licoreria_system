@@ -1,5 +1,6 @@
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/data/datasources/file_printer_data_source.dart';
+import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_status.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job_type.dart';
@@ -70,6 +71,60 @@ Receipt buildReceipt({
   isReprint: isReprint,
   opensCashDrawer: opensCashDrawer,
 );
+
+/// A closing summary that adds up, as every stored close does: S/ 100.00 of
+/// float + 250.00 − 32.00 + 20.00 − 80.00 = S/ 258.00 expected, S/ 2.00 short.
+ClosingSummary buildClosingSummary({
+  int discounts = 0,
+  int countedAmount = 25600,
+  int otherMovements = 0,
+  List<ClosingMovement> withdrawals = const [
+    ClosingMovement(reason: 'Pago de hielo', amount: -5000),
+    ClosingMovement(reason: 'Pasaje', amount: -3000),
+  ],
+  String? notes = 'di vuelto de más',
+  bool isReprint = false,
+}) {
+  final expected =
+      10000 +
+      25000 -
+      3200 +
+      2000 +
+      withdrawals.fold<int>(0, (sum, m) => sum + m.amount) +
+      otherMovements;
+  return ClosingSummary(
+    businessDay: DateTime(2026, 12, 10),
+    openedAt: tenAm.millisecondsSinceEpoch,
+    openedBy: 'Rosa',
+    closedAt: tenAm.add(const Duration(hours: 13)).millisecondsSinceEpoch,
+    closedBy: 'Luis',
+    completedSales: 18,
+    voidedSales: 1,
+    merchandise: 34000 + discounts,
+    deposits: 1300,
+    discounts: discounts,
+    payments: const [
+      ReceiptPayment(method: PaymentMethod.cash, amount: 21800),
+      ReceiptPayment(method: PaymentMethod.yape, amount: 9000),
+      ReceiptPayment(method: PaymentMethod.plin, amount: 0),
+      ReceiptPayment(method: PaymentMethod.card, amount: 4500),
+    ],
+    openingFloat: 10000,
+    cashSales: 25000,
+    voids: -3200,
+    cashDeposits: const [
+      ClosingMovement(reason: 'Sencillo del banco', amount: 2000),
+    ],
+    withdrawals: withdrawals,
+    returnableRefunds: 0,
+    otherMovements: otherMovements,
+    expectedAmount: expected,
+    countedAmount: countedAmount,
+    variance: countedAmount - expected,
+    notes: notes,
+    isReprint: isReprint,
+  );
+}
 
 /// A queued print, as the shell's chip and dialog read it.
 PrintJob buildPrintJob({

@@ -1,0 +1,291 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
+import 'package:licoreria_system/features/printing/data/datasources/closing_summary_local_data_source.dart';
+import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
+import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
+
+import '../../../../support/cash_fixtures.dart';
+import '../../../../support/sales_fixtures.dart';
+import '../../../../support/test_database.dart';
+
+/// BR-74 read from rows. A whole day through the real use cases is
+/// `test/core/printing/closing_summary_printing_test.dart`; here are the rows
+/// that day cannot write yet.
+void main() {
+  late AppDatabase db;
+  late ClosingSummaryLocalDataSource dataSource;
+
+  setUp(() async {
+    db = openTestDatabase();
+    dataSource = ClosingSummaryLocalDataSource(db);
+    await seedSalesCatalog(db);
+    await insertTestUser(
+      db,
+      id: 'user-assistant',
+      name: 'Luis',
+      role: 'assistant',
+    );
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> closedSession(
+    String id, {
+    required int openedAt,
+    required int closedAt,
+    int expected = 5000,
+    int counted = 5000,
+  }) => db.customStatement(
+    'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+    'opening_float, closed_at, expected_amount, counted_amount, variance, '
+    'status, opened_by_user_id, closed_by_user_id) VALUES '
+    "('$id', 1, 1, $openedAt, 5000, $closedAt, $expected, $counted, "
+    "${counted - expected}, 'closed', 'user-admin', 'user-assistant')",
+  );
+
+  Future<void> movement(
+    String id,
+    String session,
+    String type,
+    int amount, {
+    String? reason,
+  }) => db.customStatement(
+    'INSERT INTO cash_movements (id, created_at, updated_at, '
+    'cash_session_id, type, amount, reason, occurred_at, user_id) VALUES '
+    "('$id', 1, 1, '$session', '$type', $amount, "
+    "${reason == null ? 'NULL' : "'$reason'"}, $morning, 'user-admin')",
+  );
+
+  /// A sale as the database stores it: the payments are its total (INV-10).
+  Future<void> sale(
+    int number, {
+    required int merchandise,
+    int deposit = 0,
+    int discount = 0,
+    required Map<String, int> payments,
+    bool voided = false,
+  }) async {
+    final subtotal = merchandise + deposit;
+    final total = subtotal - discount;
+    expect(payments.values.fold<int>(0, (sum, a) => sum + a), total);
+    await db.customStatement(
+      'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+      'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
+      'status, void_reason, voided_at, voided_by_user_id) VALUES '
+      "('sale-$number', 1, 1, $number, 'session-1', $morning, $subtotal, "
+      "$discount, $total, 'user-admin', "
+      "${voided ? "'voided', 'Error', $morning, 'user-admin'" : "'completed', NULL, NULL, NULL"})",
+    );
+    Future<void> line(
+      String id,
+      String product,
+      String packaging,
+      int amount,
+      int returnable,
+    ) => db.customStatement(
+      'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, '
+      'product_id, packaging_id, product_name, packaging_name, factor, '
+      'packaging_quantity, base_quantity, unit_price, subtotal, '
+      'base_unit_cost, is_returnable_line) VALUES '
+      "('$id-$number', 1, 1, 'sale-$number', '$product', '$packaging', 'x', "
+      "'x', 1, 1, 1, $amount, $amount, 0, $returnable)",
+    );
+    await line('m', 'prod-rum', 'pack-rum', merchandise, 0);
+    if (deposit > 0) {
+      await line('d', 'prod-bottle', 'pack-bottle', deposit, 1);
+    }
+    for (final MapEntry(:key, :value) in payments.entries) {
+      await db.customStatement(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('p-$key-$number', 1, 1, 'sale-$number', "
+        "'$key', $value)",
+      );
+    }
+  }
+
+  const hour = 3600 * 1000;
+
+  test('BR-102, BR-103: should add up completed sales only, with their '
+      'discount, deposits and mixed payments', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+    );
+    await sale(
+      1,
+      merchandise: 3200,
+      deposit: 50,
+      discount: 250,
+      payments: {'cash': 2000, 'yape': 1000},
+    );
+    await sale(2, merchandise: 1000, payments: {'cash': 600, 'card': 400});
+    await sale(
+      3,
+      merchandise: 9000,
+      deposit: 100,
+      discount: 500,
+      payments: {'cash': 8600},
+      voided: true,
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.completedSales, 2);
+    expect(summary.voidedSales, 1);
+    expect(summary.merchandise, 4200);
+    expect(summary.deposits, 50);
+    expect(summary.discounts, 250);
+    expect(summary.payments, const [
+      ReceiptPayment(method: PaymentMethod.cash, amount: 2600),
+      ReceiptPayment(method: PaymentMethod.yape, amount: 1000),
+      ReceiptPayment(method: PaymentMethod.plin, amount: 0),
+      ReceiptPayment(method: PaymentMethod.card, amount: 400),
+    ]);
+    expect(
+      summary.totalCharged,
+      summary.merchandise + summary.deposits - summary.discounts,
+    );
+  });
+
+  test('should read a close with no sales as zeros, every method '
+      'listed', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+      counted: 4800,
+    );
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.openedBy, 'Rosa');
+    expect(summary.closedBy, 'Luis');
+    expect(summary.businessDay, DateTime(2026, 12, 10));
+    expect(summary.completedSales, 0);
+    expect(summary.voidedSales, 0);
+    expect(summary.totalCharged, 0);
+    expect(summary.payments, [
+      for (final method in PaymentMethod.offered)
+        ReceiptPayment(method: method, amount: 0),
+    ]);
+    expect(summary.variance, -200);
+    expect(summary.isReprint, isFalse);
+  });
+
+  test('ADR-0030: a session opened at 00:30 belongs to the day '
+      'before', () async {
+    // Arrange
+    final halfPastMidnight = DateTime(
+      2026,
+      12,
+      11,
+      0,
+      30,
+    ).millisecondsSinceEpoch;
+    await closedSession(
+      'session-1',
+      openedAt: halfPastMidnight,
+      closedAt: halfPastMidnight + hour,
+    );
+
+    // Act
+    final summary = await dataSource.read(sessionId: null, reprint: true);
+
+    // Assert
+    expect(summary.businessDay, DateTime(2026, 12, 10));
+    expect(summary.isReprint, isTrue);
+  });
+
+  test('should keep each movement in its line, and what has none under '
+      'others, so it adds up', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+      expected: 5000 + 2000 - 1000 - 500 - 300 + 700,
+    );
+    await movement('m1', 'session-1', 'cash_deposit', 2000, reason: 'Sencillo');
+    await movement('m2', 'session-1', 'withdrawal', -1000, reason: 'Hielo');
+    await movement('m3', 'session-1', 'withdrawal', -500, reason: 'Pasaje');
+    await movement('m4', 'session-1', 'returnable_refund', -300);
+    await movement('m5', 'session-1', 'tab_payment', 700);
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.cashDeposits, const [
+      ClosingMovement(reason: 'Sencillo', amount: 2000),
+    ]);
+    expect(summary.withdrawals, const [
+      ClosingMovement(reason: 'Hielo', amount: -1000),
+      ClosingMovement(reason: 'Pasaje', amount: -500),
+    ]);
+    expect(summary.returnableRefunds, -300);
+    expect(summary.otherMovements, 700);
+    expect(summary.expectedAmount, 5900);
+  });
+
+  test('with no id, should read the close that ended last, its own '
+      'movements only', () async {
+    // Arrange — inserted in the other order.
+    await closedSession(
+      'newer',
+      openedAt: morning + 3 * hour,
+      closedAt: morning + 4 * hour,
+    );
+    await closedSession('older', openedAt: morning, closedAt: morning + hour);
+    await movement('m1', 'older', 'withdrawal', -1000, reason: 'Hielo');
+
+    // Act
+    final summary = await dataSource.read(sessionId: null, reprint: true);
+
+    // Assert
+    expect(summary.closedAt, morning + 4 * hour);
+    expect(summary.withdrawals, isEmpty);
+  });
+
+  test('should refuse when nothing is closed, the open session '
+      'included', () async {
+    // Arrange
+    await db.customStatement(
+      'INSERT INTO cash_sessions (id, created_at, updated_at, opened_at, '
+      "opening_float, status, opened_by_user_id) VALUES ('session-1', 1, 1, "
+      "$morning, 5000, 'open', 'user-admin')",
+    );
+
+    // Act & assert
+    for (final id in ['session-1', null]) {
+      await expectLater(
+        dataSource.read(sessionId: id, reprint: false),
+        throwsA(
+          isA<AppError>().having(
+            (e) => e.message,
+            'message',
+            PrintingStrings.closeNotFound,
+          ),
+        ),
+      );
+    }
+  });
+}
