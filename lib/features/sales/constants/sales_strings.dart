@@ -461,11 +461,13 @@ abstract final class SalesStrings {
   /// 2026-12-11).
   static const String refundOther = '{amount} por {method}, fuera del sistema';
 
-  /// BR-24, instead of money: what went on the tab is no longer owed.
-  static const String tabTitle = 'Se descuenta de lo que debe';
+  /// BR-24, instead of money. Whoever paid it already owes nothing, so this
+  /// does not say it comes off a debt.
+  static const String tabTitle = 'Se quita del fiado';
 
   /// `{amount}`, `{name}`.
   static const String tabTakenBack = '{amount} de la cuenta de {name}';
+  static const String tabTakenBackHelp = 'Si ya lo pagó, queda a su favor.';
   static const String voidReasonLabel = 'Motivo';
   static const String voidReasonHint = 'Por ejemplo: el cliente se arrepintió';
 

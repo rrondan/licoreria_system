@@ -166,6 +166,10 @@ class _VoidSaleDialogState extends State<_VoidSaleDialog> {
                     }),
                     style: AppTextStyles.bodyStrong,
                   ),
+                  const Text(
+                    SalesStrings.tabTakenBackHelp,
+                    style: AppTextStyles.bodySmall,
+                  ),
                 ],
                 AppSpacing.verticalMd,
                 TextFormField(

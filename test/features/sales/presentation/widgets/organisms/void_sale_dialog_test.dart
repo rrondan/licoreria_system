@@ -59,6 +59,9 @@ void main() {
     );
     expect(find.text(SalesStrings.refundTitle), findsNothing);
     expect(find.text('S/ 32.00 de la cuenta de Cliente Uno'), findsOneWidget);
+    // It may be paid already: then there is no debt for it to come off.
+    expect(find.text('Se quita del fiado'), findsOneWidget);
+    expect(find.text('Si ya lo pagó, queda a su favor.'), findsOneWidget);
   });
 
   testWidgets('with a reason it returns it trimmed', (tester) async {
