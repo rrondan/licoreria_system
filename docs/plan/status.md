@@ -469,16 +469,16 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Eight findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Nine findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
-D11, narrowed the same day by the sales screen) and D15 (opened 2026-12-11 by the PR #11 re-audit,
-a test name). D4 gained a row on 2026-12-11 (the sales widgets,
+D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
+a test name) and D16 (opened 2026-12-12 by the PR #17 audit, the architecture check). D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven, then eight. D1 and
+then seven, then eight, then nine. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -666,6 +666,26 @@ is. **Closes:** rename one of those tests to the documented name, or update the 
 
 This entry was lost for part of 2026-12-11; see the incident log.
 
+### D16 — PR #17 audit suggestions not taken in that PR — opened 2026-12-12
+
+The PR #17 audit (`17a1935`, 2026-12-12) found nothing that blocks and left five suggestions. The
+developer chose to note them and approve the pull request as it is. The first four are about
+`tool/src/architecture_checker.dart`, which that pull request adds. Each of the four was reproduced
+on 2026-12-12 by running the checker on a sample.
+
+| # | Suggestion | Closes with |
+|---|---|---|
+| D16.1 | **Dot shorthands are not checked.** `EdgeInsets a = .all(8)` and `const Color a = const .new(0xFFB23A5E)` report nothing; `EdgeInsets.all(8)` and `Color(0xFFB23A5E)` do (ADR-0010). | The checker handles the dot-shorthand nodes, with a test. It resolves no types, so rejecting a number in `.all`, `.only`, `.symmetric` and `.fromLTRB` is the practical form for sizes. |
+| D16.2 | **`domain/` may import the data code in `core/`.** `core/database/`, `core/datasources/` and `package:sqlite3` report nothing, although prohibition 1 bars `domain/` from data code. | Those three are added to `_notForDomain`, with a test. |
+| D16.3 | **A doc comment can fail the build.** `/// Never use [Colors.red] here.` is reported as a colour literal, against the checker's own promise that a comment never raises a false alarm. A `//` comment is not affected. | The checker skips the references inside a comment, with a test. |
+| D16.4 | **Calls that use only tokens are reported.** `Color.lerp(AppColors.a, AppColors.b, t)` is reported as a colour literal, `TextStyle.lerp(...)` as a `TextStyle`, and `EdgeInsets.lerp(a, b, 0.5)` as a size. ADR-0019 expects an explicit, auditable exception route, and the checker has none. | Those calls are let through, with a test, or the exception route exists. |
+| D16.5 | **The description of PR #17 does not say that `REVIEW.md` changes.** Reviews no longer report what `tool/check_architecture.dart` fails on, so the red Windows check is what stops it, and ADR-0040 says that check cannot be made required. The `audit-pr` review still treats a failing CI as blocking. | **Closed 2026-12-12**: the description of PR #17 says it now. See Decisions made, 2026-12-12. |
+
+**Why not now:** nothing under `lib/` falls into the first four today, so no violation is hidden and
+no build fails. **Closes:** D16.1 to D16.4 in the next pull request that touches the checker, or as
+soon as one of them hides a violation or fails a build. D16.1 and D16.2 come first: they let
+violations through in silence.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -819,6 +839,15 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — The PR #17 audit: nothing blocking, five suggestions noted as D16
+
+The audit of `17a1935` found nothing that blocks. The developer chose to merge the pull request as
+it was and note its five suggestions as D16.
+
+- **5, the description did not say that `REVIEW.md` changes: taken (D16.5 closed).** The developer
+  agreed to add it to the description of PR #17, after the merge. No file changed.
+- **1 to 4, gaps in the architecture check: not taken yet.** They stay open as D16.1 to D16.4.
 
 ### 2026-12-12 — The second audit of PR #16: nothing blocking, seven of ten suggestions taken
 
