@@ -16,7 +16,11 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dar
 /// Clipped rather than overflowing: a table cell is a fixed width, and a pill
 /// cut at its edge is better than a stripe of overflow paint.
 class ProductChips extends StatelessWidget {
-  const ProductChips({required this.product, this.withStock = false, super.key});
+  const ProductChips({
+    required this.product,
+    this.withStock = false,
+    super.key,
+  });
 
   final Product product;
 

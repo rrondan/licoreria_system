@@ -8,10 +8,18 @@ name: Windows
 # It also publishes the built binary as an artifact, so going to the store does not
 # mean compiling there.
 
+# One run per change, and none when only documents change (ADR-0040). The two
+# lists must stay equal.
 on:
   push:
-    branches: ['**']
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 # Least privilege: the job only reads the repository. Uploading an artifact
@@ -20,9 +28,14 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer push to the same branch supersedes this run.
-  group: windows-${{ github.ref }}
+  # A newer push to a pull request supersedes its run. A run on `main` is never
+  # cancelled: each merge keeps its own result.
+  group: windows-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+
+env:
+  FVM_VERSION: 4.3.2
+  FVM_SHA256: 97696d118ad35bf25dc91fd28c70bb3d77b6d1fee6658fbd744e838b5f81da4a
 
 jobs:
   build:
@@ -34,22 +47,42 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Install FVM
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP\fvm.zip"
+          Invoke-WebRequest -OutFile $archive -Uri "https://github.com/leoafarias/fvm/releases/download/$env:FVM_VERSION/fvm-$env:FVM_VERSION-windows-x64.zip"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:FVM_SHA256) { throw 'The FVM archive has another checksum.' }
+          Expand-Archive $archive -DestinationPath $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\fvm" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Restore Flutter
+        uses: actions/cache@v4
         with:
-          # Reads environment.flutter from pubspec.yaml — the exact pinned version,
-          # never a channel (ADR-0015). One source of truth for CI and local dev.
-          flutter-version-file: pubspec.yaml
-          channel: stable
-          cache: true
+          path: ~/fvm/versions
+          key: fvm-${{ runner.os }}-${{ hashFiles('.fvmrc') }}
+
+      - name: Restore packages
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Pub/Cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      # The exact version of .fvmrc, never a channel (ADR-0015). One source of truth
+      # for CI and local development.
+      - name: Install Flutter
+        run: |
+          fvm config --no-use-git-cache --no-update-check
+          fvm install --skip-pub-get
 
       - name: Report versions
         run: |
-          flutter --version
-          dart --version
+          fvm flutter --version
+          fvm dart --version
 
       - name: Install dependencies
-        run: flutter pub get
+        run: fvm flutter pub get
 
       # Generated code is not versioned (ADR-0016 rule 3), so a fresh clone does not
       # compile until this runs. Doing it here is what proves the repository is
@@ -62,19 +95,36 @@ jobs:
         shell: pwsh
         run: |
           if (Select-String -Path pubspec.yaml -Pattern '^\s+build_runner:' -Quiet) {
-            dart run build_runner build --delete-conflicting-outputs
+            fvm dart run build_runner build --delete-conflicting-outputs
           } else {
             Write-Host 'build_runner is not a dependency yet (pre-Phase 0) - skipping codegen.'
           }
 
+      # Only versioned files, and not drift's generated schemas (ADR-0016). In groups
+      # of 50, because Windows cuts a longer command line.
+      - name: Check the format
+        shell: bash
+        run: >-
+          git ls-files -z 'lib/*.dart' 'test/*.dart' 'tool/*.dart' ':!test/core/database/generated' |
+          xargs -0 -n 50 fvm dart format --output=none --set-exit-if-changed
+
       - name: Analyze
-        run: flutter analyze
+        run: fvm flutter analyze
 
       - name: Test
-        run: flutter test
+        run: fvm flutter test --coverage
+
+      # The figure is recorded, it does not block (ADR-0018, rule 6).
+      - name: Record the coverage
+        continue-on-error: true
+        shell: bash
+        run: fvm dart run tool/coverage_report.dart >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the architecture
+        run: fvm dart run tool/check_architecture.dart
 
       - name: Build Windows release
-        run: flutter build windows --release
+        run: fvm flutter build windows --release
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4

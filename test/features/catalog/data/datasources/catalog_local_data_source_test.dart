@@ -30,16 +30,18 @@ void main() {
   setUp(() async {
     db = openTestDatabase();
     dataSource = _dataSourceOn(db, const Clock());
-    await db.into(db.categoriesTable).insert(
-      const Category(
-        id: 'cat-1',
-        name: 'Cerveza',
-        sortOrder: 0,
-        createdAt: 1,
-        updatedAt: 1,
-        deletedAt: null,
-      ).toInsertable(),
-    );
+    await db
+        .into(db.categoriesTable)
+        .insert(
+          const Category(
+            id: 'cat-1',
+            name: 'Cerveza',
+            sortOrder: 0,
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: null,
+          ).toInsertable(),
+        );
   });
 
   tearDown(() => db.close());
@@ -64,19 +66,21 @@ void main() {
     test('should emit a product with its packagings', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p2',
-          factor: 12,
-          name: 'Jaba x12',
-          barcode: null,
-          price: 4500,
-          isDefault: false,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              name: 'Jaba x12',
+              barcode: null,
+              price: 4500,
+              isDefault: false,
+            ).toInsertable(),
+          );
 
       // Act
       final entries = await dataSource.watchCatalog().first;
@@ -90,13 +94,19 @@ void main() {
     test('should order packagings by factor so the unit comes first', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p2', factor: 12, barcode: null, isDefault: false)
-            .toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
 
       // Act
       final entries = await dataSource.watchCatalog().first;
@@ -110,22 +120,29 @@ void main() {
     test('should exclude soft-deleted products and packagings', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-gone', name: 'Borrado', deletedAt: 99)
-            .toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p2',
-          factor: 12,
-          barcode: null,
-          isDefault: false,
-          deletedAt: 99,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              id: 'prod-gone',
+              name: 'Borrado',
+              deletedAt: 99,
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+              deletedAt: 99,
+            ).toInsertable(),
+          );
 
       // Act
       final entries = await dataSource.watchCatalog().first;
@@ -138,12 +155,12 @@ void main() {
 
     test('should keep an inactive product visible', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(isActive: false).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(buildProduct(isActive: false).toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
 
       // Act
       final entries = await dataSource.watchCatalog().first;
@@ -155,8 +172,7 @@ void main() {
       expect(entries.single.product.isActive, isFalse);
     });
 
-    test('should keep a product with no packagings rather than hide it',
-        () async {
+    test('should keep a product with no packagings rather than hide it', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
 
@@ -174,15 +190,17 @@ void main() {
     test('should re-emit when a packaging price changes', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
       final emissions = dataSource.watchCatalog().take(2).toList();
 
       // Act
-      await db.update(db.packagingsTable).replace(
-        buildPackaging(id: 'p1', factor: 1, price: 450).toInsertable(),
-      );
+      await db
+          .update(db.packagingsTable)
+          .replace(
+            buildPackaging(id: 'p1', factor: 1, price: 450).toInsertable(),
+          );
 
       // Assert
       // The reason the query is a join rather than a watch on `products`: a price
@@ -196,34 +214,43 @@ void main() {
   group('findByBarcode', () {
     setUp(() async {
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1, barcode: '7750182001019')
-            .toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p2',
-          factor: 12,
-          name: 'Jaba x12',
-          barcode: null,
-          price: 4500,
-          isDefault: false,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p1',
+              factor: 1,
+              barcode: '7750182001019',
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              name: 'Jaba x12',
+              barcode: null,
+              price: 4500,
+              isDefault: false,
+            ).toInsertable(),
+          );
     });
 
-    test('BR-04: should return the product owning the matching packaging',
-        () async {
-      // Arrange & Act
-      final entry = await dataSource.findByBarcode('7750182001019');
+    test(
+      'BR-04: should return the product owning the matching packaging',
+      () async {
+        // Arrange & Act
+        final entry = await dataSource.findByBarcode('7750182001019');
 
-      // Assert
-      expect(entry, isNotNull);
-      expect(entry!.product.id, 'prod-1');
-      // The whole aggregate comes back, not just the matched packaging: the screen
-      // shows the product, and Phase 2's cart will need the siblings anyway.
-      expect(entry.packagings, hasLength(2));
-    });
+        // Assert
+        expect(entry, isNotNull);
+        expect(entry!.product.id, 'prod-1');
+        // The whole aggregate comes back, not just the matched packaging: the screen
+        // shows the product, and Phase 2's cart will need the siblings anyway.
+        expect(entry.packagings, hasLength(2));
+      },
+    );
 
     test('should return null when nothing matches', () async {
       // Arrange & Act
@@ -235,42 +262,48 @@ void main() {
       expect(entry, isNull);
     });
 
-    test('should ignore a soft-deleted packaging holding the same barcode',
-        () async {
-      // Arrange
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p3',
-          factor: 6,
-          barcode: '9990000000001',
-          isDefault: false,
-          deletedAt: 99,
-        ).toInsertable(),
-      );
+    test(
+      'should ignore a soft-deleted packaging holding the same barcode',
+      () async {
+        // Arrange
+        await db
+            .into(db.packagingsTable)
+            .insert(
+              buildPackaging(
+                id: 'p3',
+                factor: 6,
+                barcode: '9990000000001',
+                isDefault: false,
+                deletedAt: 99,
+              ).toInsertable(),
+            );
 
-      // Act
-      final entry = await dataSource.findByBarcode('9990000000001');
+        // Act
+        final entry = await dataSource.findByBarcode('9990000000001');
 
-      // Assert
-      // The index enforcing INV-04 also excludes deleted rows, so a deleted
-      // packaging releases its barcode. A query that still saw it would report a
-      // duplicate the schema deliberately allows.
-      expect(entry, isNull);
-    });
+        // Assert
+        // The index enforcing INV-04 also excludes deleted rows, so a deleted
+        // packaging releases its barcode. A query that still saw it would report a
+        // duplicate the schema deliberately allows.
+        expect(entry, isNull);
+      },
+    );
 
     test('should match a barcode on a non-default packaging', () async {
       // Arrange
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p4',
-          factor: 6,
-          name: 'Six-pack',
-          barcode: '7750182002023',
-          price: 2000,
-          isDefault: false,
-          type: PackagingType.sale,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p4',
+              factor: 6,
+              name: 'Six-pack',
+              barcode: '7750182002023',
+              price: 2000,
+              isDefault: false,
+              type: PackagingType.sale,
+            ).toInsertable(),
+          );
 
       // Act
       final entry = await dataSource.findByBarcode('7750182002023');
@@ -325,18 +358,15 @@ void main() {
       // Assert
       expect(links.keys, unorderedEquals([unit.id, crate.id]));
       expect(links[unit.id]!.map((l) => l.quantity), [1]);
-      expect(
-        links[crate.id]!.map((l) => l.quantity),
-        unorderedEquals([12, 1]),
-      );
+      expect(links[crate.id]!.map((l) => l.quantity), unorderedEquals([12, 1]));
     });
 
     test('should leave out a product with no links at all', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1').toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1').toInsertable());
 
       // Act
       final links = await dataSource.findReturnableLinks('prod-1');
@@ -348,19 +378,21 @@ void main() {
     test('should ignore a soft-deleted link', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.productsTable).insert(
-        buildProduct(
-          id: 'prod-returnable',
-          isReturnable: true,
-          isChillable: false,
-        ).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'pack-1').toInsertable(),
-      );
-      await db.into(db.packagingReturnablesTable).insert(
-        buildReturnableLink(id: 'gone', deletedAt: 5).toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              id: 'prod-returnable',
+              isReturnable: true,
+              isChillable: false,
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'pack-1').toInsertable());
+      await db
+          .into(db.packagingReturnablesTable)
+          .insert(buildReturnableLink(id: 'gone', deletedAt: 5).toInsertable());
 
       // Act
       final links = await dataSource.findReturnableLinks('prod-1');
@@ -398,12 +430,13 @@ void main() {
     }
 
     Future<int> liveLinksTo(String productId) async {
-      final rows = await (db.select(db.packagingReturnablesTable)..where(
-            (row) =>
-                row.returnableProductId.equals(productId) &
-                row.deletedAt.isNull(),
-          ))
-          .get();
+      final rows =
+          await (db.select(db.packagingReturnablesTable)..where(
+                (row) =>
+                    row.returnableProductId.equals(productId) &
+                    row.deletedAt.isNull(),
+              ))
+              .get();
       return rows.length;
     }
 
@@ -445,33 +478,39 @@ void main() {
         await (db.update(db.packagingReturnablesTable)..where(
               (row) => row.packagingId.equals(pilsen.packagings.single.id),
             ))
-            .write(const PackagingReturnablesTableCompanion(deletedAt: Value(1)));
+            .write(
+              const PackagingReturnablesTableCompanion(deletedAt: Value(1)),
+            );
       });
 
       expect(names, ['Cerveza Cusqueña 620ml retornable']);
     });
 
-    test('findPackagingsLinkingTo should skip a soft-deleted packaging',
-        () async {
-      final names = await linkingNamesAfter((pilsen) async {
-        await (db.update(db.packagingsTable)
-              ..where((row) => row.id.equals(pilsen.packagings.single.id)))
-            .write(const PackagingsTableCompanion(deletedAt: Value(1)));
-      });
+    test(
+      'findPackagingsLinkingTo should skip a soft-deleted packaging',
+      () async {
+        final names = await linkingNamesAfter((pilsen) async {
+          await (db.update(db.packagingsTable)
+                ..where((row) => row.id.equals(pilsen.packagings.single.id)))
+              .write(const PackagingsTableCompanion(deletedAt: Value(1)));
+        });
 
-      expect(names, ['Cerveza Cusqueña 620ml retornable']);
-    });
+        expect(names, ['Cerveza Cusqueña 620ml retornable']);
+      },
+    );
 
-    test('findPackagingsLinkingTo should skip a soft-deleted product',
-        () async {
-      final names = await linkingNamesAfter((pilsen) async {
-        await (db.update(db.productsTable)
-              ..where((row) => row.id.equals(pilsen.product.id)))
-            .write(const ProductsTableCompanion(deletedAt: Value(1)));
-      });
+    test(
+      'findPackagingsLinkingTo should skip a soft-deleted product',
+      () async {
+        final names = await linkingNamesAfter((pilsen) async {
+          await (db.update(db.productsTable)
+                ..where((row) => row.id.equals(pilsen.product.id)))
+              .write(const ProductsTableCompanion(deletedAt: Value(1)));
+        });
 
-      expect(names, ['Cerveza Cusqueña 620ml retornable']);
-    });
+        expect(names, ['Cerveza Cusqueña 620ml retornable']);
+      },
+    );
 
     test('findPackagingsLinkingTo should group several packagings of one '
         'product, by factor', () async {
@@ -631,22 +670,24 @@ void main() {
       expect((await db.select(db.syncOutboxTable).get()).length, outboxBefore);
     });
 
-    test('saveProduct should keep every link while it stays returnable',
-        () async {
-      // Arrange
-      final bottle = await seededEnvase('Botella 650ml retornable');
+    test(
+      'saveProduct should keep every link while it stays returnable',
+      () async {
+        // Arrange
+        final bottle = await seededEnvase('Botella 650ml retornable');
 
-      // Act
-      await dataSource.saveProduct(
-        product: bottle.product.copyWith(name: 'Botella 650ml'),
-        isNew: false,
-        packagings: bottle.packagings,
-        returnableLinksByPackagingId: const {},
-      );
+        // Act
+        await dataSource.saveProduct(
+          product: bottle.product.copyWith(name: 'Botella 650ml'),
+          isNew: false,
+          packagings: bottle.packagings,
+          returnableLinksByPackagingId: const {},
+        );
 
-      // Assert
-      expect(await liveLinksTo(bottle.product.id), 4);
-    });
+        // Assert
+        expect(await liveLinksTo(bottle.product.id), 4);
+      },
+    );
 
     test('findPackagingsLinkingTo should translate a database failure into '
         'an AppError', () async {
@@ -665,32 +706,31 @@ void main() {
   });
 
   group('against the demo seed', () {
-    test('should return the twelve seeded products with their packagings',
-        () async {
-      // Arrange
-      await db.close();
-      db = openTestDatabase();
-      dataSource = _dataSourceOn(db, const Clock());
-      await DemoSeed.apply(db);
+    test(
+      'should return the twelve seeded products with their packagings',
+      () async {
+        // Arrange
+        await db.close();
+        db = openTestDatabase();
+        dataSource = _dataSourceOn(db, const Clock());
+        await DemoSeed.apply(db);
 
-      // Act
-      final entries = await dataSource.watchCatalog().first;
+        // Act
+        final entries = await dataSource.watchCatalog().first;
 
-      // Assert
-      // The realistic case, and the one that catches an ordering or grouping bug
-      // that three hand-built rows would not.
-      expect(entries, hasLength(12));
-      expect(
-        entries.every((entry) => entry.packagings.isNotEmpty),
-        isTrue,
-      );
-      expect(
-        entries.map((entry) => entry.product.name).toList(),
-        orderedEquals(
-          entries.map((entry) => entry.product.name).toList()..sort(),
-        ),
-      );
-    });
+        // Assert
+        // The realistic case, and the one that catches an ordering or grouping bug
+        // that three hand-built rows would not.
+        expect(entries, hasLength(12));
+        expect(entries.every((entry) => entry.packagings.isNotEmpty), isTrue);
+        expect(
+          entries.map((entry) => entry.product.name).toList(),
+          orderedEquals(
+            entries.map((entry) => entry.product.name).toList()..sort(),
+          ),
+        );
+      },
+    );
 
     test('should find the seeded Pilsen by its unit barcode', () async {
       // Arrange
@@ -736,7 +776,10 @@ void main() {
 
       // ADR-0029 rule 1: the outbox row is written in the same transaction.
       final outbox = await db.select(db.syncOutboxTable).get();
-      expect(outbox.map((row) => row.entity), containsAll(['products', 'packagings']));
+      expect(
+        outbox.map((row) => row.entity),
+        containsAll(['products', 'packagings']),
+      );
       expect(
         outbox.firstWhere((row) => row.entity == 'products').entityId,
         'prod-new',
@@ -788,15 +831,15 @@ void main() {
       );
       // ...then, while she edits, a sale moves stock, a purchase moves cost
       // and the listing deactivates the product.
-      await (db.update(db.productsTable)
-            ..where((row) => row.id.equals('prod-1')))
-          .write(
-            const ProductsTableCompanion(
-              currentStock: Value(40),
-              averageCost: Value(325),
-              isActive: Value(false),
-            ),
-          );
+      await (db.update(
+        db.productsTable,
+      )..where((row) => row.id.equals('prod-1'))).write(
+        const ProductsTableCompanion(
+          currentStock: Value(40),
+          averageCost: Value(325),
+          isActive: Value(false),
+        ),
+      );
 
       // Act — the form saves what it opened with, plus her rename.
       final entry = await dataSource.saveProduct(
@@ -821,9 +864,9 @@ void main() {
     test('INV-08: rejects a returnable link whose product is not a '
         'returnable', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-not-returnable').toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(buildProduct(id: 'prod-not-returnable').toInsertable());
       final product = buildProduct(id: 'prod-2');
       final packaging = buildPackaging(id: 'pack-2', productId: 'prod-2');
 
@@ -845,9 +888,7 @@ void main() {
       // Assert
       await expectLater(
         saveWithBadLink,
-        throwsA(
-          isA<AppError>().having((e) => e.code, 'code', 'INV-08'),
-        ),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'INV-08')),
       );
       // Nothing partial survives: the new product's insert rolled back with
       // the rejected link. The pre-existing product used as the (invalid)
@@ -860,33 +901,40 @@ void main() {
       );
     });
 
-    test('INV-04: two products with no barcode can coexist when it is NULL',
-        () async {
-      // Arrange — why QuickAddProductUseCase stores NULL, never '' (PR #1
-      // review): the unique index exempts NULL and nothing else.
-      Future<void> saveBarcodeless(String id, String? barcode) =>
-          dataSource.saveProduct(
-            product: buildProduct(id: id),
-            isNew: true,
-            packagings: [
-              buildPackaging(id: 'pack-$id', productId: id, barcode: barcode),
-            ],
-            returnableLinksByPackagingId: const {},
-          );
+    test(
+      'INV-04: two products with no barcode can coexist when it is NULL',
+      () async {
+        // Arrange — why QuickAddProductUseCase stores NULL, never '' (PR #1
+        // review): the unique index exempts NULL and nothing else.
+        Future<void> saveBarcodeless(String id, String? barcode) =>
+            dataSource.saveProduct(
+              product: buildProduct(id: id),
+              isNew: true,
+              packagings: [
+                buildPackaging(id: 'pack-$id', productId: id, barcode: barcode),
+              ],
+              returnableLinksByPackagingId: const {},
+            );
 
-      // Act & Assert
-      await saveBarcodeless('a', null);
-      await expectLater(saveBarcodeless('b', null), completes);
-      await saveBarcodeless('c', '');
-      await expectLater(saveBarcodeless('d', ''), throwsA(isA<AppError>()));
-    });
+        // Act & Assert
+        await saveBarcodeless('a', null);
+        await expectLater(saveBarcodeless('b', null), completes);
+        await saveBarcodeless('c', '');
+        await expectLater(saveBarcodeless('d', ''), throwsA(isA<AppError>()));
+      },
+    );
 
     test('should persist the returnable links a packaging implies', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
-            .toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              id: 'prod-crate',
+              isReturnable: true,
+              isChillable: false,
+            ).toInsertable(),
+          );
       final product = buildProduct(id: 'prod-3');
       final packaging = buildPackaging(id: 'pack-3', productId: 'prod-3');
 
@@ -916,10 +964,15 @@ void main() {
     test('should remove a returnable link that is no longer in the desired '
         'set', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
-            .toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              id: 'prod-crate',
+              isReturnable: true,
+              isChillable: false,
+            ).toInsertable(),
+          );
       final product = buildProduct(id: 'prod-4');
       final packaging = buildPackaging(id: 'pack-4', productId: 'prod-4');
       await dataSource.saveProduct(
@@ -990,10 +1043,15 @@ void main() {
       // Arrange — two links share the same id: the first insert (and its
       // outbox row) succeeds, the second collides on the primary key and
       // has to take everything written before it in this call down with it.
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-crate', isReturnable: true, isChillable: false)
-            .toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              id: 'prod-crate',
+              isReturnable: true,
+              isChillable: false,
+            ).toInsertable(),
+          );
       final product = buildProduct(id: 'prod-fail-2');
       final packaging = buildPackaging(
         id: 'pack-fail-2',
@@ -1042,9 +1100,9 @@ void main() {
   group('setProductActive', () {
     test('should toggle is_active and be reversible', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-toggle').toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(buildProduct(id: 'prod-toggle').toInsertable());
 
       // Act
       await dataSource.setProductActive('prod-toggle', isActive: false);
@@ -1064,9 +1122,9 @@ void main() {
 
     test('should write an outbox row for the toggle', () async {
       // Arrange
-      await db.into(db.productsTable).insert(
-        buildProduct(id: 'prod-toggle').toInsertable(),
-      );
+      await db
+          .into(db.productsTable)
+          .insert(buildProduct(id: 'prod-toggle').toInsertable());
 
       // Act
       await dataSource.setProductActive('prod-toggle', isActive: false);
@@ -1086,9 +1144,9 @@ void main() {
     test('INV-02: refuses to deactivate the only active packaging', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(id: 'p1', factor: 1).toInsertable());
 
       // Act
       Future<void> deactivateOnly() =>
@@ -1107,17 +1165,21 @@ void main() {
         'default is deactivated', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p2',
-          factor: 12,
-          barcode: null,
-          isDefault: false,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+            ).toInsertable(),
+          );
 
       // Act
       await dataSource.setPackagingActive('p1', isActive: false);
@@ -1135,17 +1197,21 @@ void main() {
         'status', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
-      );
-      await db.into(db.packagingsTable).insert(
-        buildPackaging(
-          id: 'p2',
-          factor: 12,
-          barcode: null,
-          isDefault: false,
-        ).toInsertable(),
-      );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+            ).toInsertable(),
+          );
       await dataSource.setPackagingActive('p1', isActive: false);
 
       // Act

@@ -35,10 +35,10 @@ Two platforms are versioned, and they have different jobs (ADR-0035, which super
 - **Windows is the development and the deployment target.** Day-to-day work, manual walkthroughs and
   the final acceptance tests happen on Windows, the OS installed on the store's PC. The release build
   and the installer are Windows-only.
-- **macOS must keep compiling.** `.github/workflows/macos.yml` builds it on every push; a red build
-  there is a defect to fix, not an accepted limitation. Launch it by hand on the developer's Mac only
-  when a change could plausibly affect it — a new plugin, a native dependency, anything under
-  `macos/`.
+- **macOS must keep compiling.** `.github/workflows/macos.yml` builds it on every pull request and on
+  `main` (ADR-0040); a red build there is a defect to fix, not an accepted limitation. Launch it by
+  hand on the developer's Mac only when a change could plausibly affect it — a new plugin, a native
+  dependency, anything under `macos/`.
 
 That second platform is what keeps the architecture honest:
 
@@ -241,6 +241,7 @@ at 00:30 belongs to the previous day. Never group by the raw date.
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 fvm flutter analyze
+fvm dart run tool/check_architecture.dart
 fvm flutter test
 fvm flutter run -d windows --dart-define=SEED=demo
 fvm flutter build windows --release

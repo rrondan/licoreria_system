@@ -71,11 +71,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       final packagings = database.packagingsTable;
 
       final matches =
-          await (database.select(packagings)
-                ..where(
-                  (row) =>
-                      row.barcode.equals(barcode) & row.deletedAt.isNull(),
-                ))
+          await (database.select(packagings)..where(
+                (row) => row.barcode.equals(barcode) & row.deletedAt.isNull(),
+              ))
               .get();
 
       if (matches.isEmpty) return null;
@@ -95,8 +93,8 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       final packaging = matches.single;
       final product =
           await (database.select(database.productsTable)..where(
-                (row) => row.id.equals(packaging.productId) &
-                    row.deletedAt.isNull(),
+                (row) =>
+                    row.id.equals(packaging.productId) & row.deletedAt.isNull(),
               ))
               .getSingleOrNull();
 
@@ -234,9 +232,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
       final Product stored;
       if (isNew) {
-        await database.into(database.productsTable).insert(
-          product.toInsertable(),
-        );
+        await database
+            .into(database.productsTable)
+            .insert(product.toInsertable());
         stored = product;
       } else {
         // Only what the edit form owns, plus `updated_at`. Replacing the whole
@@ -271,10 +269,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         payload: CatalogOutboxSerializer.product(stored),
       );
 
-      final existingPackagingRows =
-          await (database.select(database.packagingsTable)
-                ..where((row) => row.productId.equals(product.id)))
-              .get();
+      final existingPackagingRows = await (database.select(
+        database.packagingsTable,
+      )..where((row) => row.productId.equals(product.id))).get();
       final existingPackagingIds = existingPackagingRows
           .map((row) => row.id)
           .toSet();
@@ -282,13 +279,13 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       for (final packaging in packagings) {
         final packagingIsNew = !existingPackagingIds.contains(packaging.id);
         if (packagingIsNew) {
-          await database.into(database.packagingsTable).insert(
-            packaging.toInsertable(),
-          );
+          await database
+              .into(database.packagingsTable)
+              .insert(packaging.toInsertable());
         } else {
-          await database.update(database.packagingsTable).replace(
-            packaging.toInsertable(),
-          );
+          await database
+              .update(database.packagingsTable)
+              .replace(packaging.toInsertable());
         }
         await _outbox.write(
           entity: 'packagings',
@@ -315,13 +312,15 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
           await (database.select(database.packagingsTable)
                 ..where(
                   (row) =>
-                      row.productId.equals(product.id) &
-                      row.deletedAt.isNull(),
+                      row.productId.equals(product.id) & row.deletedAt.isNull(),
                 )
                 ..orderBy([(row) => OrderingTerm(expression: row.factor)]))
               .get();
 
-      return ProductWithPackagings(product: stored, packagings: freshPackagings);
+      return ProductWithPackagings(
+        product: stored,
+        packagings: freshPackagings,
+      );
     }, context: 'saveProduct');
   }
 
@@ -379,10 +378,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     if (linked.isEmpty) return;
 
     // One statement for the whole set; the outbox still gets a row per link.
-    await (database.delete(database.packagingReturnablesTable)..where(
-          (row) => row.id.isIn(linked.map((link) => link.id)),
-        ))
-        .go();
+    await (database.delete(
+      database.packagingReturnablesTable,
+    )..where((row) => row.id.isIn(linked.map((link) => link.id)))).go();
     for (final link in linked) {
       await _outbox.write(
         entity: 'packaging_returnables',
@@ -427,13 +425,13 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     for (final link in desired) {
       final linkIsNew = !existingIds.contains(link.id);
       if (linkIsNew) {
-        await database.into(database.packagingReturnablesTable).insert(
-          link.toInsertable(),
-        );
+        await database
+            .into(database.packagingReturnablesTable)
+            .insert(link.toInsertable());
       } else {
-        await database.update(database.packagingReturnablesTable).replace(
-          link.toInsertable(),
-        );
+        await database
+            .update(database.packagingReturnablesTable)
+            .replace(link.toInsertable());
       }
       await _outbox.write(
         entity: 'packaging_returnables',
@@ -469,7 +467,10 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
   /// remaining active packaging, and promotes another active packaging to
   /// default when the one being deactivated held that role — INV-01's "at
   /// least one" half.
-  Future<void> setPackagingActive(String packagingId, {required bool isActive}) {
+  Future<void> setPackagingActive(
+    String packagingId, {
+    required bool isActive,
+  }) {
     return transaction(() async {
       final packaging = await (database.select(
         database.packagingsTable,
@@ -555,9 +556,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
   Future<Category> createCategory(Category category) {
     return transaction(() async {
-      await database.into(database.categoriesTable).insert(
-        category.toInsertable(),
-      );
+      await database
+          .into(database.categoriesTable)
+          .insert(category.toInsertable());
       await _outbox.write(
         entity: 'categories',
         entityId: category.id,
@@ -576,7 +577,11 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       )..where((row) => row.id.equals(id))).write(
         CategoriesTableCompanion(name: Value(name), updatedAt: Value(now)),
       );
-      await _writeOutboxById(entity: 'categories', entityId: id, operation: 'update');
+      await _writeOutboxById(
+        entity: 'categories',
+        entityId: id,
+        operation: 'update',
+      );
     }, context: 'renameCategory');
   }
 

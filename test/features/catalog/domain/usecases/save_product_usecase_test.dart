@@ -165,28 +165,29 @@ void main() {
     expect(result.errorOrNull?.code, 'INV-01');
   });
 
-  test('INV-01: rejects a product with two active default packagings',
-      () async {
-    // Arrange
-    final params = SaveProductParams(
-      product: buildProduct(),
-      isNew: true,
-      packagings: [
-        buildPackaging(id: 'p1', factor: 1, isDefault: true),
-        buildPackaging(id: 'p2', factor: 12, isDefault: true),
-      ],
-      returnableLinksByPackagingId: const {},
-    );
-
-    // Act
-    final result = await useCase(params);
-
-    // Assert
-    expect(result.errorOrNull?.code, 'INV-01');
-  });
-
   test(
-      'INV-01: an inactive default does not count, and does not block a '
+    'INV-01: rejects a product with two active default packagings',
+    () async {
+      // Arrange
+      final params = SaveProductParams(
+        product: buildProduct(),
+        isNew: true,
+        packagings: [
+          buildPackaging(id: 'p1', factor: 1, isDefault: true),
+          buildPackaging(id: 'p2', factor: 12, isDefault: true),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final result = await useCase(params);
+
+      // Assert
+      expect(result.errorOrNull?.code, 'INV-01');
+    },
+  );
+
+  test('INV-01: an inactive default does not count, and does not block a '
       'valid active one', () async {
     // Arrange — the inactive packaging still carries isDefault=true from
     // before it was deactivated; only the active one should be counted.
@@ -236,94 +237,100 @@ void main() {
     expect(result.errorOrNull?.code, 'INV-05');
   });
 
-  test('INV-07: rejects a returnable whose base packaging has no price',
-      () async {
-    // Arrange
-    final params = SaveProductParams(
-      product: buildProduct(isReturnable: true, isChillable: false),
-      isNew: true,
-      packagings: [
-        buildPackaging(
-          factor: 1,
-          isDefault: true,
-          price: null,
-          type: PackagingType.purchase,
-          chilledSurcharge: null,
+  test(
+    'INV-07: rejects a returnable whose base packaging has no price',
+    () async {
+      // Arrange
+      final params = SaveProductParams(
+        product: buildProduct(isReturnable: true, isChillable: false),
+        isNew: true,
+        packagings: [
+          buildPackaging(
+            factor: 1,
+            isDefault: true,
+            price: null,
+            type: PackagingType.purchase,
+            chilledSurcharge: null,
+          ),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final result = await useCase(params);
+
+      // Assert
+      expect(result.errorOrNull?.code, 'INV-07');
+    },
+  );
+
+  test(
+    'should delegate to the repository once every invariant holds',
+    () async {
+      // Arrange
+      // A new product reaches the repository stamped with who created it.
+      final product = buildProduct();
+      final packagings = [buildPackaging(factor: 1, isDefault: true)];
+      final entry = buildEntry(product: product, packagings: packagings);
+      when(
+        () => repository.saveProduct(
+          product: product.copyWith(createdByUserId: 'user-admin'),
+          isNew: true,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
         ),
-      ],
-      returnableLinksByPackagingId: const {},
-    );
+      ).thenAnswer((_) async => Success(entry));
 
-    // Act
-    final result = await useCase(params);
-
-    // Assert
-    expect(result.errorOrNull?.code, 'INV-07');
-  });
-
-  test('should delegate to the repository once every invariant holds',
-      () async {
-    // Arrange
-    // A new product reaches the repository stamped with who created it.
-    final product = buildProduct();
-    final packagings = [buildPackaging(factor: 1, isDefault: true)];
-    final entry = buildEntry(product: product, packagings: packagings);
-    when(
-      () => repository.saveProduct(
-        product: product.copyWith(createdByUserId: 'user-admin'),
-        isNew: true,
-        packagings: packagings,
-        returnableLinksByPackagingId: const {},
-      ),
-    ).thenAnswer((_) async => Success(entry));
-
-    // Act
-    final result = await useCase(
-      SaveProductParams(
-        product: product,
-        isNew: true,
-        packagings: packagings,
-        returnableLinksByPackagingId: const {},
-      ),
-    );
-
-    // Assert
-    expect(result, Success<Object?, AppError>(entry));
-  });
-
-  test('should re-propagate a repository failure without reclassifying it',
-      () async {
-    // Arrange
-    const error = AppError.business(
-      message: 'el envase enlazado no es un envase',
-      code: 'INV-08',
-      context: 'saveProduct',
-    );
-    final packagings = [buildPackaging(factor: 1, isDefault: true)];
-    when(
-      () => repository.saveProduct(
-        product: any(named: 'product'),
-        isNew: any(named: 'isNew'),
-        packagings: any(named: 'packagings'),
-        returnableLinksByPackagingId: any(
-          named: 'returnableLinksByPackagingId',
+      // Act
+      final result = await useCase(
+        SaveProductParams(
+          product: product,
+          isNew: true,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
         ),
-      ),
-    ).thenAnswer((_) async => const Error(error));
+      );
 
-    // Act
-    final result = await useCase(
-      SaveProductParams(
-        product: buildProduct(),
-        isNew: true,
-        packagings: packagings,
-        returnableLinksByPackagingId: const {},
-      ),
-    );
+      // Assert
+      expect(result, Success<Object?, AppError>(entry));
+    },
+  );
 
-    // Assert
-    expect(result.errorOrNull, same(error));
-  });
+  test(
+    'should re-propagate a repository failure without reclassifying it',
+    () async {
+      // Arrange
+      const error = AppError.business(
+        message: 'el envase enlazado no es un envase',
+        code: 'INV-08',
+        context: 'saveProduct',
+      );
+      final packagings = [buildPackaging(factor: 1, isDefault: true)];
+      when(
+        () => repository.saveProduct(
+          product: any(named: 'product'),
+          isNew: any(named: 'isNew'),
+          packagings: any(named: 'packagings'),
+          returnableLinksByPackagingId: any(
+            named: 'returnableLinksByPackagingId',
+          ),
+        ),
+      ).thenAnswer((_) async => const Error(error));
+
+      // Act
+      final result = await useCase(
+        SaveProductParams(
+          product: buildProduct(),
+          isNew: true,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
+        ),
+      );
+
+      // Assert
+      expect(result.errorOrNull, same(error));
+    },
+  );
 
   group('who may save — BR-110, BR-113, BR-114', () {
     final packagings = [buildPackaging(factor: 1, isDefault: true)];
@@ -337,9 +344,7 @@ void main() {
           named: 'returnableLinksByPackagingId',
         ),
       ),
-    ).thenAnswer(
-      (_) async => Success(buildEntry(packagings: packagings)),
-    );
+    ).thenAnswer((_) async => Success(buildEntry(packagings: packagings)));
 
     Product savedProduct() =>
         verify(

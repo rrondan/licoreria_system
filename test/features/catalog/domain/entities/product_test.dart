@@ -13,7 +13,10 @@ void main() {
     });
 
     test('should flag zero and negative stock, which BR-23 allows', () {
-      expect(buildProduct(currentStock: 0, reorderLevel: 6).needsRestock, isTrue);
+      expect(
+        buildProduct(currentStock: 0, reorderLevel: 6).needsRestock,
+        isTrue,
+      );
       expect(
         buildProduct(currentStock: -2, reorderLevel: 6).needsRestock,
         isTrue,

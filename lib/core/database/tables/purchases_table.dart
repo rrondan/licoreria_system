@@ -14,7 +14,8 @@ class PurchasesTable extends Table with AuditedTable {
   String get tableName => 'purchases';
 
   /// Nullable: the store buys from people it does not record.
-  TextColumn get supplierId => text().nullable().references(SuppliersTable, #id)();
+  TextColumn get supplierId =>
+      text().nullable().references(SuppliersTable, #id)();
 
   IntColumn get occurredAt => integer()();
 

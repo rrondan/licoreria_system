@@ -1,6 +1,6 @@
 # ADR-0019: Run quality gates in CI, not only in local hooks
 
-Status: Accepted
+Status: Accepted; workflow triggers (rule 3) refined by ADR-0040
 Date: 2026-08-12
 
 ## Context

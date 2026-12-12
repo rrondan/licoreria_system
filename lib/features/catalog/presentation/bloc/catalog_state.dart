@@ -122,7 +122,8 @@ sealed class CatalogState with _$CatalogState {
   /// "what counts as a match" is a business question (BR-08) and not a widget's.
   List<ProductWithPackagings> get visibleProducts => [
     for (final entry in allProducts)
-      if (currentFilter.admits(entry) && entry.matches(currentSearchTerm)) entry,
+      if (currentFilter.admits(entry) && entry.matches(currentSearchTerm))
+        entry,
   ];
 
   /// The product the detail pane shows: the selected one while it is visible,
@@ -137,8 +138,7 @@ sealed class CatalogState with _$CatalogState {
 
   /// How many products each chip would show, before the search term — the
   /// "· 4" on the chip is about the catalog, not about what she typed.
-  int countFor(CatalogFilter filter) =>
-      allProducts.where(filter.admits).length;
+  int countFor(CatalogFilter filter) => allProducts.where(filter.admits).length;
 
   /// The category's name for the table's column. Empty when the category
   /// list has not arrived yet; the stream that delivers it is seconds behind

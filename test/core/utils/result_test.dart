@@ -26,21 +26,26 @@ void main() {
       expect(describe(failure), 'ko stock insuficiente');
     });
 
-    test('should compare structurally when two results carry the same value',
-        () {
-      // Arrange & Act & Assert
-      // Tests assert on whole results, so identity equality would make every
-      // expectation fail for the wrong reason.
-      expect(const Success<int, AppError>(7), const Success<int, AppError>(7));
-      expect(
-        const Error<int, AppError>(_failure),
-        const Error<int, AppError>(_failure),
-      );
-      expect(
-        const Success<int, AppError>(7),
-        isNot(const Success<int, AppError>(8)),
-      );
-    });
+    test(
+      'should compare structurally when two results carry the same value',
+      () {
+        // Arrange & Act & Assert
+        // Tests assert on whole results, so identity equality would make every
+        // expectation fail for the wrong reason.
+        expect(
+          const Success<int, AppError>(7),
+          const Success<int, AppError>(7),
+        );
+        expect(
+          const Error<int, AppError>(_failure),
+          const Error<int, AppError>(_failure),
+        );
+        expect(
+          const Success<int, AppError>(7),
+          isNot(const Success<int, AppError>(8)),
+        );
+      },
+    );
   });
 
   group('dataOrNull and errorOrNull', () {
@@ -157,33 +162,38 @@ void main() {
   });
 
   group('ResultFutureExtensions', () {
-    test('should map asynchronously when the awaited result is a success',
-        () async {
-      // Arrange
-      Future<Result<int, AppError>> operation() async => const Success(450);
+    test(
+      'should map asynchronously when the awaited result is a success',
+      () async {
+        // Arrange
+        Future<Result<int, AppError>> operation() async => const Success(450);
 
-      // Act
-      final mapped = await operation().mapAsync((data) async => data ~/ 100);
+        // Act
+        final mapped = await operation().mapAsync((data) async => data ~/ 100);
 
-      // Assert
-      expect(mapped, const Success<int, AppError>(4));
-    });
+        // Assert
+        expect(mapped, const Success<int, AppError>(4));
+      },
+    );
 
-    test('should short-circuit asynchronously when the awaited result failed',
-        () async {
-      // Arrange
-      Future<Result<int, AppError>> operation() async => const Error(_failure);
-      var chainRan = false;
+    test(
+      'should short-circuit asynchronously when the awaited result failed',
+      () async {
+        // Arrange
+        Future<Result<int, AppError>> operation() async =>
+            const Error(_failure);
+        var chainRan = false;
 
-      // Act
-      final chained = await operation().flatMapAsync<String>((data) async {
-        chainRan = true;
-        return const Success('unreachable');
-      });
+        // Act
+        final chained = await operation().flatMapAsync<String>((data) async {
+          chainRan = true;
+          return const Success('unreachable');
+        });
 
-      // Assert
-      expect(chainRan, isFalse);
-      expect(chained, const Error<String, AppError>(_failure));
-    });
+        // Assert
+        expect(chainRan, isFalse);
+        expect(chained, const Error<String, AppError>(_failure));
+      },
+    );
   });
 }

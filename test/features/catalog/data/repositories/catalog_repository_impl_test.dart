@@ -35,8 +35,7 @@ void main() {
   });
 
   group('watchCatalog', () {
-    test('ADR-0033: should absorb a re-emission whose contents did not change',
-        () async {
+    test('ADR-0033: should absorb a re-emission whose contents did not change', () async {
       // Arrange
       // Exactly what drift's `watch()` does: it re-emits on every write to a
       // watched table, including one that leaves the rows identical. The spike
@@ -64,8 +63,12 @@ void main() {
       // Arrange
       when(() => dataSource.watchCatalog()).thenAnswer(
         (_) => Stream.fromIterable([
-          [buildEntry(packagings: [buildPackaging(price: 400)])],
-          [buildEntry(packagings: [buildPackaging(price: 450)])],
+          [
+            buildEntry(packagings: [buildPackaging(price: 400)]),
+          ],
+          [
+            buildEntry(packagings: [buildPackaging(price: 450)]),
+          ],
         ]),
       );
 
@@ -79,21 +82,23 @@ void main() {
       expect(emissions, hasLength(2));
     });
 
-    test('should not swallow the first emission even when it is empty',
-        () async {
-      // Arrange
-      when(() => dataSource.watchCatalog()).thenAnswer(
-        (_) => Stream.fromIterable([<ProductWithPackagings>[]]),
-      );
+    test(
+      'should not swallow the first emission even when it is empty',
+      () async {
+        // Arrange
+        when(
+          () => dataSource.watchCatalog(),
+        ).thenAnswer((_) => Stream.fromIterable([<ProductWithPackagings>[]]));
 
-      // Act
-      final emissions = await repository.watchCatalog().toList();
+        // Act
+        final emissions = await repository.watchCatalog().toList();
 
-      // Assert
-      // "No products yet" and "still loading" are different screens.
-      expect(emissions, hasLength(1));
-      expect(emissions.single, isEmpty);
-    });
+        // Assert
+        // "No products yet" and "still loading" are different screens.
+        expect(emissions, hasLength(1));
+        expect(emissions.single, isEmpty);
+      },
+    );
   });
 
   group('findReturnableLinks', () {
@@ -102,9 +107,8 @@ void main() {
       final links = {
         'pack-1': [buildReturnableLink()],
       };
-      when(
-        () => dataSource.findReturnableLinks('prod-1'),
-      ).thenAnswer((_) async => links);
+      when(() => dataSource.findReturnableLinks('prod-1'))
+          .thenAnswer((_) async => links);
 
       // Act
       final result = await repository.findReturnableLinks('prod-1');
@@ -113,31 +117,32 @@ void main() {
       expect(result.dataOrNull, links);
     });
 
-    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
-        () async {
-      // Arrange
-      const original = AppError.persistence(
-        message: 'mensaje ya resuelto',
-        code: '5',
-        context: 'findReturnableLinks',
-      );
-      when(() => dataSource.findReturnableLinks(any())).thenThrow(original);
+    test(
+      'ADR-0006 rule 4: should re-propagate the error without reclassifying',
+      () async {
+        // Arrange
+        const original = AppError.persistence(
+          message: 'mensaje ya resuelto',
+          code: '5',
+          context: 'findReturnableLinks',
+        );
+        when(() => dataSource.findReturnableLinks(any())).thenThrow(original);
 
-      // Act
-      final result = await repository.findReturnableLinks('prod-1');
+        // Act
+        final result = await repository.findReturnableLinks('prod-1');
 
-      // Assert
-      expect(result.errorOrNull, original);
-    });
+        // Assert
+        expect(result.errorOrNull, original);
+      },
+    );
   });
 
   group('findPackagingsLinkingTo', () {
     test('should wrap the linking packagings in Success', () async {
       // Arrange
       final linking = [buildEntry()];
-      when(
-        () => dataSource.findPackagingsLinkingTo('prod-crate'),
-      ).thenAnswer((_) async => linking);
+      when(() => dataSource.findPackagingsLinkingTo('prod-crate'))
+          .thenAnswer((_) async => linking);
 
       // Act
       final result = await repository.findPackagingsLinkingTo('prod-crate');
@@ -146,31 +151,33 @@ void main() {
       expect(result.dataOrNull, linking);
     });
 
-    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
-        () async {
-      // Arrange
-      const original = AppError.persistence(
-        message: 'mensaje ya resuelto',
-        code: '5',
-        context: 'findPackagingsLinkingTo',
-      );
-      when(() => dataSource.findPackagingsLinkingTo(any())).thenThrow(original);
+    test(
+      'ADR-0006 rule 4: should re-propagate the error without reclassifying',
+      () async {
+        // Arrange
+        const original = AppError.persistence(
+          message: 'mensaje ya resuelto',
+          code: '5',
+          context: 'findPackagingsLinkingTo',
+        );
+        when(() => dataSource.findPackagingsLinkingTo(any()))
+            .thenThrow(original);
 
-      // Act
-      final result = await repository.findPackagingsLinkingTo('prod-crate');
+        // Act
+        final result = await repository.findPackagingsLinkingTo('prod-crate');
 
-      // Assert
-      expect(result.errorOrNull, original);
-    });
+        // Assert
+        expect(result.errorOrNull, original);
+      },
+    );
   });
 
   group('findByBarcode', () {
     test('should wrap a found product in Success', () async {
       // Arrange
       final entry = buildEntry();
-      when(
-        () => dataSource.findByBarcode('7750182001019'),
-      ).thenAnswer((_) async => entry);
+      when(() => dataSource.findByBarcode('7750182001019'))
+          .thenAnswer((_) async => entry);
 
       // Act
       final result = await repository.findByBarcode('7750182001019');
@@ -181,9 +188,7 @@ void main() {
 
     test('should wrap a miss in Success with null, not in an error', () async {
       // Arrange
-      when(
-        () => dataSource.findByBarcode(any()),
-      ).thenAnswer((_) async => null);
+      when(() => dataSource.findByBarcode(any())).thenAnswer((_) async => null);
 
       // Act
       final result = await repository.findByBarcode('0000000000000');
@@ -196,26 +201,28 @@ void main() {
       expect(result.dataOrNull, isNull);
     });
 
-    test('ADR-0006 rule 4: should re-propagate the error without reclassifying',
-        () async {
-      // Arrange
-      const original = AppError.persistence(
-        message: 'mensaje ya resuelto',
-        code: '2067',
-        context: 'findByBarcode',
-      );
-      when(() => dataSource.findByBarcode(any())).thenThrow(original);
+    test(
+      'ADR-0006 rule 4: should re-propagate the error without reclassifying',
+      () async {
+        // Arrange
+        const original = AppError.persistence(
+          message: 'mensaje ya resuelto',
+          code: '2067',
+          context: 'findByBarcode',
+        );
+        when(() => dataSource.findByBarcode(any())).thenThrow(original);
 
-      // Act
-      final result = await repository.findByBarcode('7750182001019');
+        // Act
+        final result = await repository.findByBarcode('7750182001019');
 
-      // Assert
-      // Classification belongs to the datasource. A repository that knew
-      // `SqliteException` would have to be rewritten when Phase 6 adds Supabase,
-      // which is precisely what ADR-0006 exists to prevent.
-      expect(result.errorOrNull, same(original));
-      expect(result.errorOrNull?.code, '2067');
-    });
+        // Assert
+        // Classification belongs to the datasource. A repository that knew
+        // `SqliteException` would have to be rewritten when Phase 6 adds Supabase,
+        // which is precisely what ADR-0006 exists to prevent.
+        expect(result.errorOrNull, same(original));
+        expect(result.errorOrNull?.code, '2067');
+      },
+    );
 
     test('should not degrade an error into a null result', () async {
       // Arrange
@@ -263,44 +270,45 @@ void main() {
       expect(result, Success<ProductWithPackagings, AppError>(entry));
     });
 
-    test('should re-propagate the datasource error without reclassifying',
-        () async {
-      // Arrange
-      const original = AppError.business(
-        message: 'el envase enlazado no es un envase',
-        code: 'INV-08',
-        context: 'saveProduct',
-      );
-      when(
-        () => dataSource.saveProduct(
-          product: any(named: 'product'),
-          isNew: any(named: 'isNew'),
-          packagings: any(named: 'packagings'),
-          returnableLinksByPackagingId: any(
-            named: 'returnableLinksByPackagingId',
+    test(
+      'should re-propagate the datasource error without reclassifying',
+      () async {
+        // Arrange
+        const original = AppError.business(
+          message: 'el envase enlazado no es un envase',
+          code: 'INV-08',
+          context: 'saveProduct',
+        );
+        when(
+          () => dataSource.saveProduct(
+            product: any(named: 'product'),
+            isNew: any(named: 'isNew'),
+            packagings: any(named: 'packagings'),
+            returnableLinksByPackagingId: any(
+              named: 'returnableLinksByPackagingId',
+            ),
           ),
-        ),
-      ).thenThrow(original);
+        ).thenThrow(original);
 
-      // Act
-      final result = await repository.saveProduct(
-        product: buildProduct(),
-        isNew: true,
-        packagings: [buildPackaging()],
-        returnableLinksByPackagingId: const {},
-      );
+        // Act
+        final result = await repository.saveProduct(
+          product: buildProduct(),
+          isNew: true,
+          packagings: [buildPackaging()],
+          returnableLinksByPackagingId: const {},
+        );
 
-      // Assert
-      expect(result.errorOrNull, same(original));
-    });
+        // Assert
+        expect(result.errorOrNull, same(original));
+      },
+    );
   });
 
   group('setProductActive', () {
     test('should forward to the datasource and wrap success', () async {
       // Arrange
-      when(
-        () => dataSource.setProductActive('prod-1', isActive: false),
-      ).thenAnswer((_) async {});
+      when(() => dataSource.setProductActive('prod-1', isActive: false))
+          .thenAnswer((_) async {});
 
       // Act
       final result = await repository.setProductActive(
@@ -310,18 +318,16 @@ void main() {
 
       // Assert
       expect(result, isA<Success<void, AppError>>());
-      verify(
-        () => dataSource.setProductActive('prod-1', isActive: false),
-      ).called(1);
+      verify(() => dataSource.setProductActive('prod-1', isActive: false))
+          .called(1);
     });
   });
 
   group('setPackagingActive', () {
     test('should forward to the datasource and wrap success', () async {
       // Arrange
-      when(
-        () => dataSource.setPackagingActive('pack-1', isActive: true),
-      ).thenAnswer((_) async {});
+      when(() => dataSource.setPackagingActive('pack-1', isActive: true))
+          .thenAnswer((_) async {});
 
       // Act
       final result = await repository.setPackagingActive(
@@ -358,9 +364,8 @@ void main() {
     test('should wrap the datasource result in Success', () async {
       // Arrange
       final category = buildCategory();
-      when(
-        () => dataSource.createCategory(category),
-      ).thenAnswer((_) async => category);
+      when(() => dataSource.createCategory(category))
+          .thenAnswer((_) async => category);
 
       // Act
       final result = await repository.createCategory(category);
@@ -373,9 +378,8 @@ void main() {
   group('renameCategory', () {
     test('should forward id and name to the datasource', () async {
       // Arrange
-      when(
-        () => dataSource.renameCategory('cat-1', 'Ron'),
-      ).thenAnswer((_) async {});
+      when(() => dataSource.renameCategory('cat-1', 'Ron'))
+          .thenAnswer((_) async {});
 
       // Act
       final result = await repository.renameCategory('cat-1', 'Ron');
@@ -389,9 +393,8 @@ void main() {
   group('reorderCategories', () {
     test('should forward the ordered id list to the datasource', () async {
       // Arrange
-      when(
-        () => dataSource.reorderCategories(['cat-2', 'cat-1']),
-      ).thenAnswer((_) async {});
+      when(() => dataSource.reorderCategories(['cat-2', 'cat-1']))
+          .thenAnswer((_) async {});
 
       // Act
       final result = await repository.reorderCategories(['cat-2', 'cat-1']);

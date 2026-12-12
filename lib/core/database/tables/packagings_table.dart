@@ -48,8 +48,7 @@ class PackagingsTable extends Table with AuditedTable {
 
   TextColumn get name => text()();
 
-  IntColumn get factor =>
-      integer().check(factor.isBiggerOrEqualValue(1))();
+  IntColumn get factor => integer().check(factor.isBiggerOrEqualValue(1))();
 
   TextColumn get barcode => text().nullable()();
 

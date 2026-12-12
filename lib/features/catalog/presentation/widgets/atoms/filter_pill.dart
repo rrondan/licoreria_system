@@ -42,7 +42,9 @@ class FilterPill extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: AppSpacing.borderRadiusMd,
           side: BorderSide(
-            color: isSelected ? AppColors.filterSelected : AppColors.borderStrong,
+            color: isSelected
+                ? AppColors.filterSelected
+                : AppColors.borderStrong,
           ),
         ),
         child: InkWell(

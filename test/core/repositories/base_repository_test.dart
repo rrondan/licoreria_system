@@ -50,10 +50,10 @@ void main() {
     test('should distinguish lists of different lengths', () {
       // Arrange & Act & Assert
       expect(
-        BaseRepository.listsAreEqual([_category('a')], [
-          _category('a'),
-          _category('b'),
-        ]),
+        BaseRepository.listsAreEqual(
+          [_category('a')],
+          [_category('a'), _category('b')],
+        ),
         isFalse,
       );
     });
@@ -104,23 +104,25 @@ void main() {
       expect(emissions.last, hasLength(2));
     });
 
-    test('should emit again when a single field of a single element changed',
-        () async {
-      // Arrange
-      final source = Stream<List<Category>>.fromIterable([
-        [_category('a')],
-        [_category('a', sortOrder: 5)],
-      ]);
+    test(
+      'should emit again when a single field of a single element changed',
+      () async {
+        // Arrange
+        final source = Stream<List<Category>>.fromIterable([
+          [_category('a')],
+          [_category('a', sortOrder: 5)],
+        ]);
 
-      // Act
-      final emissions = await repository.distinctList(source).toList();
+        // Act
+        final emissions = await repository.distinctList(source).toList();
 
-      // Assert
-      // The failure this guards against is the dangerous one: an update the
-      // shopkeeper made that never reaches the screen.
-      expect(emissions, hasLength(2));
-      expect(emissions.last.single.sortOrder, 5);
-    });
+        // Assert
+        // The failure this guards against is the dangerous one: an update the
+        // shopkeeper made that never reaches the screen.
+        expect(emissions, hasLength(2));
+        expect(emissions.last.single.sortOrder, 5);
+      },
+    );
 
     test('should pass the first emission through untouched', () async {
       // Arrange
@@ -166,20 +168,22 @@ void main() {
       expect(result.errorOrNull?.context, 'insertProduct');
     });
 
-    test('should wrap anything else as unknown rather than let it escape',
-        () async {
-      // Arrange & Act
-      final result = await repository.guard<int>(
-        () async => throw StateError('a bug'),
-      );
+    test(
+      'should wrap anything else as unknown rather than let it escape',
+      () async {
+        // Arrange & Act
+        final result = await repository.guard<int>(
+          () async => throw StateError('a bug'),
+        );
 
-      // Assert
-      // Should be unreachable — the datasource classifies everything it throws —
-      // but a repository command without an error channel is what ADR-0003 calls
-      // a decorative Result, and this is the net that keeps it honest.
-      expect(result.errorOrNull, isA<UnknownError>());
-      expect(result.errorOrNull?.message, AppStrings.unknownFailure);
-    });
+        // Assert
+        // Should be unreachable — the datasource classifies everything it throws —
+        // but a repository command without an error channel is what ADR-0003 calls
+        // a decorative Result, and this is the net that keeps it honest.
+        expect(result.errorOrNull, isA<UnknownError>());
+        expect(result.errorOrNull?.message, AppStrings.unknownFailure);
+      },
+    );
 
     test('should not swallow the error into a default value', () async {
       // Arrange & Act
