@@ -590,6 +590,45 @@ void main() {
       expect(closed.consolidatedBoletaThreshold, 700);
     });
 
+    test('ADR-0029: should send every column of the closed session to the '
+        'outbox', () async {
+      // Arrange — a small sale and its Boleta, so the Boleta columns are set,
+      // and a close that shares no moment, user or amount with the opening, so
+      // a column filled from the wrong field fails too.
+      await insertTestUser(
+        db,
+        id: 'user-assistant',
+        name: 'Luis',
+        role: 'assistant',
+      );
+      await sell(1, 300);
+      await record(CashMovementType.cashDeposit, 2000);
+      clock.current = clock.current.add(const Duration(hours: 1));
+
+      // Act
+      await dataSource.closeSession(
+        countedAmount: 6900,
+        notes: 'Faltó un sol',
+        userId: 'user-assistant',
+        consolidatedBoleta: testBoleta,
+      );
+
+      // Assert — a column left out of the payload fails here.
+      final row = await db
+          .customSelect('SELECT * FROM cash_sessions')
+          .getSingle();
+      final payload =
+          jsonDecode((await outbox()).last.payload) as Map<String, Object?>;
+      expect(payload, {
+        for (final MapEntry(:key, :value) in row.data.entries)
+          key.replaceAllMapped(
+            RegExp('_([a-z])'),
+            (match) => match[1]!.toUpperCase(),
+          ): value,
+      });
+      expect(payload['consolidatedBoletaThreshold'], 500);
+    });
+
     test('should refuse a Boleta with nothing to consolidate, and leave the '
         'session open', () async {
       // Arrange
@@ -610,8 +649,8 @@ void main() {
       await sell(2, 3200);
       await db.customStatement(
         "UPDATE sales SET issued_document = 'boleta', "
-        "document_series = '001', document_number = '000046' "
-        "WHERE id = 'sale-2'",
+        "document_series = '001', document_number = '000046', "
+        "boleta_recorded_at = $morning WHERE id = 'sale-2'",
       );
 
       // Act / Assert

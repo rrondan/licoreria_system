@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -19,7 +19,7 @@ merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a 
 Ventas, and schema v6 (three indexes for the sales list). **The printing layer was merged on
 2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) was
 merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **The Boleta (BR-40 to
-BR-43) is written** on `phase-2/boleta` (2026-12-11); the developer's walkthrough is under way.
+BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered), with schema v7.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -30,8 +30,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1451 passing, 0 failing**, across 172 test files (2026-12-11, on Windows, on
-  `phase-2/boleta`, driven in the running app, walkthrough under way; 1384 across 167 on
+- `flutter test`: **1528 passing, 0 failing**, across 173 test files (2026-12-12, on Windows, on
+  `phase-2/boleta-audit-follow-up`; 1521 on `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
@@ -53,6 +53,7 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
 - Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
   every migrated form with the demo seed (errors under each field, focus, live clearing, the text
   limits and their counter) and everything worked. The first administrator's form was not walked:
@@ -62,7 +63,7 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **7** on `phase-2/boleta` (PR #16): two nullable columns,
+- Database `schemaVersion`: **7** since 2026-12-12 (PR #16): two nullable columns,
   `cash_sessions.consolidated_boleta_threshold` (2026-12-11) and `sales.boleta_recorded_at`
   (2026-12-12, added to the step before it was released). The v3 step now rebuilds both tables from
   their frozen v3 text. Dumped to `drift_schemas/drift_schema_v7.json`; migration tests cover v6 → v7
@@ -695,12 +696,14 @@ governs it directly.
 
 ## Next concrete step
 
-**Finish walking the Boleta on Windows, then open its pull request** (`phase-2/boleta`, BR-40 to BR-43): F4 at
-checkout, "Anotar boleta" in Ventas, and the undocumented sales in the close and its printed summary.
-
-Then the tab (F9). Checking the printing on the store's printer waits for 2026-12-27 (open
+**Merge the follow-up to the last audit of PR #16** (`phase-2/boleta-audit-follow-up`), **then the tab
+(F9)**. Checking the printing on the store's printer waits for 2026-12-27 (open
 question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
+
+**Done 2026-12-12:** the step this section asked for before, "finish walking the Boleta on Windows,
+then open its pull request". PR #16 was merged into `main` as `c59c3ca`. The
+developer confirmed the same day that the walkthrough is finished.
 
 **Done 2026-12-11:** the step this section asked for before, "merge the closing summary's pull
 request". PR #13 was merged into `main` as `5932335` after its review was answered, and its branch
@@ -839,6 +842,25 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — The third audit of PR #16: merged, five of seven suggestions taken after it
+
+The audit of `43f6009` found nothing that blocks, so PR #16 was merged first and the suggestions went
+to `phase-2/boleta-audit-follow-up`:
+
+- **1, what "the series recorded last" means.** Correcting the number of an old book's sale moved the
+  suggestion back to that book. The developer chose: recording a Boleta, or changing its series,
+  moves it; correcting its number does not. Written in BR-41. The audit of PR #19 (`ae58d6e`) found
+  one more case, taking off the only Boleta of a new book: the developer chose to keep what the app
+  does, going back to the book before, rather than store the last book for it.
+- **3** and **4**, tests that were missing: a dialog whose save was not taken, and every column of a
+  closed session in the outbox. **6**, three fixtures the store cannot reach. **7**, this document.
+
+Not taken:
+
+- **2, a refusal lost when Esc comes in the same frame as Enter.** The gap is one frame, and the
+  screen behind shows that nothing was recorded: the cart is still there, the session still open.
+- **5, a suggestion past `99999999`.** It takes a hundred million Boletas in one series.
 
 ### 2026-12-12 — The PR #17 audit: nothing blocking, five suggestions noted as D16
 

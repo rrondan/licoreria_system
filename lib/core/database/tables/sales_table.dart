@@ -64,9 +64,9 @@ class SalesTable extends Table with AuditedTable {
   /// regulation.
   TextColumn get customerIdNumber => text().nullable()();
 
-  /// When the Boleta's series and number were recorded, which decides the book
-  /// the next one is suggested from (BR-41). `updated_at` cannot say it: a void
-  /// or a DNI correction moves it. Added in v7; null with no Boleta.
+  /// When the Boleta's series was recorded, which decides the book the next one
+  /// is suggested from (BR-41). `updated_at` cannot say it: a void moves it, and
+  /// so does correcting the number or the DNI. Added in v7; null with no Boleta.
   IntColumn get boletaRecordedAt => integer().nullable()();
 
   TextColumn get status => text().withDefault(const Constant('completed'))();

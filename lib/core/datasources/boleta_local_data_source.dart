@@ -22,7 +22,7 @@ class BoletaLocalDataSource extends BaseLocalDataSource {
   static const String _idNumberThreshold = 'id_number_threshold';
 
   /// Every Boleta recorded, on a sale or on a close. A voided sale's counts:
-  /// its paper left the book all the same. `recorded_at` is when the paper was
+  /// its paper left the book all the same. `recorded_at` is when its series was
   /// recorded (BR-41, "recorded last"): not when the sale happened, nor when
   /// its row was last written (audit of PR #16).
   static const String _recorded =
