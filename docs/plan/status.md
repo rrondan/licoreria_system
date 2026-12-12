@@ -32,8 +32,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1681 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
-  `phase-2/tab` with what its QA found fixed; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1684 passing, 0 failing**, across 194 test files (2026-12-12, on Windows, on
+  `phase-2/tab` with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -58,9 +58,9 @@ session, which will probably have no context at all.
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
 - Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
-- QA of the tab (`docs/qa/fiados.md`): **C1 to C18 passed** in the running app on 2026-12-12, at
-  `8a16002`. C19 to C22 were added after it, with the fixes it led to, and have not been run as cases:
-  those fixes were checked with tests and by hand in the app.
+- QA of the tab (`docs/qa/fiados.md`): **all 22 cases passed** in the running app on 2026-12-12, at
+  `f7fbd6a`. C1 to C18 had passed before, at `8a16002`; C19 to C22 came with the fixes that run led to.
+  Two fixes of screen details came after the second run, checked with tests and by hand in the app.
 - Walkthrough of the forms pull request (PR #8) on Windows (2026-12-10): **done.** The owner tried
   every migrated form with the demo seed (errors under each field, focus, live clearing, the text
   limits and their counter) and everything worked. The first administrator's form was not walked:
@@ -499,6 +499,10 @@ purchase on the tab, and the checkout says how much is left. If the customer wan
 shopkeeper can only record a withdrawal, and the balance does not go down. Deciding it needs: whether it
 can be given back at all, whether the assistant may do it, and how it shows at the close.
 
+The second QA run found one case where it cannot even be spent: a customer who is **no longer allowed a
+tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
+allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
+
 ### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
 
 **Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
@@ -515,14 +519,15 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Ten findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eleven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
-a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check) and D17 (opened the
-same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab). D18 and
-D19 were opened and closed on 2026-12-12. D4 gained a row on 2026-12-11 (the sales widgets,
+a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
+same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
+(opened the same day by the tab's QA, two screen details). D18 and D19 were opened and closed on
+2026-12-12. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
@@ -782,6 +787,15 @@ only hears keys while the focus is inside it. **Closes with:** the dialog keeps 
 click, with a test; check the other dialogs that take Enter. **Why not now:** it is outside what was
 agreed for D18, and nothing is recorded wrong: "Confirmar cobro" still works with the mouse.
 
+### D20 — Two screen details seen in the tab's second QA run — opened 2026-12-12
+
+| # | What | Closes with |
+|---|---|---|
+| D20.1 | **The last sale of a closed session is still in Venta** ("Venta N° 6 registrada", with its change) after closing that session and opening another (`sale_bloc.dart`). | It goes away when its session closes, with a test. |
+| D20.2 | **Impresora shows "Catálogo" as the open tab**, wherever it was opened from: its route is under the catalog's (`app_router.dart`). The other screens of the user's menu should be looked at too. | A decision on which tab they belong to, or none, and a test. |
+
+**Why not now:** neither hides or changes anything recorded, and D20.2 is older than the tab.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -990,6 +1004,13 @@ The run also showed what no case asked about. Fixed before the pull request, as 
 - **D17.2 and D19**, closed here.
 
 Whether a balance in the customer's favour can be given back in cash was not decided: open question 9.
+
+**The second run**, at `f7fbd6a`, passed the 22 cases. The developer chose what to do with what it showed:
+
+- Fixed: **that a Boleta is due was out of sight** in a mixed payment with a tab (BR-43); it stays with
+  the confirm button now. **The detail of a customer with no tab allowed** said "puede pagar lo que debe"
+  to who owed nothing, and "Sin límite".
+- Written down: D20, and one more case in open question 9.
 
 ### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
 
