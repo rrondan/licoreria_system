@@ -88,6 +88,9 @@ class EscPosReceiptRenderer {
     if (receipt.boleta case final boleta?) {
       out.line('${PrintingStrings.receiptBoleta}$boleta');
     }
+    if (receipt.customerName case final name?) {
+      out.line('${PrintingStrings.receiptCustomer}$name');
+    }
     final soldAt = DateTime.fromMillisecondsSinceEpoch(receipt.occurredAt);
     out.line(switch (receipt.businessDay) {
       null => _dateTime.format(soldAt),
@@ -218,10 +221,24 @@ class EscPosReceiptRenderer {
     }
     out
       ..add(_boldOn)
-      ..line(_pair(PrintingStrings.closeCharged, _money(summary.totalCharged)))
+      ..line(_pair(PrintingStrings.closeTotalSold, _money(summary.totalSold)))
       ..add(_boldOff);
     for (final payment in summary.payments) {
       _detail(out, _methodLabel(payment.method), payment.amount);
+    }
+    // Money for what was sold before: apart, so neither total carries the
+    // other (decided 2026-12-12).
+    if (summary.tabPayments.isNotEmpty) {
+      out
+        ..line(_rule('-'))
+        ..add(_boldOn)
+        ..line(
+          _pair(PrintingStrings.closeTabPayments, _money(summary.totalTabPaid)),
+        )
+        ..add(_boldOff);
+      for (final payment in summary.tabPayments) {
+        _detail(out, _methodLabel(payment.method), payment.amount);
+      }
     }
 
     void group(String label, List<ClosingMovement> movements) {
@@ -238,8 +255,16 @@ class EscPosReceiptRenderer {
       ..line(
         _pair(PrintingStrings.closeOpeningFloat, _amount(summary.openingFloat)),
       )
-      ..line(_pair(PrintingStrings.closeCashSales, _amount(summary.cashSales)))
-      ..line(_pair(PrintingStrings.closeVoids, _amount(summary.voids)));
+      ..line(_pair(PrintingStrings.closeCashSales, _amount(summary.cashSales)));
+    if (summary.cashTabPayments != 0) {
+      out.line(
+        _pair(
+          PrintingStrings.closeCashTabPayments,
+          _amount(summary.cashTabPayments),
+        ),
+      );
+    }
+    out.line(_pair(PrintingStrings.closeVoids, _amount(summary.voids)));
     group(PrintingStrings.closeCashDeposits, summary.cashDeposits);
     group(PrintingStrings.closeWithdrawals, summary.withdrawals);
     out.line(

@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -29,6 +30,7 @@ import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecas
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/customers_fixtures.dart';
 import '../../support/fake_clock.dart';
 import '../../support/sales_fixtures.dart';
 import '../../support/test_database.dart';
@@ -89,6 +91,7 @@ void main() {
         InventoryLocalDataSource(db, clock, outbox),
         CashSessionLocalDataSource(db, clock, outbox),
         BoletaLocalDataSource(db),
+        TabLocalDataSource(db, clock, outbox),
       ),
     );
     final admin = signedInAdmin();
@@ -201,5 +204,34 @@ void main() {
     expect(voided, isA<Success<void, AppError>>());
     expect(printed('.bin'), isEmpty);
     expect(await queue.watchUnprinted().first, isEmpty);
+  });
+
+  test('F9: a sale on the tab prints whose it is and what went on it, and '
+      'the drawer stays shut', () async {
+    // Arrange
+    printerIs(FilePrinterDataSource.printerName);
+    await insertTestCustomer(db);
+    await worker.start();
+
+    // Act
+    final result = await recordSale(
+      RecordSaleParams(
+        cart: cartOf([(rum(), 1)]),
+        payments: const [SalePayment(method: PaymentMethod.tab, amount: 3200)],
+        customerId: 'customer-1',
+        change: 0,
+      ),
+    );
+    expect(result.errorOrNull, isNull);
+    await ticketIs(PrintJobStatus.printed);
+
+    // Assert
+    final lines = printed('.txt').single.readAsLinesSync();
+    expect(lines, contains(startsWith('Cliente: Cliente Uno')));
+    expect(lines.singleWhere((l) => l.contains('Fiado')), endsWith(' 32.00'));
+    expect(
+      printed('.bin').single.readAsBytesSync().take(drawer.length),
+      isNot(drawer),
+    );
   });
 }

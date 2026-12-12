@@ -205,12 +205,13 @@ class CashPageBody extends StatelessWidget {
     final openedAt = DateTime.fromMillisecondsSinceEpoch(
       session.session.openedAt,
     );
-    // What was done by hand, and the voids (BR-24): each has a reason and a
-    // name. A sale's own movement is in its total, and in Ventas.
+    // What was done by hand, the tab payments (BR-83) and the voids (BR-24).
+    // A sale's own movement is in its total, and in Ventas.
     final manual = session.movements
         .where(
           (m) =>
               CashMovementType.manual.contains(m.type) ||
+              m.type == CashMovementType.tabPayment ||
               m.type == CashMovementType.voidSale,
         )
         .toList();
@@ -292,6 +293,7 @@ class CashPageBody extends StatelessWidget {
             movement: movement,
             userName: session.nameOf(movement.userId),
             receiptNumber: session.receiptNumbers[movement.saleId],
+            tabCustomerName: session.tabCustomerNames[movement.tabMovementId],
           ),
           const Divider(),
         ],

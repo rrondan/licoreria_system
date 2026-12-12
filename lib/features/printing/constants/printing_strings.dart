@@ -111,6 +111,7 @@ abstract final class PrintingStrings {
   static const String receiptCurrency = 'S/';
   static const String receiptChange = 'Vuelto';
   static const String receiptBoleta = 'Boleta: ';
+  static const String receiptCustomer = 'Cliente: ';
 
   /// BR-40 — mandatory, never shrunk.
   static const String receiptNotice =
@@ -132,9 +133,13 @@ abstract final class PrintingStrings {
   static const String closeSold = 'Vendido';
   static const String closeDeposits = 'Depositos de envases';
   static const String closeDiscounts = 'Descuentos';
-  static const String closeCharged = 'TOTAL COBRADO';
+  static const String closeTotalSold = 'TOTAL VENDIDO';
+
+  /// What customers paid of their tabs, by whatever method.
+  static const String closeTabPayments = 'COBROS DE FIADO';
   static const String closeOpeningFloat = 'Monto inicial';
   static const String closeCashSales = 'Ventas en efectivo';
+  static const String closeCashTabPayments = 'Fiado cobrado en efectivo';
   static const String closeVoids = 'Anulaciones';
   static const String closeCashDeposits = 'Ingresos';
   static const String closeWithdrawals = 'Retiros';

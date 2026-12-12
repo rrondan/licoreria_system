@@ -8,7 +8,9 @@ import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
@@ -17,6 +19,7 @@ import 'package:licoreria_system/features/cash/domain/entities/open_cash_session
 
 import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/cash_fixtures.dart';
+import '../../../../support/customers_fixtures.dart';
 import '../../../../support/fake_clock.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
@@ -499,6 +502,37 @@ void main() {
       // Assert
       expect(withSale!.receiptNumbers, {'sale-1': 12});
       expect(withSale.cashSaleCount, 1);
+    });
+
+    test('BR-83: should carry the customer of each tab payment', () async {
+      // Arrange
+      await open();
+      final session = await db.select(db.cashSessionsTable).getSingle();
+      await insertTestCustomer(db);
+      final outbox = OutboxWriter(db, clock);
+      final now = clock.now().millisecondsSinceEpoch;
+      final paymentId = await TabLocalDataSource(db, clock, outbox)
+          .recordPayment(
+            customerId: 'customer-1',
+            amount: 2000,
+            method: PaymentMethod.cash,
+            sessionId: session.id,
+            userId: 'user-admin',
+            occurredAt: now,
+          );
+      await CashSessionLocalDataSource(db, clock, outbox).recordTabPayment(
+        sessionId: session.id,
+        tabMovementId: paymentId,
+        amount: 2000,
+        userId: 'user-admin',
+        occurredAt: now,
+      );
+
+      // Act
+      final withPayment = await dataSource.watchOpenSession().first;
+
+      // Assert
+      expect(withPayment!.tabCustomerNames, {paymentId: 'Cliente Uno'});
     });
   });
 

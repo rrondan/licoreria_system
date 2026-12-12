@@ -119,4 +119,27 @@ void main() {
       );
     });
   });
+
+  testWidgets('BR-81: what customers paid of their tab has its own '
+      'line', (tester) async {
+    // Arrange
+    final session = buildOpenSession(
+      movements: [
+        buildCashMovement(
+          type: CashMovementType.tabPayment,
+          amount: 2000,
+          reason: null,
+        ),
+      ],
+    );
+
+    // Act
+    await pumpHosted(tester, CashSummary(session: session));
+
+    // Assert
+    expect(find.text(CashStrings.tabPayments), findsOneWidget);
+    expect(find.text('S/ 20.00'), findsOneWidget);
+    expect(find.text(CashStrings.otherMovements), findsNothing);
+    expect(find.text('S/ 70.00'), findsOneWidget);
+  });
 }

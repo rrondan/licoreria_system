@@ -36,6 +36,9 @@ abstract final class CashStrings {
   static const String seeSales = 'Ver ventas';
   static const String deposits = 'Ingresos';
   static const String withdrawals = 'Retiros';
+
+  /// What customers paid of their tab in cash (BR-81).
+  static const String tabPayments = 'Cobros de fiado';
   static const String voids = 'Anulaciones';
   static const String otherMovements = 'Otros movimientos';
   static const String expectedAmount = 'Monto esperado';
@@ -44,9 +47,10 @@ abstract final class CashStrings {
   /// What the list holds, and where each sale is instead (UX review,
   /// 2026-12-11).
   static const String movementsHelp =
-      'Retiros, ingresos y anulaciones. Cada venta se ve en la pestaña Ventas.';
+      'Retiros, ingresos, cobros de fiado en efectivo y anulaciones. Cada venta '
+      'se ve en la pestaña Ventas.';
   static const String noMovements =
-      'Todavía no hay retiros, ingresos ni anulaciones.';
+      'Todavía no hay retiros, ingresos, cobros de fiado ni anulaciones.';
 
   // ----------------------------------------------------------------- Actions
   static const String openSession = 'Abrir caja';
@@ -131,6 +135,11 @@ abstract final class CashStrings {
   static const String typeWithdrawal = 'Retiro';
   static const String typeDeposit = 'Ingreso';
   static const String typeTabPayment = 'Cobro de fiado';
+
+  /// `{name}`: the customer.
+  static const String typeTabPaymentOf = 'Cobro de fiado · {name}';
+  static const String typeVoidOfTabPayment =
+      'Anulación · Cobro de fiado de {name}';
   static const String typeReturnableRefund = 'Devolución de envase';
   static const String typeExternalWithdrawal = 'Salida externa';
 

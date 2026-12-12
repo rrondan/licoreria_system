@@ -32,6 +32,10 @@ sealed class OpenCashSession with _$OpenCashSession {
     /// void names the sale it reverses ("Venta N° 12").
     required Map<String, int> receiptNumbers,
 
+    /// Whose tab each tab payment in [movements] was, by tab movement id
+    /// (BR-83).
+    required Map<String, String> tabCustomerNames,
+
     /// Its sales with no Boleta, for the day's consolidated one (BR-43), and
     /// the next number of the book to record it with.
     required UndocumentedSales undocumented,

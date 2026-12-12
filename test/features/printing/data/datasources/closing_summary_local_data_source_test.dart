@@ -169,9 +169,10 @@ void main() {
       ReceiptPayment(method: PaymentMethod.yape, amount: 1000),
       ReceiptPayment(method: PaymentMethod.plin, amount: 0),
       ReceiptPayment(method: PaymentMethod.card, amount: 400),
+      ReceiptPayment(method: PaymentMethod.tab, amount: 0),
     ]);
     expect(
-      summary.totalCharged,
+      summary.totalSold,
       summary.merchandise + summary.deposits - summary.discounts,
     );
     expect(summary.cashSales, 2000 + 600 + 8600);
@@ -205,11 +206,12 @@ void main() {
     expect(summary.businessDay, DateTime(2026, 12, 10));
     expect(summary.completedSales, 0);
     expect(summary.voidedSales, 0);
-    expect(summary.totalCharged, 0);
+    expect(summary.totalSold, 0);
     expect(summary.payments, [
       for (final method in PaymentMethod.offered)
         ReceiptPayment(method: method, amount: 0),
     ]);
+    expect(summary.tabPayments, isEmpty);
     expect(summary.variance, -200);
     expect(summary.isReprint, isFalse);
   });
@@ -238,8 +240,7 @@ void main() {
     expect(summary.isReprint, isTrue);
   });
 
-  test('should keep each movement in its line, and what has none under '
-      'others, so it adds up', () async {
+  test('should keep each movement in its line, so it adds up', () async {
     // Arrange
     await closedSession(
       'session-1',
@@ -268,8 +269,58 @@ void main() {
       ClosingMovement(reason: 'Pasaje', amount: -500),
     ]);
     expect(summary.returnableRefunds, -300);
-    expect(summary.otherMovements, 700);
+    expect(summary.cashTabPayments, 700);
+    expect(summary.otherMovements, 0);
     expect(summary.expectedAmount, 5900);
+  });
+
+  test('BR-74: what went on the tab is sold, and what was paid of it is '
+      'apart by method, without the voided', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+      expected: 5000 + 1000,
+    );
+    await sale(1, merchandise: 3200, payments: {'cash': 1000, 'tab': 2200});
+    await db.customStatement(
+      'INSERT INTO customers (id, created_at, updated_at, name, tab_enabled) '
+      "VALUES ('customer-1', 1, 1, 'Cliente Uno', 1)",
+    );
+    Future<void> paid(
+      String id,
+      String method,
+      int amount, {
+      String? voided,
+    }) => db.customStatement(
+      'INSERT INTO tab_movements (id, created_at, updated_at, customer_id, '
+      'type, amount, occurred_at, user_id, cash_session_id, method, '
+      'void_reason, voided_at, voided_by_user_id) VALUES '
+      "('$id', 1, 1, 'customer-1', 'payment', $amount, $morning, "
+      "'user-admin', 'session-1', '$method', "
+      "${voided == null ? 'NULL, NULL, NULL' : "'$voided', $morning, 'user-admin'"})",
+    );
+    await paid('t1', 'yape', 500);
+    await paid('t2', 'yape', 300);
+    await paid('t3', 'cash', 900, voided: 'Error');
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.totalSold, 3200);
+    expect(
+      summary.payments.last,
+      const ReceiptPayment(method: PaymentMethod.tab, amount: 2200),
+    );
+    expect(summary.tabPayments, const [
+      ReceiptPayment(method: PaymentMethod.yape, amount: 800),
+    ]);
+    expect(summary.totalTabPaid, 800);
   });
 
   test('S3 of the PR #16 audit: should reprint a close with the threshold it '

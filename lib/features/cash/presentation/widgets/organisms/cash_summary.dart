@@ -22,6 +22,7 @@ class CashSummary extends StatelessWidget {
     final sales = session.totalOf(CashMovementType.sale);
     final deposits = session.totalOf(CashMovementType.cashDeposit);
     final withdrawals = session.totalOf(CashMovementType.withdrawal);
+    final tabPayments = session.totalOf(CashMovementType.tabPayment);
     final voids = session.totalOf(CashMovementType.voidSale);
     final others =
         session.expectedAmount -
@@ -29,6 +30,7 @@ class CashSummary extends StatelessWidget {
         sales -
         deposits -
         withdrawals -
+        tabPayments -
         voids;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -49,10 +51,13 @@ class CashSummary extends StatelessWidget {
                   child: const Text(CashStrings.seeSales),
                 ),
         ),
+        // Only when a customer paid their tab in cash (BR-81).
+        if (tabPayments != 0)
+          CashTotalRow(label: CashStrings.tabPayments, amount: tabPayments),
         CashTotalRow(label: CashStrings.deposits, amount: deposits),
         CashTotalRow(label: CashStrings.withdrawals, amount: withdrawals),
-        // A voided sale's cash leaving the drawer (BR-24), only when there is
-        // one.
+        // The cash of a voided sale or tab payment leaving the drawer (BR-24,
+        // BR-83), only when there is one.
         if (voids != 0) CashTotalRow(label: CashStrings.voids, amount: voids),
         if (others != 0)
           CashTotalRow(label: CashStrings.otherMovements, amount: others),
