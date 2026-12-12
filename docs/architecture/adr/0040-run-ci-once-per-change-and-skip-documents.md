@@ -4,9 +4,13 @@ Status: Accepted
 Date: 2026-12-11
 Accepted: 2026-12-11, by the project owner.
 
-> **Scope.** When the two workflows start. What they check does not change. This refines the
-> triggers in rule 3 of ADR-0019 ("`push` to any branch and `pull_request`") and in rule 2 of
-> ADR-0035 ("on every push"). The rest of both ADRs stands.
+> **Scope.** When the two workflows start. This refines the triggers in rule 3 of ADR-0019 ("`push`
+> to any branch and `pull_request`") and in rule 2 of ADR-0035 ("on every push"). The rest of both
+> ADRs stands.
+>
+> The pull request that brings this ADR also changes what the Windows workflow checks, and installs
+> Flutter through FVM in both. None of that is decided here: it is what ADR-0015, ADR-0018 (rule 6)
+> and ADR-0019 (rules 2 and 3) already asked for.
 
 ## Context
 

@@ -37,7 +37,7 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0016 | Codegen with build_runner, generated files not versioned | Accepted |
 | 0017 | Tests with AAA, mocktail and bloc_test, mirroring `lib/` | Accepted |
 | 0018 | Coverage measured without exclusions that inflate it | Accepted |
-| 0019 | Quality gates in CI, not only in local hooks | Accepted |
+| 0019 | Quality gates in CI, not only in local hooks | Accepted; triggers refined by 0040 |
 | 0020 | Logging to a rotating file and capturing uncaught errors | Accepted\* |
 | 0021 | Key-value storage only for preferences, never for domain data | Accepted |
 | 0022 | Separate reactive reads from transactional commands | Accepted |
@@ -53,7 +53,7 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0032 | macOS as development target, Windows as deployment target | Superseded by ADR-0035 |
 | 0033 | Deduplicate reactive reads at the repository boundary | Accepted |
 | 0034 | Unconsumed public declarations are a finding, except on algebraic types | Accepted |
-| 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted |
+| 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted; triggers refined by 0040 |
 | 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
 | 0037 | Adopt the Cusco visual identity | Accepted |
 | 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |

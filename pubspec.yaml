@@ -22,9 +22,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 0.1.0+1
 
 environment:
-  # Exact Flutter version, never a channel (ADR-0015). This is the single source the
-  # CI reads via subosito/flutter-action's flutter-version-file, so CI and local
-  # development cannot drift apart.
+  # Exact Flutter version, never a channel (ADR-0015). CI and local development install
+  # the one in .fvmrc, through FVM; this line must name the same version.
   flutter: 3.47.0
   sdk: ^3.13.0
 

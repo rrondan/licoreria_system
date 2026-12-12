@@ -1,6 +1,6 @@
 # ADR-0035: Develop and deploy on Windows, keep macOS compiling in CI
 
-Status: Accepted
+Status: Accepted; workflow triggers (rule 2) refined by ADR-0040
 Date: 2026-12-08
 Supersedes: ADR-0032
 
