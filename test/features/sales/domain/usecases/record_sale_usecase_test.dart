@@ -40,6 +40,7 @@ void main() {
         cart: any(named: 'cart'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
+        boleta: any(named: 'boleta'),
       ),
     ).thenAnswer((_) async => const Success(recorded));
   });
@@ -57,6 +58,7 @@ void main() {
         cart: any(named: 'cart'),
         payments: any(named: 'payments'),
         userId: any(named: 'userId'),
+        boleta: any(named: 'boleta'),
       ),
     );
     return (result as Error<RecordedSale, AppError>).error;
@@ -81,6 +83,7 @@ void main() {
           cart: cart,
           payments: payments,
           userId: 'user-assistant',
+          boleta: null,
         ),
       ).called(1);
     },

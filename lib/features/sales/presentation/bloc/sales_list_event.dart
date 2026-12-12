@@ -11,6 +11,9 @@ sealed class SalesListEvent with _$SalesListEvent {
   const factory SalesListEvent.sellingStatusUpdated(SellingStatus status) =
       SalesListSellingStatusUpdated;
 
+  const factory SalesListEvent.boletaBookUpdated(BoletaBook book) =
+      SalesListBoletaBookUpdated;
+
   const factory SalesListEvent.loadFailed() = SalesListLoadFailed;
 
   /// The receipt number typed in the search field (F7 step 1).
@@ -31,6 +34,12 @@ sealed class SalesListEvent with _$SalesListEvent {
     required String reason,
     required bool allowOverdraw,
   }) = SalesListVoidSubmitted;
+
+  /// She recorded, corrected or took off (`null`) a sale's Boleta (BR-41).
+  const factory SalesListEvent.boletaSubmitted({
+    required Sale sale,
+    required Boleta? boleta,
+  }) = SalesListBoletaSubmitted;
 
   /// "Reimprimir ticket" on a completed sale (ADR-0027).
   const factory SalesListEvent.reprintRequested(Sale sale) =

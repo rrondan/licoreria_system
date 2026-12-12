@@ -1,4 +1,6 @@
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -26,14 +28,29 @@ class SalesRepositoryImpl extends BaseRepository implements SalesRepository {
       _dataSource.watchSellingStatus().distinct();
 
   @override
+  Stream<BoletaBook> watchBoletaBook() =>
+      _dataSource.watchBoletaBook().distinct();
+
+  @override
   Future<Result<RecordedSale, AppError>> recordSale({
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
+    required Boleta? boleta,
   }) => guard(
-    () =>
-        _dataSource.recordSale(cart: cart, payments: payments, userId: userId),
+    () => _dataSource.recordSale(
+      cart: cart,
+      payments: payments,
+      userId: userId,
+      boleta: boleta,
+    ),
   );
+
+  @override
+  Future<Result<void, AppError>> saveBoleta({
+    required String saleId,
+    required Boleta? boleta,
+  }) => guard(() => _dataSource.saveBoleta(saleId: saleId, boleta: boleta));
 
   @override
   Stream<SessionSales?> watchSessionSales() =>

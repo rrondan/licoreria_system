@@ -211,14 +211,46 @@ The receipt footer must say so explicitly, so nobody is misled.
 It is filled in from a printer-authorized book; the shopkeeper records its series and number.
 Stored as `sales.issued_document = 'boleta'` — the same string `purchases.document_type` uses for a
 supplier's Boleta. One document, one value: the two tables are read together in the tax reports.
+Decided by the developer on 2026-12-11:
+- It is recorded **at checkout** (F4), and the receipt then prints it; or **later, from the sale's
+  detail in Ventas**, while the session is open. There it can also be corrected or taken off. A
+  voided sale takes none.
+- Both roles may record one, on any sale of the session: it changes nothing in the sale.
+- **The system fills in the next number** (changed the same day, after the developer's walkthrough):
+  the series recorded last, and the number after its highest. She checks it against the paper and
+  types nothing. She types the series and number only for the first Boleta, for a new book, or when
+  the paper has another number. The paper's number rules: it is printed there beforehand.
+- A refused Boleta says why **in the dialog**, with everything she typed still there.
+- A series and number already recorded, on a sale or on a close, are refused. A voided sale keeps
+  its number used: that paper left the book.
 
 **BR-42 — Identification threshold: S/700.**
 If the total exceeds it and a Boleta from the book is issued, the system requires the customer's
 national ID number. Also if the customer asks for it.
+The total here is what the customer pays, deposits included. Only a DNI is taken: 8 digits.
+**The receipt never prints the DNI** (decided by the developer on 2026-12-11): it belongs on the
+paper Boleta, which is the valid document, and a receipt thrown away would leave the customer's data
+in sight. The sale's detail in Ventas shows it, to check it.
 
 **BR-43 — Mandatory issuance threshold: S/5.**
 Below it, issuance is optional unless the customer demands it. Undocumented sales are consolidated
 into a single Boleta at the close of the **business day**; the system computes that amount.
+Decided by the developer on 2026-12-11:
+- **A sale over S/ 5 with no Boleta is warned about, never blocked.** Checkout says one is due, and
+  she can still charge.
+- **The single Boleta adds up only the undocumented sales of up to S/ 5.** Each one over S/ 5 called
+  for a Boleta of its own, so those are shown on a line apart, with their number and amount, and
+  never added to it.
+- **Returnable deposits are left out** of both amounts and of the S/ 5 limit (BR-103). A sale of
+  deposits alone sold nothing and is not counted.
+- The amount covers the **session** being closed, since a business day may have several (F6). It is
+  stored whether or not she issued the paper, and the close never waits for it. It can be recorded
+  only at the close: afterwards the summary is printed and the session does not change.
+- **To confirm with the store's accountant before using it in the store:** that only sales of up to
+  S/ 5 may be consolidated, and that a returnable deposit stays off the Boleta. A search of SUNAT's
+  pages on 2026-12-11 agrees with the first, but only in old material seen as search extracts
+  ([other obligations](https://orientacion.sunat.gob.pe/node/1226)). It found nothing on deposits,
+  and no exemption for stores outside Lima: what the NRUS is exempt from is *electronic* issuing.
 
 **BR-44 — NRUS cannot issue invoices.**
 The option does not exist in the UI. Not hidden, not conditional.
@@ -314,8 +346,9 @@ Decided by the developer on 2026-12-11:
 - Every withdrawal and cash deposit prints with its reason, under its total.
 - With no session open, the cash screen offers **"Reimprimir último cierre"** to both roles. It
   prints the latest close only, marked as a reprint; older closes wait for the reports.
-- **The undocumented-sales line is not printed yet.** It comes with the Boleta (BR-40 to BR-43):
-  until a sale can be documented, the line would count every sale as undocumented.
+- The undocumented sales print in two lines, up to S/ 5 and over it, with the number of the single
+  Boleta or `SIN ANOTAR` (BR-43). Added with the Boleta; the first version left them out, because
+  no sale could be documented yet.
 - What was sold and the totals per method cover completed sales only (BR-102), with the returnable
   deposits on a line of their own (BR-103). The cash part starts from the cash every sale brought
   in and takes the voided ones back, so it adds up to the expected amount.

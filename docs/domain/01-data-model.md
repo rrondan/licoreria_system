@@ -360,7 +360,9 @@ it at close (F6); the shopkeeper fills in the physical Boleta and records series
 Without these columns the amount was computed and lost, with no way to know whether the Boleta was
 ever issued.
 
-They are nullable because a day with no undocumented sales produces no Boleta.
+They are nullable because a day with no undocumented sales produces no Boleta. The amount is stored
+at every close with undocumented sales of up to S/ 5 (BR-43), so an amount with no number means the
+Boleta was not recorded.
 
 **Invariant:** at most one session with `status = 'open'` in the whole table (INV-15).
 

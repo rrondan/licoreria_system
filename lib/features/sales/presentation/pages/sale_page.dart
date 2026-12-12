@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
@@ -200,19 +201,36 @@ class _SalePageBodyState extends State<SalePageBody> {
   Future<void> _openCheckout() => _whileBusy(() async {
     final ready = _ready;
     if (ready == null || !ready.canCheckout) return;
-    final result = await showCheckoutDialog(
+    await showCheckoutDialog(
       context,
       total: ready.cart.total,
+      merchandise: ready.cart.merchandiseTotal,
       counts: SaleLabels.counts(ready.cart),
+      boletaBook: ready.boletaBook,
+      onSubmit: _record,
     );
-    if (result == null || !mounted) return;
-    _bloc.add(
+  });
+
+  /// Records the sale and answers why it was refused, or `null`. The dialog
+  /// says it, so it leaves the screen behind.
+  Future<String?> _record(CheckoutResult result) async {
+    final bloc = _bloc;
+    final settled = bloc.stream.settled(
+      (state) => state is SaleReady && state.isSaving,
+      orElse: () => bloc.state,
+    );
+    bloc.add(
       SaleEvent.checkoutConfirmed(
         payments: result.payments,
         change: result.change,
+        boleta: result.boleta,
       ),
     );
-  });
+    final state = await settled;
+    final refusal = state is SaleReady ? state.errorMessage : null;
+    if (refusal != null) bloc.add(const SaleEvent.messageDismissed());
+    return refusal;
+  }
 
   Future<void> _openHelp() => _whileBusy(() => showKeyboardHelpDialog(context));
 

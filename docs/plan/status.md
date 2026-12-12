@@ -17,8 +17,9 @@ answered the same day): the cart, returnables and checkout, schema v5 (D10), lai
 canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) was
 merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a fourth tab,
 Ventas, and schema v6 (three indexes for the sales list). **The printing layer was merged on
-2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) is
-written** on `phase-2/closing-summary` (2026-12-11) and walked through by the owner on Windows.
+2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) was
+merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **The Boleta (BR-40 to
+BR-43) is written** on `phase-2/boleta` (2026-12-11); the developer's walkthrough is under way.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -29,7 +30,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1384 passing, 0 failing**, across 167 test files (2026-12-11, on Windows, on
+- `flutter test`: **1449 passing, 0 failing**, across 172 test files (2026-12-11, on Windows, on
+  `phase-2/boleta`, driven in the running app, walkthrough under way; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
@@ -165,8 +167,9 @@ Genuinely finished, not merely created:
     and BR-20 is checked in the sale's transaction. See the sales screen below.
   - ~~**BR-74, printing the close.** Waits for the printer (open question 1).~~ **Written
     2026-12-11** on `phase-2/closing-summary`, behind the print queue. Its undocumented-sales line
-    waits for the Boleta (see Decisions made).
-  - **BR-43, the consolidated Boleta at close.** Waits for sales; its three columns stay null.
+    came with the Boleta, on `phase-2/boleta`.
+  - ~~**BR-43, the consolidated Boleta at close.** Waits for sales; its three columns stay null.~~
+    **Written 2026-12-11** on `phase-2/boleta`.
   - ~~**A walkthrough in the running app.** Not done; the owner reviews first.~~ **Done
     2026-12-10.** The developer walked it with the demo seed and reported every item passing:
     sign-in and the start-of-day question (BR-75), opening, withdrawals and deposits, the overdraw
@@ -203,8 +206,9 @@ Genuinely finished, not merely created:
   What it does **not** do yet:
   - **The ticket, printing and the cash drawer** (BR-21's last step). The printing layer comes after the
     sales list; the sale never waits on it (prohibition 10).
-  - **The Boleta** (BR-40 to BR-43). Its own pull request, after printing, by the developer's choice
-    on 2026-12-10. Every sale is stored with `issued_document = 'none'`.
+  - ~~**The Boleta** (BR-40 to BR-43). Its own pull request, after printing, by the developer's choice
+    on 2026-12-10. Every sale is stored with `issued_document = 'none'`.~~ **Written 2026-12-11** on
+    `phase-2/boleta`: at checkout, from Ventas, and the single one at the close.
   - ~~**The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.~~
     **Written 2026-12-11** on `phase-2/sales-list`; see below.
   - **The tab** (F2, `tab` payment) and **BR-114's review side** in the catalog.
@@ -651,14 +655,16 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge the closing summary's pull request** (PR #13, `phase-2/closing-summary`, approved and its
-review answered, see Decisions made): a close prints its summary with every withdrawal and deposit, and "Reimprimir
-último cierre" in Caja prints the latest one again. The owner walked it in the demo build on
-2026-12-11, printing to "Archivo (sin impresora)", and found nothing to fix.
+**Finish walking the Boleta on Windows, then open its pull request** (`phase-2/boleta`, BR-40 to BR-43): F4 at
+checkout, "Anotar boleta" in Ventas, and the undocumented sales in the close and its printed summary.
 
-Then the Boleta (BR-40 to BR-43), **which also brings the undocumented-sales line of the closing
-summary**, then the tab (F9). Checking the printing on the store's printer waits for 2026-12-27
-(open question 1).
+Then the tab (F9). Checking the printing on the store's printer waits for 2026-12-27 (open
+question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
+only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
+
+**Done 2026-12-11:** the step this section asked for before, "merge the closing summary's pull
+request". PR #13 was merged into `main` as `5932335` after its review was answered, and its branch
+was deleted locally and on origin.
 
 **Done 2026-12-11:** the step this section asked for before, "review and merge the printing layer's
 pull request". PR #12 was merged into `main` as `7382dcb` after its review was answered, and its
@@ -794,6 +800,47 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-11 — The Boleta: four questions answered before writing it
+
+BR-41 to BR-43 said what is recorded, not when nor how it adds up. The developer answered each
+before any code:
+
+1. **When is it recorded?** At checkout, so the receipt prints it, and later from Ventas, for the
+   customer who asks afterwards.
+2. **What does the single Boleta add up?** Only the undocumented sales of up to S/ 5. The larger ones
+   called for a Boleta each: they go on a line apart.
+3. **A sale over S/ 5 with no Boleta?** A line at checkout that does not stop her: the queue at the
+   counter comes first.
+4. **Deposits?** Left out of both amounts and of the S/ 5 limit, as BR-103 does with revenue.
+
+Answers 2 and 4 are readings of the tax rule that no source was checked for: **the accountant
+confirms them before the store uses it.** The smaller choices made in writing it are in BR-41 to
+BR-43: the suggested number, a paper recorded twice being refused, the DNI of 8 digits, one single
+Boleta per session, and that the single one is recorded only at the close. Both thresholds are read
+from `parameters`, never written in code. No schema change: the columns were there since v1.
+
+Driving the running app on 2026-12-11 (`.claude/skills/verify`) found what the tests had not, fixed the
+same day: at the close, the single Boleta was below the fold with nothing to show it, so the
+undocumented sales now go beside the count; in the Ventas dialog, Enter on "Cancelar" or "Quitar
+boleta" saved, and the series was cut off; and F4 started at the number with the series still empty.
+Checkout had the same Enter defect on "Volver", from before this branch: it charged the sale. Fixed
+here too, in `DialogActions`, so every dialog with that foot goes back.
+
+**The developer's walkthrough, the same day, changed two things:**
+
+1. **The system fills in the number.** Typing the series and number of every Boleta made no sense to
+   the developer. Asked how to record it, they chose: F4 shows "Boleta 001-000046" already there,
+   with no fields, and "Cambiar número o DNI" opens them. She types only the first one, a new book's,
+   or when the paper differs; over S/ 700 the DNI is asked for beside it. Ventas and the close do the
+   same (BR-41).
+2. **A refusal stays in the dialog.** Checkout, the Boleta dialog and the close used to close first
+   and say why on the screen behind, so she had to type everything again. They now wait for the answer
+   (`core/utils/submission.dart`) and close only when it was saved. This covers every refusal of the
+   three, not only a repeated Boleta. The void and the cash movement dialogs still close first.
+
+The developer also asked why the receipt leaves out the DNI: no document said. Decided: it stays
+out, and the sale's detail in Ventas shows it, as it already did (BR-42).
+
 ### 2026-12-11 — The PR #13 review: approved, four of nine suggestions taken
 
 The review council approved PR #13 at `8bdad7c` with nothing blocking. Each suggestion was checked
@@ -823,8 +870,9 @@ any code, with the layout in view:
 2. **Printing it again.** A "Reimprimir último cierre" button in Caja, with no session open, for
    both roles. Only the latest close; older ones wait for the reports.
 3. **The undocumented-sales line (BR-43).** Left out until the Boleta, which comes next. No sale can
-   be documented yet, so the line would report every sale as undocumented. **Pending**, and named
-   in "Next concrete step" so the Boleta's pull request brings it.
+   be documented yet, so the line would report every sale as undocumented. ~~**Pending**, and named
+   in "Next concrete step" so the Boleta's pull request brings it.~~ **Done 2026-12-11** on
+   `phase-2/boleta`, in two lines (see the Boleta's entry above).
 
 Two smaller choices were made in writing it and are in the template rules of `escpos-printer.md`:
 a movement with no line of its own prints under "Otros movimientos", so the page always adds up to

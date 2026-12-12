@@ -179,6 +179,8 @@ drift.
 | Licorería | Liquor store |
 | Mostrador | Counter |
 | Talonario | Boleta book |
+| Boleta única | Consolidated Boleta |
+| Ventas sin boleta | Undocumented sales |
 | Termoencogido | Shrink-wrapped |
 | Jornada | Trading day |
 | Regatear | To haggle |

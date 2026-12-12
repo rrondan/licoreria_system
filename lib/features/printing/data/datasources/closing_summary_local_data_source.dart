@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
@@ -17,7 +18,9 @@ import 'package:licoreria_system/features/printing/domain/entities/receipt.dart'
 /// and the expected amount and the variance are the ones stored at the close.
 @lazySingleton
 class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
-  const ClosingSummaryLocalDataSource(super.database);
+  const ClosingSummaryLocalDataSource(super.database, this._boletas);
+
+  final BoletaLocalDataSource _boletas;
 
   // `cash_movements.type`, the values with a line of their own.
   static const String _sale = 'sale';
@@ -152,6 +155,14 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       countedAmount: session.read<int>('counted_amount'),
       variance: session.read<int>('variance'),
       notes: session.read<String?>('notes'),
+      undocumented: await _boletas.undocumentedSales(
+        session.read<String>('id'),
+      ),
+      consolidatedBoleta:
+          session.read<String?>('consolidated_boleta_number') == null
+          ? null
+          : '${session.read<String>('consolidated_boleta_series')}-'
+                '${session.read<String>('consolidated_boleta_number')}',
       isReprint: reprint,
     );
   }, context: 'readClosingSummary');

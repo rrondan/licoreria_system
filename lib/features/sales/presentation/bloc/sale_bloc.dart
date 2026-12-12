@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -37,6 +39,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
     on<SaleStarted>(_onStarted);
     on<SaleCatalogUpdated>(_onCatalogUpdated);
     on<SaleSellingStatusUpdated>(_onSellingStatusUpdated);
+    on<SaleBoletaBookUpdated>(_onBoletaBookUpdated);
     on<SaleLoadFailed>(_onLoadFailed);
     on<SaleQueryChanged>(_onQueryChanged);
     on<SaleResultHighlightMoved>(_onResultHighlightMoved);
@@ -60,6 +63,13 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
 
   StreamSubscription<List<SellablePackaging>>? _catalog;
 
+  /// The last one read, kept while there is no state to hold it yet.
+  BoletaBook? _book;
+
+  @override
+  SaleEvent boletaBookUpdated(BoletaBook book) =>
+      SaleEvent.boletaBookUpdated(book);
+
   @override
   SalesRepository get statusSource => _repository;
 
@@ -78,6 +88,15 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
     watchSellingStatus();
+    watchBoletaBook();
+  }
+
+  void _onBoletaBookUpdated(
+    SaleBoletaBookUpdated event,
+    Emitter<SaleState> emit,
+  ) {
+    _book = event.book;
+    _update(emit, (s) => s.copyWith(boletaBook: event.book));
   }
 
   /// The cart follows the catalog: a price changed in the Catálogo tab shows
@@ -89,7 +108,8 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
             catalog: event.catalog,
             cart: current.cart.refreshedFrom(event.catalog),
           )
-        : SaleState.ready(catalog: event.catalog) as SaleReady;
+        : SaleState.ready(catalog: event.catalog, boletaBook: _book)
+              as SaleReady;
     emit(_resolveAwaiting(ready, last: true));
   }
 
@@ -102,7 +122,13 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
       emit(current.copyWith(sellingStatus: event.status));
     } else {
       // The catalog has not arrived yet: hold the status until it does.
-      emit(SaleState.ready(catalog: const [], sellingStatus: event.status));
+      emit(
+        SaleState.ready(
+          catalog: const [],
+          sellingStatus: event.status,
+          boletaBook: _book,
+        ),
+      );
     }
   }
 
@@ -298,6 +324,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
         cart: before.cart,
         payments: event.payments,
         change: event.change,
+        boleta: event.boleta,
       ),
     );
     // Re-read after the await: the streams may have emitted meanwhile.

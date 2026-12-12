@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
@@ -14,11 +15,13 @@ import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dar
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/save_boleta_usecase.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
@@ -30,6 +33,7 @@ import '../../../../support/widget_host.dart';
 void main() {
   late MockSalesRepository repository;
   late MockVoidSaleUseCase voidSale;
+  late MockSaveBoletaUseCase saveBoleta;
   late MockReceiptPrinting printing;
   late SalesListBloc bloc;
 
@@ -60,6 +64,7 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     voidSale = MockVoidSaleUseCase();
+    saveBoleta = MockSaveBoletaUseCase();
     printing = MockReceiptPrinting();
     when(() => voidSale(any())).thenAnswer((_) async => const Success(null));
   });
@@ -83,6 +88,7 @@ void main() {
     bloc = SalesListBloc(
       repository,
       voidSale,
+      saveBoleta,
       user ?? signedInAdmin(),
       printing,
     )..add(const SalesListEvent.started());
@@ -347,8 +353,13 @@ void main() {
     when(repository.watchSessionSales).thenAnswer((_) => stream.stream);
     when(repository.watchSellingStatus)
         .thenAnswer((_) => Stream.value(const SellingStatus.open()));
-    bloc = SalesListBloc(repository, voidSale, signedInAdmin(), printing)
-      ..add(const SalesListEvent.started());
+    bloc = SalesListBloc(
+      repository,
+      voidSale,
+      saveBoleta,
+      signedInAdmin(),
+      printing,
+    )..add(const SalesListEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
       tester,
@@ -392,5 +403,154 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  group('Boleta — BR-41', () {
+    setUp(() {
+      registerFallbackValue(const SaveBoletaParams(saleId: '', boleta: null));
+      when(repository.watchBoletaBook)
+          .thenAnswer((_) => Stream.value(testBoletaBook));
+      when(() => saveBoleta(any()))
+          .thenAnswer((_) async => const Success(null));
+    });
+
+    SaveBoletaParams sent() =>
+        verify(() => saveBoleta(captureAny())).captured.single
+            as SaveBoletaParams;
+
+    testWidgets('records one on a sale already made, on the suggested '
+        'number', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+
+      // Act
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+      expect(find.text('Boleta de la venta N° 2'), findsOneWidget);
+      expect(find.text(SalesStrings.boletaRemove), findsNothing);
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(
+        sent(),
+        const SaveBoletaParams(saleId: 'sale-2', boleta: testBoleta),
+      );
+      expect(
+        find.text('Boleta 001-000046 anotada en la venta N° 2.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the one it has, to correct it or take it off', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(
+        tester,
+        sessionSales: SessionSales(
+          sales: [
+            mixed.copyWith(
+              boleta: testBoleta.copyWith(customerIdNumber: '01234567'),
+            ),
+          ],
+          expectedCash: 9000,
+        ),
+      );
+      expect(find.text('Boleta 001-000046 · DNI 01234567'), findsOneWidget);
+
+      // Act
+      await tester.tap(find.text(SalesStrings.boletaCorrect));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SalesStrings.boletaRemove));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(sent(), const SaveBoletaParams(saleId: 'sale-2', boleta: null));
+    });
+
+    testWidgets('a refused Boleta says why in the dialog, with what she typed '
+        'still there', (tester) async {
+      // Arrange
+      when(() => saveBoleta(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(message: 'Repetida', code: 'BR-41', context: null),
+        ),
+      );
+      await pumpPage(tester);
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(BoletaStrings.changeWithId));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.number),
+        '12',
+      );
+
+      // Act
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.pumpAndSettle();
+
+      // Assert — only in the dialog.
+      expect(find.text('Repetida'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Repetida'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('12'), findsOneWidget);
+    });
+
+    testWidgets('Enter saves from a field, and on a button presses that button '
+        '(found walking the app, 2026-12-11)', (tester) async {
+      // Arrange
+      await pumpPage(
+        tester,
+        sessionSales: SessionSales(
+          sales: [mixed.copyWith(boleta: testBoleta)],
+          expectedCash: 9000,
+        ),
+      );
+      Future<void> open() async {
+        await tester.tap(find.text(SalesStrings.boletaCorrect));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> pressOn(String button) async {
+        Focus.of(tester.element(find.text(button))).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+
+      // Act / Assert — cancelling sends nothing.
+      await open();
+      await pressOn(SalesStrings.cancel);
+      expect(find.byType(AlertDialog), findsNothing);
+      verifyNever(() => saveBoleta(any()));
+
+      await open();
+      await pressOn(SalesStrings.boletaRemove);
+      expect(sent().boleta, isNull);
+
+      await open();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(sent().boleta, testBoleta);
+    });
+
+    testWidgets('a voided sale takes none', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+
+      // Act
+      await tester.tap(find.text('N° 1'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(SalesStrings.boletaRecord), findsNothing);
+    });
   });
 }

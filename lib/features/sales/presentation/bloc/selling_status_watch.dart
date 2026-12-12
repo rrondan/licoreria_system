@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/repositories/sales_repository.dart';
@@ -8,8 +9,11 @@ import 'package:licoreria_system/features/sales/domain/repositories/sales_reposi
 /// Follows the open session's [SellingStatus] for a bloc of the sales
 /// feature: the counter and the Ventas tab. Written once (PR #11 review,
 /// suggestion 8); each bloc names the events it turns the stream into.
+///
+/// It follows the [BoletaBook] too, which the same two blocs need (BR-41).
 mixin SellingStatusWatch<E, S> on Bloc<E, S> {
   StreamSubscription<SellingStatus>? _statusSubscription;
+  StreamSubscription<BoletaBook>? _bookSubscription;
 
   /// Where the status is read from.
   SalesRepository get statusSource;
@@ -20,6 +24,18 @@ mixin SellingStatusWatch<E, S> on Bloc<E, S> {
   /// The event for a status that could not be read: shown, not swallowed
   /// (D6.4's lesson).
   E statusFailed();
+
+  /// The event that carries the Boleta book into the bloc.
+  E boletaBookUpdated(BoletaBook book);
+
+  /// (Re)subscribes to the Boleta book.
+  void watchBoletaBook() {
+    unawaited(_bookSubscription?.cancel());
+    _bookSubscription = statusSource.watchBoletaBook().listen(
+      (book) => add(boletaBookUpdated(book)),
+      onError: (Object _) => add(statusFailed()),
+    );
+  }
 
   /// (Re)subscribes to the session: the first emission reads it afresh.
   void watchSellingStatus() {
@@ -41,6 +57,7 @@ mixin SellingStatusWatch<E, S> on Bloc<E, S> {
   @override
   Future<void> close() async {
     await _statusSubscription?.cancel();
+    await _bookSubscription?.cancel();
     return super.close();
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
@@ -20,7 +21,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    dataSource = ClosingSummaryLocalDataSource(db);
+    dataSource = ClosingSummaryLocalDataSource(db, BoletaLocalDataSource(db));
     await seedSalesCatalog(db);
     await insertTestUser(
       db,

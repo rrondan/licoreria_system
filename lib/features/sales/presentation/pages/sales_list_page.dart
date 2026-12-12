@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
@@ -60,6 +62,31 @@ class SalesListPageBody extends StatelessWidget {
     );
   }
 
+  Future<void> _boleta(
+    BuildContext context,
+    Sale sale,
+    BoletaBook? boletaBook,
+  ) {
+    final bloc = context.read<SalesListBloc>();
+    return showBoletaDialog(
+      context,
+      sale: sale,
+      boletaBook: boletaBook,
+      onSubmit: (boleta) async {
+        final settled = bloc.stream.settled(
+          (state) => state is SalesListReady && state.isSavingBoleta,
+          orElse: () => bloc.state,
+        );
+        bloc.add(SalesListEvent.boletaSubmitted(sale: sale, boleta: boleta));
+        final state = await settled;
+        final refusal = state is SalesListReady ? state.errorMessage : null;
+        // The dialog says it, so it leaves the screen behind.
+        if (refusal != null) bloc.add(const SalesListEvent.messageDismissed());
+        return refusal;
+      },
+    );
+  }
+
   /// BR-77 refused the void at submit: the dialog opens again with her
   /// reason and the warning, so she confirms instead of starting over (PR
   /// #11 review, suggestion 5).
@@ -98,6 +125,7 @@ class SalesListPageBody extends StatelessWidget {
               state: ready,
               sessionSales: sessionSales,
               onVoid: (sale) => _void(context, sale, sessionSales.expectedCash),
+              onBoleta: (sale) => _boleta(context, sale, ready.boletaBook),
             ),
           },
         },
@@ -139,11 +167,13 @@ class _List extends StatelessWidget {
     required this.state,
     required this.sessionSales,
     required this.onVoid,
+    required this.onBoleta,
   });
 
   final SalesListReady state;
   final SessionSales sessionSales;
   final ValueChanged<Sale> onVoid;
+  final ValueChanged<Sale> onBoleta;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +275,10 @@ class _List extends StatelessWidget {
             isVoiding: state.isVoiding,
             onVoid: () {
               if (selected != null) onVoid(selected);
+            },
+            isSavingBoleta: state.isSavingBoleta,
+            onBoleta: () {
+              if (selected != null) onBoleta(selected);
             },
             isReprinting: state.isReprinting,
             onReprint: () {

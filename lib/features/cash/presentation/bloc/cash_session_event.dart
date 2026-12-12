@@ -33,5 +33,12 @@ sealed class CashSessionEvent with _$CashSessionEvent {
   const factory CashSessionEvent.closingSubmitted({
     required int countedAmount,
     String? notes,
+
+    /// The day's consolidated Boleta, if she filled it in (BR-43).
+    Boleta? consolidatedBoleta,
   }) = CashSessionClosingSubmitted;
+
+  /// A dialog already said it, so the screen behind need not.
+  const factory CashSessionEvent.messageDismissed() =
+      CashSessionMessageDismissed;
 }

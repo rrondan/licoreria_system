@@ -265,6 +265,36 @@ class EscPosReceiptRenderer {
     if (summary.notes case final notes?) {
       out.line('${PrintingStrings.closeNotes}$notes');
     }
+    final undocumented = summary.undocumented;
+    final threshold = _amount(undocumented.threshold);
+    out
+      ..line(_rule('-'))
+      ..line(
+        _pair(
+          AppStrings.replace(PrintingStrings.closeUndocumentedSmall, {
+            'amount': threshold,
+            'count': '${undocumented.smallCount}',
+          }),
+          _amount(undocumented.smallAmount),
+        ),
+      );
+    if (undocumented.callsForConsolidated) {
+      out.line(
+        _pair(
+          PrintingStrings.closeConsolidated,
+          summary.consolidatedBoleta ?? PrintingStrings.closeNotIssued,
+        ),
+      );
+    }
+    out.line(
+      _pair(
+        AppStrings.replace(PrintingStrings.closeUndocumentedLarge, {
+          'amount': threshold,
+          'count': '${undocumented.largeCount}',
+        }),
+        _amount(undocumented.largeAmount),
+      ),
+    );
     return (out
           ..line(_rule('='))
           ..feed(_feedBeforeCut)

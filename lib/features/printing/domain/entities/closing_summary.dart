@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
 part 'closing_summary.freezed.dart';
@@ -7,9 +8,6 @@ part 'closing_summary.freezed.dart';
 /// session, its sales and its cash movements. The renderer turns it into
 /// bytes; the template is `docs/hardware/escpos-printer.md`, "Closing summary
 /// layout". Every amount is in céntimos.
-///
-/// The undocumented-sales consolidation BR-74 also lists is not here yet: it
-/// comes with the Boleta, which is what makes it true (decided 2026-12-11).
 @freezed
 sealed class ClosingSummary with _$ClosingSummary {
   const factory ClosingSummary({
@@ -59,6 +57,11 @@ sealed class ClosingSummary with _$ClosingSummary {
     required int countedAmount,
     required int variance,
     required String? notes,
+
+    /// The sales with no Boleta, and the day's consolidated one if she filled
+    /// it in (BR-43), "001-000051".
+    required UndocumentedSales undocumented,
+    required String? consolidatedBoleta,
 
     /// Printed again from Caja: the paper says so.
     required bool isReprint,

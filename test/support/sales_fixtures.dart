@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -173,6 +174,7 @@ Sale buildSale({
   SaleStatus status = SaleStatus.completed,
   String? voidReason,
   String? voidedByName,
+  Boleta? boleta,
 }) => Sale(
   id: id,
   receiptNumber: receiptNumber,
@@ -187,4 +189,5 @@ Sale buildSale({
   voidReason: voidReason,
   voidedAt: status == SaleStatus.voided ? morning : null,
   voidedByName: voidedByName,
+  boleta: boleta,
 );

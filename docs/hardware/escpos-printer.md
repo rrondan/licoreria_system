@@ -205,7 +205,7 @@ Template rules:
 - A line too long for its column wraps under itself; the amount stays on the first line, at the
   right edge. A line of the header or footer wider than 48 columns wraps at a word.
 - If the sale recorded a Boleta from the book, add a line with its series and number
-  (`Boleta: B001-000045`).
+  (`Boleta: B001-000045`). The customer's DNI is never printed (BR-42).
 - `DESCUENTO` is printed between the subtotal and the total only when the sale had one.
 - The business day is printed when it differs from the calendar date (sales after midnight).
 - `Efectivo` is **what the customer handed over**: the cash the sale kept plus the change, as in the
@@ -261,6 +261,10 @@ ESPERADO                               S/ 258.00
 CONTADO                                S/ 256.00
 FALTAN                                   S/ 2.00
 Nota: di vuelto de mas
+------------------------------------------------
+Sin boleta hasta S/ 5.00 (12)              38.00
+  Boleta unica                        001-000051
+Sin boleta, mas de S/ 5.00 (3)            120.00
 ================================================
 ```
 
@@ -278,7 +282,9 @@ Template rules:
 - A reason longer than its column wraps under itself, with the amount on its first line.
 - A reprint says `*** REIMPRESION ***` under the title.
 - It never carries the drawer pulse.
-- **Still missing:** the undocumented-sales line (BR-43), which comes with the Boleta.
+- The undocumented sales (BR-43) always print both lines, with deposits left out. `Boleta unica`
+  prints when there are sales of up to S/ 5: its number, or `SIN ANOTAR`. The threshold is the one
+  in `parameters`.
 
 ---
 

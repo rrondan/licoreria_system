@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -26,8 +27,9 @@ part 'record_sale_usecase.freezed.dart';
 /// and payments that do not add up to the total exactly (BR-22, INV-10). Both
 /// roles sell (BR-110); who did it is recorded (BR-112).
 ///
-/// What depends on the moment — an open session of today (BR-20, BR-76) and
-/// the next receipt number (BR-25) — is checked inside the transaction, by the
+/// What depends on the moment — an open session of today (BR-20, BR-76), the
+/// next receipt number (BR-25), and the Boleta against the book and the
+/// thresholds (BR-41, INV-14) — is checked inside the transaction, by the
 /// datasource.
 @injectable
 class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
@@ -59,6 +61,7 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
       cart: params.cart,
       payments: params.payments,
       userId: user.id,
+      boleta: params.boleta,
     );
     // BR-21's last step, after the commit and never awaited: the receipt is
     // queued, and a printer out of paper does not hold the sale up
@@ -155,5 +158,8 @@ sealed class RecordSaleParams with _$RecordSaleParams {
     /// Céntimos given back from the cash. Never stored (BR-22): it is only
     /// printed on the receipt.
     required int change,
+
+    /// The one she filled in for this sale, if any (BR-41).
+    Boleta? boleta,
   }) = _RecordSaleParams;
 }

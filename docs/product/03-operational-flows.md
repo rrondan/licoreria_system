@@ -149,10 +149,12 @@ you discover a product is being sold at nearly cost.
    - Withdrawals and cash deposits with their reasons
    - Returnable refunds
    - **Expected cash amount** (cash only, BR-71)
-   - The consolidated amount of undocumented sales, for the day's single Boleta (BR-43)
-3. If she issues that Boleta from the book, she records its series and number; they are stored in
-   `cash_sessions.consolidated_boleta_*`. A sale documented individually stores
-   `issued_document = 'boleta'` instead (BR-41).
+   - The undocumented sales over S/ 5, which called for a Boleta each, and the amount of those up to
+     S/ 5, for the day's single Boleta (BR-43)
+3. If she issues that Boleta from the book, she says so, and the system fills in the next number of
+   the book (BR-41); it is stored in `cash_sessions.consolidated_boleta_*`. Closing without it
+   is allowed, and the summary says it was not recorded. A sale documented individually stores
+   `issued_document = 'boleta'` instead (BR-41), at checkout (F4) or from Ventas before the close.
 4. She counts the drawer and types the counted amount.
 5. The system shows the variance. If it does not balance, it shows the difference once more and
    asks her to confirm; then it is stored as-is with an optional note (BR-72). **The system does

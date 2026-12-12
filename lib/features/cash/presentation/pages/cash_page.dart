@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
@@ -78,15 +79,31 @@ class CashPageBody extends StatelessWidget {
     );
   }
 
-  Future<void> _close(BuildContext context, OpenCashSession session) async {
+  Future<void> _close(BuildContext context, OpenCashSession session) {
     final bloc = context.read<CashSessionBloc>();
-    final count = await showCloseSessionDialog(context, session: session);
-    if (count == null) return;
-    bloc.add(
-      CashSessionEvent.closingSubmitted(
-        countedAmount: count.countedAmount,
-        notes: count.notes,
-      ),
+    return showCloseSessionDialog(
+      context,
+      session: session,
+      onSubmit: (count) async {
+        final settled = bloc.stream.settled(
+          (state) => state is CashSessionReady && state.isSaving,
+          orElse: () => bloc.state,
+        );
+        bloc.add(
+          CashSessionEvent.closingSubmitted(
+            countedAmount: count.countedAmount,
+            notes: count.notes,
+            consolidatedBoleta: count.consolidatedBoleta,
+          ),
+        );
+        final state = await settled;
+        final refusal = state is CashSessionReady ? state.errorMessage : null;
+        // The dialog says it, so it leaves the screen behind.
+        if (refusal != null) {
+          bloc.add(const CashSessionEvent.messageDismissed());
+        }
+        return refusal;
+      },
     );
   }
 

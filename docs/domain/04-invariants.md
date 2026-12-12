@@ -233,7 +233,8 @@ is blank once trimmed, whatever its caller checked (PR #11 review, 2026-12-11): 
 
 **Mechanism:** code (BR-42)
 
-Not a `CHECK` because the threshold lives in `parameters` and can change by regulation.
+Not a `CHECK` because the threshold lives in `parameters` and can change by regulation. Checked in
+the transaction that records the sale, and in the one that records its Boleta later (BR-41).
 
 **Test:** `INV-14: requires the ID number if the total exceeds the threshold and a Boleta is issued`
 **Test:** `INV-14: does not require the ID number if no Boleta is issued`

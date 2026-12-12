@@ -309,6 +309,26 @@ void main() {
       expect(receipt.boleta, 'B001-000045');
     });
 
+    test("BR-42: the customer's DNI should never reach the ticket "
+        '(decided 2026-12-11)', () async {
+      // Arrange
+      await insertSale(document: "'boleta', 'B001', '000045'");
+      await db.customStatement(
+        "UPDATE sales SET customer_id_number = '01234567'",
+      );
+
+      // Act
+      final receipt = await dataSource.readReceipt(
+        saleId: 'sale-7',
+        change: 0,
+        reprint: false,
+      );
+
+      // Assert
+      expect(receipt.toString(), contains('000045'));
+      expect(receipt.toString(), isNot(contains('01234567')));
+    });
+
     test('should refuse a sale that does not exist', () {
       expect(
         () => dataSource.readReceipt(saleId: 'nope', change: 0, reprint: false),

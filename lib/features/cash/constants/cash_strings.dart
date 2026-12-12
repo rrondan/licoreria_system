@@ -94,6 +94,24 @@ abstract final class CashStrings {
   static const String notesHint = 'Por ejemplo: faltó registrar un retiro';
   static const String sessionClosedNotice = 'Caja cerrada.';
 
+  // BR-43, the sales with no Boleta (decided 2026-12-11).
+  static const String undocumentedTitle = 'Ventas sin boleta';
+
+  /// `{amount}`: the threshold. `{count}`.
+  static const String undocumentedSmall = 'Hasta {amount} ({count})';
+  static const String undocumentedLarge = 'De más de {amount} ({count})';
+  static const String consolidatedHelp =
+      'Las de hasta {amount} van juntas en una sola boleta del día.';
+  static const String undocumentedLargeHelp =
+      'A las de más de {amount} les corresponde una boleta cada una. Puedes '
+      'anotarlas en Ventas antes de cerrar.';
+
+  /// `{total}`.
+  static const String consolidatedIssued =
+      'Ya llené la boleta única por {total}';
+  static const String nothingToConsolidate =
+      'No hay ventas sin boleta para juntar en la boleta única.';
+
   /// BR-72, a count that does not balance. `{difference}`, `{expected}`,
   /// `{counted}`.
   static const String varianceShortWarning =

@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
@@ -7,6 +8,7 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart
 import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 
+import 'boleta_fixtures.dart';
 import 'fake_clock.dart';
 
 /// 2026-12-10 10:00 local, the time `FakeClock` starts at — a business-day
@@ -70,12 +72,15 @@ OpenCashSession buildOpenSession({
   int cutoffMinutes = BusinessDay.defaultCutoffMinutes,
   Map<String, String> userNames = const {'user-admin': 'Rosa'},
   Map<String, int> receiptNumbers = const {},
+  UndocumentedSales undocumented = noUndocumentedSales,
 }) => OpenCashSession(
   session: session ?? buildCashSession(),
   movements: movements,
   cutoffMinutes: cutoffMinutes,
   userNames: userNames,
   receiptNumbers: receiptNumbers,
+  undocumented: undocumented,
+  boletaBook: testBoletaBook,
 );
 
 /// A user row, for the foreign keys every cash row carries (BR-112).

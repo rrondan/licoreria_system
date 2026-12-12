@@ -1,9 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
+import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -50,6 +53,7 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     this._outbox,
     this._inventory,
     this._sessions,
+    this._boletas,
   );
 
   final Clock _clock;
@@ -59,6 +63,13 @@ class SalesLocalDataSource extends BaseLocalDataSource {
   /// The open session and the `sale` cash movement, shared with the cash
   /// feature (PR #10 review, suggestion 2).
   final CashSessionLocalDataSource _sessions;
+
+  /// The Boleta book, shared with the close and its summary (BR-41 to BR-43).
+  final BoletaLocalDataSource _boletas;
+
+  /// `sales.issued_document`.
+  static const String _noDocument = 'none';
+  static const String _boleta = 'boleta';
 
   /// `stock_movements.type` and `reference_type` for everything a sale moves.
   static const String _sale = 'sale';
@@ -188,11 +199,21 @@ class SalesLocalDataSource extends BaseLocalDataSource {
         );
   }
 
+  /// See `SalesRepository.watchBoletaBook`.
+  Stream<BoletaBook> watchBoletaBook() => database
+      .watchTables({
+        database.salesTable,
+        database.cashSessionsTable,
+        database.parametersTable,
+      })
+      .asyncMap((_) => database.transaction(_boletas.book));
+
   /// Records the sale — see the class comment and `SalesRepository.recordSale`.
   Future<RecordedSale> recordSale({
     required Cart cart,
     required List<SalePayment> payments,
     required String userId,
+    required Boleta? boleta,
   }) => transaction(() async {
     // INV-10, where `04-invariants.md` puts it: inside the transaction. The
     // use case refuses the same thing first, with a message under the field;
@@ -225,6 +246,14 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     // a line no longer sold, or charging other than the cart showed, stops
     // the sale instead.
     final current = await _currentCart(cart);
+    if (boleta != null) {
+      await _boletas.requireUsable(boleta, context: 'recordSale');
+      await _boletas.requireIdNumber(
+        boleta,
+        total: current.total,
+        context: 'recordSale',
+      );
+    }
 
     final now = _now();
     final sale = await database
@@ -238,6 +267,10 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             // Discount is switched off (BR-26): subtotal and total agree.
             subtotal: current.total,
             total: current.total,
+            issuedDocument: Value(boleta == null ? _noDocument : _boleta),
+            documentSeries: Value(boleta?.series),
+            documentNumber: Value(boleta?.number),
+            customerIdNumber: Value(boleta?.customerIdNumber),
             userId: userId,
             createdAt: now,
             updatedAt: now,
@@ -523,7 +556,8 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           '''
           SELECT s.id, s.receipt_number, s.occurred_at, s.total, s.status,
                  s.user_id, u.name AS user_name, s.void_reason, s.voided_at,
-                 v.name AS voided_by_name
+                 v.name AS voided_by_name, s.issued_document,
+                 s.document_series, s.document_number, s.customer_id_number
           FROM sales s
           JOIN users u ON u.id = s.user_id
           LEFT JOIN users v ON v.id = s.voided_by_user_id
@@ -548,9 +582,84 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           voidReason: row.read<String?>('void_reason'),
           voidedAt: row.read<int?>('voided_at'),
           voidedByName: row.read<String?>('voided_by_name'),
+          boleta: row.read<String>('issued_document') == _boleta
+              ? Boleta(
+                  series: row.read<String>('document_series'),
+                  number: row.read<String>('document_number'),
+                  customerIdNumber: row.read<String?>('customer_id_number'),
+                )
+              : null,
         ),
     ];
   }
+
+  // ---------------------------------------------------------------- Boleta
+
+  /// See `SalesRepository.saveBoleta`. It moves no money and no stock, so a
+  /// session from an earlier business day still takes it (BR-76 is about
+  /// what does).
+  Future<void> saveBoleta({required String saleId, required Boleta? boleta}) =>
+      transaction(() async {
+        const context = 'saveBoleta';
+        final sale =
+            await (database.select(database.salesTable)
+                  ..where((s) => s.id.equals(saleId) & s.deletedAt.isNull()))
+                .getSingleOrNull();
+        if (sale == null) {
+          throw const AppError.business(
+            message: SalesStrings.saleNotFound,
+            code: 'not-found',
+            context: context,
+          );
+        }
+        final session = await _sessions.openSession();
+        if (session == null || sale.cashSessionId != session.id) {
+          throw const AppError.business(
+            message: SalesStrings.boletaOnlyOpenSession,
+            code: 'BR-41',
+            context: context,
+          );
+        }
+        if (sale.status == SaleStatus.voided.name) {
+          throw const AppError.business(
+            message: SalesStrings.boletaNotOnVoided,
+            code: 'BR-41',
+            context: context,
+          );
+        }
+        if (boleta != null) {
+          await _boletas.requireUsable(
+            boleta,
+            context: context,
+            exceptSaleId: saleId,
+          );
+          await _boletas.requireIdNumber(
+            boleta,
+            total: sale.total,
+            context: context,
+          );
+        }
+        await (database.update(
+          database.salesTable,
+        )..where((s) => s.id.equals(saleId))).write(
+          SalesTableCompanion(
+            issuedDocument: Value(boleta == null ? _noDocument : _boleta),
+            documentSeries: Value(boleta?.series),
+            documentNumber: Value(boleta?.number),
+            customerIdNumber: Value(boleta?.customerIdNumber),
+            updatedAt: Value(_now()),
+          ),
+        );
+        final saved = await (database.select(
+          database.salesTable,
+        )..where((s) => s.id.equals(saleId))).getSingle();
+        await _outbox.write(
+          entity: 'sales',
+          entityId: saleId,
+          operation: 'update',
+          payload: SalesOutboxSerializer.sale(saved),
+        );
+      }, context: 'saveBoleta');
 
   // ------------------------------------------------------------------ Void
 

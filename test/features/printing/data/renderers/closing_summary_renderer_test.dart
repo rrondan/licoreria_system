@@ -3,6 +3,7 @@ import 'package:licoreria_system/features/printing/constants/printing_strings.da
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/printing_fixtures.dart';
 
 /// The closing summary as bytes — BR-74, `docs/hardware/escpos-printer.md`,
@@ -50,6 +51,9 @@ ESPERADO                               S/ 258.00
 CONTADO                                S/ 256.00
 FALTAN                                   S/ 2.00
 Nota: di vuelto de mas
+------------------------------------------------
+Sin boleta hasta S/ 5.00 (0)                0.00
+Sin boleta, mas de S/ 5.00 (0)              0.00
 ================================================'''
           .trim(),
     );
@@ -103,6 +107,34 @@ Nota: di vuelto de mas
     expect(plain, isNot(contains(startsWith(PrintingStrings.closeOthers))));
     expect(full, line(PrintingStrings.closeDiscounts, ' -5.00'));
     expect(full, line(PrintingStrings.closeOthers, ' 15.00'));
+  });
+
+  test('BR-43: should print the sales with no Boleta, and the consolidated '
+      'one or that it was not recorded', () {
+    // Arrange
+    final undocumented = noUndocumentedSales.copyWith(
+      smallCount: 12,
+      smallAmount: 3800,
+      largeCount: 3,
+      largeAmount: 12000,
+    );
+
+    // Act
+    final pending = linesOf(buildClosingSummary(undocumented: undocumented));
+    final recorded = linesOf(
+      buildClosingSummary(
+        undocumented: undocumented,
+        consolidatedBoleta: '001-000051',
+      ),
+    );
+
+    // Assert
+    Matcher line(String start, String end) =>
+        contains(allOf(startsWith(start), endsWith(end)));
+    expect(pending, line('Sin boleta hasta S/ 5.00 (12)', ' 38.00'));
+    expect(pending, line('Sin boleta, mas de S/ 5.00 (3)', ' 120.00'));
+    expect(pending, line('  Boleta unica', ' SIN ANOTAR'));
+    expect(recorded, line('  Boleta unica', ' 001-000051'));
   });
 
   test('should mark a reprint, and only a reprint', () {

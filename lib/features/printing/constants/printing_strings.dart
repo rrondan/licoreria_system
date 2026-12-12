@@ -147,6 +147,14 @@ abstract final class PrintingStrings {
   static const String closeBalanced = 'CUADRA';
   static const String closeNotes = 'Nota: ';
 
+  /// BR-43. `{amount}`: the threshold. `{count}`.
+  static const String closeUndocumentedSmall =
+      'Sin boleta hasta S/ {amount} ({count})';
+  static const String closeUndocumentedLarge =
+      'Sin boleta, mas de S/ {amount} ({count})';
+  static const String closeConsolidated = '  Boleta unica';
+  static const String closeNotIssued = 'SIN ANOTAR';
+
   static const String testTitle = 'PRUEBA DE IMPRESION';
   static const String testBody = 'Si se lee esto, la impresora funciona.';
 

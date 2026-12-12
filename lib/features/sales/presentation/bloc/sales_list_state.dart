@@ -23,12 +23,16 @@ sealed class SalesListState with _$SalesListState {
 
     /// `null` until the session has been read once.
     SellingStatus? sellingStatus,
+
+    /// `null` until it has been read: the dialog then suggests no number.
+    BoletaBook? boletaBook,
     @Default('') String query,
 
     /// The sale the detail shows and the arrows move from. `null` means the
     /// first one listed.
     String? selectedId,
     @Default(false) bool isVoiding,
+    @Default(false) bool isSavingBoleta,
 
     /// A receipt is being queued again: a second press waits, so it does not
     /// print twice.

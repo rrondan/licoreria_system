@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -65,7 +66,7 @@ void main() {
     final logger = _MockAppLogger();
     queue = PrintQueueRepositoryImpl(
       PrintQueueLocalDataSource(db, clock),
-      ClosingSummaryLocalDataSource(db),
+      ClosingSummaryLocalDataSource(db, BoletaLocalDataSource(db)),
       renderer,
     );
     preferences = _MockPreferences();
@@ -87,6 +88,7 @@ void main() {
         outbox,
         InventoryLocalDataSource(db, clock, outbox),
         CashSessionLocalDataSource(db, clock, outbox),
+        BoletaLocalDataSource(db),
       ),
     );
     final admin = signedInAdmin();

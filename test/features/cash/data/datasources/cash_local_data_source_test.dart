@@ -3,17 +3,22 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart' show SqliteException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 
+import '../../../../support/boleta_fixtures.dart';
 import '../../../../support/cash_fixtures.dart';
 import '../../../../support/fake_clock.dart';
+import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
 
 Matcher _refusedWith(String code) =>
@@ -46,6 +51,7 @@ void main() {
       clock,
       outbox,
       CashSessionLocalDataSource(db, clock, outbox),
+      BoletaLocalDataSource(db),
     );
     await insertTestUser(db);
     await insertTestUser(
@@ -91,6 +97,7 @@ void main() {
       countedAmount: 5000,
       notes: null,
       userId: 'user-admin',
+      consolidatedBoleta: null,
     );
     await pumpEventQueue();
 
@@ -106,6 +113,7 @@ void main() {
       countedAmount: 5000,
       notes: null,
       userId: 'user-admin',
+      consolidatedBoleta: null,
     );
     expect(await dataSource.watchHasClosedSession().first, isTrue);
 
@@ -220,6 +228,7 @@ void main() {
         countedAmount: 5000,
         notes: null,
         userId: 'user-admin',
+        consolidatedBoleta: null,
       );
 
       // Assert
@@ -343,6 +352,7 @@ void main() {
         countedAmount: 2950,
         notes: 'Faltó medio sol',
         userId: 'user-assistant',
+        consolidatedBoleta: null,
       );
 
       // Assert — 50.00 + 10.00 − 30.00 = 30.00 expected; 29.50 counted.
@@ -369,6 +379,7 @@ void main() {
         countedAmount: 5000,
         notes: null,
         userId: 'user-admin',
+        consolidatedBoleta: null,
       );
 
       // Act
@@ -388,6 +399,7 @@ void main() {
           countedAmount: 0,
           notes: null,
           userId: 'user-admin',
+          consolidatedBoleta: null,
         ),
         _refusedWith('BR-20'),
       );
@@ -440,6 +452,7 @@ void main() {
         countedAmount: 6000,
         notes: null,
         userId: 'user-admin',
+        consolidatedBoleta: null,
       );
       await pumpEventQueue();
 
@@ -482,6 +495,129 @@ void main() {
       // Assert
       expect(withSale!.receiptNumbers, {'sale-1': 12});
       expect(withSale.cashSaleCount, 1);
+    });
+  });
+
+  group('closeSession: the consolidated Boleta — BR-43', () {
+    /// A rum sold at [price], with no Boleta.
+    Future<void> sell(int number, int price) async {
+      final session = await db.select(db.cashSessionsTable).getSingle();
+      await db.customStatement(
+        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+        'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
+        "status) VALUES ('sale-$number', 1, 1, $number, '${session.id}', "
+        "$morning, $price, 0, $price, 'user-admin', 'completed')",
+      );
+      await db.customStatement(
+        'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, '
+        'packaging_id, product_name, packaging_name, factor, '
+        'packaging_quantity, base_quantity, unit_price, '
+        'applied_chilled_surcharge, base_unit_cost, subtotal, '
+        'is_returnable_line, product_id) '
+        "VALUES ('line-$number', 1, 1, 'sale-$number', 'pack-rum', 'Ron', "
+        "'Botella', 1, 1, 1, $price, 0, 0, $price, 0, 'prod-rum')",
+      );
+    }
+
+    /// The store's own users and the catalog, over a fresh database.
+    setUp(() async {
+      await db.customStatement('DELETE FROM users');
+      await seedSalesCatalog(db);
+      await open();
+    });
+
+    Future<CashSession> close([Boleta? boleta]) => dataSource.closeSession(
+      countedAmount: 5000,
+      notes: null,
+      userId: 'user-admin',
+      consolidatedBoleta: boleta,
+    );
+
+    test('should store the paper and the amount of the small sales', () async {
+      // Arrange
+      await sell(1, 300);
+      await sell(2, 500);
+      await sell(3, 3200);
+
+      // Act
+      final closed = await close(testBoleta);
+
+      // Assert
+      expect(closed.consolidatedBoletaSeries, '001');
+      expect(closed.consolidatedBoletaNumber, '000046');
+      expect(closed.consolidatedBoletaAmount, 800);
+    });
+
+    test('should store the amount with no paper, so it shows as still '
+        'missing', () async {
+      // Arrange
+      await sell(1, 300);
+
+      // Act
+      final closed = await close();
+
+      // Assert
+      expect(closed.consolidatedBoletaNumber, isNull);
+      expect(closed.consolidatedBoletaAmount, 300);
+    });
+
+    test('should store no amount when no sale called for it', () async {
+      // Arrange
+      await sell(1, 3200);
+
+      // Act / Assert
+      expect((await close()).consolidatedBoletaAmount, isNull);
+    });
+
+    test('should refuse a Boleta with nothing to consolidate, and leave the '
+        'session open', () async {
+      // Arrange
+      await sell(1, 3200);
+
+      // Act / Assert
+      await expectLater(
+        close(testBoleta),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-43')),
+      );
+      final row = await db.select(db.cashSessionsTable).getSingle();
+      expect(row.status, CashSessionStatus.open);
+    });
+
+    test('BR-41: should refuse a paper already recorded on a sale', () async {
+      // Arrange
+      await sell(1, 300);
+      await sell(2, 3200);
+      await db.customStatement(
+        "UPDATE sales SET issued_document = 'boleta', "
+        "document_series = '001', document_number = '000046' "
+        "WHERE id = 'sale-2'",
+      );
+
+      // Act / Assert
+      await expectLater(
+        close(testBoleta),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-41')),
+      );
+    });
+
+    test('watchOpenSession should carry the sales with no Boleta', () async {
+      // Arrange
+      await sell(1, 300);
+      await sell(2, 3200);
+
+      // Act
+      final session = await dataSource.watchOpenSession().first;
+
+      // Assert
+      expect(
+        session!.undocumented,
+        noUndocumentedSales.copyWith(
+          smallCount: 1,
+          smallAmount: 300,
+          largeCount: 1,
+          largeAmount: 3200,
+        ),
+      );
     });
   });
 }

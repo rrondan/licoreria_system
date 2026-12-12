@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -27,15 +28,24 @@ class DialogActions extends StatelessWidget {
     return Row(
       spacing: AppSpacing.md,
       children: [
-        OutlinedButton(
-          onPressed: onBack,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.xxxl),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
-            children: [Text(backLabel), const KeyCap(SalesStrings.keyEsc)],
+        // A dialog may listen for Enter everywhere to confirm. With the
+        // keyboard on this button, Enter goes back: it used to charge the
+        // sale (found driving the app, 2026-12-11).
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter): onBack,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter): onBack,
+          },
+          child: OutlinedButton(
+            onPressed: onBack,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, AppSpacing.xxxl),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.sm,
+              children: [Text(backLabel), const KeyCap(SalesStrings.keyEsc)],
+            ),
           ),
         ),
         Expanded(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -42,6 +43,7 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     on<CashSessionMovementSubmitted>(_onMovementSubmitted);
     on<CashSessionClosingSubmitted>(_onClosingSubmitted);
     on<CashSessionCloseReprintRequested>(_onCloseReprintRequested);
+    on<CashSessionMessageDismissed>(_onMessageDismissed);
   }
 
   final CashRepository _repository;
@@ -145,6 +147,7 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
       CloseCashSessionParams(
         countedAmount: event.countedAmount,
         notes: event.notes,
+        consolidatedBoleta: event.consolidatedBoleta,
       ),
     ),
     notice: CashStrings.sessionClosedNotice,
@@ -177,6 +180,15 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     await Future<void>.delayed(reprintPause);
     final later = state;
     if (later is CashSessionReady) emit(later.copyWith(isReprinting: false));
+  }
+
+  void _onMessageDismissed(
+    CashSessionMessageDismissed event,
+    Emitter<CashSessionState> emit,
+  ) {
+    final current = state;
+    if (current is! CashSessionReady) return;
+    emit(current.copyWith(errorMessage: null, notice: null));
   }
 
   /// Runs a command once at a time, and reports it.

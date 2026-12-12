@@ -1,6 +1,7 @@
 /// Organisms barrel — ADR-0011, rule 3.
 library;
 
+export 'organisms/boleta_dialog.dart';
 export 'organisms/cart_table.dart';
 export 'organisms/checkout_dialog.dart';
 export 'organisms/exchange_dialog.dart';

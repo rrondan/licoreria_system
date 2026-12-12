@@ -11,6 +11,9 @@ sealed class SaleState with _$SaleState {
 
     /// `null` until the session has been read once.
     SellingStatus? sellingStatus,
+
+    /// `null` until it has been read: checkout then suggests no number.
+    BoletaBook? boletaBook,
     @Default(Cart()) Cart cart,
 
     /// The line the keyboard acts on: the one just added, or the one chosen
