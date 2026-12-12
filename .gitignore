@@ -78,3 +78,6 @@ _fuentes/
 
 # FVM Version Cache
 .fvm/
+
+# Personal instructions for Claude Code, one per machine
+CLAUDE.local.md
