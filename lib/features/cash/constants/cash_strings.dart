@@ -145,7 +145,7 @@ abstract final class CashStrings {
 
   // --------------------------------------------------------------- Errors
   static const String validationAmountInvalid =
-      'Escribe un monto válido, por ejemplo 50 o 12.50.';
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
   static const String validationAmountPositive =
       'El monto tiene que ser mayor que cero.';
   static const String validationReasonRequired =

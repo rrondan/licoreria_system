@@ -141,7 +141,7 @@ abstract final class CustomersStrings {
       'Nadie ha iniciado sesión. Vuelve a entrar con tu PIN.';
   static const String nameRequired = 'Escribe el nombre del cliente.';
   static const String amountInvalid =
-      'Escribe un monto válido, por ejemplo 50 o 12.50.';
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
   static const String amountPositive = 'El monto tiene que ser mayor que cero.';
   static const String noteRequired = 'Escribe de dónde viene la deuda.';
   static const String reasonRequired = 'Escribe por qué se anula.';
