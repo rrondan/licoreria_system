@@ -305,6 +305,9 @@ class AppDatabase extends _$AppDatabase {
         // figure changes. Closes without a Boleta stay null and keep reading
         // the live parameter. A session still open is not touched: it takes
         // the threshold when it closes.
+        //
+        // No released code writes `consolidated_boleta_*`, so the backfill
+        // only matches development data.
         await transaction(() async {
           await m.addColumn(
             cashSessionsTable,
