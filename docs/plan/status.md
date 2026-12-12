@@ -62,7 +62,12 @@ session, which will probably have no context at all.
   them; see Decisions made. Was **partial** earlier the same day (screenshots from an off-repo
   harness only). The demo seed has twelve products, so it cannot show PR #3 review finding B1,
   which needs a list past about forty rows.
-- Database `schemaVersion`: **5** since 2026-12-10 (on `phase-2/sale-screen`, not yet committed) —
+- Database `schemaVersion`: **7** on `phase-2/boleta` (PR #16): two nullable columns,
+  `cash_sessions.consolidated_boleta_threshold` (2026-12-11) and `sales.boleta_recorded_at`
+  (2026-12-12, added to the step before it was released). The v3 step now rebuilds both tables from
+  their frozen v3 text. Dumped to `drift_schemas/drift_schema_v7.json`; migration tests cover v6 → v7
+  and v1 → v7 chained. Before that: **6** — three indexes for the sales list (PR #11). Before that:
+  **5** since 2026-12-10 —
   one index, `idx_cash_movement_session` on `cash_movements (cash_session_id)`, which closes D10. No
   table or column changed. Dumped to `drift_schemas/drift_schema_v5.json`; migration tests cover
   v4 → v5 (shape, data kept, index present) and v1 → v5 chained. Before that: **4** since
@@ -815,6 +820,26 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-12 — The second audit of PR #16: nothing blocking, seven of ten suggestions taken
+
+The audit of `3b3d2f6` found nothing that blocks. Each suggestion was checked against the code, and
+the developer agreed to take seven:
+
+- **2, leaving a dialog while it saves.** Worse than reported: when the save ended while the dialog
+  was still fading out, the dialog closed itself a second time and took the page behind with it.
+  Checkout, the Boleta dialog and the close now stay until the answer arrives.
+- **1**, a saved Boleta reported as refused; **9**, fixtures the store cannot reach; **6** and **10**,
+  documents that did not match the code; **5**, the second v7 column named in the pull request.
+- **7, who recorded a Boleta later: not kept.** Written in BR-41.
+
+Not taken:
+
+- **3, the uniqueness of a paper as an invariant with an index.** It is enforced inside the
+  transactions and tested under BR-41. An index can come in a later schema change.
+- **4, normalizing inside `requireUsable`.** Its only caller already normalizes.
+- **8, the old total after a "price changed" refusal.** No way was found for a price to change with
+  checkout open on a single PC.
+
 ### 2026-12-11 — The Boleta: four questions answered before writing it
 
 BR-41 to BR-43 said what is recorded, not when nor how it adds up. The developer answered each
@@ -833,6 +858,9 @@ confirms them before the store uses it.** The smaller choices made in writing it
 BR-43: the suggested number, a paper recorded twice being refused, the DNI of 8 digits, one single
 Boleta per session, and that the single one is recorded only at the close. Both thresholds are read
 from `parameters`, never written in code. No schema change: the columns were there since v1.
+
+**Corrected 2026-12-12:** that held when this was written. The audits of PR #16 then added schema v7,
+with two columns: `cash_sessions.consolidated_boleta_threshold` and `sales.boleta_recorded_at`.
 
 Driving the running app on 2026-12-11 (`.claude/skills/verify`) found what the tests had not, fixed the
 same day: at the close, the single Boleta was below the fold with nothing to show it, so the

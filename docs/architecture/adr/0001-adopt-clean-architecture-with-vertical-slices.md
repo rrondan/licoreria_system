@@ -36,8 +36,8 @@ Dependency rules, in strict order:
 2. `data/` may import `domain/` and `core/`.
 3. `presentation/` may import `domain/` and `core/`. It may **not** import `data/`.
 4. Features **do not import each other**. Anything shared by 2+ features is promoted to `core/`.
-5. Imports are always absolute (`package:<app>/...`), never relative. Clarified 2026-12-11, with no
-   change to the rule, two cases it does not reach:
+5. Imports are always absolute (`package:<app>/...`), never relative.
+   **Amended 2026-12-11**, with no change to the rule: two cases it does not reach.
    - **A file outside `lib/`**, such as `test/support/`. Dart gives a `package:` path only to what is
      in `lib/`, so a test can import it no other way. What a test imports from `lib/` is absolute.
    - **A barrel's `export`** of the files in its own folder (`export 'atoms/amount_field.dart';`). It

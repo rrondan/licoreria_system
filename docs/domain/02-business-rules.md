@@ -216,6 +216,8 @@ Decided by the developer on 2026-12-11:
   detail in Ventas**, while the session is open. There it can also be corrected or taken off. A
   voided sale takes none.
 - Both roles may record one, on any sale of the session: it changes nothing in the sale.
+  Who recorded, corrected or took off a Boleta later is **not kept** (decided by the developer on
+  2026-12-12): it moves no money and no stock, so it is not one of the operations of BR-112.
 - **The system fills in the next number** (changed the same day, after the developer's walkthrough):
   the series recorded last, and the number after its highest. She checks it against the paper and
   types nothing. She types the series and number only for the first Boleta, for a new book, or when

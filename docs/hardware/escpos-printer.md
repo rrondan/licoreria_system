@@ -284,7 +284,8 @@ Template rules:
 - It never carries the drawer pulse.
 - The undocumented sales (BR-43) always print both lines, with deposits left out. `Boleta unica`
   prints when there are sales of up to S/ 5: its number, or `SIN ANOTAR`. The threshold is the one
-  in `parameters`.
+  the close was made with, so a reprint shows the same split; a close from before schema v7 that has
+  none stored reads the one in `parameters`.
 
 ---
 
