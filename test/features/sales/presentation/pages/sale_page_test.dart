@@ -745,6 +745,28 @@ void main() {
       expect(state().lastChange, 1800);
     });
 
+    testWidgets('a DNI typed before F4 put the Boleta away is not kept, '
+        'unseen, when F4 brings it back', (tester) async {
+      // Arrange
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.f4);
+      await tester.tap(find.text(BoletaStrings.changeWithId));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, BoletaStrings.idNumberOptional),
+        '01234567',
+      );
+
+      // Act
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.f4);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Assert
+      expect(sent().boleta, testBoleta);
+    });
+
     testWidgets('F4 again puts it away: the sale goes without one', (
       tester,
     ) async {

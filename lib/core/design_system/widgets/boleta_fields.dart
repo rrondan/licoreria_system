@@ -29,6 +29,8 @@ class BoletaFieldsController {
     isEditing = book?.nextNumber == null;
     series.text = book?.nextSeries ?? '';
     number.text = book?.nextNumber ?? '';
+    // Its field may not be shown, and a DNI nobody sees must not be stored.
+    idNumber.clear();
   }
 
   void fill(Boleta boleta) {
