@@ -175,6 +175,23 @@ void main() {
       expect(movement.userName, 'Rosa');
       expect(await cashMoves(), isEmpty);
     });
+
+    test('BR-80: is refused to a customer not allowed a tab', () async {
+      // Arrange
+      await insertTestCustomer(db, id: 'customer-3', tabEnabled: false);
+
+      // Act / Assert
+      await expectLater(
+        () => dataSource.recordPriorDebt(
+          customerId: 'customer-3',
+          amount: 4500,
+          notes: 'Cuaderno',
+          userId: 'user-admin',
+        ),
+        refusedWith('BR-80'),
+      );
+      expect(await dataSource.watchTab('customer-3').first, isEmpty);
+    });
   });
 
   group('recordPayment', () {

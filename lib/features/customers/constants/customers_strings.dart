@@ -38,6 +38,10 @@ abstract final class CustomersStrings {
   static const String overLimit = 'Pasó su límite de {limit}';
   static const String tabNotAllowed =
       'No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.';
+
+  /// BR-80, for whoever could change it.
+  static const String priorDebtNeedsTab =
+      'Para anotarle una deuda anterior, permite el fiado en «Editar».';
   static const String recordPayment = 'Cobrar fiado';
   static const String edit = 'Editar';
   static const String recordPriorDebt = 'Anotar deuda anterior';
@@ -64,14 +68,18 @@ abstract final class CustomersStrings {
   static const String notesHint = 'Por ejemplo: vecino del segundo piso';
   static const String tabEnabledLabel = 'Puede llevar fiado';
   static const String limitLabel = 'Límite de fiado (S/, opcional)';
-  static const String limitHelp =
-      'Al pasarlo, el sistema avisa pero deja fiar. Vacío: sin límite.';
+
+  /// BR-82, following the field. `{limit}`.
+  static const String limitNote =
+      'Si debe más de {limit}, el sistema avisa pero deja fiar.';
+  static const String noLimitNote =
+      'Sin límite: puede deber cualquier monto y el sistema no avisa.';
   static const String save = 'Guardar';
   static const String saving = 'Guardando…';
   static const String cancel = 'Cancelar';
 
   /// `{name}`.
-  static const String saved = 'Cliente {name} guardado.';
+  static const String saved = 'Datos de {name} guardados.';
 
   // ---------------------------------------------------------- Payment dialog
 

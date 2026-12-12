@@ -85,6 +85,11 @@ class CustomerDetailPane extends StatelessWidget {
             CustomersStrings.tabNotAllowed,
             style: AppTextStyles.bodySecondary,
           ),
+          if (mayManage)
+            const Text(
+              CustomersStrings.priorDebtNeedsTab,
+              style: AppTextStyles.bodySecondary,
+            ),
         ],
         AppSpacing.verticalLg,
         Wrap(
@@ -104,7 +109,10 @@ class CustomerDetailPane extends StatelessWidget {
                 label: const Text(CustomersStrings.edit),
               ),
               OutlinedButton(
-                onPressed: isSaving ? null : onPriorDebt,
+                // An earlier debt is more on the tab (BR-80).
+                onPressed: isSaving || !customer.tabEnabled
+                    ? null
+                    : onPriorDebt,
                 child: const Text(CustomersStrings.recordPriorDebt),
               ),
             ],

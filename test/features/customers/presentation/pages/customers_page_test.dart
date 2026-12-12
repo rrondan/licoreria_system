@@ -181,7 +181,7 @@ void main() {
 
     // Assert — and the search is cleared, so she sees who she saved.
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Cliente Carla guardado.'), findsOneWidget);
+    expect(find.text('Datos de Carla guardados.'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
@@ -211,7 +211,59 @@ void main() {
     await tap(tester, confirm(CustomersStrings.save));
 
     // Assert
-    expect(find.text('Cliente Ana guardado.'), findsOneWidget);
+    expect(find.text('Datos de Ana guardados.'), findsOneWidget);
+
+    // Act: on leaving the tab, it has been read.
+    await setTabShown(tester, shown: false);
+    await setTabShown(tester, shown: true);
+
+    // Assert
+    expect(find.text('Datos de Ana guardados.'), findsNothing);
+  });
+
+  testWidgets('BR-82: says what the limit means as she types it, and that '
+      'there is none while it is empty or zero', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await tap(tester, find.text(CustomersStrings.create));
+
+    // Assert
+    expect(find.text(CustomersStrings.noLimitNote), findsOneWidget);
+
+    // Act / Assert
+    Future<void> type(String text) async {
+      await tester.enterText(field(CustomersStrings.limitLabel), text);
+      await tester.pumpAndSettle();
+    }
+
+    await type('50');
+    expect(
+      find.text('Si debe más de S/ 50.00, el sistema avisa pero deja fiar.'),
+      findsOneWidget,
+    );
+    await type('0.00');
+    expect(find.text(CustomersStrings.noLimitNote), findsOneWidget);
+    await type('5..');
+    expect(find.text(CustomersStrings.noLimitNote), findsNothing);
+    expect(find.textContaining('Si debe más de'), findsNothing);
+  });
+
+  testWidgets('BR-80: an earlier debt waits for the tab to be allowed, and '
+      'says so to whoever can allow it', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    OutlinedButton priorDebt() => tester.widget(
+      find.widgetWithText(OutlinedButton, CustomersStrings.recordPriorDebt),
+    );
+    expect(priorDebt().enabled, isTrue);
+
+    // Act
+    await tap(tester, find.text('Beto'));
+
+    // Assert
+    expect(priorDebt().enabled, isFalse);
+    expect(find.text(CustomersStrings.tabNotAllowed), findsOneWidget);
+    expect(find.text(CustomersStrings.priorDebtNeedsTab), findsOneWidget);
   });
 
   testWidgets('BR-83: takes all of it by Yape', (tester) async {

@@ -198,6 +198,7 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
     required String userId,
   }) => transaction(() async {
     await _requireCustomer(customerId, 'recordPriorDebt');
+    await _tab.requireTabAllowed(customerId, context: 'recordPriorDebt');
     await _tab.recordCharge(
       customerId: customerId,
       amount: amount,

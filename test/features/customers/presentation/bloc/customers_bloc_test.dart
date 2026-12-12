@@ -204,7 +204,7 @@ void main() {
     final state = ready(bloc);
     expect(state.query, isEmpty);
     expect(state.selected, dora);
-    expect(state.notice, 'Cliente Dora guardado.');
+    expect(state.notice, 'Datos de Dora guardados.');
     expect(state.isSaving, isFalse);
   });
 

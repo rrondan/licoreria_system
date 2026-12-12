@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
@@ -125,10 +127,51 @@ class _CustomerDialogState extends State<_CustomerDialog> {
             label: CustomersStrings.limitLabel,
             validator: CustomerFieldValidators.creditLimit,
           ),
-          AppSpacing.verticalXxs,
-          const Text(CustomersStrings.limitHelp, style: AppTextStyles.caption),
+          AppSpacing.verticalSm,
+          ListenableBuilder(
+            listenable: _limit,
+            builder: (_, _) => _LimitNote(text: _limit.text),
+          ),
         ],
       ],
+    );
+  }
+}
+
+/// What the limit in the field means, as she types it (BR-82): an empty one
+/// looked like something left to fill in, not like "no limit".
+class _LimitNote extends StatelessWidget {
+  const _LimitNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final limit = text.trim().isEmpty ? 0 : Money.parse(text);
+    // Not a limit yet: the field says what is wrong with it.
+    if (limit == null) return const SizedBox.shrink();
+    return Container(
+      padding: AppSpacing.paddingMd,
+      decoration: const BoxDecoration(
+        color: AppColors.infoSurface,
+        borderRadius: AppSpacing.borderRadiusMd,
+      ),
+      child: Row(
+        spacing: AppSpacing.sm,
+        children: [
+          const Icon(Icons.info_outline, color: AppColors.info),
+          Expanded(
+            child: Text(
+              limit == 0
+                  ? CustomersStrings.noLimitNote
+                  : AppStrings.replace(CustomersStrings.limitNote, {
+                      'limit': Money.format(limit),
+                    }),
+              style: AppTextStyles.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
