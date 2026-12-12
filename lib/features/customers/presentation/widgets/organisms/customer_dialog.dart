@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
@@ -119,11 +120,19 @@ class _CustomerDialogState extends State<_CustomerDialog> {
           ),
         ),
         AppSpacing.verticalSm,
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text(CustomersStrings.tabEnabledLabel),
-          value: _tabEnabled,
-          onChanged: (value) => setState(() => _tabEnabled = value),
+        // The dialog's Enter saves. On the switch it has to turn it, as in the
+        // payment dialog: otherwise the tab she meant to take away stays on.
+        Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+            SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+          },
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(CustomersStrings.tabEnabledLabel),
+            value: _tabEnabled,
+            onChanged: (value) => setState(() => _tabEnabled = value),
+          ),
         ),
         // Kept while hidden: turning the tab off and on loses nothing.
         if (_tabEnabled) ...[

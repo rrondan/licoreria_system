@@ -221,6 +221,33 @@ void main() {
     expect(find.text('Datos de Ana guardados.'), findsNothing);
   });
 
+  testWidgets('BR-80: Enter on the tab switch turns it off, instead of saving '
+      'with the tab still on', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await tap(tester, find.text(CustomersStrings.edit));
+
+    // Act — name, phone, note, switch.
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.tab);
+    }
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Assert
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    verifyNever(
+      () => repository.saveCustomer(
+        id: any(named: 'id'),
+        name: any(named: 'name'),
+        phone: any(named: 'phone'),
+        tabEnabled: any(named: 'tabEnabled'),
+        creditLimit: any(named: 'creditLimit'),
+        notes: any(named: 'notes'),
+      ),
+    );
+  });
+
   for (final (typed, kept, what) in [
     ('1.526', 4000, 'one that cannot be read keeps the one there was'),
     ('', 0, 'an emptied one is no limit'),
