@@ -26,7 +26,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ github.ref }}
+  # A newer push to a pull request supersedes its run. A run on `main` is never
+  # cancelled: each merge keeps its own result.
+  group: macos-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
