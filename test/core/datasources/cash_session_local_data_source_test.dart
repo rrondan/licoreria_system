@@ -32,6 +32,19 @@ void main() {
     "'00000000000', 'Calle', '1', $minutes)",
   );
 
+  /// A sale of S/ 32.00, paid in cash (INV-10).
+  Future<void> insertCashSale() async {
+    await db.customStatement(
+      'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
+      'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
+      "('sale-1', 1, 1, 1, $morning, 3200, 3200, 'user-admin', 'session-1')",
+    );
+    await db.customStatement(
+      'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+      "method, amount) VALUES ('pay-1', 1, 1, 'sale-1', 'cash', 3200)",
+    );
+  }
+
   group('openSession', () {
     test('should be null with no session open', () async {
       expect(await dataSource.openSession(), isNull);
@@ -145,11 +158,7 @@ void main() {
     test('should write a sale movement linked to its sale', () async {
       // Arrange
       await openSalesSession(db);
-      await db.customStatement(
-        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
-        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
-        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
-      );
+      await insertCashSale();
 
       // Act
       await dataSource.recordSale(
@@ -212,11 +221,7 @@ void main() {
         'the sale', () async {
       // Arrange
       await openSalesSession(db);
-      await db.customStatement(
-        'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
-        'occurred_at, subtotal, total, user_id, cash_session_id) VALUES '
-        "('sale-1', 1, 1, 1, 1, 3200, 3200, 'user-admin', 'session-1')",
-      );
+      await insertCashSale();
 
       // Act
       await dataSource.recordVoid(
