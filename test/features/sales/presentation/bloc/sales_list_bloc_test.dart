@@ -456,6 +456,29 @@ void main() {
     );
 
     blocTest<SalesListBloc, SalesListState>(
+      'a read that fails while it saves does not make the recorded Boleta '
+      'look refused',
+      build: build,
+      seed: () => ready,
+      setUp: () => when(() => saveBoleta(any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return const Success(null);
+      }),
+      act: (bloc) async {
+        bloc.add(
+          SalesListEvent.boletaSubmitted(sale: third, boleta: testBoleta),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const SalesListEvent.loadFailed());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) => expect(
+        bloc.state,
+        ready.copyWith(notice: 'Boleta 001-000046 anotada en la venta N° 3.'),
+      ),
+    );
+
+    blocTest<SalesListBloc, SalesListState>(
       'says the sale was left without one',
       build: build,
       seed: () => ready,

@@ -236,6 +236,8 @@ class SalesListBloc extends Bloc<SalesListEvent, SalesListState>
       (s) => switch (result) {
         Success() => s.copyWith(
           isSavingBoleta: false,
+          // Any message here would read as a refusal of a recorded Boleta.
+          errorMessage: null,
           notice: boleta == null
               ? AppStrings.replace(SalesStrings.boletaRemoved, {
                   'number': number,
