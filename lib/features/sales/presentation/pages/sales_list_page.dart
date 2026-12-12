@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/on_hidden.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
@@ -108,28 +109,34 @@ class SalesListPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       // No bar of its own: the shell's dark bar names the tab (ADR-0013).
-      body: BlocConsumer<SalesListBloc, SalesListState>(
-        listenWhen: (before, after) =>
-            after is SalesListReady &&
-            after.overdrawRetry != null &&
-            (before is! SalesListReady ||
-                before.overdrawRetry != after.overdrawRetry),
-        listener: _reopenForOverdraw,
-        builder: (context, state) => switch (state) {
-          SalesListLoading() => const SizedBox.shrink(),
-          SalesListFailed(:final message) => Center(
-            child: Text(message, style: AppTextStyles.error),
-          ),
-          final SalesListReady ready => switch (ready.sessionSales) {
-            null => const _NoSession(),
-            final SessionSales sessionSales => _List(
-              state: ready,
-              sessionSales: sessionSales,
-              onVoid: (sale) => _void(context, sale, sessionSales.expectedCash),
-              onBoleta: (sale) => _boleta(context, sale, ready.boletaBook),
+      body: OnHidden(
+        onHidden: () => context.read<SalesListBloc>().add(
+          const SalesListEvent.messageDismissed(),
+        ),
+        child: BlocConsumer<SalesListBloc, SalesListState>(
+          listenWhen: (before, after) =>
+              after is SalesListReady &&
+              after.overdrawRetry != null &&
+              (before is! SalesListReady ||
+                  before.overdrawRetry != after.overdrawRetry),
+          listener: _reopenForOverdraw,
+          builder: (context, state) => switch (state) {
+            SalesListLoading() => const SizedBox.shrink(),
+            SalesListFailed(:final message) => Center(
+              child: Text(message, style: AppTextStyles.error),
             ),
+            final SalesListReady ready => switch (ready.sessionSales) {
+              null => const _NoSession(),
+              final SessionSales sessionSales => _List(
+                state: ready,
+                sessionSales: sessionSales,
+                onVoid: (sale) =>
+                    _void(context, sale, sessionSales.expectedCash),
+                onBoleta: (sale) => _boleta(context, sale, ready.boletaBook),
+              ),
+            },
           },
-        },
+        ),
       ),
     );
   }

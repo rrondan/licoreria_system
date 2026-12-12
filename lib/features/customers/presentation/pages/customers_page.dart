@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/on_hidden.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
@@ -39,14 +40,19 @@ class CustomersPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       // No bar of its own: the shell's dark bar names the tab (ADR-0013).
-      body: BlocBuilder<CustomersBloc, CustomersState>(
-        builder: (context, state) => switch (state) {
-          CustomersLoading() => const SizedBox.shrink(),
-          CustomersFailed(:final message) => Center(
-            child: Text(message, style: AppTextStyles.error),
-          ),
-          final CustomersReady ready => _Customers(state: ready),
-        },
+      body: OnHidden(
+        onHidden: () => context.read<CustomersBloc>().add(
+          const CustomersEvent.messageDismissed(),
+        ),
+        child: BlocBuilder<CustomersBloc, CustomersState>(
+          builder: (context, state) => switch (state) {
+            CustomersLoading() => const SizedBox.shrink(),
+            CustomersFailed(:final message) => Center(
+              child: Text(message, style: AppTextStyles.error),
+            ),
+            final CustomersReady ready => _Customers(state: ready),
+          },
+        ),
       ),
     );
   }

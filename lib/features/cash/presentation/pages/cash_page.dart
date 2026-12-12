@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/on_hidden.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
@@ -112,48 +113,53 @@ class CashPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       // No bar of its own: the shell's dark bar names the tab (ADR-0013).
-      body: BlocBuilder<CashSessionBloc, CashSessionState>(
-        builder: (context, state) => switch (state) {
-          CashSessionLoading() => const SizedBox.shrink(),
-          CashSessionFailed(:final message) => Center(
-            child: Text(message, style: AppTextStyles.error),
-          ),
-          CashSessionReady(
-            :final session,
-            :final hasClosedSession,
-            :final isSaving,
-            :final isReprinting,
-            :final errorMessage,
-            :final notice,
-          ) =>
-            Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                width: AppSpacing.narrowPageWidth,
-                child: ListView(
-                  padding: AppSpacing.pagePadding,
-                  children: [
-                    if (errorMessage != null) ...[
-                      Text(errorMessage, style: AppTextStyles.error),
-                      AppSpacing.verticalMd,
-                    ] else if (notice != null) ...[
-                      Text(notice, style: AppTextStyles.bodySecondary),
-                      AppSpacing.verticalMd,
+      body: OnHidden(
+        onHidden: () => context.read<CashSessionBloc>().add(
+          const CashSessionEvent.messageDismissed(),
+        ),
+        child: BlocBuilder<CashSessionBloc, CashSessionState>(
+          builder: (context, state) => switch (state) {
+            CashSessionLoading() => const SizedBox.shrink(),
+            CashSessionFailed(:final message) => Center(
+              child: Text(message, style: AppTextStyles.error),
+            ),
+            CashSessionReady(
+              :final session,
+              :final hasClosedSession,
+              :final isSaving,
+              :final isReprinting,
+              :final errorMessage,
+              :final notice,
+            ) =>
+              Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: AppSpacing.narrowPageWidth,
+                  child: ListView(
+                    padding: AppSpacing.pagePadding,
+                    children: [
+                      if (errorMessage != null) ...[
+                        Text(errorMessage, style: AppTextStyles.error),
+                        AppSpacing.verticalMd,
+                      ] else if (notice != null) ...[
+                        Text(notice, style: AppTextStyles.bodySecondary),
+                        AppSpacing.verticalMd,
+                      ],
+                      if (session == null)
+                        ..._closedView(
+                          context,
+                          hasClosedSession: hasClosedSession,
+                          isSaving: isSaving,
+                          isReprinting: isReprinting,
+                        )
+                      else
+                        ..._openView(context, session, isSaving: isSaving),
                     ],
-                    if (session == null)
-                      ..._closedView(
-                        context,
-                        hasClosedSession: hasClosedSession,
-                        isSaving: isSaving,
-                        isReprinting: isReprinting,
-                      )
-                    else
-                      ..._openView(context, session, isSaving: isSaving),
-                  ],
+                  ),
                 ),
               ),
-            ),
-        },
+          },
+        ),
       ),
     );
   }
