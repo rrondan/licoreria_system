@@ -65,7 +65,9 @@ flutter create --platforms=android .
 3. `data/` implements the contracts in `domain/`. `presentation/` consumes `domain/` and the
    design system.
 4. Features **never import each other**. Anything shared moves up to `core/`.
-5. All imports are absolute (`package:...`). No relative imports.
+5. All imports are absolute (`package:...`). No relative imports. Two exceptions (ADR-0001): a test
+   importing a file under `test/` or `tool/`, which has no `package:` path, and a barrel's `export`
+   of its own folder.
 6. `test/` mirrors `lib/` file by file.
 
 ### Reads and commands travel different paths — ADR-0022
