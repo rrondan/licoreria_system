@@ -60,7 +60,8 @@ void main() {
     "${reason == null ? 'NULL' : "'$reason'"}, $morning, 'user-admin')",
   );
 
-  /// A sale as the database stores it: the payments are its total (INV-10).
+  /// A sale as the database stores it: the payments are its total (INV-10), and
+  /// its cash is in the drawer, taken back out by the void.
   Future<void> sale(
     int number, {
     required int merchandise,
@@ -103,6 +104,20 @@ void main() {
         'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
         "method, amount) VALUES ('p-$key-$number', 1, 1, 'sale-$number', "
         "'$key', $value)",
+      );
+    }
+    for (final (type, amount) in [
+      if (payments['cash'] case final cash?) ...[
+        ('sale', cash),
+        if (voided) ('void', -cash),
+      ],
+    ]) {
+      await db.customStatement(
+        'INSERT INTO cash_movements (id, created_at, updated_at, '
+        'cash_session_id, type, amount, sale_id, reason, occurred_at, '
+        "user_id) VALUES ('$type-$number', 1, 1, 'session-1', '$type', "
+        "$amount, 'sale-$number', ${type == 'void' ? "'Error'" : 'NULL'}, "
+        "$morning, 'user-admin')",
       );
     }
   }
@@ -158,6 +173,13 @@ void main() {
     expect(
       summary.totalCharged,
       summary.merchandise + summary.deposits - summary.discounts,
+    );
+    expect(summary.cashSales, 2000 + 600 + 8600);
+    expect(summary.voids, -8600);
+    expect(summary.expectedAmount, 7600);
+    expect(
+      summary.openingFloat + summary.cashSales + summary.voids,
+      summary.expectedAmount,
     );
   });
 
