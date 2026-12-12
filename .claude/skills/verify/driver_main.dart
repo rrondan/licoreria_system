@@ -79,7 +79,12 @@ Future<String> run(List<String> a) async {
             ?.performAction(TextInputAction.done);
       }
     case 'shot':
-      break;
+      // The name goes into a path, and the port answers to any page in a
+      // browser on this machine: letters, digits, `_` and `-` only (audit of
+      // PR #16, S4).
+      if (a.length < 2 || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(a[1])) {
+        return 'BAD SHOT NAME';
+      }
     case 'text':
       break;
   }

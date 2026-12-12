@@ -13,7 +13,7 @@ the store's database is never opened. The window does appear on the desktop.
    Ready when `curl --data text http://127.0.0.1:8791` answers. Stop it by its task id.
 3. Send commands through stdin, or accents break: `printf '%s' 'tap~Dueña Demo' | curl -s --data-binary @- http://127.0.0.1:8791`
 
-Commands: `text`, `tap~<text>[~<n>]`, `type~<field label or *>~<value>`, `key~f12`, `shot~<name>`
+Commands: `text`, `tap~<text>[~<n>]`, `type~<field label or *>~<value>`, `key~f12`, `shot~<name>` (letters, digits, `_` and `-` only)
 (PNG in `VROOT/shots`). Each answers with the text that can be tapped now: text scrolled out of a
 dialog is missing from it.
 
