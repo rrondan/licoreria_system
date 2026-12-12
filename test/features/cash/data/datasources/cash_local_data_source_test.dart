@@ -592,11 +592,26 @@ void main() {
 
     test('ADR-0029: should send every column of the closed session to the '
         'outbox', () async {
-      // Arrange — a small sale and its Boleta, so the Boleta columns are set.
+      // Arrange — a small sale and its Boleta, so the Boleta columns are set,
+      // and a close that shares no moment, user or amount with the opening, so
+      // a column filled from the wrong field fails too.
+      await insertTestUser(
+        db,
+        id: 'user-assistant',
+        name: 'Luis',
+        role: 'assistant',
+      );
       await sell(1, 300);
+      await record(CashMovementType.cashDeposit, 2000);
+      clock.current = clock.current.add(const Duration(hours: 1));
 
       // Act
-      await close(testBoleta);
+      await dataSource.closeSession(
+        countedAmount: 6900,
+        notes: 'Faltó un sol',
+        userId: 'user-assistant',
+        consolidatedBoleta: testBoleta,
+      );
 
       // Assert — a column left out of the payload fails here.
       final row = await db
