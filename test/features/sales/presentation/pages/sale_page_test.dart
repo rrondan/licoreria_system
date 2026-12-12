@@ -345,6 +345,25 @@ void main() {
     expect(find.text(SalesStrings.noValue), findsOneWidget);
   });
 
+  testWidgets('BR-120: a mixed amount that cannot be read never shows the '
+      'payment as complete', (tester) async {
+    // Arrange
+    await pumpPage(tester);
+    await scan(tester, '7751234000011');
+    await press(tester, LogicalKeyboardKey.f12);
+    await press(tester, LogicalKeyboardKey.f9);
+
+    // Act: the cash alone covers the total.
+    await tester.enterText(find.byType(TextFormField).at(0), '32');
+    await tester.enterText(find.byType(TextFormField).at(1), '1.526');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text(SalesStrings.mixedComplete), findsNothing);
+    expect(find.text(SalesStrings.noValue), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('BR-22: a mixed payment records each part', (tester) async {
     // Arrange
     await pumpPage(tester);

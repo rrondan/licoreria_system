@@ -214,14 +214,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   int get _missing =>
       CheckoutAmounts.missing(total: widget.total, parts: _amounts);
 
-  /// An amount that cannot be read counts as zero, so the parts do not add up:
-  /// confirm stays on for it, to say so under its field (ADR-0039).
+  bool get _hasUnreadablePart => _parts.values.any(
+    (controller) => SalesFieldValidators.part(controller.text) != null,
+  );
+
+  /// An amount that cannot be read counts as zero, so the parts may not add
+  /// up: confirm stays on for it, to say so under its field (ADR-0039).
   bool get _canConfirm =>
-      _mode != _Mode.mixed ||
-      _missing == 0 ||
-      _parts.values.any(
-        (controller) => SalesFieldValidators.part(controller.text) != null,
-      );
+      _mode != _Mode.mixed || _missing == 0 || _hasUnreadablePart;
 
   void _setReceived(int amount) {
     _received.text = Money.formatForInput(amount);
@@ -587,7 +587,10 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.md,
             children: [
-              _MixedStatus(paid: widget.total - missing, total: widget.total),
+              _MixedStatus(
+                paid: _hasUnreadablePart ? null : widget.total - missing,
+                total: widget.total,
+              ),
               ExcludeFocus(
                 child: OutlinedButton(
                   onPressed: missing > 0 ? _fillRest : null,
@@ -776,18 +779,30 @@ class _DarkFigure extends StatelessWidget {
 }
 
 /// How the mixed amounts stand against the total: missing (warning), over
-/// (danger: in mixed there is no change) or complete.
+/// (danger: in mixed there is no change) or complete. With an amount that
+/// cannot be read there is no figure to show.
 class _MixedStatus extends StatelessWidget {
   const _MixedStatus({required this.paid, required this.total});
 
-  final int paid;
+  /// `null` when one of the amounts cannot be read.
+  final int? paid;
   final int total;
 
   @override
   Widget build(BuildContext context) {
-    final difference = total - paid;
-    final values = {'paid': Money.format(paid), 'total': Money.format(total)};
+    final paid = this.paid;
+    final difference = paid == null ? null : total - paid;
+    final values = {
+      'paid': Money.format(paid ?? 0),
+      'total': Money.format(total),
+    };
     final (color, surface, title, detail) = switch (difference) {
+      null => (
+        AppColors.warning,
+        AppColors.warningSurface,
+        SalesStrings.mixedMissing,
+        null,
+      ),
       > 0 => (
         AppColors.warning,
         AppColors.warningSurface,
@@ -819,12 +834,14 @@ class _MixedStatus extends StatelessWidget {
         spacing: AppSpacing.xxs,
         children: [
           Text(title, style: AppTextStyles.label.copyWith(color: color)),
-          Text(
-            Money.format(difference == 0 ? total : difference.abs()),
-            style: AppTextStyles.saleTotal.copyWith(color: color),
-          ),
-          Text(detail, style: AppTextStyles.bodySmall.copyWith(color: color)),
-          if (difference >= 0) ...[
+          Text(switch (difference) {
+            null => SalesStrings.noValue,
+            0 => Money.format(total),
+            _ => Money.format(difference.abs()),
+          }, style: AppTextStyles.saleTotal.copyWith(color: color)),
+          if (detail != null)
+            Text(detail, style: AppTextStyles.bodySmall.copyWith(color: color)),
+          if (paid != null && paid <= total) ...[
             AppSpacing.verticalXxs,
             ClipRRect(
               borderRadius: AppSpacing.borderRadiusSm,
