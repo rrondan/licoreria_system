@@ -262,7 +262,8 @@ void main() {
 
     // Assert
     expect(priorDebt().enabled, isFalse);
-    expect(find.text(CustomersStrings.tabNotAllowed), findsOneWidget);
+    expect(find.text('No tiene fiado permitido.'), findsOneWidget);
+    expect(find.text(CustomersStrings.noLimit), findsNothing);
     expect(find.text(CustomersStrings.priorDebtNeedsTab), findsOneWidget);
   });
 

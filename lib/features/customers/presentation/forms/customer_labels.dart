@@ -26,8 +26,18 @@ abstract final class CustomerLabels {
     _ => CustomersStrings.inFavour,
   };
 
-  /// The limit, and whether it was passed (BR-82).
-  static String limit(Customer customer) {
+  /// What one not allowed a tab can still do with their balance (BR-80).
+  static String tabNotAllowed(int centimos) => switch (centimos) {
+    > 0 => CustomersStrings.tabNotAllowedOwing,
+    0 => CustomersStrings.tabNotAllowed,
+    _ => CustomersStrings.tabNotAllowedInFavour,
+  };
+
+  /// The limit, and whether it was passed (BR-82). `null` when there is
+  /// nothing to say: not allowed a tab, "Sin límite" would read as if they
+  /// could owe any amount.
+  static String? limit(Customer customer) {
+    if (!customer.tabEnabled && !customer.isOverLimit) return null;
     if (customer.creditLimit == 0) return CustomersStrings.noLimit;
     return AppStrings.replace(
       customer.isOverLimit

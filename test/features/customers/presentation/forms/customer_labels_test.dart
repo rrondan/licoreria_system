@@ -34,6 +34,35 @@ void main() {
     );
   });
 
+  test('BR-80: not allowed a tab, a limit not passed says nothing', () {
+    expect(CustomerLabels.limit(buildCustomer(tabEnabled: false)), isNull);
+    expect(
+      CustomerLabels.limit(
+        buildCustomer(tabEnabled: false, creditLimit: 10000),
+      ),
+      isNull,
+    );
+    expect(
+      CustomerLabels.limit(
+        buildCustomer(tabEnabled: false, creditLimit: 10000, tabBalance: 12000),
+      ),
+      'Pasó su límite de S/ 100.00',
+    );
+  });
+
+  test('BR-80: what one not allowed a tab can still do with their '
+      'balance', () {
+    expect(
+      CustomerLabels.tabNotAllowed(4500),
+      'No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.',
+    );
+    expect(CustomerLabels.tabNotAllowed(0), 'No tiene fiado permitido.');
+    expect(
+      CustomerLabels.tabNotAllowed(-3000),
+      'No tiene fiado permitido: no puede usar lo que tiene a su favor.',
+    );
+  });
+
   test('should name each kind of movement', () {
     expect(
       CustomerLabels.movement(buildTabPayment(method: PaymentMethod.yape)),

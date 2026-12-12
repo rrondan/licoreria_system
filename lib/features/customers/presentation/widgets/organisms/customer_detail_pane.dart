@@ -81,8 +81,8 @@ class CustomerDetailPane extends StatelessWidget {
         _Balance(customer: customer),
         if (!customer.tabEnabled) ...[
           AppSpacing.verticalSm,
-          const Text(
-            CustomersStrings.tabNotAllowed,
+          Text(
+            CustomerLabels.tabNotAllowed(customer.tabBalance),
             style: AppTextStyles.bodySecondary,
           ),
           if (mayManage)
@@ -172,12 +172,13 @@ class _Balance extends StatelessWidget {
             Money.format(customer.tabBalance.abs()),
             style: AppTextStyles.figureXL,
           ),
-          Text(
-            CustomerLabels.limit(customer),
-            style: isOver
-                ? AppTextStyles.bodyStrong.copyWith(color: AppColors.warning)
-                : AppTextStyles.bodySmall,
-          ),
+          if (CustomerLabels.limit(customer) case final limit?)
+            Text(
+              limit,
+              style: isOver
+                  ? AppTextStyles.bodyStrong.copyWith(color: AppColors.warning)
+                  : AppTextStyles.bodySmall,
+            ),
         ],
       ),
     );

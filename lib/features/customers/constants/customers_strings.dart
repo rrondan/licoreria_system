@@ -36,8 +36,14 @@ abstract final class CustomersStrings {
 
   /// BR-82. `{limit}`.
   static const String overLimit = 'Pasó su límite de {limit}';
-  static const String tabNotAllowed =
+
+  /// BR-80: not allowed a tab, with nothing owed, owing, or with money in
+  /// their favour.
+  static const String tabNotAllowed = 'No tiene fiado permitido.';
+  static const String tabNotAllowedOwing =
       'No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.';
+  static const String tabNotAllowedInFavour =
+      'No tiene fiado permitido: no puede usar lo que tiene a su favor.';
 
   /// BR-80, for whoever could change it.
   static const String priorDebtNeedsTab =
