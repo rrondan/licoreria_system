@@ -112,10 +112,13 @@ void main() {
   test('BR-102, BR-103: should add up completed sales only, with their '
       'discount, deposits and mixed payments', () async {
     // Arrange
+    // The float and the cash of the two completed sales.
     await closedSession(
       'session-1',
       openedAt: morning,
       closedAt: morning + hour,
+      expected: 5000 + 2000 + 600,
+      counted: 5000 + 2000 + 600,
     );
     await sale(
       1,
@@ -289,7 +292,7 @@ void main() {
       openedAt: morning,
       closedAt: morning + hour,
     );
-    await sale(1, merchandise: 600, payments: {'cash': 600});
+    await sale(1, merchandise: 600, payments: {'yape': 600});
     await db.customStatement(
       "UPDATE parameters SET value = 1000 WHERE key = 'document_threshold'",
     );
