@@ -117,6 +117,41 @@ void main() {
       expect(entries.single.packagings.map((p) => p.factor), [1, 12]);
     });
 
+    test('should put a name with an accent, Ñ or small letters in its place, '
+        'not after Z', () async {
+      // Arrange
+      for (final (id, name) in [
+        ('prod-z', 'Zumo'),
+        ('prod-n', 'Ñusta'),
+        ('prod-a', 'Ánfora'),
+        ('prod-p', 'pisco'),
+      ]) {
+        await db
+            .into(db.productsTable)
+            .insert(buildProduct(id: id, name: name).toInsertable());
+        await db
+            .into(db.packagingsTable)
+            .insert(
+              buildPackaging(
+                id: 'pack-$id',
+                productId: id,
+                barcode: null,
+              ).toInsertable(),
+            );
+      }
+
+      // Act
+      final entries = await dataSource.watchCatalog().first;
+
+      // Assert
+      expect(entries.map((e) => e.product.name), [
+        'Ánfora',
+        'Ñusta',
+        'pisco',
+        'Zumo',
+      ]);
+    });
+
     test('should exclude soft-deleted products and packagings', () async {
       // Arrange
       await db.into(db.productsTable).insert(buildProduct().toInsertable());
@@ -456,6 +491,24 @@ void main() {
       for (final entry in linking) {
         expect(entry.packagings.map((p) => p.factor), [12]);
       }
+    });
+
+    test('findPackagingsLinkingTo should put a name with an accent in its '
+        'place', () async {
+      // Arrange
+      final jaba = await seededEnvase('Jaba plástica x12');
+      await (db.update(db.productsTable)
+            ..where((p) => p.name.equals('Cerveza Pilsen 650ml retornable')))
+          .write(const ProductsTableCompanion(name: Value('Ámbar')));
+
+      // Act
+      final linking = await dataSource.findPackagingsLinkingTo(jaba.product.id);
+
+      // Assert
+      expect(linking.map((entry) => entry.product.name), [
+        'Ámbar',
+        'Cerveza Cusqueña 620ml retornable',
+      ]);
     });
 
     // Each soft-delete filter in the query, pinned on its own: dropping any

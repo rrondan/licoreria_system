@@ -17,6 +17,7 @@ import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_outbox_serializer.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -114,9 +115,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
             AND p.is_returnable = 0
             AND k.is_active = 1 AND k.deleted_at IS NULL
             AND k.type <> 'purchase'
-          ORDER BY p.name, k.factor
+          ORDER BY p.id, k.factor
         ''').get();
-    return [
+    final packagings = [
       for (final row in rows)
         SellablePackaging(
           productId: row.read<String>('product_id'),
@@ -135,6 +136,8 @@ class SalesLocalDataSource extends BaseLocalDataSource {
           deposits: deposits[row.read<String>('packaging_id')] ?? const [],
         ),
     ];
+    // Each product's packagings stay together and by factor.
+    return SearchText.alphabetical(packagings, textOf: (p) => p.productName);
   }
 
   /// The returnables each packaging carries, keyed by packaging id. The
