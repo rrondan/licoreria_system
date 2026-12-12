@@ -24,6 +24,10 @@ class CashRepositoryImpl extends BaseRepository implements CashRepository {
       _dataSource.watchOpenSession().distinct();
 
   @override
+  Stream<bool> watchHasClosedSession() =>
+      _dataSource.watchHasClosedSession().distinct();
+
+  @override
   Future<Result<CashSession, AppError>> openSession({
     required int openingFloat,
     required String userId,

@@ -6,7 +6,7 @@ enum PrintJobType {
   /// A sale's receipt, queued at checkout.
   saleReceipt('sale_receipt'),
 
-  /// The closing summary (BR-74). Not written yet: the next pull request.
+  /// The closing summary (BR-74), a reprint of it included.
   sessionClose('session_close'),
 
   /// A sale's receipt again, from the Ventas tab.

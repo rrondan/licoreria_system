@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -19,7 +20,7 @@ part 'cash_session_state.dart';
 
 /// The cash session as the screen sees it: open or not, its movements, and the
 /// three commands — open (BR-70), a withdrawal or deposit (BR-73, BR-77) and
-/// close (BR-72, BR-78).
+/// close (BR-72, BR-78) — and printing the latest close again (BR-74).
 ///
 /// The session itself comes from the stream: a command only reports how it
 /// went, and the change arrives on its own (ADR-0022).
@@ -30,21 +31,30 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     this._openSession,
     this._recordMovement,
     this._closeSession,
+    this._printing,
   ) : super(const CashSessionState.loading()) {
     on<CashSessionOpened>(_onOpened);
     on<CashSessionUpdated>(_onUpdated);
+    on<CashSessionClosedSessionChecked>(_onClosedSessionChecked);
     on<CashSessionLoadFailed>(_onLoadFailed);
     on<CashSessionOpeningSubmitted>(_onOpeningSubmitted);
     on<CashSessionMovementSubmitted>(_onMovementSubmitted);
     on<CashSessionClosingSubmitted>(_onClosingSubmitted);
+    on<CashSessionCloseReprintRequested>(_onCloseReprintRequested);
   }
 
   final CashRepository _repository;
   final OpenCashSessionUseCase _openSession;
   final RecordCashMovementUseCase _recordMovement;
   final CloseCashSessionUseCase _closeSession;
+  final ReceiptPrinting _printing;
 
   StreamSubscription<OpenCashSession?>? _subscription;
+  StreamSubscription<bool>? _closedSessions;
+
+  /// The last answer, kept while the session has not arrived yet: the state
+  /// has nowhere to hold it until then, and the stream will not repeat it.
+  bool _hasClosedSession = false;
 
   Future<void> _onOpened(
     CashSessionOpened event,
@@ -56,6 +66,21 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
       // A failed read is shown, not swallowed (D6.4's lesson).
       onError: (Object _) => add(const CashSessionEvent.loadFailed()),
     );
+    await _closedSessions?.cancel();
+    _closedSessions = _repository.watchHasClosedSession().listen(
+      (exists) => add(CashSessionEvent.closedSessionChecked(exists: exists)),
+      onError: (Object _) => add(const CashSessionEvent.loadFailed()),
+    );
+  }
+
+  void _onClosedSessionChecked(
+    CashSessionClosedSessionChecked event,
+    Emitter<CashSessionState> emit,
+  ) {
+    _hasClosedSession = event.exists;
+    final current = state;
+    if (current is! CashSessionReady) return;
+    emit(current.copyWith(hasClosedSession: event.exists));
   }
 
   void _onUpdated(CashSessionUpdated event, Emitter<CashSessionState> emit) {
@@ -63,7 +88,10 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     emit(
       current is CashSessionReady
           ? current.copyWith(session: event.session)
-          : CashSessionState.ready(session: event.session),
+          : CashSessionState.ready(
+              session: event.session,
+              hasClosedSession: _hasClosedSession,
+            ),
     );
   }
 
@@ -118,6 +146,17 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
     notice: CashStrings.sessionClosedNotice,
   );
 
+  /// Queued, never printed here (ADR-0027): a printer that then fails shows
+  /// on the dark bar.
+  Future<void> _onCloseReprintRequested(
+    CashSessionCloseReprintRequested event,
+    Emitter<CashSessionState> emit,
+  ) => _run(
+    emit,
+    _printing.reprintLastClose,
+    notice: CashStrings.closeReprintQueued,
+  );
+
   /// Runs a command once at a time, and reports it.
   Future<void> _run<T>(
     Emitter<CashSessionState> emit,
@@ -143,6 +182,7 @@ class CashSessionBloc extends Bloc<CashSessionEvent, CashSessionState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _closedSessions?.cancel();
     return super.close();
   }
 }

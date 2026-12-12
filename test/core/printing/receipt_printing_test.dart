@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/printing/data/datasources/closing_summary_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/datasources/file_printer_data_source.dart';
 import 'package:licoreria_system/features/printing/data/datasources/print_queue_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/datasources/printer_settings_data_source.dart';
@@ -64,6 +65,7 @@ void main() {
     final logger = _MockAppLogger();
     queue = PrintQueueRepositoryImpl(
       PrintQueueLocalDataSource(db, clock),
+      ClosingSummaryLocalDataSource(db),
       renderer,
     );
     preferences = _MockPreferences();

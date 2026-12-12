@@ -10,6 +10,9 @@ sealed class CashSessionState with _$CashSessionState {
   const factory CashSessionState.ready({
     /// `null` while the drawer is closed.
     required OpenCashSession? session,
+
+    /// There is a close to print again (BR-74). Offered with no session open.
+    @Default(false) bool hasClosedSession,
     @Default(false) bool isSaving,
 
     /// A refusal or a failure. What was shown stays.

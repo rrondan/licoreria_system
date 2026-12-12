@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
+import 'package:licoreria_system/features/printing/domain/entities/closing_summary.dart';
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
 /// A receipt as the bytes an 80 mm ESC/POS printer takes —
@@ -166,6 +167,111 @@ class EscPosReceiptRenderer {
         .bytes;
   }
 
+  /// The closing summary — BR-74, F6 step 6. No store header and no "not a
+  /// tax document" notice: it stays in the store. It never opens the drawer,
+  /// which she has just counted.
+  List<int> renderClosingSummary(ClosingSummary summary) {
+    String at(int millis) =>
+        _dateTime.format(DateTime.fromMillisecondsSinceEpoch(millis));
+
+    final out = _Output()
+      ..add(_init)
+      ..add(_alignCenter)
+      ..line(_rule('='))
+      ..add(_boldOn)
+      ..line(PrintingStrings.closeTitle)
+      ..add(_boldOff)
+      ..line(_rule('='));
+    if (summary.isReprint) out.line(PrintingStrings.receiptReprint);
+    out
+      ..add(_alignLeft)
+      ..line(
+        '${PrintingStrings.receiptBusinessDay}'
+        '${_date.format(summary.businessDay)}',
+      )
+      ..line(
+        _pair(
+          '${PrintingStrings.closeOpened}${at(summary.openedAt)}',
+          summary.openedBy,
+        ),
+      )
+      ..line(
+        _pair(
+          '${PrintingStrings.closeClosed}${at(summary.closedAt)}',
+          summary.closedBy,
+        ),
+      )
+      ..line(_rule('-'))
+      ..line(
+        _pair(
+          '${PrintingStrings.closeSales}${summary.completedSales}',
+          '${PrintingStrings.closeVoidedSales}${summary.voidedSales}',
+        ),
+      )
+      ..line(_pair(PrintingStrings.closeSold, _amount(summary.merchandise)))
+      ..line(_pair(PrintingStrings.closeDeposits, _amount(summary.deposits)));
+    if (summary.discounts != 0) {
+      out.line(
+        _pair(PrintingStrings.closeDiscounts, _amount(-summary.discounts)),
+      );
+    }
+    out
+      ..add(_boldOn)
+      ..line(_pair(PrintingStrings.closeCharged, _money(summary.totalCharged)))
+      ..add(_boldOff);
+    for (final payment in summary.payments) {
+      _detail(out, _methodLabel(payment.method), payment.amount);
+    }
+
+    void group(String label, List<ClosingMovement> movements) {
+      out.line(
+        _pair(label, _amount(movements.fold(0, (sum, m) => sum + m.amount))),
+      );
+      for (final movement in movements) {
+        _detail(out, movement.reason, movement.amount);
+      }
+    }
+
+    out
+      ..line(_rule('-'))
+      ..line(
+        _pair(PrintingStrings.closeOpeningFloat, _amount(summary.openingFloat)),
+      )
+      ..line(_pair(PrintingStrings.closeCashSales, _amount(summary.cashSales)))
+      ..line(_pair(PrintingStrings.closeVoids, _amount(summary.voids)));
+    group(PrintingStrings.closeCashDeposits, summary.cashDeposits);
+    group(PrintingStrings.closeWithdrawals, summary.withdrawals);
+    out.line(
+      _pair(PrintingStrings.closeRefunds, _amount(summary.returnableRefunds)),
+    );
+    if (summary.otherMovements != 0) {
+      out.line(
+        _pair(PrintingStrings.closeOthers, _amount(summary.otherMovements)),
+      );
+    }
+    final difference = switch (summary.variance) {
+      0 => PrintingStrings.closeBalanced,
+      < 0 => PrintingStrings.closeShort,
+      _ => PrintingStrings.closeOver,
+    };
+    out
+      ..add(_boldOn)
+      ..line(
+        _pair(PrintingStrings.closeExpected, _money(summary.expectedAmount)),
+      )
+      ..line(_pair(PrintingStrings.closeCounted, _money(summary.countedAmount)))
+      ..line(_pair(difference, _money(summary.variance.abs())))
+      ..add(_boldOff);
+    if (summary.notes case final notes?) {
+      out.line('${PrintingStrings.closeNotes}$notes');
+    }
+    return (out
+          ..line(_rule('='))
+          ..feed(_feedBeforeCut)
+          ..add(_cut))
+        .bytes;
+  }
+
   /// [bytes] as [render] made them, the drawer pulse taken out.
   ///
   /// The drawer opens at checkout or not at all (BR-94, decided 2026-12-11):
@@ -225,6 +331,19 @@ class EscPosReceiptRenderer {
         '${' ' * _indent}'
         '${_pair(PrintingStrings.receiptChilled, _amount(line.chilledSurcharge), width: _columns - _indent)}',
       );
+    }
+  }
+
+  /// A line of the closing summary under its total: indented, the text
+  /// wrapped under itself and the amount at the right edge of the first line.
+  void _detail(_Output out, String text, int centimos) {
+    const indent = '  ';
+    final amount = _amount(centimos);
+    final room = _columns - indent.length - amount.length - 1;
+    final lines = _wrap(_ascii(text), room);
+    out.line('$indent${lines.first.padRight(room)} $amount');
+    for (final rest in lines.skip(1)) {
+      out.line('$indent$rest');
     }
   }
 

@@ -58,6 +58,8 @@ abstract final class CashStrings {
   static const String save = 'Guardar';
   static const String saving = 'Guardando…';
   static const String goToClose = 'Ir a cerrar';
+  static const String reprintClose = 'Reimprimir último cierre';
+  static const String closeReprintQueued = 'Cierre enviado a imprimir.';
 
   // ------------------------------------------------------------ Open dialog
   static const String openTitle = 'Abrir caja';

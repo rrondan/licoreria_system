@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/printing/data/datasources/closing_summary_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/datasources/print_queue_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/data/repositories/print_queue_repository_impl.dart';
@@ -12,9 +13,12 @@ import '../../../../support/printing_fixtures.dart';
 
 class _MockLocal extends Mock implements PrintQueueLocalDataSource {}
 
+class _MockCloses extends Mock implements ClosingSummaryLocalDataSource {}
+
 /// ADR-0027: rendered once, when queued.
 void main() {
   late _MockLocal local;
+  late _MockCloses closes;
   late PrintQueueRepositoryImpl repository;
   const renderer = EscPosReceiptRenderer();
 
@@ -22,7 +26,8 @@ void main() {
 
   setUp(() {
     local = _MockLocal();
-    repository = PrintQueueRepositoryImpl(local, renderer);
+    closes = _MockCloses();
+    repository = PrintQueueRepositoryImpl(local, closes, renderer);
     when(
       () => local.insert(
         type: any(named: 'type'),
@@ -53,6 +58,30 @@ void main() {
         type: PrintJobType.saleReceipt,
         saleId: 'sale-1',
         bytes: renderer.render(receipt),
+      ),
+    ).called(1);
+  });
+
+  test('BR-74: a closing summary is queued with no sale, rendered '
+      'now', () async {
+    // Arrange
+    final summary = buildClosingSummary();
+    when(() => closes.read(sessionId: 'session-1', reprint: false))
+        .thenAnswer((_) async => summary);
+
+    // Act
+    final result = await repository.enqueueSessionClose(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(result, isA<Success<void, AppError>>());
+    verify(
+      () => local.insert(
+        type: PrintJobType.sessionClose,
+        saleId: null,
+        bytes: renderer.renderClosingSummary(summary),
       ),
     ).called(1);
   });

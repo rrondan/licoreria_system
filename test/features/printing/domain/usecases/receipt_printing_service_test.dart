@@ -71,6 +71,61 @@ void main() {
     ).called(1);
   });
 
+  group('the closing summary — BR-74', () {
+    void closeAnswers(Result<void, AppError> result) => when(
+      () => queue.enqueueSessionClose(
+        sessionId: any(named: 'sessionId'),
+        reprint: any(named: 'reprint'),
+      ),
+    ).thenAnswer((_) async => result);
+
+    test('printSessionClose should queue that session', () async {
+      // Arrange
+      closeAnswers(const Success(null));
+
+      // Act
+      await service.printSessionClose('session-1');
+
+      // Assert
+      verify(
+        () => queue.enqueueSessionClose(sessionId: 'session-1', reprint: false),
+      ).called(1);
+      verifyZeroInteractions(logger);
+    });
+
+    test('prohibition 10: one that cannot be queued is logged, not '
+        'thrown', () async {
+      // Arrange
+      closeAnswers(const Error(failure));
+
+      // Act
+      await service.printSessionClose('session-1');
+
+      // Assert
+      verify(
+        () => logger.e(
+          any(),
+          error: failure,
+          stackTrace: any(named: 'stackTrace'),
+        ),
+      ).called(1);
+    });
+
+    test('reprintLastClose should queue the latest one as a reprint, and say '
+        'how it went', () async {
+      // Arrange
+      closeAnswers(const Error(failure));
+
+      // Act
+      final result = await service.reprintLastClose();
+
+      // Assert
+      expect(result, const Error<void, AppError>(failure));
+      verify(() => queue.enqueueSessionClose(sessionId: null, reprint: true))
+          .called(1);
+    });
+  });
+
   test('reprintSale should queue a reprint, with no change, and say how it '
       'went', () async {
     // Arrange

@@ -61,6 +61,18 @@ class CashLocalDataSource extends BaseLocalDataSource {
         .asyncMap((_) => _readOpenSession());
   }
 
+  /// Whether a closed session exists — see `CashRepository`.
+  Stream<bool> watchHasClosedSession() =>
+      (database.select(database.cashSessionsTable)
+            ..where(
+              (s) =>
+                  s.status.equalsValue(CashSessionStatus.closed) &
+                  s.deletedAt.isNull(),
+            )
+            ..limit(1))
+          .watch()
+          .map((rows) => rows.isNotEmpty);
+
   /// The reads run in one transaction, so an emission never mixes the
   /// state before a close with the state after it (PR #6 review, S5).
   Future<OpenCashSession?> _readOpenSession() => database.transaction(() async {

@@ -1,0 +1,79 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
+
+part 'closing_summary.freezed.dart';
+
+/// What the closing summary says — F6 step 6, BR-74 — read from a closed cash
+/// session, its sales and its cash movements. The renderer turns it into
+/// bytes; the template is `docs/hardware/escpos-printer.md`, "Closing summary
+/// layout". Every amount is in céntimos.
+///
+/// The undocumented-sales consolidation BR-74 also lists is not here yet: it
+/// comes with the Boleta, which is what makes it true (decided 2026-12-11).
+@freezed
+sealed class ClosingSummary with _$ClosingSummary {
+  const factory ClosingSummary({
+    /// The business day the session was opened on (ADR-0030).
+    required DateTime businessDay,
+
+    /// Epoch milliseconds, and who did it (BR-112).
+    required int openedAt,
+    required String openedBy,
+    required int closedAt,
+    required String closedBy,
+
+    required int completedSales,
+
+    /// Counted apart, and in none of the amounts sold (BR-102).
+    required int voidedSales,
+
+    /// What was sold, the returnable deposits left out (BR-103).
+    required int merchandise,
+    required int deposits,
+    required int discounts,
+
+    /// What the completed sales were paid with: every method checkout offers,
+    /// those with nothing included. Only cash reaches the drawer (BR-71).
+    required List<ReceiptPayment> payments,
+
+    required int openingFloat,
+
+    /// The cash every sale brought in, the ones voided later included: their
+    /// cash going back out is [voids].
+    required int cashSales,
+    required int voids,
+
+    /// Each with its reason, as stored (decided 2026-12-11).
+    required List<ClosingMovement> cashDeposits,
+    required List<ClosingMovement> withdrawals,
+
+    /// Cash given for empties with no purchase (BR-34), negative.
+    required int returnableRefunds,
+
+    /// Any movement of a type with no line of its own, so what is printed
+    /// always adds up to [expectedAmount].
+    required int otherMovements,
+
+    /// As stored at the close, never computed again (BR-72).
+    required int expectedAmount,
+    required int countedAmount,
+    required int variance,
+    required String? notes,
+
+    /// Printed again from Caja: the paper says so.
+    required bool isReprint,
+  }) = _ClosingSummary;
+
+  const ClosingSummary._();
+
+  /// What the completed sales charged, whatever the method.
+  int get totalCharged =>
+      payments.fold(0, (total, payment) => total + payment.amount);
+}
+
+/// A withdrawal or a cash deposit: its reason and its signed amount.
+@freezed
+sealed class ClosingMovement with _$ClosingMovement {
+  const factory ClosingMovement({required String reason, required int amount}) =
+      _ClosingMovement;
+}

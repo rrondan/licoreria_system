@@ -16,9 +16,9 @@ start-of-day question (BR-70 to BR-78), with ADR-0039's form validation. The for
 answered the same day): the cart, returnables and checkout, schema v5 (D10), laid out as the design
 canvas's proposal, and the persistent dark shell (ADR-0013). **The sales list with voiding (F7) was
 merged on 2026-12-11** (PR #11, `5df6fad`, its review answered the same day): a fourth tab,
-Ventas, and schema v6 (three indexes for the sales list). **The printing layer is in review** on
-`phase-2/printing` (2026-12-11): written, walked through by the owner on Windows, and up as a pull
-request.
+Ventas, and schema v6 (three indexes for the sales list). **The printing layer was merged on
+2026-12-11** (PR #12, `7382dcb`, its review answered the same day). **The closing summary (BR-74) is
+written** on `phase-2/closing-summary` (2026-12-11) and walked through by the owner on Windows.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -29,7 +29,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1354 passing, 0 failing**, across 164 test files (2026-12-11, on Windows, on
+- `flutter test`: **1382 passing, 0 failing**, across 167 test files (2026-12-11, on Windows, on
+  `phase-2/closing-summary`; 1354 across 164 on
   `phase-2/printing` with the PR #12 review answered; 1312 across 157 as it went up for review, with
   the printing layer walked through by the owner; 1217 across 143 on
   `phase-2/sales-list` with the PR #11 review answered; 1191 across 142 as it went up for review;
@@ -161,7 +162,9 @@ Genuinely finished, not merely created:
     there and reads zero. BR-20 (a sale needs an open session) applies once sales exist.~~
     **Written 2026-12-10** on `phase-2/sale-screen`: a sale's cash part writes a `sale` movement,
     and BR-20 is checked in the sale's transaction. See the sales screen below.
-  - **BR-74, printing the close.** Waits for the printer (open question 1).
+  - ~~**BR-74, printing the close.** Waits for the printer (open question 1).~~ **Written
+    2026-12-11** on `phase-2/closing-summary`, behind the print queue. Its undocumented-sales line
+    waits for the Boleta (see Decisions made).
   - **BR-43, the consolidated Boleta at close.** Waits for sales; its three columns stay null.
   - ~~**A walkthrough in the running app.** Not done; the owner reviews first.~~ **Done
     2026-12-10.** The developer walked it with the demo seed and reported every item passing:
@@ -228,7 +231,8 @@ Genuinely finished, not merely created:
   What it does **not** do yet:
   - **Sales of an earlier session.** The list is the open session's only, as F7 asks; consulting
     older sales (BR-102) belongs to reports. Voiding one stays open question 3.
-  - **Reprinting the receipt of a sale.** Waits for printing.
+  - ~~**Reprinting the receipt of a sale.** Waits for printing.~~ **Written 2026-12-11**, merged in
+    PR #12.
   - **Voiding a sale with a tab part.** Refused, and the list says why, until the tab (F9) can take
     the debt back (PR #11 review, 2026-12-11).
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
@@ -646,15 +650,18 @@ governs it directly.
 
 ## Next concrete step
 
-**Review and merge the printing layer's pull request** (`phase-2/printing`, see Decisions made):
-- the sale receipt, rendered to ESC/POS bytes behind its contract with the `FakePrinter`;
-- the persistent queue, with its retries and its state in the shell bar;
-- the cash drawer;
-- reprinting from Ventas;
-- the administrator's "Impresora" screen.
+**Open, review and merge the closing summary's pull request** (`phase-2/closing-summary`, see
+Decisions made): a close prints its summary with every withdrawal and deposit, and "Reimprimir
+último cierre" in Caja prints the latest one again. The owner walked it in the demo build on
+2026-12-11, printing to "Archivo (sin impresora)", and found nothing to fix.
 
-Then the closing summary (BR-74) in the next pull request, then the Boleta, then the tab (F9).
-Checking the layer on the store's printer waits for 2026-12-27 (open question 1).
+Then the Boleta (BR-40 to BR-43), **which also brings the undocumented-sales line of the closing
+summary**, then the tab (F9). Checking the printing on the store's printer waits for 2026-12-27
+(open question 1).
+
+**Done 2026-12-11:** the step this section asked for before, "review and merge the printing layer's
+pull request". PR #12 was merged into `main` as `7382dcb` after its review was answered, and its
+branch was deleted locally and on origin.
 
 **Done 2026-12-11:** the step this section asked for before, "walk the printing layer on Windows,
 then open its pull request". The owner walked the demo build with "Archivo (sin impresora)": a sale
@@ -785,6 +792,23 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-11 — The closing summary: three questions answered before writing it
+
+BR-74 lists what the close prints, and left three things open. The developer answered each before
+any code, with the layout in view:
+
+1. **Withdrawals and cash deposits: the total, or each one?** Each one, with its reason, under its
+   total. They are what explains a count that does not balance.
+2. **Printing it again.** A "Reimprimir último cierre" button in Caja, with no session open, for
+   both roles. Only the latest close; older ones wait for the reports.
+3. **The undocumented-sales line (BR-43).** Left out until the Boleta, which comes next. No sale can
+   be documented yet, so the line would report every sale as undocumented. **Pending**, and named
+   in "Next concrete step" so the Boleta's pull request brings it.
+
+Two smaller choices were made in writing it and are in the template rules of `escpos-printer.md`:
+a movement with no line of its own prints under "Otros movimientos", so the page always adds up to
+the expected amount; and the summary has no store header, since it never leaves the store.
 
 ### 2026-12-11 — The printing layer: four questions answered before writing it
 

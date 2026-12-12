@@ -2,6 +2,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/printing/data/datasources/closing_summary_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/datasources/print_queue_local_data_source.dart';
 import 'package:licoreria_system/features/printing/data/renderers/esc_pos_receipt_renderer.dart';
 import 'package:licoreria_system/features/printing/domain/entities/print_job.dart';
@@ -11,9 +12,10 @@ import 'package:licoreria_system/features/printing/domain/repositories/print_que
 @LazySingleton(as: PrintQueueRepository)
 class PrintQueueRepositoryImpl extends BaseRepository
     implements PrintQueueRepository {
-  const PrintQueueRepositoryImpl(this._local, this._renderer);
+  const PrintQueueRepositoryImpl(this._local, this._closes, this._renderer);
 
   final PrintQueueLocalDataSource _local;
+  final ClosingSummaryLocalDataSource _closes;
   final EscPosReceiptRenderer _renderer;
 
   @override
@@ -35,6 +37,19 @@ class PrintQueueRepositoryImpl extends BaseRepository
       type: reprint ? PrintJobType.reprint : PrintJobType.saleReceipt,
       saleId: saleId,
       bytes: _renderer.render(receipt),
+    );
+  });
+
+  @override
+  Future<Result<void, AppError>> enqueueSessionClose({
+    required String? sessionId,
+    required bool reprint,
+  }) => guard(() async {
+    final summary = await _closes.read(sessionId: sessionId, reprint: reprint);
+    await _local.insert(
+      type: PrintJobType.sessionClose,
+      saleId: null,
+      bytes: _renderer.renderClosingSummary(summary),
     );
   });
 

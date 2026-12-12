@@ -226,6 +226,62 @@ Template rules:
 
 ---
 
+## Closing summary layout
+
+What a close prints (BR-74, F6 step 6). It stays in the store: no store header and no "not a tax
+document" notice. Example data:
+
+```
+================================================
+                 CIERRE DE CAJA
+================================================
+Dia operativo: 12/12/2026
+Abierta 12/12/2026 09:02                    Rosa
+Cerrada 12/12/2026 23:10                    Luis
+------------------------------------------------
+Ventas: 18                           Anuladas: 1
+Vendido                                   340.00
+Depositos de envases                       13.00
+TOTAL COBRADO                          S/ 353.00
+  Efectivo                                218.00
+  Yape                                     90.00
+  Plin                                      0.00
+  Tarjeta                                  45.00
+------------------------------------------------
+Monto inicial                             100.00
+Ventas en efectivo                        250.00
+Anulaciones                               -32.00
+Ingresos                                   20.00
+  Sencillo del banco                       20.00
+Retiros                                   -80.00
+  Pago de hielo                           -50.00
+  Pasaje                                  -30.00
+Devolucion de envases                       0.00
+ESPERADO                               S/ 258.00
+CONTADO                                S/ 256.00
+FALTAN                                   S/ 2.00
+Nota: di vuelto de mas
+================================================
+```
+
+Template rules:
+
+- `Ventas`, `Vendido`, the deposits and the methods cover **completed sales only** (BR-102).
+  `Ventas en efectivo` is the cash every sale brought in, the voided ones included, and
+  `Anulaciones` takes theirs back: that is how the drawer moved, and why it differs from
+  `Efectivo` above.
+- The last line of the count is `FALTAN`, `SOBRAN` or `CUADRA`. The three amounts are the ones
+  stored at the close, never computed again (BR-72).
+- `Descuentos` prints after the deposits only when there was one. `Otros movimientos` prints after
+  the refunds only when a movement has no line of its own (a tab payment, once the tab exists), so
+  the page always adds up to `ESPERADO`.
+- A reason longer than its column wraps under itself, with the amount on its first line.
+- A reprint says `*** REIMPRESION ***` under the title.
+- It never carries the drawer pulse.
+- **Still missing:** the undocumented-sales line (BR-43), which comes with the Boleta.
+
+---
+
 ## Implementation
 
 **Path:** generate the ESC/POS bytes and send them raw to the Windows spooler via FFI:

@@ -157,7 +157,8 @@ you discover a product is being sold at nearly cost.
 5. The system shows the variance. If it does not balance, it shows the difference once more and
    asks her to confirm; then it is stored as-is with an optional note (BR-72). **The system does
    not adjust numbers.**
-6. It prints the closing summary (BR-74).
+6. It prints the closing summary (BR-74). If the paper is lost or never came out, "Reimprimir
+   último cierre" in Caja prints it again while no session is open.
 
 ---
 
