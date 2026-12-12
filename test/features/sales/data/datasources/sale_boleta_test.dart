@@ -256,7 +256,8 @@ void main() {
       final id = await sell(cartOf([(rum(), 1)]));
       await db.customStatement(
         "UPDATE sales SET status = 'voided', void_reason = 'x', "
-        "voided_at = 1, voided_by_user_id = 'user-admin'",
+        'voided_at = ${clock.current.millisecondsSinceEpoch}, '
+        "voided_by_user_id = 'user-admin'",
       );
 
       // Act / Assert
