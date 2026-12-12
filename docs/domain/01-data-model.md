@@ -383,6 +383,7 @@ separately, but do not affect the physical count of the drawer.
 | `reason` | TEXT NULL | mandatory for `withdrawal`, `cash_deposit`, `void`, `external_withdrawal` |
 | `occurred_at` | INTEGER | |
 | `user_id` | TEXT FK → `users.id` | v3. Who recorded the movement (BR-112) |
+| `tab_movement_id` | TEXT NULL FK → `tab_movements.id` | v8. The tab payment behind a `tab_payment`, and behind the `void` that takes it back, so Caja can name the customer |
 
 `type` ∈ `('sale','void','withdrawal','cash_deposit','tab_payment','returnable_refund','external_withdrawal')`
 
@@ -482,7 +483,28 @@ not anywhere else.
 | `amount` | INTEGER | céntimos, always positive; the sign comes from `type` |
 | `sale_id` | TEXT NULL FK | present on a `charge` originated by a sale |
 | `occurred_at` | INTEGER | |
-| `notes` | TEXT NULL | |
+| `notes` | TEXT NULL | mandatory on a `charge` with no sale (BR-84) |
+| `method` | TEXT NULL | v8. How a `payment` was made: `CHECK IN ('cash','yape','plin','card')`. NULL on a `charge` |
+| `cash_session_id` | TEXT NULL FK | v8. The session a `payment` was taken in. NULL on a `charge`, whose sale has its own |
+| `user_id` | TEXT FK → `users.id` | v8. Who recorded it (BR-112) |
+| `voided_at` | INTEGER NULL | v8 |
+| `void_reason` | TEXT NULL | v8 |
+| `voided_by_user_id` | TEXT NULL FK → `users.id` | v8 |
+
+A voided movement stays in the history and leaves the balance (BR-24, BR-83), as a voided sale does:
+`tab_balance = SUM(charges) - SUM(payments)` over the rows with `voided_at IS NULL`. It can be
+negative: money in the customer's favour.
+
+**Row `CHECK`s (v8):**
+- `(type = 'payment') = (method IS NOT NULL)` and `(type = 'payment') = (cash_session_id IS NOT NULL)`
+- `type = 'payment' OR sale_id IS NOT NULL OR notes IS NOT NULL`
+- `voided_at`, `void_reason` and `voided_by_user_id` are all set or all NULL
+
+**Indexes (v8):** `customer_id`, for a customer's history, and `cash_session_id`, for the close.
+
+The v8 step **rebuilds** `tab_movements`, because SQLite cannot add a `NOT NULL` column with no
+default. No version before it writes the table, so it is empty; as v3 did, the step refuses to run
+if it holds a row, rather than inventing who recorded it.
 
 ---
 

@@ -349,7 +349,7 @@ explicit.
 
 **Mechanism:** code, plus recalculation
 
-Same nature as INV-18.
+Same nature as INV-18. Voided movements are left out of both sums (BR-24, BR-83).
 
 **Test:** `INV-22: after 20 charges and payments, tab_balance reconciles`
 **Phase:** 2
