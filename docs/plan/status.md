@@ -679,7 +679,7 @@ on 2026-12-12 by running the checker on a sample.
 | D16.2 | **`domain/` may import the data code in `core/`.** `core/database/`, `core/datasources/` and `package:sqlite3` report nothing, although prohibition 1 bars `domain/` from data code. | Those three are added to `_notForDomain`, with a test. |
 | D16.3 | **A doc comment can fail the build.** `/// Never use [Colors.red] here.` is reported as a colour literal, against the checker's own promise that a comment never raises a false alarm. A `//` comment is not affected. | The checker skips the references inside a comment, with a test. |
 | D16.4 | **Calls that use only tokens are reported.** `Color.lerp(AppColors.a, AppColors.b, t)` is reported as a colour literal, `TextStyle.lerp(...)` as a `TextStyle`, and `EdgeInsets.lerp(a, b, 0.5)` as a size. ADR-0019 expects an explicit, auditable exception route, and the checker has none. | Those calls are let through, with a test, or the exception route exists. |
-| D16.5 | **The description of PR #17 does not say that `REVIEW.md` changes.** Reviews no longer report what `tool/check_architecture.dart` fails on, so the red Windows check is what stops it, and ADR-0040 says that check cannot be made required. The `audit-pr` review still treats a failing CI as blocking. | One line in the description of PR #17. |
+| D16.5 | **The description of PR #17 does not say that `REVIEW.md` changes.** Reviews no longer report what `tool/check_architecture.dart` fails on, so the red Windows check is what stops it, and ADR-0040 says that check cannot be made required. The `audit-pr` review still treats a failing CI as blocking. | **Closed 2026-12-12**: the description of PR #17 says it now. See Decisions made, 2026-12-12. |
 
 **Why not now:** nothing under `lib/` falls into the first four today, so no violation is hidden and
 no build fails. **Closes:** D16.1 to D16.4 in the next pull request that touches the checker, or as
@@ -839,6 +839,15 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-12 — The PR #17 audit: nothing blocking, five suggestions noted as D16
+
+The audit of `17a1935` found nothing that blocks. The developer chose to merge the pull request as
+it was and note its five suggestions as D16.
+
+- **5, the description did not say that `REVIEW.md` changes: taken (D16.5 closed).** The developer
+  agreed to add it to the description of PR #17, after the merge. No file changed.
+- **1 to 4, gaps in the architecture check: not taken yet.** They stay open as D16.1 to D16.4.
 
 ### 2026-12-12 — The second audit of PR #16: nothing blocking, seven of ten suggestions taken
 
