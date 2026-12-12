@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/printing/constants/printing_strings.dart';
@@ -9,6 +12,8 @@ import 'package:licoreria_system/features/printing/domain/entities/closing_summa
 import 'package:licoreria_system/features/printing/domain/entities/receipt.dart';
 
 import '../../../../support/cash_fixtures.dart';
+import '../../../../support/customers_fixtures.dart';
+import '../../../../support/fake_clock.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
 
@@ -18,9 +23,15 @@ import '../../../../support/test_database.dart';
 void main() {
   late AppDatabase db;
   late ClosingSummaryLocalDataSource dataSource;
+  late TabLocalDataSource tab;
+  late CashSessionLocalDataSource sessions;
 
   setUp(() async {
     db = openTestDatabase();
+    final clock = FakeClock();
+    final outbox = OutboxWriter(db, clock);
+    tab = TabLocalDataSource(db, clock, outbox);
+    sessions = CashSessionLocalDataSource(db, clock, outbox);
     dataSource = ClosingSummaryLocalDataSource(db, BoletaLocalDataSource(db));
     await seedSalesCatalog(db);
     await insertTestUser(
@@ -60,8 +71,54 @@ void main() {
     "${reason == null ? 'NULL' : "'$reason'"}, $morning, 'user-admin')",
   );
 
+  /// What 'customer-1' paid of their tab in 'session-1', through the app's own
+  /// writers: it lowers the balance (INV-22), and its cash is in the drawer,
+  /// taken back out when it was [voided].
+  Future<void> paidTab(
+    PaymentMethod method,
+    int amount, {
+    bool voided = false,
+  }) async {
+    final id = await tab.recordPayment(
+      customerId: 'customer-1',
+      amount: amount,
+      method: method,
+      sessionId: 'session-1',
+      userId: 'user-admin',
+      occurredAt: morning,
+    );
+    final isCash = method == PaymentMethod.cash;
+    if (isCash) {
+      await sessions.recordTabPayment(
+        sessionId: 'session-1',
+        tabMovementId: id,
+        amount: amount,
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+    }
+    if (!voided) return;
+    await tab.voidMovement(
+      id,
+      reason: 'Error',
+      userId: 'user-admin',
+      occurredAt: morning,
+    );
+    if (isCash) {
+      await sessions.recordTabPaymentVoid(
+        sessionId: 'session-1',
+        tabMovementId: id,
+        amount: amount,
+        reason: 'Error',
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+    }
+  }
+
   /// A sale as the database stores it: the payments are its total (INV-10), and
-  /// its cash is in the drawer, taken back out by the void.
+  /// its cash is in the drawer, taken back out by the void. What goes on the
+  /// tab is charged to [customerId] (INV-22, INV-23).
   Future<void> sale(
     int number, {
     required int merchandise,
@@ -69,15 +126,17 @@ void main() {
     int discount = 0,
     required Map<String, int> payments,
     bool voided = false,
+    String? customerId,
   }) async {
     final subtotal = merchandise + deposit;
     final total = subtotal - discount;
     expect(payments.values.fold<int>(0, (sum, a) => sum + a), total);
     await db.customStatement(
       'INSERT INTO sales (id, created_at, updated_at, receipt_number, '
-      'cash_session_id, occurred_at, subtotal, discount, total, user_id, '
-      'status, void_reason, voided_at, voided_by_user_id) VALUES '
-      "('sale-$number', 1, 1, $number, 'session-1', $morning, $subtotal, "
+      'cash_session_id, customer_id, occurred_at, subtotal, discount, total, '
+      'user_id, status, void_reason, voided_at, voided_by_user_id) VALUES '
+      "('sale-$number', 1, 1, $number, 'session-1', "
+      "${customerId == null ? 'NULL' : "'$customerId'"}, $morning, $subtotal, "
       "$discount, $total, 'user-admin', "
       "${voided ? "'voided', 'Error', $morning, 'user-admin'" : "'completed', NULL, NULL, NULL"})",
     );
@@ -104,6 +163,15 @@ void main() {
         'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
         "method, amount) VALUES ('p-$key-$number', 1, 1, 'sale-$number', "
         "'$key', $value)",
+      );
+    }
+    if (payments['tab'] case final onTab?) {
+      await tab.recordCharge(
+        customerId: customerId!,
+        amount: onTab,
+        saleId: 'sale-$number',
+        userId: 'user-admin',
+        occurredAt: morning,
       );
     }
     for (final (type, amount) in [
@@ -252,7 +320,15 @@ void main() {
     await movement('m2', 'session-1', 'withdrawal', -1000, reason: 'Hielo');
     await movement('m3', 'session-1', 'withdrawal', -500, reason: 'Pasaje');
     await movement('m4', 'session-1', 'returnable_refund', -300);
-    await movement('m5', 'session-1', 'tab_payment', 700);
+    await insertTestCustomer(db);
+    await tab.recordCharge(
+      customerId: 'customer-1',
+      amount: 700,
+      notes: 'Cuaderno',
+      userId: 'user-admin',
+      occurredAt: morning,
+    );
+    await paidTab(PaymentMethod.cash, 700);
 
     // Act
     final summary = await dataSource.read(
@@ -283,27 +359,16 @@ void main() {
       closedAt: morning + hour,
       expected: 5000 + 1000,
     );
-    await sale(1, merchandise: 3200, payments: {'cash': 1000, 'tab': 2200});
-    await db.customStatement(
-      'INSERT INTO customers (id, created_at, updated_at, name, tab_enabled) '
-      "VALUES ('customer-1', 1, 1, 'Cliente Uno', 1)",
+    await insertTestCustomer(db);
+    await sale(
+      1,
+      merchandise: 3200,
+      payments: {'cash': 1000, 'tab': 2200},
+      customerId: 'customer-1',
     );
-    Future<void> paid(
-      String id,
-      String method,
-      int amount, {
-      String? voided,
-    }) => db.customStatement(
-      'INSERT INTO tab_movements (id, created_at, updated_at, customer_id, '
-      'type, amount, occurred_at, user_id, cash_session_id, method, '
-      'void_reason, voided_at, voided_by_user_id) VALUES '
-      "('$id', 1, 1, 'customer-1', 'payment', $amount, $morning, "
-      "'user-admin', 'session-1', '$method', "
-      "${voided == null ? 'NULL, NULL, NULL' : "'$voided', $morning, 'user-admin'"})",
-    );
-    await paid('t1', 'yape', 500);
-    await paid('t2', 'yape', 300);
-    await paid('t3', 'cash', 900, voided: 'Error');
+    await paidTab(PaymentMethod.yape, 500);
+    await paidTab(PaymentMethod.yape, 300);
+    await paidTab(PaymentMethod.cash, 900, voided: true);
 
     // Act
     final summary = await dataSource.read(

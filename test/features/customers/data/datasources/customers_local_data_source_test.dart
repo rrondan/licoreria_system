@@ -21,18 +21,20 @@ void main() {
   late AppDatabase db;
   late FakeClock clock;
   late CustomersLocalDataSource dataSource;
+  late TabLocalDataSource tab;
 
   setUp(() async {
     db = openTestDatabase();
     clock = FakeClock();
     final outbox = OutboxWriter(db, clock);
+    tab = TabLocalDataSource(db, clock, outbox);
     dataSource = CustomersLocalDataSource(
       db,
       clock,
-      TabLocalDataSource(db, clock, outbox),
+      tab,
       CashSessionLocalDataSource(db, clock, outbox),
     );
-    await insertTestUser(db);
+    await seedSalesCatalog(db);
     await insertTestUser(
       db,
       id: 'user-assistant',
@@ -465,17 +467,31 @@ void main() {
         "3200, 3200, 'user-admin')",
       );
       await db.customStatement(
-        'INSERT INTO tab_movements (id, created_at, updated_at, customer_id, '
-        'type, amount, sale_id, occurred_at, user_id) VALUES '
-        "('charge-1', 1, 1, 'customer-1', 'charge', 3200, 'sale-1', "
-        "$morning, 'user-admin')",
+        'INSERT INTO sale_lines (id, created_at, updated_at, sale_id, '
+        'product_id, packaging_id, product_name, packaging_name, factor, '
+        'packaging_quantity, base_quantity, unit_price, subtotal, '
+        'base_unit_cost, is_returnable_line) VALUES '
+        "('line-1', 1, 1, 'sale-1', 'prod-rum', 'pack-rum', "
+        "'Ron Cartavio 750ml', 'Botella', 1, 1, 1, 3200, 3200, 2400, 0)",
+      );
+      await db.customStatement(
+        'INSERT INTO sale_payments (id, created_at, updated_at, sale_id, '
+        "method, amount) VALUES ('payment-1', 1, 1, 'sale-1', 'tab', 3200)",
+      );
+      await tab.recordCharge(
+        customerId: 'customer-1',
+        amount: 3200,
+        saleId: 'sale-1',
+        userId: 'user-admin',
+        occurredAt: morning,
       );
 
       // Act / Assert
       await expectLater(
-        voidIt('charge-1'),
+        voidIt(await lastMovementId()),
         refusedWith('BR-24', CustomersStrings.voidTheSale),
       );
+      expect(await balanceOf(db), 3200);
     });
 
     test('one that does not exist is refused', () async {
