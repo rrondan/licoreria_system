@@ -25,8 +25,10 @@ import 'package:licoreria_system/features/sales/presentation/widgets/molecules.d
 /// the customer handed over, or presses a round amount, and reads the change
 /// on dark. Empty received means the exact amount. F5 to F9 switch method. In
 /// mixed the four amounts must add up to the total: until they do, the panel
-/// says how much is missing or over and confirming is off. Enter confirms
-/// from anywhere, Esc goes back to the cart.
+/// says how much is missing or over and confirming is off. With an amount
+/// that cannot be read the panel shows no figure, and confirming stays on to
+/// say so under its field. Enter confirms from anywhere, Esc goes back to the
+/// cart.
 ///
 /// F4 records the next Boleta of the book with the sale (BR-41): the system
 /// fills in its number, and she types one only if the paper differs. When
