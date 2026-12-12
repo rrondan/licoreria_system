@@ -6,12 +6,12 @@ import 'package:licoreria_system/core/design_system/forms/validated_submit.dart'
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 import 'package:licoreria_system/features/cash/presentation/forms/cash_field_validators.dart';
-import 'package:licoreria_system/features/cash/presentation/widgets/atoms.dart';
 import 'package:licoreria_system/features/cash/presentation/widgets/molecules.dart';
 import 'package:licoreria_system/features/cash/presentation/widgets/organisms/cash_summary.dart';
 

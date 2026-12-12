@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/presentation/forms/cash_field_validators.dart';
-import 'package:licoreria_system/features/cash/presentation/widgets/atoms.dart';
 
 /// Asks for the opening float (BR-70) and returns it in céntimos, or `null` if
 /// she declined. The float is more than zero; its error is written under the

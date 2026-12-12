@@ -4,12 +4,12 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/utils/cash_overdraw.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/cash/presentation/forms/cash_field_validators.dart';
-import 'package:licoreria_system/features/cash/presentation/widgets/atoms.dart';
 
 /// What she typed for a withdrawal or a cash deposit. [amount] is positive
 /// céntimos; [allowOverdraw] says she confirmed a withdrawal larger than the
