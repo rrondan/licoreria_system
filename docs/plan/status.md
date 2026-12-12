@@ -30,7 +30,7 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1449 passing, 0 failing**, across 172 test files (2026-12-11, on Windows, on
+- `flutter test`: **1451 passing, 0 failing**, across 172 test files (2026-12-11, on Windows, on
   `phase-2/boleta`, driven in the running app, walkthrough under way; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
   across 164 on
@@ -840,6 +840,12 @@ here too, in `DialogActions`, so every dialog with that foot goes back.
 
 The developer also asked why the receipt leaves out the DNI: no document said. Decided: it stays
 out, and the sale's detail in Ventas shows it, as it already did (BR-42).
+
+**Coming back to Venta left its field without the focus**, so a scan was lost until someone clicked
+it. Older than this branch; found by a test on the real shell, since the scanner is not at hand
+either. `SalePage` now takes the focus back when its tab is shown again. **On 2026-12-27, at the
+store, with the scanner:** that it reads the codes, sends Enter, and lands in the field after
+another tab.
 
 ### 2026-12-11 — The PR #13 review: approved, four of nine suggestions taken
 

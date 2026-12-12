@@ -66,6 +66,22 @@ class _SalePageBodyState extends State<SalePageBody> {
   /// not open another on top.
   bool _busy = false;
 
+  /// Whether the Venta tab is the one shown: the shell keeps the others built,
+  /// with their tickers off.
+  bool _isShown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wasShown = _isShown;
+    _isShown = TickerMode.valuesOf(context).enabled;
+    if (!_isShown || wasShown) return;
+    // Back from another tab: a scan must land in the field, with no click.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isShown && !_busy) _fieldFocus.requestFocus();
+    });
+  }
+
   SaleBloc get _bloc => context.read<SaleBloc>();
 
   SaleReady? get _ready => switch (_bloc.state) {
