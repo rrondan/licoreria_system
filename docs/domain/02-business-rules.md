@@ -117,7 +117,8 @@ session** can be voided.
 - **A sale with a tab part takes its debt back** from the customer's tab in the same transaction: the
   charge stays in the customer's history, marked as voided. If the customer had already paid it, the
   balance goes below zero, and that is money in their favour (BR-83). Decided by the developer on
-  2026-12-12. Until the tab is built such a void is refused (decided on 2026-12-11, PR #11 review).
+  2026-12-12. Until the tab was built that day, such a void was refused (decided on 2026-12-11, PR
+  #11 review).
 - If the drawer loses cash while the void dialog is open, the refusal at submit reopens the dialog
   with the reason already typed and the BR-77 warning, so she confirms instead of starting over
   (PR #11 review, 2026-12-11).
@@ -363,6 +364,13 @@ Decided by the developer on 2026-12-11:
   in and takes the voided ones back, so it adds up to the expected amount.
 - It never opens the drawer, and the close does not wait for it (BR-90).
 
+Decided by the developer on 2026-12-12, with the tab:
+- **What went on the tab is a line among the methods, "Fiado", and the total reads "TOTAL
+  VENDIDO"**: it is what was sold, not what was collected.
+- **What customers paid of their tabs prints apart, by method**, without the voided payments, and
+  only when there was any. It is not a sale of the day (BR-81). Its cash has a line of its own in
+  the drawer's sum.
+
 **BR-75 — After signing in with no open session, the app offers to open one.**
 Decided by the shopkeeper on 2026-12-10. F6 says the system asks for the opening float on start;
 since Phase 2 "start" means "after signing in".
@@ -423,10 +431,16 @@ Decided by the developer on 2026-12-12:
 Decided by the developer on 2026-12-12. It is how the notebook's debts get in: a charge with no sale
 and a required note. Only the administrator records one. It moves no cash and no stock, so it needs
 no open session.
+- **A wrong one is corrected by voiding it**, with a reason, and recording it again. Only the
+  administrator, and at any time: there is no session to be open. It stays in the history, marked
+  as voided.
 
 **BR-85 — The receipt of a tab sale names the customer, not their balance.**
 Decided by the developer on 2026-12-12. It prints the customer's name and the amount left on the tab.
 What they owe in all is left out: a receipt lies around in sight, as the DNI would (BR-42).
+
+**A tab payment prints no receipt** for now, so it does not open the cash drawer either (BR-94).
+Decided by the developer on 2026-12-12; it can be added later.
 
 ---
 

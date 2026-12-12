@@ -202,14 +202,15 @@ optionally recording an associated cash inflow.
 
 ### Tab sale
 
-1. At checkout, method "tab". Requires picking a customer (BR-80).
-2. If the balance exceeds the limit, it warns but allows continuing (BR-82).
+1. At checkout, method "tab" (F3), or the tab amount of a mixed payment. Requires picking a customer
+   (BR-80): part of the name, the arrows, Enter.
+2. It shows what they will owe. If that exceeds the limit, it warns but allows continuing (BR-82).
 3. The sale is recorded normally, but **generates no cash movement** (BR-81).
-4. It generates a `charge` in `tab_movements`.
+4. It generates a `charge` in `tab_movements`. The receipt names the customer (BR-85).
 
 ### Tab payment
 
-1. From the customer, "Record payment". It needs an open session (BR-83).
+1. From the customer, in the **Clientes** tab, "Cobrar fiado". It needs an open session (BR-83).
 2. Amount, up to what the customer owes, and method. Generates a `payment` and a cash movement if it
    was cash.
 3. It is not applied to specific sales: the balance is a single number (BR-83).
@@ -217,7 +218,13 @@ optionally recording an associated cash inflow.
 
 ### What was owed before the system
 
-The administrator records it from the customer, with a note (BR-84): a `charge` with no sale.
+The administrator records it from the customer, "Anotar deuda anterior", with a note (BR-84): a
+`charge` with no sale. A wrong one is voided with a reason and recorded again.
+
+### Customers
+
+The **Clientes** tab lists them with what each one owes, both roles alike. Only the administrator
+registers and edits them: name, phone, note, whether they may take a tab and its limit (BR-80).
 
 ---
 

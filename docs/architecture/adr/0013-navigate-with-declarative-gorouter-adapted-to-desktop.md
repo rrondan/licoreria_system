@@ -82,6 +82,13 @@ looked at often. Both roles open it (BR-110): the void's "whose sale" check is t
 the route needs no restriction. Everything else in the amendment above holds for four tabs as for
 three.
 
+### Amendment 2026-12-12 — a fifth tab, Clientes
+
+The customers and their tabs (F9) are the fifth branch, after Ventas: **Clientes (`/customers`)**.
+The developer chose it on 2026-12-12. Both roles open it, because both take tab payments (BR-110);
+registering and editing customers is the administrator's, so the page hides those buttons and the
+use cases check who (BR-113).
+
 ## Alternatives considered
 
 **`Navigator` 1.0 with named routes and imperative `push`/`pop`.**
