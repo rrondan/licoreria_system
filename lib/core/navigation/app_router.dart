@@ -100,7 +100,15 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
         path: '/setup/store',
         builder: (context, state) => StoreSetupPage(
           onSaved: () => context.go('/setup'),
-          onSwitchUser: currentUser.isSignedIn ? currentUser.signOut : null,
+          // Signed out, this screen may stay open: it is where the first run
+          // starts. So the sign-in has to be asked for, and after signing out,
+          // or [appRedirect] would send the administrator back here.
+          onSwitchUser: currentUser.isSignedIn
+              ? () {
+                  currentUser.signOut();
+                  context.go('/sign-in');
+                }
+              : null,
         ),
       ),
       GoRoute(

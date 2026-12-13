@@ -1,7 +1,11 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
@@ -9,9 +13,18 @@ import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
+import 'package:licoreria_system/features/store/constants/store_strings.dart';
+import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
+import 'package:licoreria_system/features/store/presentation/bloc/store_bloc.dart';
+import 'package:licoreria_system/features/users/constants/users_strings.dart';
+import 'package:licoreria_system/features/users/presentation/bloc/sign_in_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/store_fixtures.dart';
+import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
+import '../../support/users_mocks.dart';
+import '../../support/widget_host.dart';
 
 /// `buildAppRouter` — ADR-0013, and since Phase 2 the sign-in redirect of
 /// BR-111.
@@ -23,6 +36,8 @@ import '../../support/user_fixtures.dart';
 /// walkthrough, 2026-12-08). Matching against the real configuration catches it
 /// without mounting pages that resolve their BLoCs from the DI container.
 void main() {
+  // Before the first router, which would start the app's own binding.
+  TestWidgetsFlutterBinding.ensureInitialized();
   final router = buildAppRouter(CurrentUser(), _setUp);
 
   List<String> matchedPaths(String location) =>
@@ -191,6 +206,72 @@ void _redirectTests() {
       expect(appRedirect(signedInAssistant(), _noStore, '/sale'), isNull);
       expect(appRedirect(signedInAssistant(), _noStore, '/sign-in'), '/');
       expect(appRedirect(signedInAssistant(), _noStore, '/setup/store'), '/');
+    });
+  });
+
+  group('BR-121: the administrator is asked for the missing store', () {
+    late CurrentUser currentUser;
+    late StorePresence presence;
+    late GoRouter router;
+
+    setUp(() {
+      currentUser = signedInAdmin();
+      presence = StorePresence(isSetUp: false);
+      router = buildAppRouter(currentUser, presence);
+      final store = MockStoreRepository();
+      when(store.watchSettings)
+          .thenAnswer((_) => Stream.value(buildStoreSettings()));
+      final users = MockUsersRepository();
+      when(users.watchUsers).thenAnswer(
+        (_) => Stream.value([
+          buildUser(),
+          buildUser(
+            id: 'user-assistant',
+            name: 'Luis',
+            role: UserRole.assistant,
+          ),
+        ]),
+      );
+      getIt
+        ..registerFactory(
+          () =>
+              StoreBloc(store, SaveStoreUseCase(store, currentUser, presence)),
+        )
+        ..registerFactory(() => SignInBloc(users, MockSignInUseCase()));
+    });
+
+    tearDown(() {
+      getIt
+        ..unregister<StoreBloc>()
+        ..unregister<SignInBloc>();
+      router.dispose();
+    });
+
+    Future<void> pumpApp(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(StoreStrings.missingSubtitle), findsOneWidget);
+    }
+
+    testWidgets('"Cambiar usuario" should lead to the sign-in, for the '
+        'assistant to sell meanwhile', (tester) async {
+      // Arrange
+      await pumpApp(tester);
+
+      // Act
+      await tester.tap(find.text(AppStrings.switchUser));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(currentUser.isSignedIn, isFalse);
+      expect(find.text(UsersStrings.signInTitle), findsOneWidget);
+      expect(find.text('Luis'), findsOneWidget);
     });
   });
 }
