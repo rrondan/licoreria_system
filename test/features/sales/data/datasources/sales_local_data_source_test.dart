@@ -15,7 +15,6 @@ import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.da
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
-import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 
 import '../../../../support/customers_fixtures.dart';
 import '../../../../support/fake_clock.dart';
@@ -182,40 +181,6 @@ void main() {
       expect(seen.last, contains('pack-new'));
       await subscription.cancel();
       await status.cancel();
-    });
-  });
-
-  group('watchSellingStatus', () {
-    test('BR-20: should say there is no open session', () async {
-      expect(
-        await dataSource.watchSellingStatus().first,
-        const SellingStatus.noOpenSession(),
-      );
-    });
-
-    test('should say selling is open with a session of today', () async {
-      await openSalesSession(database);
-      expect(
-        await dataSource.watchSellingStatus().first,
-        const SellingStatus.open(),
-      );
-    });
-
-    test('BR-76: should say the open session is from an earlier day', () async {
-      // Arrange
-      await openSalesSession(
-        database,
-        openedAt: DateTime(2026, 12, 9, 10).millisecondsSinceEpoch,
-      );
-
-      // Act & Assert
-      expect(
-        await dataSource.watchSellingStatus().first,
-        SellingStatus.earlierDaySession(
-          businessDay: DateTime(2026, 12, 9),
-          daysBehind: 1,
-        ),
-      );
     });
   });
 

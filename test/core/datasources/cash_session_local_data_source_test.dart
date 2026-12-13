@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
@@ -44,6 +46,62 @@ void main() {
       "method, amount) VALUES ('pay-1', 1, 1, 'sale-1', 'cash', 3200)",
     );
   }
+
+  group('watchSellingStatus', () {
+    test('BR-20: should say there is no open session', () async {
+      expect(
+        await dataSource.watchSellingStatus().first,
+        const SellingStatus.noOpenSession(),
+      );
+    });
+
+    test('should say selling is open with a session of today', () async {
+      await openSalesSession(db);
+      expect(
+        await dataSource.watchSellingStatus().first,
+        const SellingStatus.open(),
+      );
+    });
+
+    test('BR-76: should say the open session is from an earlier day', () async {
+      // Arrange
+      await openSalesSession(
+        db,
+        openedAt: DateTime(2026, 12, 9, 10).millisecondsSinceEpoch,
+      );
+
+      // Act & Assert
+      expect(
+        await dataSource.watchSellingStatus().first,
+        SellingStatus.earlierDaySession(
+          businessDay: DateTime(2026, 12, 9),
+          daysBehind: 1,
+        ),
+      );
+    });
+
+    test('BR-76: a screen already listening hears the store change its '
+        'cutoff', () async {
+      // Arrange — opened at 10:00, and it is 04:00 of the next day.
+      await openSalesSession(db);
+      await setCutoff(5 * 60);
+      clock.current = DateTime(2026, 12, 11, 4);
+      final seen = <SellingStatus>[];
+      final subscription = dataSource.watchSellingStatus().listen(seen.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(seen, [const SellingStatus.open()]);
+
+      // Act — the day now starts at 03:00, so it is already the next one.
+      await db
+          .update(db.storeTable)
+          .write(const StoreTableCompanion(cutoffHour: Value(3 * 60)));
+      await pumpEventQueue();
+
+      // Assert
+      expect(seen.last, isA<SellingEarlierDaySession>());
+    });
+  });
 
   group('openSession', () {
     test('should be null with no session open', () async {

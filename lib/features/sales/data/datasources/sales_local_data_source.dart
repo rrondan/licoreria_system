@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
@@ -13,7 +14,6 @@ import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
-import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/id_generator.dart';
 import 'package:licoreria_system/core/utils/money.dart';
@@ -30,7 +30,6 @@ import 'package:licoreria_system/features/sales/domain/entities/sale_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
-import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 
 /// Reads what the counter sells, records a sale and voids one — F1 to F3,
@@ -175,38 +174,9 @@ class SalesLocalDataSource extends BaseLocalDataSource {
     return deposits;
   }
 
-  /// BR-20 and BR-76, as of each emission. A screen left open past the cutoff
-  /// does not re-read on its own; [recordSale] checks again inside its
-  /// transaction, which is the check that counts.
-  Stream<SellingStatus> watchSellingStatus() {
-    return database
-        .watchTables({database.cashSessionsTable, database.storeTable})
-        .asyncMap(
-          (_) => database.transaction(() async {
-            final session = await _sessions.openSession();
-            if (session == null) return const SellingStatus.noOpenSession();
-            final cutoff = await _sessions.cutoffMinutes();
-            if (BusinessDay.isEarlierDay(
-              session.openedAt,
-              _now(),
-              cutoffMinutes: cutoff,
-            )) {
-              return SellingStatus.earlierDaySession(
-                businessDay: BusinessDay.of(
-                  session.openedAt,
-                  cutoffMinutes: cutoff,
-                ),
-                daysBehind: BusinessDay.daysBetween(
-                  session.openedAt,
-                  _now(),
-                  cutoffMinutes: cutoff,
-                ),
-              );
-            }
-            return const SellingStatus.open();
-          }),
-        );
-  }
+  /// [recordSale] checks again inside its transaction, which is the check that
+  /// counts.
+  Stream<SellingStatus> watchSellingStatus() => _sessions.watchSellingStatus();
 
   /// See `SalesRepository.watchBoletaBook`.
   Stream<BoletaBook> watchBoletaBook() => database

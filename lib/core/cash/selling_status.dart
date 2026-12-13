@@ -2,7 +2,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'selling_status.freezed.dart';
 
-/// Whether a sale can be recorded right now — BR-20 and BR-76.
+/// Whether a sale can be recorded right now — BR-20 and BR-76. A tab payment
+/// follows the same rule (BR-83), so the customers feature reads it too.
 ///
 /// An enum until 2026-12-10. The sales screen redesign names the earlier
 /// session's business day in its notice ("La caja abierta es del miércoles 9

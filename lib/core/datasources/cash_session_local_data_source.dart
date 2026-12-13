@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
@@ -58,6 +59,40 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
         _clock.now().millisecondsSinceEpoch,
         cutoffMinutes: await cutoffMinutes(),
       );
+
+  /// BR-20 and BR-76, as of each emission. A screen left open past the cutoff
+  /// does not re-read on its own: whoever records something checks again inside
+  /// its transaction.
+  Stream<SellingStatus> watchSellingStatus() {
+    return database
+        .watchTables({database.cashSessionsTable, database.storeTable})
+        .asyncMap(
+          (_) => database.transaction(() async {
+            final session = await openSession();
+            if (session == null) return const SellingStatus.noOpenSession();
+            final now = _clock.now().millisecondsSinceEpoch;
+            final cutoff = await cutoffMinutes();
+            if (BusinessDay.isEarlierDay(
+              session.openedAt,
+              now,
+              cutoffMinutes: cutoff,
+            )) {
+              return SellingStatus.earlierDaySession(
+                businessDay: BusinessDay.of(
+                  session.openedAt,
+                  cutoffMinutes: cutoff,
+                ),
+                daysBehind: BusinessDay.daysBetween(
+                  session.openedAt,
+                  now,
+                  cutoffMinutes: cutoff,
+                ),
+              );
+            }
+            return const SellingStatus.open();
+          }),
+        );
+  }
 
   /// `opening_float + SUM(amount)`: the cash the drawer should hold. BR-71:
   /// cash only, which is all `cash_movements` holds. Summed by the caller's
