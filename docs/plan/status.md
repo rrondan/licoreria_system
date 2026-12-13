@@ -817,8 +817,8 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 
 **Done 2026-12-12:** the step this section asked for before, "the owner reviews schema v8 and walks the tab
 on Windows, and the pull request of `phase-2/tab` is audited and merged". PR #22 was merged into `main` as
-`ec78f12`. The suggestions of its second audit were taken after the merge; see Decisions made. Nobody has
-written down yet that schema v8 (`2fee16e` on that branch) was reviewed.
+`ec78f12`. The developer reviewed schema v8 (`2fee16e` on that branch) and found it right. The suggestions
+of its second audit were taken after the merge; see Decisions made.
 
 **Done 2026-12-12:** the step before that one, "merge the fixes found while testing the
 Boleta". PR #21 was merged into `main` as `f988c9a`, its audits answered; what was left out is D18.
