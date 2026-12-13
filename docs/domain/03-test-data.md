@@ -56,6 +56,10 @@ against real data leaking into a public repository.
 | `cutoff_hour` | `300` (05:00) |
 | `discount_enabled` | `0` |
 
+**The demo store's RUC is refused by "Datos de la tienda"** (BR-122), so correcting anything there on the demo
+data asks for another RUC first. That is accepted (decided 2026-12-13): all zeros is seen at a glance to be
+nobody's. To try the form, type `10000000006`, the one the tests use.
+
 Customer names: `Cliente Uno`, `Cliente Dos`, `Cliente Tres`. Never real people's names, not even
 common ones.
 
