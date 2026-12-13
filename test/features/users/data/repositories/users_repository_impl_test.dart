@@ -79,8 +79,25 @@ void main() {
     });
   });
 
-  test('BR-116: createFirstAdmin stores hashes, never the PIN or the code, and '
-      'returns the code formatted', () async {
+  test('BR-116: issueFirstRecoveryCode gives a formatted code and stores '
+      'nothing', () async {
+    // Arrange
+    when(dataSource.requireNoUsers).thenAnswer((_) async {});
+
+    // Act
+    final result = await repository.issueFirstRecoveryCode();
+
+    // Assert
+    expect(
+      result.dataOrNull,
+      matches(RegExp(r'^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$')),
+    );
+    verify(dataSource.requireNoUsers).called(1);
+    verifyNoMoreInteractions(dataSource);
+  });
+
+  test('BR-116: createFirstAdmin stores hashes, never the PIN or the '
+      'code', () async {
     // Arrange
     HashedSecret? storedPin;
     HashedSecret? storedRecovery;
@@ -97,17 +114,18 @@ void main() {
     });
 
     // Act
-    final result = await repository.createFirstAdmin(name: 'Rosa', pin: '1234');
+    final result = await repository.createFirstAdmin(
+      name: 'Rosa',
+      pin: '1234',
+      recoveryCode: 'ABCDEFGH2345',
+    );
 
     // Assert
-    final code = result.dataOrNull!.recoveryCode;
-    expect(code, matches(RegExp(r'^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$')));
+    expect(result.dataOrNull, buildUser());
     expect(storedPin!.hash, isNot(contains('1234')));
     expect(await hasher.verify('1234', storedPin!), isTrue);
-    expect(
-      await hasher.verify(code.replaceAll('-', ''), storedRecovery!),
-      isTrue,
-    );
+    expect(storedRecovery!.hash, isNot(contains('ABCD')));
+    expect(await hasher.verify('ABCDEFGH2345', storedRecovery!), isTrue);
   });
 
   group('recoverAdminPin — BR-116', () {

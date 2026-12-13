@@ -27,11 +27,16 @@ abstract interface class UsersRepository {
     required String pin,
   });
 
-  /// The first administrator, with her recovery code — the other half of INV-24.
-  /// Refused when any user already exists.
-  Future<Result<AdminWithRecoveryCode, AppError>> createFirstAdmin({
+  /// A fresh recovery code for the first administrator, formatted for writing
+  /// down. Nothing is saved. Refused when any user already exists.
+  Future<Result<String, AppError>> issueFirstRecoveryCode();
+
+  /// The first administrator, with the recovery code she wrote down — the other
+  /// half of INV-24. Refused when any user already exists.
+  Future<Result<User, AppError>> createFirstAdmin({
     required String name,
     required String pin,
+    required String recoveryCode,
   });
 
   Future<Result<User, AppError>> createAssistant({

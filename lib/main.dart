@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 
@@ -49,9 +50,15 @@ Future<LicoreriaApp> startApp(GetIt container) async {
   // bar, it does not keep the app from opening.
   await container<PrintQueueWorker>().start();
 
-  // The router needs the signed-in user, and this is the composition root:
-  // the one place that may resolve it from the container.
-  return LicoreriaApp(router: buildAppRouter(container<CurrentUser>()));
+  // The router needs the signed-in user and whether the store is set up, and
+  // this is the composition root: the one place that may resolve them from the
+  // container.
+  return LicoreriaApp(
+    router: buildAppRouter(
+      container<CurrentUser>(),
+      container<StorePresence>(),
+    ),
+  );
 }
 
 /// Writes an uncaught error to the log, falling back to `stderr` if it fires

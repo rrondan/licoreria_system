@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 
 /// Empties the business tables and leaves a database ready for handover —
 /// `docs/domain/03-test-data.md`.
@@ -27,7 +28,7 @@ import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart'
 ///    `products` before `sale_lines` would be rejected. The order below is the
 ///    dependency graph read backwards.
 class FactoryReset {
-  const FactoryReset(this.database, this.currentUser);
+  const FactoryReset(this.database, this.currentUser, this.storePresence);
 
   final AppDatabase database;
 
@@ -35,6 +36,9 @@ class FactoryReset {
   /// left open would stamp the next write with an id that no longer exists
   /// (PR #5 review S3).
   final CurrentUser currentUser;
+
+  /// Cleared with the store, so the router opens the setup on its first step.
+  final StorePresence storePresence;
 
   /// Copies the database, empties the business tables and re-seeds the regulatory
   /// parameters. Returns the backup written, or `null` when there was no file to
@@ -78,8 +82,9 @@ class FactoryReset {
       await database.delete(database.storeTable).go();
     });
 
-    // Nobody is left to be signed in as. The router sees the change and goes
-    // to "Crear administrador".
+    // Nobody is left to be signed in as, and there is no store. The router sees
+    // the sign-out and goes to the first-run setup, so the store goes first.
+    storePresence.isSetUp = false;
     currentUser.signOut();
 
     // Defensive rather than necessary: `parameters` is never deleted above. It

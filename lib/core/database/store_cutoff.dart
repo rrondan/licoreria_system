@@ -11,4 +11,8 @@ extension StoreCutoff on AppDatabase {
     final store = await select(storeTable).getSingleOrNull();
     return store?.cutoffHour ?? BusinessDay.defaultCutoffMinutes;
   }
+
+  /// Whether the first-run setup has captured the store (BR-121).
+  Future<bool> hasStore() async =>
+      await select(storeTable).getSingleOrNull() != null;
 }

@@ -24,7 +24,7 @@ void main() {
 
   Future<void> save(WidgetTester tester) async {
     await tester.tap(
-      find.widgetWithText(FilledButton, UsersStrings.createAdmin),
+      find.widgetWithText(FilledButton, UsersStrings.createAdminNext),
     );
     await tester.pumpAndSettle();
   }

@@ -10,11 +10,15 @@ class RecoveryCodePanel extends StatelessWidget {
   const RecoveryCodePanel({
     required this.code,
     required this.onAcknowledged,
+    this.isSaving = false,
+    this.errorMessage,
     super.key,
   });
 
   final String code;
   final VoidCallback onAcknowledged;
+  final bool isSaving;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +32,18 @@ class RecoveryCodePanel extends StatelessWidget {
         ),
         AppSpacing.verticalLg,
         RecoveryCodeText(code: code),
+        if (errorMessage case final message?) ...[
+          AppSpacing.verticalMd,
+          Text(message, style: AppTextStyles.error),
+        ],
         AppSpacing.verticalXl,
         FilledButton(
-          onPressed: onAcknowledged,
-          child: const Text(UsersStrings.recoveryCodeAcknowledged),
+          onPressed: isSaving ? null : onAcknowledged,
+          child: Text(
+            isSaving
+                ? UsersStrings.saving
+                : UsersStrings.recoveryCodeAcknowledged,
+          ),
         ),
       ],
     );

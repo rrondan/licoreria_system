@@ -2,6 +2,7 @@ import 'package:licoreria_system/features/users/domain/repositories/users_reposi
 import 'package:licoreria_system/features/users/domain/usecases/change_pin_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_assistant_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_first_admin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/prepare_first_admin_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/recover_admin_pin_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/set_user_active_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/sign_in_usecase.dart';
@@ -13,6 +14,9 @@ class MockSignInUseCase extends Mock implements SignInUseCase {}
 
 class MockCreateFirstAdminUseCase extends Mock
     implements CreateFirstAdminUseCase {}
+
+class MockPrepareFirstAdminUseCase extends Mock
+    implements PrepareFirstAdminUseCase {}
 
 class MockRecoverAdminPinUseCase extends Mock
     implements RecoverAdminPinUseCase {}

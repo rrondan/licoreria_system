@@ -3,10 +3,12 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/config/app_config.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/database_opener.dart';
+import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/di/injection.config.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/logging/log_level.dart';
 import 'package:licoreria_system/core/logging/log_location.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 
 /// The single container — ADR-0005.
 ///
@@ -50,6 +52,18 @@ abstract class DatabaseModule {
   @preResolve
   @singleton
   Future<AppDatabase> database() => openAppDatabase();
+}
+
+/// Where [StorePresence] is registered.
+///
+/// `@preResolve` because the router asks it before the first screen: without the
+/// store's data, the first launch opens on the setup (F10).
+@module
+abstract class StoreModule {
+  @preResolve
+  @singleton
+  Future<StorePresence> storePresence(AppDatabase database) async =>
+      StorePresence(isSetUp: await database.hasStore());
 }
 
 /// Where the rotating file logger is registered — ADR-0020.

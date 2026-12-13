@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
@@ -21,7 +22,7 @@ import '../../support/user_fixtures.dart';
 /// walkthrough, 2026-12-08). Matching against the real configuration catches it
 /// without mounting pages that resolve their BLoCs from the DI container.
 void main() {
-  final router = buildAppRouter(CurrentUser());
+  final router = buildAppRouter(CurrentUser(), _setUp);
 
   List<String> matchedPaths(String location) =>
       _paths(router.configuration.findMatch(Uri.parse(location)).matches);
@@ -36,6 +37,7 @@ void main() {
       '/bulk-load': 'bulk-load',
       '/users': 'users',
       '/printer': 'printer',
+      '/store': 'store',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -102,30 +104,65 @@ void main() {
   });
 }
 
+final _setUp = StorePresence(isSetUp: true);
+final _noStore = StorePresence(isSetUp: false);
+
 void _redirectTests() {
   group('BR-111: nothing opens until someone signs in', () {
     test('should send a signed-out user from the catalog to sign-in', () {
-      expect(appRedirect(CurrentUser(), '/'), '/sign-in');
-      expect(appRedirect(CurrentUser(), '/products/new'), '/sign-in');
-      expect(appRedirect(CurrentUser(), '/users'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/products/new'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/users'), '/sign-in');
     });
 
-    test('should let a signed-out user reach the three signed-out screens', () {
+    test('should let a signed-out user reach the signed-out screens', () {
       for (final location in signedOutLocations) {
-        expect(appRedirect(CurrentUser(), location), isNull);
+        expect(appRedirect(CurrentUser(), _setUp, location), isNull);
       }
     });
 
-    test(
-      'should send a signed-in user away from sign-in, setup and recover',
-      () {
-        final currentUser = signedInAdmin();
-        for (final location in signedOutLocations) {
-          expect(appRedirect(currentUser, location), '/');
-        }
-        expect(appRedirect(currentUser, '/categories'), isNull);
-      },
-    );
+    test('should send a signed-in user away from them', () {
+      for (final location in ['/sign-in', '/setup/store', '/recover']) {
+        expect(appRedirect(signedInAdmin(), _setUp, location), '/');
+      }
+      expect(appRedirect(signedInAdmin(), _setUp, '/categories'), isNull);
+    });
+  });
+
+  group('F10: the first-run setup', () {
+    test('should start on the store while there is none, and let her come '
+        'back to it', () {
+      expect(appRedirect(CurrentUser(), _noStore, '/setup'), '/setup/store');
+      expect(appRedirect(CurrentUser(), _noStore, '/setup/store'), isNull);
+      expect(appRedirect(CurrentUser(), _setUp, '/setup'), isNull);
+      expect(appRedirect(CurrentUser(), _setUp, '/setup/store'), isNull);
+    });
+
+    test('should not ask for the store before signing in, once there are '
+        'users', () {
+      expect(appRedirect(CurrentUser(), _noStore, '/'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _noStore, '/sign-in'), isNull);
+    });
+
+    test('should end on the printer, for her to choose it', () {
+      expect(appRedirect(signedInAdmin(), _setUp, '/setup'), '/printer');
+      expect(appRedirect(signedInAssistant(), _setUp, '/setup'), '/');
+    });
+
+    test('BR-121: should ask the administrator for the store there is not, '
+        'and let the assistant sell meanwhile', () {
+      for (final location in ['/', '/sale', '/sign-in', '/setup']) {
+        expect(
+          appRedirect(signedInAdmin(), _noStore, location),
+          '/setup/store',
+          reason: location,
+        );
+      }
+      expect(appRedirect(signedInAdmin(), _noStore, '/setup/store'), isNull);
+      expect(appRedirect(signedInAssistant(), _noStore, '/sale'), isNull);
+      expect(appRedirect(signedInAssistant(), _noStore, '/sign-in'), '/');
+      expect(appRedirect(signedInAssistant(), _noStore, '/setup/store'), '/');
+    });
   });
 }
 
@@ -158,12 +195,13 @@ void _restrictedTests() {
       '/bulk-load',
       '/users',
       '/printer',
+      '/store',
     ];
 
     // The route's own builder, called directly: mounting the stack would
     // build the catalog underneath, which resolves its BLoC from `getIt`.
     Widget pageAt(CurrentUser currentUser, String location) {
-      final router = buildAppRouter(currentUser);
+      final router = buildAppRouter(currentUser, _setUp);
       final route = _lastRoute(
         router.configuration.findMatch(Uri.parse(location)).matches,
       );

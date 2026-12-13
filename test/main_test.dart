@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 import 'package:licoreria_system/main.dart';
 import 'package:mocktail/mocktail.dart';
@@ -15,7 +16,8 @@ void main() {
     when(worker.start).thenAnswer((_) async {});
     final container = GetIt.asNewInstance()
       ..registerSingleton<PrintQueueWorker>(worker)
-      ..registerSingleton(CurrentUser());
+      ..registerSingleton(CurrentUser())
+      ..registerSingleton(StorePresence(isSetUp: true));
 
     // Act
     await startApp(container);

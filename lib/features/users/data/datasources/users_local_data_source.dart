@@ -141,22 +141,26 @@ class UsersLocalDataSource extends BaseLocalDataSource {
     );
   }, context: 'findAdminByRecoveryCode');
 
-  /// The first user of the system. Refused, inside the transaction, when any
-  /// user exists — including a deleted one, so an emptied table cannot be
-  /// mistaken for a fresh install.
+  /// Refuses when any user exists — including a deleted one, so an emptied
+  /// table cannot be mistaken for a fresh install.
+  Future<void> requireNoUsers() => guard(() async {
+    if (await database.usersTable.count().getSingle() > 0) {
+      throw const AppError.business(
+        message: UsersStrings.usersAlreadyExist,
+        code: 'INV-24',
+        context: 'requireNoUsers',
+      );
+    }
+  }, context: 'requireNoUsers');
+
+  /// The first user of the system, with [requireNoUsers] checked inside the
+  /// transaction.
   Future<User> insertFirstAdmin({
     required String name,
     required HashedSecret pin,
     required HashedSecret recovery,
   }) => transaction(() async {
-    final existing = await database.usersTable.count().getSingle();
-    if (existing > 0) {
-      throw const AppError.business(
-        message: UsersStrings.usersAlreadyExist,
-        code: 'INV-24',
-        context: 'insertFirstAdmin',
-      );
-    }
+    await requireNoUsers();
     return _insert(
       name: name,
       role: UserRole.admin,

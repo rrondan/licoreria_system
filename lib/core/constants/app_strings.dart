@@ -47,6 +47,7 @@ abstract final class AppStrings {
 
   static const String manageUsers = 'Usuarios';
   static const String printerSettings = 'Impresora';
+  static const String storeData = 'Datos de la tienda';
 
   static const String roleAdmin = 'Administrador';
 
@@ -55,6 +56,10 @@ abstract final class AppStrings {
   // ------------------------------------------------------------------- Shell
   //
   // The dark bar every signed-in screen sits under (ADR-0013, 2026-12-10).
+
+  /// The first-run setup (F10): the store, the administrator, the code.
+  static const String setupStep = 'Paso {step} de 3';
+  static const String back = 'Atrás';
 
   static const String brand = 'LICORERÍA';
   static const String tabSale = 'Venta';

@@ -91,7 +91,9 @@ class _CreateAdminFormState extends State<CreateAdminFormFields> {
           FilledButton(
             onPressed: widget.isSaving ? null : _submit,
             child: Text(
-              widget.isSaving ? UsersStrings.saving : UsersStrings.createAdmin,
+              widget.isSaving
+                  ? UsersStrings.saving
+                  : UsersStrings.createAdminNext,
             ),
           ),
         ],

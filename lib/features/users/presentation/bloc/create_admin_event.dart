@@ -8,7 +8,7 @@ sealed class CreateAdminEvent with _$CreateAdminEvent {
     required String pinConfirmation,
   }) = CreateAdminSubmitted;
 
-  /// "Ya lo anoté" — only now is she signed in.
+  /// "Ya lo anoté" — only now is she saved, and signed in.
   const factory CreateAdminEvent.codeAcknowledged() =
       CreateAdminCodeAcknowledged;
 
