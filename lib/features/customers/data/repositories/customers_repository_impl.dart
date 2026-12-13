@@ -1,4 +1,5 @@
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
@@ -24,6 +25,10 @@ class CustomersRepositoryImpl extends BaseRepository
   @override
   Stream<List<TabMovement>> watchTab(String customerId) =>
       distinctList(_dataSource.watchTab(customerId));
+
+  @override
+  Stream<SellingStatus> watchSellingStatus() =>
+      _dataSource.watchSellingStatus().distinct();
 
   @override
   Future<Result<Customer, AppError>> saveCustomer({

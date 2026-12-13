@@ -14,6 +14,9 @@ sealed class CustomersEvent with _$CustomersEvent {
     required List<TabMovement> movements,
   }) = CustomersTabUpdated;
 
+  const factory CustomersEvent.sellingStatusUpdated(SellingStatus status) =
+      CustomersSellingStatusUpdated;
+
   const factory CustomersEvent.loadFailed() = CustomersLoadFailed;
 
   const factory CustomersEvent.queryChanged(String query) =

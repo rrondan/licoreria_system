@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -39,6 +40,10 @@ void main() {
     creditLimit: 4000,
   );
   final beto = buildCustomer(id: 'c-beto', name: 'Beto', tabEnabled: false);
+  final earlierDay = SellingStatus.earlierDaySession(
+    businessDay: DateTime(2026, 12, 9),
+    daysBehind: 1,
+  );
 
   setUpAll(() => registerFallbackValue(PaymentMethod.cash));
 
@@ -49,8 +54,10 @@ void main() {
     CurrentUser? user,
     List<Customer>? customers,
     List<TabMovement> movements = const [],
+    SellingStatus status = const SellingStatus.open(),
     Size size = storeScreen,
   }) async {
+    when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
     when(repository.watchCustomers)
         .thenAnswer((_) => Stream.value(customers ?? [ana, beto]));
     when(() => repository.watchTab(any()))
@@ -532,13 +539,10 @@ void main() {
       'cannot be voided instead of offering it', (tester) async {
     await pumpPage(
       tester,
+      status: earlierDay,
       movements: [
-        buildTabPayment(id: 'p-1', isOfEarlierDaySession: true),
-        buildTabPayment(
-          id: 'p-2',
-          isOfEarlierDaySession: true,
-          voidReason: 'Error',
-        ),
+        buildTabPayment(id: 'p-1'),
+        buildTabPayment(id: 'p-2', voidReason: 'Error'),
         // At any time: it is of no session (BR-84).
         buildTabCharge(receiptNumber: null, notes: 'Cuaderno'),
       ],
@@ -553,11 +557,40 @@ void main() {
     await pumpPage(
       tester,
       user: signedInAssistant(),
-      movements: [buildTabPayment(isOfEarlierDaySession: true)],
+      status: earlierDay,
+      movements: [buildTabPayment()],
     );
     expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsNothing);
     expect(find.text(CustomersStrings.voidAction), findsNothing);
   });
+
+  for (final (what, status, reason) in [
+    (
+      'BR-20: with no session open',
+      const SellingStatus.noOpenSession(),
+      CustomersStrings.noOpenSession,
+    ),
+    (
+      'BR-76: with an earlier day still open',
+      earlierDay,
+      CustomersStrings.earlierDaySession,
+    ),
+  ]) {
+    testWidgets('$what, "Cobrar fiado" is off and says why', (tester) async {
+      await pumpPage(tester, status: status);
+      final button = find.widgetWithText(
+        FilledButton,
+        CustomersStrings.recordPayment,
+      );
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(find.text(reason), findsOneWidget);
+
+      // Beto owes nothing: there is no button to explain.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(button, findsNothing);
+      expect(find.text(reason), findsNothing);
+    });
+  }
 
   testWidgets('a movement says its date as the receipt does, the day first', (
     tester,

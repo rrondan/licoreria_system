@@ -214,6 +214,7 @@ class _CustomersState extends State<_Customers> {
             customer: selected,
             movements: state.movements,
             mayManage: state.mayManage,
+            whyNoPayment: state.whyNoPayment,
             canVoid: state.canVoid,
             whyCannotVoid: state.whyCannotVoid,
             isSaving: state.isSaving,

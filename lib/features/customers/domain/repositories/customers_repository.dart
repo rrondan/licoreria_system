@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -13,6 +14,10 @@ abstract interface class CustomersRepository {
   /// The history of customer [customerId], newest first, the voided movements
   /// included. Re-emits when it, or the open session, changes.
   Stream<List<TabMovement>> watchTab(String customerId);
+
+  /// Whether a payment can be taken or voided right now (BR-83, BR-76). It
+  /// does not re-emit because time passed: listen again to read it afresh.
+  Stream<SellingStatus> watchSellingStatus();
 
   /// Registers a customer, or edits [id]. The balance is never written here:
   /// it follows the movements (INV-22).
