@@ -38,7 +38,7 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1770 passing, 0 failing**, across 206 test files (2026-12-13, on Windows, on
+- `flutter test`: **1772 passing, 0 failing**, across 206 test files (2026-12-13, on Windows, on
   `phase-3/first-run-wizard`; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
@@ -1024,6 +1024,16 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-13 — The audit of PR #25: one blocking finding and two suggestions, all taken
+
+All three are about a database with users and no store, or about the demo data; a new install reaches none.
+
+- **B1.** "Cambiar usuario" on the missing store's form signed the administrator out and left the app there,
+  with no way to the sign-in, so the assistant could not get in to sell (BR-121). The test of the button only
+  counted its calls; there is now one through the real router.
+- **S1.** Filling in the missing store also skipped the question of BR-75, which only the first run skips.
+- **S2.** The demo store's RUC is refused by the form (BR-122). It stays, and `03-test-data.md` says so.
 
 ### 2026-12-13 — No offer to open the cash session right after the first setup (question 10 closed)
 
