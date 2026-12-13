@@ -39,3 +39,12 @@ Future<void> setTabShown(WidgetTester tester, {required bool shown}) async {
   _isTabShown.value = shown;
   await tester.pumpAndSettle();
 }
+
+/// Whether [row] is whole inside the list that scrolls it.
+bool isInSight(WidgetTester tester, Finder row) {
+  final list = tester.getRect(
+    find.ancestor(of: row, matching: find.byType(Scrollable)).first,
+  );
+  final rect = tester.getRect(row);
+  return rect.top >= list.top && rect.bottom <= list.bottom;
+}

@@ -18,6 +18,7 @@ class CustomerDetailPane extends StatelessWidget {
     required this.movements,
     required this.mayManage,
     required this.canVoid,
+    required this.whyCannotVoid,
     required this.isSaving,
     required this.onPayment,
     required this.onEdit,
@@ -33,6 +34,7 @@ class CustomerDetailPane extends StatelessWidget {
   final List<TabMovement>? movements;
   final bool mayManage;
   final bool Function(TabMovement) canVoid;
+  final String? Function(TabMovement) whyCannotVoid;
   final bool isSaving;
   final VoidCallback onPayment;
   final VoidCallback onEdit;
@@ -131,6 +133,7 @@ class CustomerDetailPane extends StatelessWidget {
         for (final movement in history ?? const <TabMovement>[]) ...[
           TabMovementRow(
             movement: movement,
+            whyCannotVoid: whyCannotVoid(movement),
             onVoid: !isSaving && canVoid(movement)
                 ? () => onVoid(movement)
                 : null,

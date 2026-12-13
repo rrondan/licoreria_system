@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_outbox_serializer.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
@@ -53,7 +54,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
           ])
           ..where(products.deletedAt.isNull())
           ..orderBy([
-            OrderingTerm(expression: products.name),
+            OrderingTerm(expression: products.id),
             OrderingTerm(expression: packagings.factor),
           ]);
 
@@ -192,7 +193,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
                       products.deletedAt.isNull(),
                 )
                 ..orderBy([
-                  OrderingTerm(expression: products.name),
+                  OrderingTerm(expression: products.id),
                   OrderingTerm(expression: packagings.factor),
                 ]))
               .get();
@@ -206,7 +207,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             ? ProductWithPackagings(product: product, packagings: [packaging])
             : entry.copyWith(packagings: [...entry.packagings, packaging]);
       }
-      return byProduct.values.toList();
+      return _byName(byProduct.values);
     }, context: 'findPackagingsLinkingTo');
   }
 
@@ -646,9 +647,13 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       if (packaging != null) entry.$2.add(packaging);
     }
 
-    return [
+    return _byName([
       for (final entry in byProduct.values)
         ProductWithPackagings(product: entry.$1, packagings: entry.$2),
-    ];
+    ]);
   }
+
+  static List<ProductWithPackagings> _byName(
+    Iterable<ProductWithPackagings> entries,
+  ) => SearchText.alphabetical(entries, textOf: (entry) => entry.product.name);
 }

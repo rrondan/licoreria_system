@@ -104,6 +104,24 @@ void main() {
       expect(packagings.last, rum());
     });
 
+    test('should put a product whose name starts with an accent in its place, '
+        'its packagings together', () async {
+      // Arrange
+      await database.customStatement(
+        "UPDATE products SET name = 'Ámbar' WHERE id = 'prod-rum'",
+      );
+
+      // Act
+      final packagings = await dataSource.watchSellablePackagings().first;
+
+      // Assert
+      expect(packagings.map((p) => p.packagingId), [
+        'pack-rum',
+        'pack-pilsen-unit',
+        'pack-pilsen-crate',
+      ]);
+    });
+
     test('should re-emit with the new stock after a sale (BR-23 warning '
         'follows the stock)', () async {
       // Arrange

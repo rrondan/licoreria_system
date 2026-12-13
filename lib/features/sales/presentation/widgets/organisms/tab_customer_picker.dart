@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/reveal.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/search_text.dart';
@@ -79,7 +78,7 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
   void didUpdateWidget(TabCustomerPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selected != null && widget.selected != oldWidget.selected) {
-      _reveal(_pickedKey);
+      revealAfterFrame(_pickedKey);
     }
   }
 
@@ -94,7 +93,7 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
     setState(() => _highlighted = index);
     if (index == null) return;
     final matches = _matches;
-    if (index < matches.length) _reveal(_rowKey(matches[index]));
+    if (index < matches.length) revealAfterFrame(_rowKey(matches[index]));
   }
 
   /// Another search starts from the top of its list.
@@ -102,19 +101,6 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _highlight(text.trim().isEmpty ? null : 0);
   }
-
-  /// Scrolls only as far as it has to, down or up.
-  void _reveal(GlobalKey key) =>
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        for (final policy in [
-          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-        ]) {
-          final shown = key.currentContext;
-          if (shown == null) return;
-          unawaited(Scrollable.ensureVisible(shown, alignmentPolicy: policy));
-        }
-      });
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final delta = switch (event.logicalKey) {
@@ -169,7 +155,7 @@ class _TabCustomerPickerState extends State<TabCustomerPicker> {
           onKeyEvent: _onKey,
           // Whom she can pick, as soon as the keyboard is here.
           onFocusChange: (hasFocus) {
-            if (hasFocus) _reveal(_listKey);
+            if (hasFocus) revealAfterFrame(_listKey);
           },
           child: TextField(
             controller: _query,

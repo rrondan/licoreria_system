@@ -13,6 +13,22 @@ void main() {
     expect(SearchText.matches('Cliente Uno', '   '), isTrue);
   });
 
+  test('alphabetical puts accents, Ñ and capitals in their place, and keeps '
+      'the order of equals', () {
+    final names = [
+      (1, 'Zoila'),
+      (2, 'Ñato'),
+      (3, 'rosa'),
+      (4, 'Ángela'),
+      (5, 'Rosa'),
+      (6, 'Óscar'),
+    ];
+    expect(
+      SearchText.alphabetical(names, textOf: (n) => n.$2).map((n) => n.$1),
+      [4, 2, 6, 3, 5, 1],
+    );
+  });
+
   group('closestFirst', () {
     List<String> search(String query) => SearchText.closestFirst(
       ['Ana Rosa', 'José Pérez', 'Maria Rosa', 'Rosa', 'Rosalía', 'Rosa Díaz'],

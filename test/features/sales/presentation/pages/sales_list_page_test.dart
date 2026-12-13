@@ -21,6 +21,7 @@ import 'package:licoreria_system/features/sales/domain/usecases/save_boleta_usec
 import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sales_list_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
+import 'package:licoreria_system/features/sales/presentation/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/boleta_fixtures.dart';
@@ -186,6 +187,36 @@ void main() {
 
     // Assert
     expect(find.text('Venta N° 1'), findsOneWidget);
+  });
+
+  testWidgets('the list follows the arrows', (tester) async {
+    // Arrange
+    await pumpPage(
+      tester,
+      sessionSales: SessionSales(
+        sales: [
+          for (var i = 40; i > 0; i--)
+            buildSale(id: 'sale-$i', receiptNumber: i),
+        ],
+        expectedCash: 5000,
+      ),
+    );
+    final picked = find.byWidgetPredicate(
+      (w) => w is SaleListRow && w.isSelected,
+    );
+
+    // Act / Assert — past the bottom edge, then back past the top one.
+    for (final (key, numbers) in [
+      (LogicalKeyboardKey.arrowDown, [for (var i = 39; i > 0; i--) i]),
+      (LogicalKeyboardKey.arrowUp, [for (var i = 2; i <= 40; i++) i]),
+    ]) {
+      for (final number in numbers) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SaleListRow>(picked).sale.receiptNumber, number);
+        expect(isInSight(tester, picked), isTrue, reason: 'sale $number');
+      }
+    }
   });
 
   testWidgets('BR-110: the assistant sees a sale of someone else\'s and is '

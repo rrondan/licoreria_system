@@ -129,6 +129,48 @@ void main() {
     expect(find.text(CustomersStrings.recordPayment), findsNothing);
   });
 
+  testWidgets('the list follows the arrows, also after the wheel left the '
+      'one picked behind', (tester) async {
+    // Arrange
+    await pumpPage(
+      tester,
+      customers: [
+        for (var i = 10; i < 50; i++)
+          buildCustomer(id: 'c-$i', name: 'Cliente $i'),
+      ],
+    );
+    final picked = find.byWidgetPredicate(
+      (w) => w is CustomerListRow && w.isSelected,
+    );
+    String name() => tester.widget<CustomerListRow>(picked).customer.name;
+
+    // Act / Assert — past the bottom edge, one at a time.
+    for (var i = 11; i < 40; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(name(), 'Cliente $i');
+      expect(isInSight(tester, picked), isTrue, reason: name());
+    }
+
+    // The wheel goes back to the top; ↑ brings the list to the one picked.
+    tester
+        .state<ScrollableState>(
+          find.ancestor(of: picked, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(name(), 'Cliente 38');
+    expect(isInSight(tester, picked), isTrue);
+
+    // And past the top edge.
+    for (var i = 37; i >= 10; i--) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(name(), 'Cliente $i');
+      expect(isInSight(tester, picked), isTrue, reason: name());
+    }
+  });
+
   testWidgets('BR-80, BR-113: the assistant takes payments and manages no '
       'one', (tester) async {
     await pumpPage(tester, user: signedInAssistant());
@@ -484,6 +526,44 @@ void main() {
     expect(find.text(CustomersStrings.voidAction), findsNWidgets(2));
     expect(find.text('Anulado por Rosa: Error'), findsOneWidget);
     expect(find.text('Cuaderno'), findsOneWidget);
+  });
+
+  testWidgets('BR-76: with an earlier day still open, a payment says why it '
+      'cannot be voided instead of offering it', (tester) async {
+    await pumpPage(
+      tester,
+      movements: [
+        buildTabPayment(id: 'p-1', isOfEarlierDaySession: true),
+        buildTabPayment(
+          id: 'p-2',
+          isOfEarlierDaySession: true,
+          voidReason: 'Error',
+        ),
+        // At any time: it is of no session (BR-84).
+        buildTabCharge(receiptNumber: null, notes: 'Cuaderno'),
+      ],
+      size: const Size(1366, 1400),
+    );
+    expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsOneWidget);
+    expect(find.text(CustomersStrings.voidAction), findsOneWidget);
+  });
+
+  testWidgets('BR-76, BR-110: the assistant is not told to close it for a '
+      'payment that is not theirs to void', (tester) async {
+    await pumpPage(
+      tester,
+      user: signedInAssistant(),
+      movements: [buildTabPayment(isOfEarlierDaySession: true)],
+    );
+    expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsNothing);
+    expect(find.text(CustomersStrings.voidAction), findsNothing);
+  });
+
+  testWidgets('a movement says its date as the receipt does, the day first', (
+    tester,
+  ) async {
+    await pumpPage(tester, movements: [buildTabPayment()]);
+    expect(find.textContaining('10/12/2026'), findsOneWidget);
   });
 
   testWidgets('BR-77: voiding a payment says what to give back; when the '

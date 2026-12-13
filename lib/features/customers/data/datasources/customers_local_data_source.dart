@@ -10,6 +10,7 @@ import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_movement_type.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
 import 'package:licoreria_system/features/customers/domain/entities/tab_movement.dart';
@@ -38,12 +39,12 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
   Stream<List<Customer>> watchCustomers() =>
       (database.select(database.customersTable)
             ..where((c) => c.deletedAt.isNull())
-            ..orderBy([
-              (c) => OrderingTerm(expression: c.name.lower()),
-              (c) => OrderingTerm(expression: c.id),
-            ]))
-          .watch();
+            ..orderBy([(c) => OrderingTerm(expression: c.id)]))
+          .watch()
+          .map((rows) => SearchText.alphabetical(rows, textOf: (c) => c.name));
 
+  /// The session's business day is as of each emission, as the selling status
+  /// is: [voidMovement] checks it again inside its transaction.
   Stream<List<TabMovement>> watchTab(String customerId) => database
       .customSelect(
         '''
@@ -65,29 +66,40 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
           database.usersTable,
           database.salesTable,
           database.cashSessionsTable,
+          database.storeTable,
         },
       )
       .watch()
-      .map((rows) => rows.map(_movementOf).toList());
+      .asyncMap((rows) async {
+        final session = await _sessions.openSession();
+        final isEarlierDay =
+            session != null && await _sessions.isFromEarlierDay(session);
+        return [
+          for (final row in rows) _movementOf(row, isEarlierDay: isEarlierDay),
+        ];
+      });
 
-  static TabMovement _movementOf(QueryRow row) => TabMovement(
-    id: row.read<String>('id'),
-    type: TabMovementType.values.byName(row.read<String>('type')),
-    amount: row.read<int>('amount'),
-    occurredAt: row.read<int>('occurred_at'),
-    receiptNumber: row.read<int?>('receipt_number'),
-    notes: row.read<String?>('notes'),
-    method: switch (row.read<String?>('method')) {
-      null => null,
-      final name => PaymentMethod.values.byName(name),
-    },
-    userId: row.read<String>('user_id'),
-    userName: row.read<String>('user_name'),
-    isOfOpenSession: row.read<bool>('is_of_open_session'),
-    voidedAt: row.read<int?>('voided_at'),
-    voidReason: row.read<String?>('void_reason'),
-    voidedByName: row.read<String?>('voided_by_name'),
-  );
+  static TabMovement _movementOf(QueryRow row, {required bool isEarlierDay}) =>
+      TabMovement(
+        id: row.read<String>('id'),
+        type: TabMovementType.values.byName(row.read<String>('type')),
+        amount: row.read<int>('amount'),
+        occurredAt: row.read<int>('occurred_at'),
+        receiptNumber: row.read<int?>('receipt_number'),
+        notes: row.read<String?>('notes'),
+        method: switch (row.read<String?>('method')) {
+          null => null,
+          final name => PaymentMethod.values.byName(name),
+        },
+        userId: row.read<String>('user_id'),
+        userName: row.read<String>('user_name'),
+        isOfOpenSession: row.read<bool>('is_of_open_session'),
+        isOfEarlierDaySession:
+            isEarlierDay && row.read<bool>('is_of_open_session'),
+        voidedAt: row.read<int?>('voided_at'),
+        voidReason: row.read<String?>('void_reason'),
+        voidedByName: row.read<String?>('voided_by_name'),
+      );
 
   /// See `CustomersRepository.saveCustomer`.
   Future<Customer> saveCustomer({

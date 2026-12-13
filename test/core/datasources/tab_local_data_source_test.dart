@@ -151,6 +151,26 @@ void main() {
     ]);
   });
 
+  test('a name that starts with an accent or Ñ goes in its place, not after '
+      'Z', () async {
+    // Arrange
+    for (final (id, name) in [
+      ('c-2', 'Zoila'),
+      ('c-3', 'Ñato'),
+      ('c-4', 'Ángela'),
+    ]) {
+      await insertTestCustomer(db, id: id, name: name);
+    }
+
+    // Act / Assert
+    expect((await tab.tabCustomers()).map((c) => c.name), [
+      'Ángela',
+      'Cliente Uno',
+      'Ñato',
+      'Zoila',
+    ]);
+  });
+
   test('INV-23, BR-80: a charge needs a customer who may take it', () async {
     // Arrange
     await insertTestCustomer(db, id: 'c-3', name: 'Beto', tabEnabled: false);

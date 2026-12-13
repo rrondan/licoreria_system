@@ -395,6 +395,27 @@ void main() {
       await expectLater(voidIt(id), refusedWith('BR-76'));
     });
 
+    test('BR-76: the history says which payments wait for the close of an '
+        'earlier day', () async {
+      // Arrange
+      await openSalesSession(db);
+      await owe(4500);
+      await pay(2000);
+      Future<List<bool>> waiting() async => [
+        for (final m in await dataSource.watchTab('customer-1').first)
+          m.isOfEarlierDaySession,
+      ];
+
+      // Act / Assert — the payment first, then the earlier debt, of no session.
+      expect(await waiting(), [false, false]);
+      clock.current = DateTime(2026, 12, 11, 9);
+      db.markTablesUpdated({db.cashSessionsTable});
+      expect(await waiting(), [true, false]);
+      await closeSession();
+      db.markTablesUpdated({db.cashSessionsTable});
+      expect(await waiting(), [false, false]);
+    });
+
     test('BR-77: more cash than the drawer should hold is asked '
         'first', () async {
       // Arrange — S/ 50.00 + 20.00 paid − 60.00 taken out = S/ 10.00.
@@ -497,6 +518,31 @@ void main() {
     test('one that does not exist is refused', () async {
       await expectLater(voidIt('nothing'), refusedWith('not-found'));
     });
+  });
+
+  test('watchCustomers: by name, an accent or Ñ in its place, and two of the '
+      'same name in a fixed order', () async {
+    // Arrange
+    for (final (id, name) in [
+      ('c-2', 'Zoila'),
+      ('c-6', 'ángela'),
+      ('c-4', 'Ñato'),
+      ('c-5', 'Ángela'),
+    ]) {
+      await insertTestCustomer(db, id: id, name: name);
+    }
+
+    // Act
+    final customers = await dataSource.watchCustomers().first;
+
+    // Assert
+    expect(customers.map((c) => (c.id, c.name)), [
+      ('c-5', 'Ángela'),
+      ('c-6', 'ángela'),
+      ('customer-1', 'Cliente Uno'),
+      ('c-4', 'Ñato'),
+      ('c-2', 'Zoila'),
+    ]);
   });
 
   test('watchTab: newest first, and it follows the writes', () async {

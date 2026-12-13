@@ -10,4 +10,8 @@ void main() {
   test('short drops the weekday', () {
     expect(DayLabel.short(DateTime(2026, 12, 7)), '7 dic.');
   });
+
+  test('numeric puts the day first, as the receipt does', () {
+    expect(DayLabel.numeric(DateTime(2026, 12, 3)), '03/12/2026');
+  });
 }

@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/on_hidden.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
@@ -231,7 +232,7 @@ class CashPageBody extends StatelessWidget {
         AppStrings.replace(
           isStale ? CashStrings.openedOnBy : CashStrings.openedBy,
           {
-            'date': DateFormat.yMd().format(openedAt),
+            'date': DayLabel.numeric(openedAt),
             'time': DateFormat.Hm().format(openedAt),
             'name': session.nameOf(session.session.openedByUserId),
           },
