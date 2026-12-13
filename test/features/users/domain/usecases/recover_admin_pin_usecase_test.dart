@@ -84,4 +84,14 @@ void main() {
     expect(params.toString(), isNot(contains('RECU')));
     expect(params.toString(), isNot(contains('4321')));
   });
+
+  test('S9: the issued code never shows in toString', () {
+    final issued = AdminWithRecoveryCode(
+      admin: buildUser(),
+      recoveryCode: 'RECU-PERA-2345',
+    );
+
+    expect(issued.toString(), isNot(contains('RECU')));
+    expect(issued.toString(), contains('Rosa'));
+  });
 }
