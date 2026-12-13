@@ -26,6 +26,10 @@ not, or vice versa. Any failure there produces silent divergence between local a
    the injected `Clock`. *Added 2026-12-10 (D11, PR #9 review S6)*: until then each of the cash,
    catalog and users datasources had its own copy, and the copies had already drifted apart.
    `/review-architecture` treats any other insert into `sync_outbox` as a finding.
+6. **The `store` table writes no outbox row.** Its data stays on the store's PC for now, and whether
+   it is synced is decided in Phase 6 (BR-121, decided 2026-12-12 with the first-run wizard). *Added
+   2026-12-13 (PR #25 audit)*. If Phase 6 syncs it, the row stored by then has no entry in
+   `sync_outbox`: the first sync has to send it whole.
 
 ## Alternatives considered
 
