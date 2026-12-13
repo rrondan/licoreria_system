@@ -115,7 +115,9 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
           printStatus: const PrintStatusEntry(),
-          cashStatus: const CashStatusEntry(),
+          cashStatus: CashStatusEntry(
+            offersToOpen: state.uri.toString() != setupEndLocation,
+          ),
           userMenu: UserMenu(currentUser: currentUser),
         ),
         branches: [
@@ -276,6 +278,12 @@ const Set<String> signedOutLocations = {
   '/recover',
 };
 
+/// Where the first-run setup ends: the printer, for her to choose it. The
+/// query is what tells this entry from any other, so that the app does not
+/// offer to open a cash session before there is anything to sell (BR-75).
+@visibleForTesting
+const String setupEndLocation = '/printer?after=setup';
+
 /// Where [location] should go instead, or `null` to stay — BR-111, BR-121.
 ///
 /// Signed out: anywhere but [signedOutLocations] goes to `/sign-in`, and the
@@ -300,7 +308,7 @@ String? appRedirect(
     return location == '/setup/store' ? null : '/setup/store';
   }
   if (location == '/setup' && currentUser.can(Permission.configurePrinter)) {
-    return '/printer';
+    return setupEndLocation;
   }
   return isOpen ? '/' : null;
 }

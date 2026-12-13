@@ -243,7 +243,7 @@ Step 1 is three screens, decided by the developer on 2026-12-12: the store's dat
 and the recovery code. The store's data is saved on "Continuar"; the administrator, on "Ya lo anoté",
 once the code is on paper. Closing the app halfway reopens on the first screen whose data is not saved.
 From the administrator she can go back to the store's data. After the code she is signed in and lands
-on "Impresora".
+on "Impresora", without being asked to open the cash session yet (BR-75).
 
 Steps 2 and 3 exist since 2026-12-11 as the administrator's "Impresora" screen, reached from the
 user menu, rather than as a step of the wizard: the printer is chosen again whenever it changes, not

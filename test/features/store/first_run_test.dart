@@ -61,7 +61,7 @@ void main() {
     expect(kept.recoveryCode, isNot(lost.recoveryCode));
     final admin = (await app.createFirstAdmin(kept)).dataOrNull!;
     await StartSessionUseCase(app.currentUser)(admin);
-    expect(app.redirect('/setup'), '/printer');
+    expect(app.redirect('/setup'), setupEndLocation);
 
     // From now on it is a normal start, and the paper opens the door.
     app = await _App.launch(db);

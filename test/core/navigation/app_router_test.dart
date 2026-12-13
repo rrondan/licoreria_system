@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
@@ -145,8 +146,36 @@ void _redirectTests() {
     });
 
     test('should end on the printer, for her to choose it', () {
-      expect(appRedirect(signedInAdmin(), _setUp, '/setup'), '/printer');
+      expect(appRedirect(signedInAdmin(), _setUp, '/setup'), setupEndLocation);
       expect(appRedirect(signedInAssistant(), _setUp, '/setup'), '/');
+      final router = buildAppRouter(CurrentUser(), _setUp);
+      final match = router.configuration.findMatch(Uri.parse(setupEndLocation));
+      expect(_paths(match.matches), ['/', 'printer']);
+    });
+
+    test('BR-75: should offer to open the cash session on any entry but the '
+        'one that ends the setup', () {
+      // Arrange — the shell's own builder, called directly: mounting it would
+      // resolve the pages' BLoCs from `getIt`.
+      final shell = buildAppRouter(
+        CurrentUser(),
+        _setUp,
+      ).configuration.routes.whereType<StatefulShellRoute>().single;
+      bool offersToOpenAt(String location) {
+        final state = _MockRouterState();
+        when(() => state.uri).thenReturn(Uri.parse(location));
+        final page = shell.builder!(
+          _MockBuildContext(),
+          state,
+          _MockNavigationShell(),
+        ) as AppShell;
+        return (page.cashStatus as CashStatusEntry).offersToOpen;
+      }
+
+      // Assert
+      expect(offersToOpenAt(setupEndLocation), isFalse);
+      expect(offersToOpenAt('/printer'), isTrue);
+      expect(offersToOpenAt('/'), isTrue);
     });
 
     test('BR-121: should ask the administrator for the store there is not, '
@@ -185,6 +214,12 @@ GoRoute _lastRoute(List<RouteMatchBase> matches) {
 class _MockBuildContext extends Mock implements BuildContext {}
 
 class _MockRouterState extends Mock implements GoRouterState {}
+
+class _MockNavigationShell extends Mock implements StatefulNavigationShell {
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      '_MockNavigationShell';
+}
 
 void _restrictedTests() {
   group('BR-113: a screen reserved for the administrator', () {
