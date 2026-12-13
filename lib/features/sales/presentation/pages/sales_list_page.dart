@@ -261,6 +261,7 @@ class _List extends StatelessWidget {
                       : SelectionList(
                           ids: [for (final s in sales) s.id],
                           selectedId: selected?.id,
+                          placedBy: state.query,
                           itemBuilder: (index) {
                             final sale = sales[index];
                             return SaleListRow(

@@ -8,12 +8,14 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     required String? selectedId,
+    Object? placedBy,
     int first = 0,
   }) => pumpHosted(
     tester,
     SelectionList(
       ids: [for (var i = first; i < 40; i++) 'row-$i'],
       selectedId: selectedId,
+      placedBy: placedBy,
       itemBuilder: (index) =>
           SizedBox(height: 60, child: Text('row-${first + index}')),
     ),
@@ -35,6 +37,20 @@ void main() {
     await pumpList(tester, selectedId: 'row-2');
     await tester.pumpAndSettle();
     expect(isInSight(tester, find.text('row-2')), isTrue);
+  });
+
+  testWidgets('brings the selected one back when what places it changes', (
+    tester,
+  ) async {
+    // Arrange — found by searching, it was the first of a short list.
+    await pumpList(tester, selectedId: 'row-35', placedBy: '35', first: 35);
+
+    // Act — the search is cleared.
+    await pumpList(tester, selectedId: 'row-35', placedBy: '');
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(isInSight(tester, find.text('row-35')), isTrue);
   });
 
   testWidgets('stays where the wheel left it while the selected one is the '

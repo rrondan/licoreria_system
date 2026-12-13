@@ -53,13 +53,14 @@ void main() {
     WidgetTester tester, {
     CurrentUser? user,
     List<Customer>? customers,
+    Stream<List<Customer>>? listed,
     List<TabMovement> movements = const [],
     SellingStatus status = const SellingStatus.open(),
     Size size = storeScreen,
   }) async {
     when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
     when(repository.watchCustomers)
-        .thenAnswer((_) => Stream.value(customers ?? [ana, beto]));
+        .thenAnswer((_) => listed ?? Stream.value(customers ?? [ana, beto]));
     when(() => repository.watchTab(any()))
         .thenAnswer((_) => Stream.value(movements));
     final who = user ?? signedInAdmin();
@@ -176,6 +177,60 @@ void main() {
       expect(name(), 'Cliente $i');
       expect(isInSight(tester, picked), isTrue, reason: name());
     }
+  });
+
+  testWidgets('a customer found by searching is still in sight once saved, '
+      'and so is one whose new name moves them', (tester) async {
+    // Arrange
+    final customers = [
+      for (var i = 10; i < 50; i++)
+        buildCustomer(id: 'c-$i', name: 'Cliente $i'),
+    ];
+    final listed = StreamController<List<Customer>>()..add(customers);
+    addTearDown(() => unawaited(listed.close()));
+    await pumpPage(tester, listed: listed.stream);
+    final picked = find.byWidgetPredicate(
+      (w) => w is CustomerListRow && w.isSelected,
+    );
+    String name() => tester.widget<CustomerListRow>(picked).customer.name;
+
+    // What the form sends is saved, and the list hears of it.
+    Future<void> save(String newName) async {
+      final saved = buildCustomer(id: 'c-45', name: newName);
+      when(
+        () => repository.saveCustomer(
+          id: 'c-45',
+          name: newName,
+          phone: null,
+          tabEnabled: true,
+          creditLimit: 0,
+          notes: null,
+        ),
+      ).thenAnswer((_) async {
+        listed.add([
+          if (newName.startsWith('A')) saved,
+          for (final c in customers)
+            if (c.id != 'c-45') c else if (!newName.startsWith('A')) saved,
+        ]);
+        return Success(saved);
+      });
+      await tap(tester, find.text(CustomersStrings.edit));
+      await tester.enterText(field(CustomersStrings.nameLabel), newName);
+      await tap(tester, confirm(CustomersStrings.save));
+    }
+
+    // Act / Assert — the search goes away and the whole list comes back.
+    await tester.enterText(find.byType(TextField), '45');
+    await tester.pumpAndSettle();
+    await save('Cliente 45');
+    expect(find.byType(CustomerListRow), findsNWidgets(40));
+    expect(name(), 'Cliente 45');
+    expect(isInSight(tester, picked), isTrue);
+
+    // Act / Assert — from far down to the top.
+    await save('Aníbal');
+    expect(name(), 'Aníbal');
+    expect(isInSight(tester, picked), isTrue);
   });
 
   testWidgets('BR-80, BR-113: the assistant takes payments and manages no '
