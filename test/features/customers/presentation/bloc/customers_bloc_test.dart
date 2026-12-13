@@ -397,4 +397,38 @@ void main() {
     await pumpEventQueue();
     expect(bloc.state, const CustomersFailed(CustomersStrings.loadFailed));
   });
+
+  test('a session that cannot be read still says so once the customers '
+      'arrive', () async {
+    // Arrange
+    when(repository.watchSellingStatus)
+        .thenAnswer((_) => Stream.error(Exception('disk')));
+
+    // Act
+    final bloc = await listing();
+
+    // Assert
+    expect(ready(bloc).customers, hasLength(3));
+    expect(ready(bloc).errorMessage, CustomersStrings.loadFailed);
+  });
+
+  test('BR-76: showing another customer reads again whether the day has '
+      'turned', () async {
+    // Arrange — nothing is written when the clock passes the cutoff, so the
+    // stream alone does not say it.
+    final bloc = await listing();
+    expect(ready(bloc).whyNoPayment, isNull);
+    status = SellingStatus.earlierDaySession(
+      businessDay: DateTime(2026, 12, 11),
+      daysBehind: 1,
+    );
+
+    // Act
+    bloc.add(const CustomersEvent.selectionMoved(1));
+    await pumpEventQueue();
+
+    // Assert
+    expect(ready(bloc).selected, beto);
+    expect(ready(bloc).whyNoPayment, CustomersStrings.earlierDaySession);
+  });
 }

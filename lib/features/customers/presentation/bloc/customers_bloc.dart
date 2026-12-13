@@ -308,6 +308,10 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
 
   /// Emits [next] with the history of the customer it shows: another customer
   /// starts with none, until theirs is read.
+  ///
+  /// The session is read again with them: the clock passing the cutoff writes
+  /// no table, so the stream alone would leave the buttons on (BR-76). It also
+  /// says again a read that failed before there was a list to say it on.
   void _show(Emitter<CustomersState> emit, CustomersReady next) {
     final shown = next.selected?.id;
     if (shown == _watchedId) {
@@ -316,6 +320,7 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
     }
     _watchedId = shown;
     emit(next.copyWith(movements: null));
+    if (shown != null) _watchSellingStatus();
     unawaited(_tab?.cancel());
     _tab = shown == null
         ? null
