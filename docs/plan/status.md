@@ -22,7 +22,9 @@ merged on 2026-12-11** (PR #13, `5932335`, its review answered the same day). **
 BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered), with schema v7.
 **The tab (F9, BR-80 to BR-85) was merged on 2026-12-12** (PR #22, `ec78f12`, its two audits
 answered), with schema v8: a fifth tab, Clientes, and "Fiado" at checkout. With it, everything the
-roadmap lists for Phase 2 is written; its exit criteria are not checked yet.
+roadmap lists for Phase 2 is written. The follow-up to its last audit was merged the same day (PR #23,
+`c0f4916`). Of Phase 2's three exit criteria, the day of forty sales that balances is a test since
+2026-12-12; the other two are checked by hand, see "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -33,8 +35,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1711 passing, 0 failing**, across 196 test files (2026-12-12, on Windows, on
-  `phase-2/tab-audit-follow-up`; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1720 passing, 0 failing**, across 197 test files (2026-12-12, on Windows, on
+  `phase-2/close-out`; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -808,14 +810,18 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-2/tab-audit-follow-up`, then check the exit criteria of Phase 2** (`roadmap.md`): the sale
-of five lines in under 30 seconds, by the developer; the day of forty sales that balances, which can be a
-test; and unplugging the printer in the middle of a sale, at the store. After that comes Phase 3, starting
-with the first-run wizard. Checking the printing on the store's printer waits for 2026-12-27 (open
-question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
+**Merge `phase-2/close-out`, then start Phase 3 with the first-run wizard**, the backup and the installer, so
+that they are ready for the developer's trip to the store, from 2026-12-27. Two of Phase 2's exit criteria
+(`roadmap.md`) are still to be checked by hand: the sale of five lines in under 30 seconds with no mouse, by
+the developer; and unplugging the printer in the middle of a sale, at the store. Checking the printing on
+the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "the owner reviews schema v8 and walks the tab
+**Done 2026-12-12:** the step this section asked for before, "merge `phase-2/tab-audit-follow-up`, then check
+the exit criteria of Phase 2". PR #23 was merged into `main` as `c0f4916`, and the day of forty sales is
+`test/features/cash/day_of_forty_sales_test.dart`.
+
+**Done 2026-12-12:** the step before that one, "the owner reviews schema v8 and walks the tab
 on Windows, and the pull request of `phase-2/tab` is audited and merged". PR #22 was merged into `main` as
 `ec78f12`. The developer reviewed schema v8 (`2fee16e` on that branch) and found it right. The suggestions
 of its second audit were taken after the merge; see Decisions made.
@@ -1043,6 +1049,19 @@ suggestions held and went to `phase-2/tab-audit-follow-up`, with the same defect
 - **"Anular" was offered on a payment of an earlier day's open session**, and refused after the reason was
   typed (BR-76). The history says why in its place.
 - **Clientes and Ventas did not follow the arrows** past the edge of the list.
+
+**The audit of PR #23**, at `0a0ee2a`, found nothing that blocks either, and it was merged first too. Its four
+suggestions held and went to `phase-2/close-out`:
+
+- **A customer found by searching was out of sight once saved**, and so was one whose new name moved them.
+- **"Anular" stayed after being refused** when the day turned with Clientes open. The session is read again,
+  as the sales do.
+- **The users' list** had the order of the customers' one.
+- **No test listened while the store changed its cutoff.** One does now.
+
+Taken with them: **"Cobrar fiado" is off with no session open, or one of an earlier day, and says why.** It
+opened its dialog and was refused after the amount was typed (BR-20, BR-76). For that, `SellingStatus` moved
+from the sales feature to `core/cash/`, which both features read.
 
 ### 2026-12-12 — Found testing the Boleta: a typed comma, the receipt's notice, taking a Boleta off
 
