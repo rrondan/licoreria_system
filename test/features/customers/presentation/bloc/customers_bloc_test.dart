@@ -412,6 +412,23 @@ void main() {
     expect(ready(bloc).errorMessage, CustomersStrings.loadFailed);
   });
 
+  test('a session that cannot be read still says so when there are no '
+      'customers', () async {
+    // Arrange
+    when(repository.watchSellingStatus)
+        .thenAnswer((_) => Stream.error(Exception('disk')));
+    final bloc = build();
+    await pumpEventQueue();
+
+    // Act
+    customers.add([]);
+    await pumpEventQueue();
+
+    // Assert
+    expect(ready(bloc).customers, isEmpty);
+    expect(ready(bloc).errorMessage, CustomersStrings.loadFailed);
+  });
+
   test('BR-76: showing another customer reads again whether the day has '
       'turned', () async {
     // Arrange — nothing is written when the clock passes the cutoff, so the

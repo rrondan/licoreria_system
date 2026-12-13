@@ -25,9 +25,9 @@ answered), with schema v8: a fifth tab, Clientes, and "Fiado" at checkout. With 
 roadmap lists for Phase 2 is written. The follow-up to its last audit was merged the same day (PR #23,
 `c0f4916`). Of Phase 2's three exit criteria, the day of forty sales that balances is a test since
 2026-12-12 (PR #24, `cc4497e`); the other two are checked by hand, see "Next concrete step".
-**Phase 3 started 2026-12-12 with the first-run wizard (F10)**, on `phase-3/first-run-wizard`: the store's
-data, the administrator and the recovery code on an empty database, and "Datos de la tienda" to correct
-them. No schema change.
+**Phase 3 started 2026-12-12 with the first-run wizard (F10)**, merged on 2026-12-13 (PR #25, `674fd92`,
+its two audits answered): the store's data, the administrator and the recovery code on an empty database,
+and "Datos de la tienda" to correct them. No schema change.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -38,8 +38,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1772 passing, 0 failing**, across 206 test files (2026-12-13, on Windows, on
-  `phase-3/first-run-wizard`; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1783 passing, 0 failing**, across 208 test files (2026-12-13, on Windows, on
+  `phase-3/setup-audit-follow-up`; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -856,7 +856,7 @@ governs it directly.
 
 ## Next concrete step
 
-**Walk, audit and merge `phase-3/first-run-wizard`, then the backup and the installer**, each with its own
+**Merge `phase-3/setup-audit-follow-up`, then the backup and the installer**, each with its own
 plan, so that they are ready for the developer's trip to the store, from 2026-12-27. The store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -865,7 +865,11 @@ the developer; and unplugging the printer in the middle of a sale, at the store.
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "merge `phase-2/close-out`, then start Phase 3
+**Done 2026-12-13:** the step this section asked for before, "walk, audit and merge
+`phase-3/first-run-wizard`". PR #25 was merged into `main` as `674fd92`. Whether the developer walked the setup
+before merging is not recorded.
+
+**Done 2026-12-12:** the step before that one, "merge `phase-2/close-out`, then start Phase 3
 with the first-run wizard". PR #24 was merged into `main` as `cc4497e`, and the wizard is written.
 
 **Done 2026-12-12:** the step before that one, "merge `phase-2/tab-audit-follow-up`, then check
@@ -1024,6 +1028,25 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-13 — The second audit of PR #25: nothing blocking, six suggestions taken after the merge
+
+None was about a sale or stored data, and another commit needed another audit, so the developer left them for
+`phase-3/setup-audit-follow-up`.
+
+- **S1.** The test that keeps the recovery code out of `AdminWithRecoveryCode.toString` is back.
+- **S2.** In Clientes, a failed session read is said again when there are no customers. It only happened when
+  the session answered before the customers; in the running app the customers answered first.
+- **S3, S4.** ADR-0029 says that the store writes no outbox row, and INV-24 describes today's first screen.
+- **S5.** The entry on D22 below.
+- **S6.** The store's form and its validators have test files of their own.
+
+### 2026-12-13 — Listing the printers goes by the size, not by the error code (D22 closed)
+
+Windows' first answer is "buffer too small" on purpose, with the size needed, and with the app busy the code of
+that error was read as 0, so the list was given up. The size comes in the answer of the call itself, so it is
+what tells that answer from a failure. **Left out:** the Win32 error of a failed listing is still not written to
+the log.
 
 ### 2026-12-13 — The audit of PR #25: one blocking finding and two suggestions, all taken
 

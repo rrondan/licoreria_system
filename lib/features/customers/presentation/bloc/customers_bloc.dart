@@ -121,6 +121,9 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
               sellingStatus: _status,
             ) as CustomersReady,
     );
+    // With nobody to show, [_show] does not read the session again, and what
+    // failed before there was a list would be lost.
+    if (current is CustomersFailed && _watchedId == null) _watchSellingStatus();
   }
 
   void _onTabUpdated(CustomersTabUpdated event, Emitter<CustomersState> emit) {

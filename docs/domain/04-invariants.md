@@ -374,8 +374,8 @@ Not a `CHECK` because it involves `sale_payments` and `sales`.
 Not expressible as a constraint: it is a minimum cardinality over the whole `users` table. The users
 datasource checks it inside the same transaction as every write that could break it — deactivating
 a user, deleting one — and refuses with `AppError.business`. Creating the first user is the other
-half: with no users at all the app shows only "Crear administrador", and that screen can create
-nothing but an `admin`.
+half: with no users at all the app shows only the first-run setup (F10), which asks for the store's
+data and then for the administrator, and can create nothing but an `admin`.
 
 The check moved from the repository to the datasource on 2026-12-09 (PR #5 review S7): every other
 business refusal in the project is raised in the datasource, inside the transaction, and the

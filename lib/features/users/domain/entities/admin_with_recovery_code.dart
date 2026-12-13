@@ -5,9 +5,9 @@ part 'admin_with_recovery_code.freezed.dart';
 
 /// An administrator together with the recovery code just issued for them — BR-116.
 ///
-/// The **only** place the plain code ever exists: it is produced when the
-/// administrator is created or recovers her PIN, shown once, and dropped. The
-/// database keeps only its salted hash.
+/// Produced when the administrator recovers her PIN, shown once, and dropped:
+/// the database keeps only its salted hash. On the first run the plain code is
+/// in `FirstAdminDraft` instead.
 @freezed
 sealed class AdminWithRecoveryCode with _$AdminWithRecoveryCode {
   const factory AdminWithRecoveryCode({
