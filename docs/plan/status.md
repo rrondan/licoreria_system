@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -38,7 +38,7 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1765 passing, 0 failing**, across 206 test files (2026-12-12, on Windows, on
+- `flutter test`: **1770 passing, 0 failing**, across 206 test files (2026-12-13, on Windows, on
   `phase-3/first-run-wizard`; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
@@ -63,7 +63,7 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
-- The first-run wizard was driven from inside the app (the `verify` skill) on 2026-12-12, on empty throwaway
+- The first-run wizard was driven from inside the app (the `verify` skill) on 2026-12-12 and 13, on empty throwaway
   databases with fictional data: the three steps with their errors, closing with the code on screen and
   opening again, "Datos de la tienda", the cutoff locked after the first session, and a ticket printed to a
   file with the corrected data. **The developer has not walked it yet.**
@@ -515,7 +515,9 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
-### 10. Should the app offer to open the cash session right after the first setup? — open since 2026-12-12, does not block
+### ~~10. Should the app offer to open the cash session right after the first setup?~~ — opened 2026-12-12, closed 2026-12-13
+
+**Decided by the developer: no, only from the next sign-in on** — see Decisions made. Original text kept:
 
 Seen driving the first-run wizard. After "Ya lo anoté" the administrator is signed in and lands on
 Impresora, and BR-75's question ("Abrir caja") opens over it, with an empty catalog. Answering it starts
@@ -826,7 +828,14 @@ longer does: it saves on "Ya lo anoté" (BR-116).
 **Why not now:** it is another flow, outside what was approved for the wizard. **Closes with:** the same
 order as the wizard, and a test that closes the app with the code on screen.
 
-### D22 — Listing the printers failed once, with no trace of why — opened 2026-12-12
+### ~~D22 — Listing the printers failed once, with no trace of why~~ — opened 2026-12-12, closed 2026-12-13
+
+**Closed the day after:** it happened again, and the cause was found. Listing takes two calls; the first one
+fails on purpose, with "buffer too small" and the size needed. With the app busy, the code of that error was
+read as 0, and the list was given up (304 of 2,684 calls with other isolates working; none with the app
+idle). It happened where the setup ends, because the app is busy then. `WindowsPrinterDataSource` now goes by
+the size and not by the code, and a test lists the printers with the app busy. What was **not** done: the
+Win32 error of a failed listing is still not written to the log. Original text kept:
 
 Driving the wizard, Impresora said once "Windows no pudo listar las impresoras." It did not happen again: 400
 calls in a row outside the app and nine more visits to the screen were fine. The cause is **not known**. One
@@ -1015,6 +1024,13 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-13 — No offer to open the cash session right after the first setup (question 10 closed)
+
+Found driving the wizard. The question of BR-75 opened over Impresora with the catalog still empty, and
+answering it would have locked the cutoff (BR-11) before the first sale. The developer decided not to ask
+that one time. BR-76 is unchanged: if the assistant left a session open from an earlier day before the
+store's data existed, the administrator is still led to close it.
 
 ### 2026-12-12 — The first-run wizard: eight questions answered before writing it
 
