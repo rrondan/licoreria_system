@@ -49,7 +49,11 @@ businessDay(timestamp) = localDate(timestamp − cutoffHour)
 ```
 
 **BR-11 — The cutoff hour is configurable.**
-`store.cutoff_hour`, default 05:00. Chosen during first-run setup.
+`store.cutoff_hour`, default 05:00. Chosen during first-run setup, among the whole hours from 2:00 to
+9:00.
+**It can be changed only until the first cash session is opened** (decided by the developer on
+2026-12-12). No sale or session stores its business day: it is worked out from the cutoff, so changing
+it later would move what is already recorded to another day.
 
 **BR-12 — It applies everywhere.**
 Daily, weekly and monthly reports; cash session close; consolidation of undocumented sales; NRUS
@@ -381,6 +385,10 @@ since Phase 2 "start" means "after signing in".
 - She can answer **"Ahora no"**: the catalog and everything else that is not selling stays usable.
   Selling still needs an open session (BR-20).
 - The question is asked once per sign-in, not every time she returns to the catalog.
+- **It is not asked right after the first-run setup** (F10). Decided by the developer on 2026-12-13: the
+  catalog is still empty, and opening a session would lock the cutoff (BR-11). It is asked from the next
+  sign-in on. An administrator who fills in a missing store (BR-121) is not on the first run: there it is
+  asked.
 
 **BR-76 — A session left open from an earlier business day is closed before selling.**
 Decided by the shopkeeper on 2026-12-10. If nobody closed the drawer last night, the session that
@@ -515,7 +523,8 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
   owed (BR-84);
 - void a tab payment someone else took (BR-83);
 - choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
-  Decided by the developer on 2026-12-11: it is a setting of the PC, like the users.
+  Decided by the developer on 2026-12-11: it is a setting of the PC, like the users;
+- correct the store's data (BR-121).
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
@@ -561,7 +570,9 @@ recorded it and the administrator who authorized it.
 
 **BR-116 — A forgotten administrator PIN is recovered with a one-time recovery code.**
 Decided by the shopkeeper on 2026-12-09.
-- The first-run wizard shows a recovery code **once**, for the shopkeeper to keep on paper.
+- The first-run wizard shows a recovery code **once**, for the shopkeeper to keep on paper. **The
+  administrator is saved only when she says she wrote it down** ("Ya lo anoté"; decided by the
+  developer on 2026-12-12): saved before, closing the app with the code on screen lost it for good.
 - The code is stored only as a salted hash, like a PIN.
 - Typing it lets her set a new administrator PIN, and then a new recovery code is issued.
 
@@ -596,6 +607,8 @@ paste could store a name that breaks every list and receipt it appears in.
 - A **reason or a note** (a cash withdrawal's or deposit's reason, the close's notes) takes up to
   **200**.
 - A **barcode** takes up to **32**.
+- The **store's address** takes up to **100**, and its **receipt footer** up to **200** (decided by the
+  developer on 2026-12-12). Its trade name is a name, and its phone takes **20**, like a customer's.
 - The field stops accepting characters at the limit. A counter (`48/60`) appears only from 80% of
   the limit, so a short field shows nothing extra.
 - The limit lives in the form field (`TextLimits`). Neither the use cases nor the database check
@@ -622,6 +635,28 @@ that takes an amount: the cash session, the checkout and the prices.
 - A comma before one or two digits is the decimal separator, like the point: `4,50` is S/ 4.50.
 - **More than two decimals are refused**, never rounded: `1.526` is not an amount. So is a comma that
   neither groups nor starts the decimals.
+
+---
+
+## 15. The store's data
+
+Decided by the developer on 2026-12-12, with the plan of the first-run wizard (F10).
+
+**BR-121 — The store's data is captured on first run, and can be corrected later.**
+- Trade name, RUC, address and NRUS category are **required**; the phone and the receipt footer are
+  optional. The footer is printed under the notice of BR-40, never in its place.
+- The administrator corrects them in "Datos de la tienda", in the user menu. The assistant does not
+  see it (BR-113). The cutoff hour is the exception: see BR-11.
+- **A receipt prints the store's data as it is when the receipt is queued.** Correcting it does not
+  change what is already printed, or waiting to print (ADR-0027).
+- With users but no store, the **administrator** is asked for the data on signing in. The assistant
+  sells meanwhile, and the receipt prints with no header.
+- The data is never versioned in git and, for now, never leaves the PC: it writes no outbox row.
+  Whether Phase 6 sends it is decided then.
+
+**BR-122 — A RUC has 11 digits, and the last one checks the others.**
+The check digit catches nearly every slip while typing it. What the first two digits say about the
+taxpayer is not checked.
 
 ---
 

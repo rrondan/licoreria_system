@@ -24,7 +24,16 @@ import 'package:licoreria_system/features/cash/presentation/widgets/organisms/op
 /// per sign-in because this widget lives as long as the signed-in catalog: the
 /// sign-in screen replaces it, and the next sign-in builds a new one.
 class CashStatusChip extends StatefulWidget {
-  const CashStatusChip({this.now = DateTime.now, super.key});
+  const CashStatusChip({
+    this.offersToOpen = true,
+    this.now = DateTime.now,
+    super.key,
+  });
+
+  /// Whether to offer to open a session when there is none. Not right after the
+  /// first-run setup: there is nothing to sell yet, and a session would lock
+  /// the cutoff (BR-11). It is the one time nobody is asked.
+  final bool offersToOpen;
 
   /// The clock, for tests of BR-76.
   final DateTime Function() now;
@@ -43,6 +52,7 @@ class _CashStatusChipState extends State<CashStatusChip> {
     final session = state.session;
 
     if (session == null) {
+      if (!widget.offersToOpen) return;
       final amount = await showOpenSessionDialog(context, afterSignIn: true);
       if (amount != null) bloc.add(CashSessionEvent.openingSubmitted(amount));
       return;

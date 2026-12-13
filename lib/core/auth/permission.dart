@@ -37,6 +37,9 @@ enum Permission {
   /// Choosing the receipt printer and printing its test page (F10, decided
   /// 2026-12-11). A setting of the PC, not of a sale.
   configurePrinter,
+
+  /// Correcting the store's data (BR-121, decided 2026-12-12).
+  editStore,
 }
 
 /// The whole permission model, as a pure function of the role.
@@ -52,6 +55,7 @@ extension RolePermissions on UserRole {
       Permission.manageCustomers => false,
       Permission.voidOthersTabPayments => false,
       Permission.configurePrinter => false,
+      Permission.editStore => false,
     },
   };
 }

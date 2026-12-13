@@ -41,21 +41,23 @@ class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
   );
 
   @override
-  Future<Result<AdminWithRecoveryCode, AppError>> createFirstAdmin({
+  Future<Result<String, AppError>> issueFirstRecoveryCode() => guard(() async {
+    await _dataSource.requireNoUsers();
+    return CredentialHasher.formatRecoveryCode(_hasher.newRecoveryCode());
+  });
+
+  @override
+  Future<Result<User, AppError>> createFirstAdmin({
     required String name,
     required String pin,
-  }) => guard(() async {
-    final code = _hasher.newRecoveryCode();
-    final admin = await _dataSource.insertFirstAdmin(
+    required String recoveryCode,
+  }) => guard(
+    () async => _dataSource.insertFirstAdmin(
       name: name,
       pin: await _hasher.hash(pin),
-      recovery: await _hasher.hash(code),
-    );
-    return AdminWithRecoveryCode(
-      admin: admin,
-      recoveryCode: CredentialHasher.formatRecoveryCode(code),
-    );
-  });
+      recovery: await _hasher.hash(recoveryCode),
+    ),
+  );
 
   @override
   Future<Result<User, AppError>> createAssistant({

@@ -360,6 +360,16 @@ void main() {
       verify(() => bloc.add(const CashSessionEvent.opened())).called(1);
       expect(find.byType(CashStatusChip), findsOneWidget);
     });
+
+    testWidgets('BR-75: should tell the chip not to offer to open a session '
+        'right after the setup', (tester) async {
+      // Act
+      await pumpHosted(tester, const CashStatusEntry(offersToOpen: false));
+
+      // Assert
+      final chip = tester.widget<CashStatusChip>(find.byType(CashStatusChip));
+      expect(chip.offersToOpen, isFalse);
+    });
   });
 
   testWidgets('a refused close says why in the dialog, with her count still '

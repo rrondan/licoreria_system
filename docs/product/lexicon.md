@@ -24,7 +24,8 @@ how they land in the code without losing anything.
 | Factor | Factor | `factor` |
 | Unidad base | Base unit | `baseQuantity` |
 | Categoría | Category | `Category` |
-| Negocio | Store | `Store` |
+| Negocio / Tienda | Store | `Store` |
+| Configuración inicial | First-run setup | `setup` |
 | Código de barras | Barcode | `barcode` |
 | Alta rápida | Quick add | `quickAdd` |
 

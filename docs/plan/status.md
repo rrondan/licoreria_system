@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -24,7 +24,10 @@ BR-43) was merged on 2026-12-12** (PR #16, `c59c3ca`, its three audits answered)
 answered), with schema v8: a fifth tab, Clientes, and "Fiado" at checkout. With it, everything the
 roadmap lists for Phase 2 is written. The follow-up to its last audit was merged the same day (PR #23,
 `c0f4916`). Of Phase 2's three exit criteria, the day of forty sales that balances is a test since
-2026-12-12; the other two are checked by hand, see "Next concrete step".
+2026-12-12 (PR #24, `cc4497e`); the other two are checked by hand, see "Next concrete step".
+**Phase 3 started 2026-12-12 with the first-run wizard (F10)**, on `phase-3/first-run-wizard`: the store's
+data, the administrator and the recovery code on an empty database, and "Datos de la tienda" to correct
+them. No schema change.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -35,8 +38,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1720 passing, 0 failing**, across 197 test files (2026-12-12, on Windows, on
-  `phase-2/close-out`; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1772 passing, 0 failing**, across 206 test files (2026-12-13, on Windows, on
+  `phase-3/first-run-wizard`; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -60,6 +63,10 @@ session, which will probably have no context at all.
   rebase onto `main` after PR #2 merged, 396
   before the ADR-0038 layouts, 389 after D6.1 and the product form's retry, and 368 across 31 at
   the PR #1 merge)
+- The first-run wizard was driven from inside the app (the `verify` skill) on 2026-12-12 and 13, on empty throwaway
+  databases with fictional data: the three steps with their errors, closing with the code on screen and
+  opening again, "Datos de la tienda", the cutoff locked after the first session, and a ticket printed to a
+  file with the corrected data. **The developer has not walked it yet.**
 - Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
 - QA of the tab (`docs/qa/fiados.md`): **all 22 cases passed** in the running app on 2026-12-12, at
   `f7fbd6a`. C1 to C18 had passed before, at `8a16002`; C19 to C22 came with the fixes that run led to.
@@ -508,6 +515,16 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
+### ~~10. Should the app offer to open the cash session right after the first setup?~~ — opened 2026-12-12, closed 2026-12-13
+
+**Decided by the developer: no, only from the next sign-in on** — see Decisions made. Original text kept:
+
+Seen driving the first-run wizard. After "Ya lo anoté" the administrator is signed in and lands on
+Impresora, and BR-75's question ("Abrir caja") opens over it, with an empty catalog. Answering it starts
+a session before there is anything to sell, and from then on the cutoff cannot change (BR-11). **For now it
+stays**, as BR-75 is written: "Ahora no" closes it. The proposal is not to ask that one time, and to ask from
+the next sign-in on.
+
 ### ~~5. Development now happens on Windows too — does ADR-0032 still hold as written?~~ — closed 2026-12-08
 
 **Decided the same day: ADR-0035 supersedes ADR-0032** — see Decisions made. Original text kept:
@@ -797,9 +814,38 @@ agreed for D18, and nothing is recorded wrong: "Confirmar cobro" still works wit
 | # | What | Closes with |
 |---|---|---|
 | D20.1 | **The last sale of a closed session is still in Venta** ("Venta N° 6 registrada", with its change) after closing that session and opening another (`sale_bloc.dart`). | It goes away when its session closes, with a test. |
-| D20.2 | **Impresora shows "Catálogo" as the open tab**, wherever it was opened from: its route is under the catalog's (`app_router.dart`). The other screens of the user's menu should be looked at too. | A decision on which tab they belong to, or none, and a test. |
+| D20.2 | **Impresora shows "Catálogo" as the open tab**, wherever it was opened from: its route is under the catalog's (`app_router.dart`). The other screens of the user's menu should be looked at too. **Seen 2026-12-12 in "Datos de la tienda" as well**, which follows the same pattern. | A decision on which tab they belong to, or none, and a test. |
 
 **Why not now:** neither hides or changes anything recorded, and D20.2 is older than the tab.
+
+### D21 — "Olvidé mi PIN" can lose the new recovery code — opened 2026-12-12
+
+Recovering a PIN saves the new PIN and the new recovery code **before** showing the code
+(`recover_admin_pin_usecase.dart`). If the app closes on that screen, nobody has the code, and the old one no
+longer works. The PIN does work, so she can still sign in. The first-run wizard had the same defect and no
+longer does: it saves on "Ya lo anoté" (BR-116).
+
+**Why not now:** it is another flow, outside what was approved for the wizard. **Closes with:** the same
+order as the wizard, and a test that closes the app with the code on screen.
+
+### ~~D22 — Listing the printers failed once, with no trace of why~~ — opened 2026-12-12, closed 2026-12-13
+
+**Closed the day after:** it happened again, and the cause was found. Listing takes two calls; the first one
+fails on purpose, with "buffer too small" and the size needed. With the app busy, the code of that error was
+read as 0, and the list was given up (304 of 2,684 calls with other isolates working; none with the app
+idle). It happened where the setup ends, because the app is busy then. `WindowsPrinterDataSource` now goes by
+the size and not by the code, and a test lists the printers with the app busy. What was **not** done: the
+Win32 error of a failed listing is still not written to the log. Original text kept:
+
+Driving the wizard, Impresora said once "Windows no pudo listar las impresoras." It did not happen again: 400
+calls in a row outside the app and nine more visits to the screen were fine. The cause is **not known**. One
+candidate, not proved: `WindowsPrinterDataSource._list` expects "buffer too small" from the first call, and
+reads that error with `GetLastError`, which something else in the process can overwrite. "Actualizar" lists
+them again.
+
+**Closes with:** writing the Win32 error to the log, which today is dropped, so that the next time says what
+it was; and relying on the size Windows returns instead of on the error. Look at it before the trip of
+2026-12-27: that screen is the first one she sees after the setup.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -810,14 +856,19 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-2/close-out`, then start Phase 3 with the first-run wizard**, the backup and the installer, so
-that they are ready for the developer's trip to the store, from 2026-12-27. Two of Phase 2's exit criteria
+**Walk, audit and merge `phase-3/first-run-wizard`, then the backup and the installer**, each with its own
+plan, so that they are ready for the developer's trip to the store, from 2026-12-27. The store's real data
+(trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
+Two of Phase 2's exit criteria
 (`roadmap.md`) are still to be checked by hand: the sale of five lines in under 30 seconds with no mouse, by
 the developer; and unplugging the printer in the middle of a sale, at the store. Checking the printing on
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-12:** the step this section asked for before, "merge `phase-2/tab-audit-follow-up`, then check
+**Done 2026-12-12:** the step this section asked for before, "merge `phase-2/close-out`, then start Phase 3
+with the first-run wizard". PR #24 was merged into `main` as `cc4497e`, and the wizard is written.
+
+**Done 2026-12-12:** the step before that one, "merge `phase-2/tab-audit-follow-up`, then check
 the exit criteria of Phase 2". PR #23 was merged into `main` as `c0f4916`, and the day of forty sales is
 `test/features/cash/day_of_forty_sales_test.dart`.
 
@@ -973,6 +1024,47 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
 36, then 37, then 38. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-13 — The audit of PR #25: one blocking finding and two suggestions, all taken
+
+All three are about a database with users and no store, or about the demo data; a new install reaches none.
+
+- **B1.** "Cambiar usuario" on the missing store's form signed the administrator out and left the app there,
+  with no way to the sign-in, so the assistant could not get in to sell (BR-121). The test of the button only
+  counted its calls; there is now one through the real router.
+- **S1.** Filling in the missing store also skipped the question of BR-75, which only the first run skips.
+- **S2.** The demo store's RUC is refused by the form (BR-122). It stays, and `03-test-data.md` says so.
+
+### 2026-12-13 — No offer to open the cash session right after the first setup (question 10 closed)
+
+Found driving the wizard. The question of BR-75 opened over Impresora with the catalog still empty, and
+answering it would have locked the cutoff (BR-11) before the first sale. The developer decided not to ask
+that one time. BR-76 is unchanged: if the assistant left a session open from an earlier day before the
+store's data existed, the administrator is still led to close it.
+
+### 2026-12-12 — The first-run wizard: eight questions answered before writing it
+
+The rules are in BR-11, BR-110, BR-116, BR-119, BR-121, BR-122 and F10. The developer decided:
+
+1. **The store's data can be corrected later**, in "Datos de la tienda", by the administrator only.
+2. **The cutoff can change only until the first cash session**, from 2:00 to 9:00: after it, sales already
+   recorded would move to another day.
+3. **The RUC is checked with its check digit**, not only its eleven digits: a wrong one would be printed on
+   every ticket.
+4. **The message at the end of the ticket is optional** and is in the same form.
+5. **The administrator is saved only on "Ya lo anoté".** Before, closing the app on that screen lost the
+   recovery code for good.
+6. **Limits:** trade name 60 characters, phone 20, address 100, message 200.
+7. **Names:** `Store` is "Datos de la tienda"; the first-run setup is "Configuración inicial".
+8. **The store's data writes no outbox row for now.** Phase 6 decides whether it is synced.
+
+Also approved: each step is saved on its own and the app reopens on the missing one; an administrator with no
+store is asked for it on signing in, while the assistant can sell; the backup folder is left to the backup's
+pull request.
+
+The same branch took suggestions 1 and 2 of PR #24's audit (`a259a32`): Clientes reads the session again when
+another customer is shown, and a failed read of the session is no longer lost when it comes before the
+customers.
 
 ### 2026-12-12 — The tab: eleven questions answered
 

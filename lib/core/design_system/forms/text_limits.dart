@@ -15,8 +15,15 @@ abstract final class TextLimits {
   /// The reason of a cash movement, the note of a close.
   static const int reason = 200;
 
-  /// A customer's phone, with room for a country code and spaces.
+  /// A customer's phone or the store's, with room for a country code and
+  /// spaces.
   static const int phone = 20;
+
+  /// The store's address: two lines of the receipt, and some room.
+  static const int address = 100;
+
+  /// The store's own text at the end of the receipt.
+  static const int receiptFooter = 200;
 
   /// A barcode as scanned or typed. GTIN-14 is the longest standard one; the
   /// rest is room for a store's own codes.

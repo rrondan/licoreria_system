@@ -38,12 +38,12 @@ class WindowsPrinterDataSource implements PrinterDataSource {
     final needed = arena<Uint32>();
     final returned = arena<Uint32>();
     // The first call only says how much room the list needs: "not enough" is
-    // the expected answer, and success means there is nothing to list.
+    // the expected answer, and success means there is nothing to list. What
+    // tells it from a failure is the size, not the error code: with the app
+    // busy, the Dart VM may clear the code before it is read (D22).
     final sized = EnumPrinters(flags, null, 4, null, 0, needed, returned);
     if (sized.value) return const <String>[];
-    if (sized.error != ERROR_INSUFFICIENT_BUFFER) {
-      throw _notListed(sized.error);
-    }
+    if (needed.value == 0) throw _notListed(sized.error);
     final buffer = arena<Uint8>(needed.value);
     final listed = EnumPrinters(
       flags,

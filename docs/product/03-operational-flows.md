@@ -231,12 +231,19 @@ registers and edits them: name, phone, note, whether they may take a tab and its
 
 ## F10 — First run
 
-1. Setup wizard: trade name, RUC, address, phone, NRUS category, business-day cutoff hour.
+1. Setup wizard: trade name, RUC, address, phone, NRUS category, business-day cutoff hour and,
+   optionally, the receipt footer (BR-121). Then the administrator, and the recovery code (BR-116).
 2. Printer selection from those installed in Windows.
 3. Printing a test receipt.
 4. Backup folder configuration.
 
 These values are **never versioned in git**. They live only in the local database.
+
+Step 1 is three screens, decided by the developer on 2026-12-12: the store's data, the administrator,
+and the recovery code. The store's data is saved on "Continuar"; the administrator, on "Ya lo anoté",
+once the code is on paper. Closing the app halfway reopens on the first screen whose data is not saved.
+From the administrator she can go back to the store's data. After the code she is signed in and lands
+on "Impresora", without being asked to open the cash session yet (BR-75).
 
 Steps 2 and 3 exist since 2026-12-11 as the administrator's "Impresora" screen, reached from the
 user menu, rather than as a step of the wizard: the printer is chosen again whenever it changes, not

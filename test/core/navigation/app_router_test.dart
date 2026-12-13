@@ -1,15 +1,31 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
+import 'package:licoreria_system/features/store/constants/store_strings.dart';
+import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
+import 'package:licoreria_system/features/store/presentation/bloc/store_bloc.dart';
+import 'package:licoreria_system/features/store/presentation/pages/store_setup_page.dart';
+import 'package:licoreria_system/features/users/constants/users_strings.dart';
+import 'package:licoreria_system/features/users/presentation/bloc/sign_in_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/store_fixtures.dart';
+import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
+import '../../support/users_mocks.dart';
+import '../../support/widget_host.dart';
 
 /// `buildAppRouter` — ADR-0013, and since Phase 2 the sign-in redirect of
 /// BR-111.
@@ -21,7 +37,9 @@ import '../../support/user_fixtures.dart';
 /// walkthrough, 2026-12-08). Matching against the real configuration catches it
 /// without mounting pages that resolve their BLoCs from the DI container.
 void main() {
-  final router = buildAppRouter(CurrentUser());
+  // Before the first router, which would start the app's own binding.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final router = buildAppRouter(CurrentUser(), _setUp);
 
   List<String> matchedPaths(String location) =>
       _paths(router.configuration.findMatch(Uri.parse(location)).matches);
@@ -36,6 +54,7 @@ void main() {
       '/bulk-load': 'bulk-load',
       '/users': 'users',
       '/printer': 'printer',
+      '/store': 'store',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -102,30 +121,174 @@ void main() {
   });
 }
 
+final _setUp = StorePresence(isSetUp: true);
+final _noStore = StorePresence(isSetUp: false);
+
 void _redirectTests() {
   group('BR-111: nothing opens until someone signs in', () {
     test('should send a signed-out user from the catalog to sign-in', () {
-      expect(appRedirect(CurrentUser(), '/'), '/sign-in');
-      expect(appRedirect(CurrentUser(), '/products/new'), '/sign-in');
-      expect(appRedirect(CurrentUser(), '/users'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/products/new'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _setUp, '/users'), '/sign-in');
     });
 
-    test('should let a signed-out user reach the three signed-out screens', () {
+    test('should let a signed-out user reach the signed-out screens', () {
       for (final location in signedOutLocations) {
-        expect(appRedirect(CurrentUser(), location), isNull);
+        expect(appRedirect(CurrentUser(), _setUp, location), isNull);
       }
     });
 
-    test(
-      'should send a signed-in user away from sign-in, setup and recover',
-      () {
-        final currentUser = signedInAdmin();
-        for (final location in signedOutLocations) {
-          expect(appRedirect(currentUser, location), '/');
-        }
-        expect(appRedirect(currentUser, '/categories'), isNull);
-      },
-    );
+    test('should send a signed-in user away from them', () {
+      for (final location in ['/sign-in', '/setup/store', '/recover']) {
+        expect(appRedirect(signedInAdmin(), _setUp, location), '/');
+      }
+      expect(appRedirect(signedInAdmin(), _setUp, '/categories'), isNull);
+    });
+  });
+
+  group('F10: the first-run setup', () {
+    test('should start on the store while there is none, and let her come '
+        'back to it', () {
+      expect(appRedirect(CurrentUser(), _noStore, '/setup'), '/setup/store');
+      expect(appRedirect(CurrentUser(), _noStore, '/setup/store'), isNull);
+      expect(appRedirect(CurrentUser(), _setUp, '/setup'), isNull);
+      expect(appRedirect(CurrentUser(), _setUp, '/setup/store'), isNull);
+    });
+
+    test('should not ask for the store before signing in, once there are '
+        'users', () {
+      expect(appRedirect(CurrentUser(), _noStore, '/'), '/sign-in');
+      expect(appRedirect(CurrentUser(), _noStore, '/sign-in'), isNull);
+    });
+
+    test('should end on the printer, for her to choose it', () {
+      expect(appRedirect(signedInAdmin(), _setUp, '/setup'), setupEndLocation);
+      expect(appRedirect(signedInAssistant(), _setUp, '/setup'), '/');
+      final router = buildAppRouter(CurrentUser(), _setUp);
+      final match = router.configuration.findMatch(Uri.parse(setupEndLocation));
+      expect(_paths(match.matches), ['/', 'printer']);
+    });
+
+    test('BR-75: should offer to open the cash session on any entry but the '
+        'one that ends the setup', () {
+      // Arrange — the shell's own builder, called directly: mounting it would
+      // resolve the pages' BLoCs from `getIt`.
+      final shell = buildAppRouter(
+        CurrentUser(),
+        _setUp,
+      ).configuration.routes.whereType<StatefulShellRoute>().single;
+      bool offersToOpenAt(String location) {
+        final state = _MockRouterState();
+        when(() => state.uri).thenReturn(Uri.parse(location));
+        final page = shell.builder!(
+          _MockBuildContext(),
+          state,
+          _MockNavigationShell(),
+        ) as AppShell;
+        return (page.cashStatus as CashStatusEntry).offersToOpen;
+      }
+
+      // Assert
+      expect(offersToOpenAt(setupEndLocation), isFalse);
+      expect(offersToOpenAt('/printer'), isTrue);
+      expect(offersToOpenAt('/'), isTrue);
+    });
+
+    test('BR-121: should ask the administrator for the store there is not, '
+        'and let the assistant sell meanwhile', () {
+      for (final location in ['/', '/sale', '/sign-in', '/setup']) {
+        expect(
+          appRedirect(signedInAdmin(), _noStore, location),
+          '/setup/store',
+          reason: location,
+        );
+      }
+      expect(appRedirect(signedInAdmin(), _noStore, '/setup/store'), isNull);
+      expect(appRedirect(signedInAssistant(), _noStore, '/sale'), isNull);
+      expect(appRedirect(signedInAssistant(), _noStore, '/sign-in'), '/');
+      expect(appRedirect(signedInAssistant(), _noStore, '/setup/store'), '/');
+    });
+  });
+
+  group('BR-121: the administrator is asked for the missing store', () {
+    late CurrentUser currentUser;
+    late StorePresence presence;
+    late GoRouter router;
+
+    setUp(() {
+      currentUser = signedInAdmin();
+      presence = StorePresence(isSetUp: false);
+      router = buildAppRouter(currentUser, presence);
+      final store = MockStoreRepository();
+      when(store.watchSettings)
+          .thenAnswer((_) => Stream.value(buildStoreSettings()));
+      final users = MockUsersRepository();
+      when(users.watchUsers).thenAnswer(
+        (_) => Stream.value([
+          buildUser(),
+          buildUser(
+            id: 'user-assistant',
+            name: 'Luis',
+            role: UserRole.assistant,
+          ),
+        ]),
+      );
+      getIt
+        ..registerFactory(
+          () =>
+              StoreBloc(store, SaveStoreUseCase(store, currentUser, presence)),
+        )
+        ..registerFactory(() => SignInBloc(users, MockSignInUseCase()));
+    });
+
+    tearDown(() {
+      getIt
+        ..unregister<StoreBloc>()
+        ..unregister<SignInBloc>();
+      router.dispose();
+    });
+
+    Future<void> pumpApp(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(StoreStrings.missingSubtitle), findsOneWidget);
+    }
+
+    testWidgets('"Cambiar usuario" should lead to the sign-in, for the '
+        'assistant to sell meanwhile', (tester) async {
+      // Arrange
+      await pumpApp(tester);
+
+      // Act
+      await tester.tap(find.text(AppStrings.switchUser));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(currentUser.isSignedIn, isFalse);
+      expect(find.text(UsersStrings.signInTitle), findsOneWidget);
+      expect(find.text('Luis'), findsOneWidget);
+    });
+
+    testWidgets('BR-75: saving it is not the first-run setup, so the app '
+        'should offer to open the cash session', (tester) async {
+      // Arrange
+      await pumpApp(tester);
+      presence.isSetUp = true;
+
+      // Act — read before the next frame, which would build the whole shell.
+      tester.widget<StoreSetupPage>(find.byType(StoreSetupPage)).onSaved();
+      final location = router.routeInformationProvider.value.uri.path;
+
+      // Assert
+      expect(location, '/printer');
+      expect(appRedirect(currentUser, presence, location), isNull);
+    });
   });
 }
 
@@ -149,6 +312,12 @@ class _MockBuildContext extends Mock implements BuildContext {}
 
 class _MockRouterState extends Mock implements GoRouterState {}
 
+class _MockNavigationShell extends Mock implements StatefulNavigationShell {
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      '_MockNavigationShell';
+}
+
 void _restrictedTests() {
   group('BR-113: a screen reserved for the administrator', () {
     const reserved = [
@@ -158,12 +327,13 @@ void _restrictedTests() {
       '/bulk-load',
       '/users',
       '/printer',
+      '/store',
     ];
 
     // The route's own builder, called directly: mounting the stack would
     // build the catalog underneath, which resolves its BLoC from `getIt`.
     Widget pageAt(CurrentUser currentUser, String location) {
-      final router = buildAppRouter(currentUser);
+      final router = buildAppRouter(currentUser, _setUp);
       final route = _lastRoute(
         router.configuration.findMatch(Uri.parse(location)).matches,
       );

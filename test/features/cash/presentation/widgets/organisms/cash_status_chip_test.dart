@@ -29,6 +29,7 @@ void main() {
     WidgetTester tester, {
     required List<CashSessionState> states,
     DateTime? now,
+    bool offersToOpen = true,
   }) async {
     whenListen(
       bloc,
@@ -49,6 +50,7 @@ void main() {
                 BlocProvider<CashSessionBloc>.value(
                   value: bloc,
                   child: CashStatusChip(
+                    offersToOpen: offersToOpen,
                     now: () => now ?? DateTime(2026, 12, 10, 12),
                   ),
                 ),
@@ -124,6 +126,42 @@ void main() {
       expect(find.text(CashStrings.openTitle), findsNothing);
       expect(find.text(CashStrings.barNoSession), findsOneWidget);
       verifyNever(() => bloc.add(any()));
+    });
+  });
+
+  group('BR-75 — right after the first-run setup', () {
+    testWidgets('should not offer to open a session', (tester) async {
+      // Act
+      await pumpChip(
+        tester,
+        offersToOpen: false,
+        states: [const CashSessionState.ready(session: null)],
+      );
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text(CashStrings.barNoSession), findsOneWidget);
+    });
+
+    testWidgets('BR-76: should still lead to close one left open by the '
+        'assistant', (tester) async {
+      // Act
+      await pumpChip(
+        tester,
+        offersToOpen: false,
+        states: [
+          CashSessionState.ready(
+            session: buildOpenSession(
+              session: buildCashSession(
+                openedAt: DateTime(2026, 12, 9, 18).millisecondsSinceEpoch,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      // Assert
+      expect(find.text(CashStrings.goToClose), findsOneWidget);
     });
   });
 

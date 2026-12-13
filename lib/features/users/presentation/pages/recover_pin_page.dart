@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/design_system/widgets/centered_panel.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/recover_pin_bloc.dart';
@@ -31,7 +32,7 @@ class RecoverPinPageBody extends StatelessWidget {
           final bloc = context.read<RecoverPinBloc>();
           return switch (state) {
             RecoverPinForm(:final isSaving, :final errorMessage) =>
-              CredentialPanel(
+              CenteredPanel(
                 title: UsersStrings.recoverTitle,
                 subtitle: UsersStrings.recoverSubtitle,
                 child: RecoverPinFormFields(
@@ -47,7 +48,7 @@ class RecoverPinPageBody extends StatelessWidget {
                   ),
                 ),
               ),
-            RecoverPinCodeIssued(:final issued) => CredentialPanel(
+            RecoverPinCodeIssued(:final issued) => CenteredPanel(
               title: UsersStrings.recoveryCodeTitle,
               child: RecoveryCodePanel(
                 code: issued.recoveryCode,

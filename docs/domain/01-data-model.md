@@ -63,7 +63,9 @@ calculation. See ADR-0030.
 | `discount_enabled` | INTEGER (bool) DEFAULT 0 | enables discount at checkout |
 | `receipt_footer` | TEXT NULL | free text at the end of the receipt |
 
-These values are captured by the first-run wizard. **They are never versioned.**
+These values are captured by the first-run wizard and corrected in "Datos de la tienda" (BR-121).
+**They are never versioned**, and a write to this table leaves no row in `sync_outbox`: whether the
+store's data travels is a decision of Phase 6 (2026-12-12).
 
 ### `parameters` — configurable regulatory values
 

@@ -44,6 +44,14 @@ class UserMenu extends StatelessWidget {
               title: Text(AppStrings.printerSettings),
             ),
           ),
+        if (currentUser.can(Permission.editStore))
+          PopupMenuItem(
+            value: () => context.go('/store'),
+            child: const ListTile(
+              leading: Icon(Icons.storefront_outlined),
+              title: Text(AppStrings.storeData),
+            ),
+          ),
         PopupMenuItem(
           value: currentUser.signOut,
           child: const ListTile(

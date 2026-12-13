@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/bulk_load_page.dart';
@@ -20,6 +21,8 @@ import 'package:licoreria_system/features/printing/presentation/pages/print_stat
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
+import 'package:licoreria_system/features/store/presentation/pages/store_settings_page.dart';
+import 'package:licoreria_system/features/store/presentation/pages/store_setup_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/create_admin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/recover_pin_page.dart';
 import 'package:licoreria_system/features/users/presentation/pages/sign_in_page.dart';
@@ -55,11 +58,16 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// the back button appears on its own, and bulk load's `PopScope` exit
 /// confirmation finally has a pop to guard. The URLs are unchanged.
 ///
-/// **Signing in — Phase 2 (ADR-0036, BR-111).** Nothing but the three screens
-/// in [signedOutLocations] opens until someone is signed in; [appRedirect] sends
-/// everything else to `/sign-in`, and sends a signed-in user away from those
-/// three. The router listens to [CurrentUser], so signing in or "Cambiar
-/// usuario" moves the screen without any page navigating itself.
+/// **Signing in — Phase 2 (ADR-0036, BR-111).** Nothing but the screens in
+/// [signedOutLocations] opens until someone is signed in; [appRedirect] sends
+/// everything else to `/sign-in`, and sends a signed-in user away from them.
+/// The router listens to [CurrentUser], so signing in or "Cambiar usuario"
+/// moves the screen without any page navigating itself.
+///
+/// **First-run setup — Phase 3 (F10).** Sign-in goes to `/setup` when there are
+/// no users, and [appRedirect] starts it on the store's data while there is
+/// none: [StorePresence] is where it is asked. The two steps belong to two
+/// features, so they are joined here.
 ///
 /// **Screens reserved for the administrator** are wrapped by `restricted`: an
 /// assistant who reaches one by a stale route sees "Necesita al administrador"
@@ -67,9 +75,9 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// and the use cases check the role a third time.
 ///
 /// Built by a function rather than held in a global, because it needs the
-/// [CurrentUser] and `getIt` is not called from here (ADR-0005 rule 5):
-/// `main()` resolves it and passes it in.
-GoRouter buildAppRouter(CurrentUser currentUser) {
+/// [CurrentUser] and the [StorePresence], and `getIt` is not called from here
+/// (ADR-0005 rule 5): `main()` resolves them and passes them in.
+GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
   Widget restricted(Permission permission, Widget page) =>
       currentUser.can(permission) ? page : const NeedsAdministratorScreen();
 
@@ -77,7 +85,7 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
     initialLocation: '/',
     refreshListenable: _StreamListenable(currentUser.changes),
     redirect: (context, state) =>
-        appRedirect(currentUser, state.matchedLocation),
+        appRedirect(currentUser, storePresence, state.matchedLocation),
     routes: [
       GoRoute(
         path: '/sign-in',
@@ -85,7 +93,26 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
       ),
       GoRoute(
         path: '/setup',
-        builder: (context, state) => const CreateAdminPage(),
+        builder: (context, state) =>
+            CreateAdminPage(onBack: () => context.go('/setup/store')),
+      ),
+      GoRoute(
+        path: '/setup/store',
+        builder: (context, state) => StoreSetupPage(
+          // Signed in, this is not the first run: the administrator goes to
+          // the printer too, but is offered to open the cash session (BR-75).
+          onSaved: () =>
+              context.go(currentUser.isSignedIn ? '/printer' : '/setup'),
+          // Signed out, this screen may stay open: it is where the first run
+          // starts. So the sign-in has to be asked for, and after signing out,
+          // or [appRedirect] would send the administrator back here.
+          onSwitchUser: currentUser.isSignedIn
+              ? () {
+                  currentUser.signOut();
+                  context.go('/sign-in');
+                }
+              : null,
+        ),
       ),
       GoRoute(
         path: '/recover',
@@ -99,7 +126,9 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
           printStatus: const PrintStatusEntry(),
-          cashStatus: const CashStatusEntry(),
+          cashStatus: CashStatusEntry(
+            offersToOpen: state.uri.toString() != setupEndLocation,
+          ),
           userMenu: UserMenu(currentUser: currentUser),
         ),
         branches: [
@@ -179,6 +208,13 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
                       const PrinterSettingsPage(),
                     ),
                   ),
+                  GoRoute(
+                    path: 'store',
+                    builder: (context, state) => restricted(
+                      Permission.editStore,
+                      const StoreSettingsPage(),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -246,16 +282,45 @@ GoRouter buildAppRouter(CurrentUser currentUser) {
 }
 
 /// The screens that open before anyone is signed in.
-const Set<String> signedOutLocations = {'/sign-in', '/setup', '/recover'};
+const Set<String> signedOutLocations = {
+  '/sign-in',
+  '/setup',
+  '/setup/store',
+  '/recover',
+};
 
-/// Where [location] should go instead, or `null` to stay — BR-111.
-///
-/// Signed out: anywhere but [signedOutLocations] goes to `/sign-in`.
-/// Signed in: those three go to the catalog.
+/// Where the first-run setup ends: the printer, for her to choose it. The
+/// query is what tells this entry from any other, so that the app does not
+/// offer to open a cash session before there is anything to sell (BR-75).
 @visibleForTesting
-String? appRedirect(CurrentUser currentUser, String location) {
+const String setupEndLocation = '/printer?after=setup';
+
+/// Where [location] should go instead, or `null` to stay — BR-111, BR-121.
+///
+/// Signed out: anywhere but [signedOutLocations] goes to `/sign-in`, and the
+/// setup starts on the store's data while there is none.
+///
+/// Signed in: those go to the catalog, but `/setup`, where the setup ends, goes
+/// on to the printer. Without the store's data the administrator is asked for
+/// it first; the assistant, who cannot capture it, sells meanwhile.
+@visibleForTesting
+String? appRedirect(
+  CurrentUser currentUser,
+  StorePresence storePresence,
+  String location,
+) {
   final isOpen = signedOutLocations.contains(location);
-  if (!currentUser.isSignedIn) return isOpen ? null : '/sign-in';
+  final needsStore = !storePresence.isSetUp;
+  if (!currentUser.isSignedIn) {
+    if (!isOpen) return '/sign-in';
+    return location == '/setup' && needsStore ? '/setup/store' : null;
+  }
+  if (needsStore && currentUser.can(Permission.editStore)) {
+    return location == '/setup/store' ? null : '/setup/store';
+  }
+  if (location == '/setup' && currentUser.can(Permission.configurePrinter)) {
+    return setupEndLocation;
+  }
   return isOpen ? '/' : null;
 }
 

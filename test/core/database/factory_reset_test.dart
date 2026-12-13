@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/database/seeds/regulatory_parameters.dart'
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/core/store/store_presence.dart';
 
 import '../../support/cash_fixtures.dart';
 import '../../support/fake_clock.dart';
@@ -23,7 +24,7 @@ void main() {
 
   setUp(() async {
     db = openTestDatabase();
-    reset = FactoryReset(db, signedInAdmin());
+    reset = FactoryReset(db, signedInAdmin(), StorePresence(isSetUp: true));
     await DemoSeed.apply(db);
   });
 
@@ -79,16 +80,17 @@ void main() {
   });
 
   test('S3: should sign out whoever was at the counter — her user no longer '
-      'exists', () async {
+      'exists, and nor does her store', () async {
     // Arrange
     final currentUser = signedInAdmin();
-    final signingOut = FactoryReset(db, currentUser);
+    final presence = StorePresence(isSetUp: true);
 
     // Act
-    await signingOut.run();
+    await FactoryReset(db, currentUser, presence).run();
 
     // Assert
     expect(currentUser.isSignedIn, isFalse);
+    expect(presence.isSetUp, isFalse);
   });
 
   test('should preserve the regulatory parameters', () async {

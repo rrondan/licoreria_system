@@ -20,13 +20,13 @@ abstract final class UsersStrings {
 
   static const String createAdminTitle = 'Crear administrador';
   static const String createAdminSubtitle =
-      'Es la primera vez que se abre el sistema. Crea el usuario de la dueña: '
+      'Crea el usuario de la dueña: '
       'podrá hacer todo, incluido agregar a quien la ayude en el mostrador.';
   static const String nameLabel = 'Nombre';
   static const String nameHint = 'Como quieres que aparezca en pantalla';
   static const String pinLabel = 'PIN de 4 dígitos';
   static const String pinConfirmationLabel = 'Repite el PIN';
-  static const String createAdmin = 'Crear administrador';
+  static const String createAdminNext = 'Continuar';
   static const String saving = 'Guardando…';
 
   // ---------------------------------------------------------- Recovery code

@@ -225,9 +225,8 @@ corrects it, and saving it in the product form clears the mark.
 
 **Recovery code** — *"código de recuperación"*
 The one-time code shown to the shopkeeper when her administrator user is created, for her to
-write on paper, so a forgotten administrator PIN can be reset (BR-116). Until the Phase 3
-first-run wizard exists, the "Crear administrador" screen shows it. Resetting the PIN issues a new
-code. Stored only as a salted hash.
+write on paper, so a forgotten administrator PIN can be reset (BR-116). It is the last screen of the
+first-run setup. Resetting the PIN issues a new code. Stored only as a salted hash.
 → `recoveryCode` / `users.recovery_hash`
 
 **PIN** — *"PIN"*
@@ -293,6 +292,25 @@ Warns, does not block (BR-82).
 → `creditLimit`
 
 ---
+
+## The store
+
+**Store** — *"la tienda"*, *"el negocio"*
+The business itself: trade name, RUC, address, phone, NRUS category, cutoff hour and receipt footer.
+There is one. On screen, "Datos de la tienda" (BR-121). Added 2026-12-12.
+→ `Store`
+
+**Trade name** — *"nombre comercial"*
+The name customers know the store by. It heads the receipt. Not the taxpayer's legal name.
+→ `tradeName`
+
+**Receipt footer** — *"mensaje al final del ticket"*
+Optional text of hers under the receipt's fixed notice (BR-40).
+→ `receiptFooter`
+
+**First-run setup** — *"configuración inicial"*
+What the system asks for before anyone can sign in: the store's data, the administrator and the
+recovery code (F10). Also "the first-run wizard" in these documents. Added 2026-12-12.
 
 ## Time
 

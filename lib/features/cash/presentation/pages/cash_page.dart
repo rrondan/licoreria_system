@@ -34,14 +34,17 @@ class CashPage extends StatelessWidget {
 /// The cash chip for the app bar, with its own BLoC — what the router hands
 /// the catalog, which does not import this feature.
 class CashStatusEntry extends StatelessWidget {
-  const CashStatusEntry({super.key});
+  const CashStatusEntry({this.offersToOpen = true, super.key});
+
+  /// See [CashStatusChip.offersToOpen].
+  final bool offersToOpen;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
           getIt<CashSessionBloc>()..add(const CashSessionEvent.opened()),
-      child: const CashStatusChip(),
+      child: CashStatusChip(offersToOpen: offersToOpen),
     );
   }
 }

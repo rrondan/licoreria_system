@@ -14,6 +14,7 @@ import '../../support/widget_host.dart';
 void main() {
   const usersScreen = Key('users-screen');
   const printerScreen = Key('printer-screen');
+  const storeDataScreen = Key('store-screen');
 
   Future<void> pumpMenu(WidgetTester tester, CurrentUser currentUser) async {
     tester.view
@@ -35,6 +36,10 @@ void main() {
         GoRoute(
           path: '/printer',
           builder: (_, _) => const SizedBox(key: printerScreen),
+        ),
+        GoRoute(
+          path: '/store',
+          builder: (_, _) => const SizedBox(key: storeDataScreen),
         ),
       ],
     );
@@ -89,6 +94,7 @@ void main() {
     // Assert
     expect(find.text(AppStrings.manageUsers), findsNothing);
     expect(find.text(AppStrings.printerSettings), findsNothing);
+    expect(find.text(AppStrings.storeData), findsNothing);
     expect(find.text(AppStrings.switchUser), findsOneWidget);
   });
 
@@ -104,6 +110,20 @@ void main() {
 
     // Assert
     expect(find.byKey(printerScreen), findsOneWidget);
+  });
+
+  testWidgets('BR-121: should offer "Datos de la tienda" to the administrator '
+      'and take her there', (tester) async {
+    // Arrange
+    await pumpMenu(tester, signedInAdmin());
+    await openMenu(tester);
+
+    // Act
+    await tester.tap(find.text(AppStrings.storeData));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(storeDataScreen), findsOneWidget);
   });
 
   testWidgets('BR-111: "Cambiar usuario" should sign her out', (tester) async {

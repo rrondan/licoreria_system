@@ -3,27 +3,30 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
-import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
+import 'package:licoreria_system/features/users/domain/entities/first_admin_draft.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_first_admin_usecase.dart';
+import 'package:licoreria_system/features/users/domain/usecases/prepare_first_admin_usecase.dart';
 import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 
 part 'create_admin_bloc.freezed.dart';
 part 'create_admin_event.dart';
 part 'create_admin_state.dart';
 
-/// "Crear administrador", the screen of a system with no users — decided
-/// 2026-12-09, until the Phase 3 wizard absorbs it as one of its steps.
-///
-/// Two steps: the form, then the recovery code (BR-116). She is signed in only on
-/// "Ya lo anoté", so the code cannot be skipped past by accident.
+/// The last two steps of the first-run setup (F10): the administrator's form,
+/// then her recovery code (BR-116). She is saved and signed in on "Ya lo
+/// anoté", so a code nobody wrote down belongs to nobody.
 @injectable
 class CreateAdminBloc extends Bloc<CreateAdminEvent, CreateAdminState> {
-  CreateAdminBloc(this._createFirstAdmin, this._startSession)
-    : super(const CreateAdminState.form()) {
+  CreateAdminBloc(
+    this._prepareFirstAdmin,
+    this._createFirstAdmin,
+    this._startSession,
+  ) : super(const CreateAdminState.form()) {
     on<CreateAdminSubmitted>(_onSubmitted);
     on<CreateAdminCodeAcknowledged>(_onCodeAcknowledged);
   }
 
+  final PrepareFirstAdminUseCase _prepareFirstAdmin;
   final CreateFirstAdminUseCase _createFirstAdmin;
   final StartSessionUseCase _startSession;
 
@@ -42,8 +45,8 @@ class CreateAdminBloc extends Bloc<CreateAdminEvent, CreateAdminState> {
     }
 
     emit(current.copyWith(isSaving: true, errorMessage: null));
-    final result = await _createFirstAdmin(
-      CreateFirstAdminParams(name: event.name, pin: event.pin),
+    final result = await _prepareFirstAdmin(
+      PrepareFirstAdminParams(name: event.name, pin: event.pin),
     );
     switch (result) {
       case Success(:final data):
@@ -53,15 +56,23 @@ class CreateAdminBloc extends Bloc<CreateAdminEvent, CreateAdminState> {
     }
   }
 
+  /// A failure keeps the code on screen: it is the one she wrote down, so she
+  /// tries again with it.
   Future<void> _onCodeAcknowledged(
     CreateAdminCodeAcknowledged event,
     Emitter<CreateAdminState> emit,
   ) async {
-    if (state case CreateAdminCodeIssued(:final issued)) {
-      final started = await _startSession(issued.admin);
-      if (started case Error(:final error)) {
-        emit(CreateAdminState.form(errorMessage: error.message));
-      }
+    final current = state;
+    if (current is! CreateAdminCodeIssued || current.isSaving) return;
+
+    emit(current.copyWith(isSaving: true, errorMessage: null));
+    final created = await _createFirstAdmin(current.draft);
+    final result = switch (created) {
+      Success(:final data) => await _startSession(data),
+      Error() => created,
+    };
+    if (result case Error(:final error)) {
+      emit(current.copyWith(isSaving: false, errorMessage: error.message));
     }
   }
 }

@@ -7,7 +7,11 @@ sealed class CreateAdminState with _$CreateAdminState {
     String? errorMessage,
   }) = CreateAdminForm;
 
-  /// The administrator exists and the recovery code is on screen, once.
-  const factory CreateAdminState.codeIssued(AdminWithRecoveryCode issued) =
-      CreateAdminCodeIssued;
+  /// The recovery code is on screen, and the administrator does not exist yet:
+  /// "Ya lo anoté" saves her (BR-116).
+  const factory CreateAdminState.codeIssued(
+    FirstAdminDraft draft, {
+    @Default(false) bool isSaving,
+    String? errorMessage,
+  }) = CreateAdminCodeIssued;
 }
