@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
@@ -9,7 +10,6 @@ import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
-import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:mocktail/mocktail.dart';

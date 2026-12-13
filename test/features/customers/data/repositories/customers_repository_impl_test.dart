@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -35,7 +36,16 @@ void main() {
       ]),
     );
 
+    when(dataSource.watchSellingStatus).thenAnswer(
+      (_) => Stream.fromIterable(const [
+        SellingStatus.open(),
+        SellingStatus.open(),
+        SellingStatus.noOpenSession(),
+      ]),
+    );
+
     // Act / Assert
+    expect(await repository.watchSellingStatus().toList(), hasLength(2));
     expect(await repository.watchCustomers().toList(), hasLength(2));
     expect(await repository.watchTab('customer-1').toList(), hasLength(1));
   });

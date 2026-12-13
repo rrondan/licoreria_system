@@ -5,6 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -43,6 +44,7 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
     on<CustomersStarted>(_onStarted);
     on<CustomersUpdated>(_onCustomersUpdated);
     on<CustomersTabUpdated>(_onTabUpdated);
+    on<CustomersSellingStatusUpdated>(_onSellingStatusUpdated);
     on<CustomersLoadFailed>(_onLoadFailed);
     on<CustomersQueryChanged>(_onQueryChanged);
     on<CustomersCustomerSelected>(_onCustomerSelected);
@@ -63,6 +65,11 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
 
   StreamSubscription<List<Customer>>? _customers;
   StreamSubscription<List<TabMovement>>? _tab;
+  StreamSubscription<SellingStatus>? _session;
+
+  /// The last status read, kept while the customers have not arrived yet: the
+  /// stream does not say it again until a table changes.
+  SellingStatus? _status;
 
   /// Whose history [_tab] reads.
   String? _watchedId;
@@ -77,6 +84,24 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
       (customers) => add(CustomersEvent.customersUpdated(customers)),
       onError: (Object _) => add(const CustomersEvent.loadFailed()),
     );
+    _watchSellingStatus();
+  }
+
+  /// (Re)subscribes to the session: the first emission reads it afresh.
+  void _watchSellingStatus() {
+    unawaited(_session?.cancel());
+    _session = _repository.watchSellingStatus().listen(
+      (status) => add(CustomersEvent.sellingStatusUpdated(status)),
+      onError: (Object _) => add(const CustomersEvent.loadFailed()),
+    );
+  }
+
+  void _onSellingStatusUpdated(
+    CustomersSellingStatusUpdated event,
+    Emitter<CustomersState> emit,
+  ) {
+    _status = event.status;
+    _update(emit, (s) => s.copyWith(sellingStatus: event.status));
   }
 
   void _onCustomersUpdated(
@@ -93,6 +118,7 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
               userId: _currentUser.value?.id,
               mayManage: _currentUser.can(Permission.manageCustomers),
               mayVoidOthers: _currentUser.can(Permission.voidOthersTabPayments),
+              sellingStatus: _status,
             ) as CustomersReady,
     );
   }
@@ -247,6 +273,11 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
       ),
     );
     final result = await command();
+    // The session changed under the screen, and the clock is not a table the
+    // stream follows: read it again, so the buttons say why (as the sales do).
+    if (result case Error(error: AppError(code: 'BR-20' || 'BR-76'))) {
+      _watchSellingStatus();
+    }
     _update(
       emit,
       (s) => switch (result) {
@@ -305,6 +336,7 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
   Future<void> close() async {
     await _customers?.cancel();
     await _tab?.cancel();
+    await _session?.cancel();
     return super.close();
   }
 }

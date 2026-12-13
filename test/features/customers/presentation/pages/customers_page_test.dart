@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -39,6 +40,10 @@ void main() {
     creditLimit: 4000,
   );
   final beto = buildCustomer(id: 'c-beto', name: 'Beto', tabEnabled: false);
+  final earlierDay = SellingStatus.earlierDaySession(
+    businessDay: DateTime(2026, 12, 9),
+    daysBehind: 1,
+  );
 
   setUpAll(() => registerFallbackValue(PaymentMethod.cash));
 
@@ -48,11 +53,14 @@ void main() {
     WidgetTester tester, {
     CurrentUser? user,
     List<Customer>? customers,
+    Stream<List<Customer>>? listed,
     List<TabMovement> movements = const [],
+    SellingStatus status = const SellingStatus.open(),
     Size size = storeScreen,
   }) async {
+    when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
     when(repository.watchCustomers)
-        .thenAnswer((_) => Stream.value(customers ?? [ana, beto]));
+        .thenAnswer((_) => listed ?? Stream.value(customers ?? [ana, beto]));
     when(() => repository.watchTab(any()))
         .thenAnswer((_) => Stream.value(movements));
     final who = user ?? signedInAdmin();
@@ -169,6 +177,60 @@ void main() {
       expect(name(), 'Cliente $i');
       expect(isInSight(tester, picked), isTrue, reason: name());
     }
+  });
+
+  testWidgets('a customer found by searching is still in sight once saved, '
+      'and so is one whose new name moves them', (tester) async {
+    // Arrange
+    final customers = [
+      for (var i = 10; i < 50; i++)
+        buildCustomer(id: 'c-$i', name: 'Cliente $i'),
+    ];
+    final listed = StreamController<List<Customer>>()..add(customers);
+    addTearDown(() => unawaited(listed.close()));
+    await pumpPage(tester, listed: listed.stream);
+    final picked = find.byWidgetPredicate(
+      (w) => w is CustomerListRow && w.isSelected,
+    );
+    String name() => tester.widget<CustomerListRow>(picked).customer.name;
+
+    // What the form sends is saved, and the list hears of it.
+    Future<void> save(String newName) async {
+      final saved = buildCustomer(id: 'c-45', name: newName);
+      when(
+        () => repository.saveCustomer(
+          id: 'c-45',
+          name: newName,
+          phone: null,
+          tabEnabled: true,
+          creditLimit: 0,
+          notes: null,
+        ),
+      ).thenAnswer((_) async {
+        listed.add([
+          if (newName.startsWith('A')) saved,
+          for (final c in customers)
+            if (c.id != 'c-45') c else if (!newName.startsWith('A')) saved,
+        ]);
+        return Success(saved);
+      });
+      await tap(tester, find.text(CustomersStrings.edit));
+      await tester.enterText(field(CustomersStrings.nameLabel), newName);
+      await tap(tester, confirm(CustomersStrings.save));
+    }
+
+    // Act / Assert — the search goes away and the whole list comes back.
+    await tester.enterText(find.byType(TextField), '45');
+    await tester.pumpAndSettle();
+    await save('Cliente 45');
+    expect(find.byType(CustomerListRow), findsNWidgets(40));
+    expect(name(), 'Cliente 45');
+    expect(isInSight(tester, picked), isTrue);
+
+    // Act / Assert — from far down to the top.
+    await save('Aníbal');
+    expect(name(), 'Aníbal');
+    expect(isInSight(tester, picked), isTrue);
   });
 
   testWidgets('BR-80, BR-113: the assistant takes payments and manages no '
@@ -532,13 +594,10 @@ void main() {
       'cannot be voided instead of offering it', (tester) async {
     await pumpPage(
       tester,
+      status: earlierDay,
       movements: [
-        buildTabPayment(id: 'p-1', isOfEarlierDaySession: true),
-        buildTabPayment(
-          id: 'p-2',
-          isOfEarlierDaySession: true,
-          voidReason: 'Error',
-        ),
+        buildTabPayment(id: 'p-1'),
+        buildTabPayment(id: 'p-2', voidReason: 'Error'),
         // At any time: it is of no session (BR-84).
         buildTabCharge(receiptNumber: null, notes: 'Cuaderno'),
       ],
@@ -553,11 +612,40 @@ void main() {
     await pumpPage(
       tester,
       user: signedInAssistant(),
-      movements: [buildTabPayment(isOfEarlierDaySession: true)],
+      status: earlierDay,
+      movements: [buildTabPayment()],
     );
     expect(find.text(CustomersStrings.voidPaymentEarlierDay), findsNothing);
     expect(find.text(CustomersStrings.voidAction), findsNothing);
   });
+
+  for (final (what, status, reason) in [
+    (
+      'BR-20: with no session open',
+      const SellingStatus.noOpenSession(),
+      CustomersStrings.noOpenSession,
+    ),
+    (
+      'BR-76: with an earlier day still open',
+      earlierDay,
+      CustomersStrings.earlierDaySession,
+    ),
+  ]) {
+    testWidgets('$what, "Cobrar fiado" is off and says why', (tester) async {
+      await pumpPage(tester, status: status);
+      final button = find.widgetWithText(
+        FilledButton,
+        CustomersStrings.recordPayment,
+      );
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(find.text(reason), findsOneWidget);
+
+      // Beto owes nothing: there is no button to explain.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(button, findsNothing);
+      expect(find.text(reason), findsNothing);
+    });
+  }
 
   testWidgets('a movement says its date as the receipt does, the day first', (
     tester,

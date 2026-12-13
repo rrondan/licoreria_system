@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -25,6 +26,9 @@ void main() {
   late StreamController<List<Customer>> customers;
   late Map<String, StreamController<List<TabMovement>>> tabs;
 
+  /// What reading the session afresh says.
+  late SellingStatus status;
+
   final ana = buildCustomer(id: 'c-ana', name: 'Ana', tabBalance: 4500);
   final beto = buildCustomer(id: 'c-beto', name: 'Beto', tabBalance: -300);
   final carla = buildCustomer(id: 'c-carla', name: 'Carla', tabBalance: 2000);
@@ -36,6 +40,8 @@ void main() {
     customers = StreamController();
     tabs = {};
     when(repository.watchCustomers).thenAnswer((_) => customers.stream);
+    status = const SellingStatus.open();
+    when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
     when(() => repository.watchTab(any())).thenAnswer((call) {
       final id = call.positionalArguments.single as String;
       return (tabs[id] = StreamController()).stream;
@@ -257,6 +263,53 @@ void main() {
     expect(ready(bloc).errorMessage, isNull);
   });
 
+  for (final (code, changed) in [
+    ('BR-20', const SellingStatus.noOpenSession()),
+    (
+      'BR-76',
+      SellingStatus.earlierDaySession(
+        businessDay: DateTime(2026, 12, 9),
+        daysBehind: 1,
+      ),
+    ),
+  ]) {
+    test('$code: a void or a payment refused because the session changed '
+        'under the screen reads it again', () async {
+      // Arrange — the day turned with the screen open.
+      final refused = Error<void, AppError>(
+        AppError.business(message: 'No', code: code, context: 'x'),
+      );
+      answerVoid(refused);
+      answerPayment(refused);
+      for (final event in [
+        const CustomersEvent.voidSubmitted(
+          movementId: 'payment-1',
+          reason: 'Error',
+          allowOverdraw: false,
+        ),
+        CustomersEvent.paymentSubmitted(
+          customer: ana,
+          amount: 2000,
+          method: PaymentMethod.cash,
+        ),
+      ]) {
+        status = const SellingStatus.open();
+        final bloc = await listing();
+        expect(ready(bloc).sellingStatus, const SellingStatus.open());
+        status = changed;
+
+        // Act
+        bloc.add(event);
+        await pumpEventQueue();
+
+        // Assert
+        expect(ready(bloc).sellingStatus, changed);
+        await bloc.close();
+        customers = StreamController();
+      }
+    });
+  }
+
   test('BR-77: a void the drawer cannot cover can be confirmed', () async {
     // Arrange
     answerVoid(
@@ -335,5 +388,13 @@ void main() {
     tabs['c-ana']!.addError(Exception('disk'));
     await pumpEventQueue();
     expect(ready(bloc).errorMessage, CustomersStrings.loadFailed);
+  });
+
+  test('a session that cannot be read says so', () async {
+    when(repository.watchSellingStatus)
+        .thenAnswer((_) => Stream.error(Exception('disk')));
+    final bloc = build();
+    await pumpEventQueue();
+    expect(bloc.state, const CustomersFailed(CustomersStrings.loadFailed));
   });
 }

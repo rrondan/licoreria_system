@@ -1,5 +1,6 @@
 import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -7,7 +8,6 @@ import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sellable_packaging.dart';
-import 'package:licoreria_system/features/sales/domain/entities/selling_status.dart';
 import 'package:licoreria_system/features/sales/domain/entities/session_sales.dart';
 
 /// Selling at the counter and voiding — F1, F2, F3, F7; BR-20 to BR-35.

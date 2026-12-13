@@ -495,6 +495,24 @@ void main() {
     expect(users.last.isActive, isFalse);
   });
 
+  test('should put a name with an accent in its place, not after Z', () async {
+    // Arrange
+    await dataSource.insertFirstAdmin(
+      name: 'Rosa',
+      pin: _pin,
+      recovery: _recovery,
+    );
+    for (final name in ['Zoila', 'Ángela', 'beto']) {
+      await dataSource.insertAssistant(name: name, pin: _pin);
+    }
+
+    // Act
+    final users = await dataSource.watchUsers().first;
+
+    // Assert — the administrator first, whatever the name.
+    expect(users.map((u) => u.name), ['Rosa', 'Ángela', 'beto', 'Zoila']);
+  });
+
   test('BR-116: replaces the PIN and the recovery pair together, and ends any '
       'wait', () async {
     // Arrange

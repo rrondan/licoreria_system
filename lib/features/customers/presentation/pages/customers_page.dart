@@ -195,6 +195,7 @@ class _CustomersState extends State<_Customers> {
                       : SelectionList(
                           ids: [for (final c in customers) c.id],
                           selectedId: selected?.id,
+                          placedBy: (state.query, selected?.name),
                           itemBuilder: (index) {
                             final customer = customers[index];
                             return CustomerListRow(
@@ -214,6 +215,7 @@ class _CustomersState extends State<_Customers> {
             customer: selected,
             movements: state.movements,
             mayManage: state.mayManage,
+            whyNoPayment: state.whyNoPayment,
             canVoid: state.canVoid,
             whyCannotVoid: state.whyCannotVoid,
             isSaving: state.isSaving,

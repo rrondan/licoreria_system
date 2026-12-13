@@ -17,6 +17,7 @@ class CustomerDetailPane extends StatelessWidget {
     required this.customer,
     required this.movements,
     required this.mayManage,
+    required this.whyNoPayment,
     required this.canVoid,
     required this.whyCannotVoid,
     required this.isSaving,
@@ -33,6 +34,9 @@ class CustomerDetailPane extends StatelessWidget {
   /// Newest first; `null` until it has been read.
   final List<TabMovement>? movements;
   final bool mayManage;
+
+  /// Shown under "Cobrar fiado", which is off; `null` when it can be taken.
+  final String? whyNoPayment;
   final bool Function(TabMovement) canVoid;
   final String? Function(TabMovement) whyCannotVoid;
   final bool isSaving;
@@ -100,7 +104,7 @@ class CustomerDetailPane extends StatelessWidget {
           children: [
             if (customer.tabBalance > 0)
               FilledButton.icon(
-                onPressed: isSaving ? null : onPayment,
+                onPressed: isSaving || whyNoPayment != null ? null : onPayment,
                 icon: const Icon(Icons.payments_outlined),
                 label: const Text(CustomersStrings.recordPayment),
               ),
@@ -120,6 +124,10 @@ class CustomerDetailPane extends StatelessWidget {
             ],
           ],
         ),
+        if (whyNoPayment case final reason? when customer.tabBalance > 0) ...[
+          AppSpacing.verticalSm,
+          Text(reason, style: AppTextStyles.bodySecondary),
+        ],
         AppSpacing.verticalLg,
         const Text(CustomersStrings.history, style: AppTextStyles.label),
         const Divider(),

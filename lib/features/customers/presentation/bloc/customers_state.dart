@@ -14,6 +14,10 @@ sealed class CustomersState with _$CustomersState {
     required String? userId,
     required bool mayManage,
     required bool mayVoidOthers,
+
+    /// Whether a payment can be taken or voided now (BR-83); `null` until it
+    /// has been read.
+    SellingStatus? sellingStatus,
     @Default('') String query,
 
     /// The customer the detail shows and the arrows move from. `null` means
@@ -56,15 +60,27 @@ extension CustomersReadyView on CustomersReady {
       .where((c) => c.tabBalance > 0)
       .fold(0, (total, c) => total + c.tabBalance);
 
+  /// Why no payment can be taken now, or `null` when it can (BR-20, BR-76). The
+  /// page shows it under the button; the transaction checks again.
+  String? get whyNoPayment => switch (sellingStatus) {
+    SellingNoOpenSession() => CustomersStrings.noOpenSession,
+    SellingEarlierDaySession() => CustomersStrings.earlierDaySession,
+    SellingOpen() || null => null,
+  };
+
   bool canVoid(TabMovement movement) =>
-      _mayVoid(movement) && !movement.isOfEarlierDaySession;
+      _mayVoid(movement) && !_waitsForClose(movement);
 
   /// Why [movement], which they could void otherwise, has to wait (BR-76). The
   /// page shows it in place of the button; the transaction checks again.
   String? whyCannotVoid(TabMovement movement) =>
-      _mayVoid(movement) && movement.isOfEarlierDaySession
+      _mayVoid(movement) && _waitsForClose(movement)
       ? CustomersStrings.voidPaymentEarlierDay
       : null;
+
+  /// An earlier debt is of no session: it never waits (BR-84).
+  bool _waitsForClose(TabMovement movement) =>
+      movement.isPayment && sellingStatus is SellingEarlierDaySession;
 
   bool _mayVoid(TabMovement movement) => movement.isVoidableBy(
     userId: userId,
