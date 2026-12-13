@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rules.dart';
@@ -35,16 +36,21 @@ class UsersLocalDataSource extends BaseLocalDataSource {
   /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
   final OutboxWriter _outbox;
 
+  /// Administrators first, then by name.
   Stream<List<User>> watchUsers() {
-    final users = database.usersTable;
-    final query = database.select(users)
+    final query = database.select(database.usersTable)
       ..where((row) => row.deletedAt.isNull())
-      // `'admin' < 'assistant'`: administrators first, without a CASE.
-      ..orderBy([
-        (row) => OrderingTerm(expression: row.role),
-        (row) => OrderingTerm(expression: row.name.collate(Collate.noCase)),
-      ]);
-    return query.watch().map((rows) => rows.map(_toUser).toList());
+      ..orderBy([(row) => OrderingTerm(expression: row.id)]);
+    return query.watch().map((rows) {
+      final users = SearchText.alphabetical(
+        rows.map(_toUser),
+        textOf: (user) => user.name,
+      );
+      return [
+        for (final role in UserRole.values)
+          ...users.where((user) => user.role == role),
+      ];
+    });
   }
 
   /// The user, without credentials — for a use case that decides by role.
