@@ -387,7 +387,8 @@ since Phase 2 "start" means "after signing in".
 - The question is asked once per sign-in, not every time she returns to the catalog.
 - **It is not asked right after the first-run setup** (F10). Decided by the developer on 2026-12-13: the
   catalog is still empty, and opening a session would lock the cutoff (BR-11). It is asked from the next
-  sign-in on.
+  sign-in on. An administrator who fills in a missing store (BR-121) is not on the first run: there it is
+  asked.
 
 **BR-76 — A session left open from an earlier business day is closed before selling.**
 Decided by the shopkeeper on 2026-12-10. If nobody closed the drawer last night, the session that

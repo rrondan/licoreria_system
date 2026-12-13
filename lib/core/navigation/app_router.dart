@@ -99,7 +99,10 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
       GoRoute(
         path: '/setup/store',
         builder: (context, state) => StoreSetupPage(
-          onSaved: () => context.go('/setup'),
+          // Signed in, this is not the first run: the administrator goes to
+          // the printer too, but is offered to open the cash session (BR-75).
+          onSaved: () =>
+              context.go(currentUser.isSignedIn ? '/printer' : '/setup'),
           // Signed out, this screen may stay open: it is where the first run
           // starts. So the sign-in has to be asked for, and after signing out,
           // or [appRedirect] would send the administrator back here.

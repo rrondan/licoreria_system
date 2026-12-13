@@ -16,6 +16,7 @@ import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dar
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
 import 'package:licoreria_system/features/store/presentation/bloc/store_bloc.dart';
+import 'package:licoreria_system/features/store/presentation/pages/store_setup_page.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/sign_in_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -272,6 +273,21 @@ void _redirectTests() {
       expect(currentUser.isSignedIn, isFalse);
       expect(find.text(UsersStrings.signInTitle), findsOneWidget);
       expect(find.text('Luis'), findsOneWidget);
+    });
+
+    testWidgets('BR-75: saving it is not the first-run setup, so the app '
+        'should offer to open the cash session', (tester) async {
+      // Arrange
+      await pumpApp(tester);
+      presence.isSetUp = true;
+
+      // Act — read before the next frame, which would build the whole shell.
+      tester.widget<StoreSetupPage>(find.byType(StoreSetupPage)).onSaved();
+      final location = router.routeInformationProvider.value.uri.path;
+
+      // Assert
+      expect(location, '/printer');
+      expect(appRedirect(currentUser, presence, location), isNull);
     });
   });
 }
