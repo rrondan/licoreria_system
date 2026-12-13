@@ -205,8 +205,7 @@ Command available from settings, protected by typed confirmation.
 2. Drops all business tables.
 3. Keeps `parameters` (regulatory thresholds are not business data).
 4. Leaves `store` empty, so restarting launches the first-run wizard.
-5. Empties `users` too (from schema v3), so restarting asks for a new administrator. Until the
-   Phase 3 wizard exists, that is the "Crear administrador" screen on its own.
+5. Empties `users` too (from schema v3), so the wizard asks for a new administrator.
 
 It is the step before handover: develop and demo with seeds, reset, and the store starts clean.
 
