@@ -26,7 +26,7 @@ class BackupFilesDataSource {
   static const int retainedDays = 14;
 
   static const String _temporaryName = 'copying.tmp';
-  static final RegExp _name = RegExp(r'licoreria-\d{4}-\d{2}-\d{2}\.sqlite$');
+  static final RegExp _name = RegExp(r'^licoreria-\d{4}-\d{2}-\d{2}\.sqlite$');
 
   /// The folder of copies a USB stick has once one was made there.
   static Directory directoryOn(String driveRoot) => Directory(
@@ -182,7 +182,7 @@ class BackupFilesDataSource {
   static List<File> _copiesIn(Directory directory) => directory.existsSync()
       ? [
           for (final entry in directory.listSync())
-            if (entry is File && _name.hasMatch(entry.path)) entry,
+            if (entry is File && _name.hasMatch(_nameIn(entry))) entry,
         ]
       : [];
 

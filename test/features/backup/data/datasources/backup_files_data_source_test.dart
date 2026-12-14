@@ -86,7 +86,13 @@ void main() {
       'daily copy', () async {
     // Arrange
     files.directory.createSync();
-    for (final name in ['pre-v8-2026.sqlite', 'notas.txt']) {
+    const others = [
+      'antes-licoreria-2026-11-01.sqlite',
+      'licoreria-2026-11-01.sqlite.bak',
+      'notas.txt',
+      'pre-v8-2026.sqlite',
+    ];
+    for (final name in others) {
       File('${files.directory.path}/$name').createSync();
     }
 
@@ -96,12 +102,14 @@ void main() {
     }
 
     // Assert
-    expect(namesIn(files.directory), [
-      for (var i = 3; i <= 16; i++)
-        'licoreria-2026-12-${'$i'.padLeft(2, '0')}.sqlite',
-      'notas.txt',
-      'pre-v8-2026.sqlite',
-    ]);
+    expect(
+      namesIn(files.directory),
+      unorderedEquals([
+        ...others,
+        for (var i = 3; i <= 16; i++)
+          'licoreria-2026-12-${'$i'.padLeft(2, '0')}.sqlite',
+      ]),
+    );
   });
 
   test('BR-123: a copy that comes out damaged should be thrown away, and the '
