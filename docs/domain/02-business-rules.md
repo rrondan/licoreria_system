@@ -674,7 +674,7 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
   but only once it is whole: a copy that fails never takes the good one with it.
 - **A copy dated after today is set apart**: it is not deleted, is not one of the 14, does not go to the stick
   and is not shown as the last one. The PC's clock was wrong when it was made, or is wrong now, and the system
-  cannot tell which. Decided by the developer on 2026-12-13.
+  cannot tell which. Decided by the developer on 2026-12-13. A close dated after now does not count either.
 - It does so whoever is signed in, and also with nobody.
 - **It never holds up a sale or a close.** A close whose copy fails is a close like any other.
 - Before there are users there is nothing to copy.

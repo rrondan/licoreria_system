@@ -6,12 +6,15 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 
 /// What the backup reads from the database, and the copy itself — BR-123.
 @lazySingleton
 class BackupLocalDataSource extends BaseLocalDataSource {
-  const BackupLocalDataSource(super.database);
+  const BackupLocalDataSource(super.database, this._clock);
+
+  final Clock _clock;
 
   /// When the latest cash session was closed, again on every write to the
   /// sessions.
@@ -20,14 +23,20 @@ class BackupLocalDataSource extends BaseLocalDataSource {
       .asyncMap((_) => lastCloseAt());
 
   /// To the second: that is as precise as a file's date, which it is compared
-  /// with.
+  /// with. A close dated after now was made with the PC's clock ahead: it would
+  /// hide every real one until that day (BR-123).
   Future<DateTime?> lastCloseAt() => guard(() async {
     final sessions = database.cashSessionsTable;
     final latest = sessions.closedAt.max();
     final row =
         await (database.selectOnly(sessions)
               ..addColumns([latest])
-              ..where(sessions.deletedAt.isNull()))
+              ..where(
+                sessions.deletedAt.isNull() &
+                    sessions.closedAt.isSmallerOrEqualValue(
+                      _clock.now().millisecondsSinceEpoch,
+                    ),
+              ))
             .getSingle();
     final closedAt = row.read(latest);
     if (closedAt == null) return null;

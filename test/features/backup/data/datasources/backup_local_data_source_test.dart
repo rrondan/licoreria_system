@@ -11,6 +11,8 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 import 'package:licoreria_system/features/backup/data/datasources/backup_local_data_source.dart';
 
+import '../../../../support/fake_clock.dart';
+
 /// Over a file in a background isolate, as the app has it: that is where the
 /// copy has to work, and where drift wraps SQLite's errors.
 void main() {
@@ -26,7 +28,7 @@ void main() {
     database = AppDatabase(
       NativeDatabase.createInBackground(file('licoreria.sqlite')),
     );
-    dataSource = BackupLocalDataSource(database);
+    dataSource = BackupLocalDataSource(database, FakeClock());
   });
 
   tearDown(() async {
@@ -145,7 +147,7 @@ void main() {
     addTearDown(damaged.close);
 
     // Act & Assert — the copy, and what is read before it.
-    final source = BackupLocalDataSource(damaged);
+    final source = BackupLocalDataSource(damaged, FakeClock());
     for (final operation in [
       () => source.copyInto(file('copia.sqlite')),
       source.hasData,
@@ -184,6 +186,26 @@ void main() {
       await dataSource.lastCloseAt(),
       DateTime.fromMillisecondsSinceEpoch(1765422000000),
     );
+  });
+
+  test('BR-123: a close dated after now, from when the clock was ahead, should '
+      'not hide the ones that come', () async {
+    // Arrange
+    await DemoSeed.apply(database);
+    final ahead = tenAm.add(const Duration(days: 365));
+    await closeSession('ahead', ahead.millisecondsSinceEpoch);
+    final closes = StreamIterator(dataSource.watchLastClose());
+    addTearDown(closes.cancel);
+    await closes.moveNext();
+    expect(closes.current, isNull);
+
+    // Act
+    await closeSession('today', tenAm.millisecondsSinceEpoch);
+
+    // Assert
+    await closes.moveNext();
+    expect(closes.current, tenAm);
+    expect(await dataSource.lastCloseAt(), tenAm);
   });
 
   test('BR-123: should say each time a session closes', () async {
