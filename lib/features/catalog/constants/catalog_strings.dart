@@ -85,6 +85,8 @@ abstract final class CatalogStrings {
 
   static const String filterRestock = 'Por reponer';
 
+  static const String filterPendingReview = 'Por revisar';
+
   static const String filterInactive = 'Inactivos';
 
   /// `{label}` is the chip's name and `{count}` how many products it holds.

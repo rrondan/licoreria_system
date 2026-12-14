@@ -462,4 +462,58 @@ void main() {
     expect(find.text(CatalogStrings.editProduct), findsNothing);
     expect(find.text(CatalogStrings.deactivateProduct), findsNothing);
   });
+
+  testWidgets('R8: should explain an empty pending review filter', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([buildEntry()]));
+    await pumpCatalog(tester);
+
+    // Act
+    await tester.tap(find.text('Por revisar · 0'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inTable(find.text(CatalogStrings.emptyFilter)), findsOneWidget);
+
+    // With something typed, the usual "no match" sentence.
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(
+      inTable(find.text('Ningún producto coincide con "zzzz".')),
+      findsOneWidget,
+    );
+    expect(find.text(CatalogStrings.emptyFilter), findsNothing);
+  });
+
+  testWidgets('R10: should give the assistant the same filter and count', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(
+          product: buildProduct(id: 'a', name: 'Cerveza Pilsen'),
+        ),
+        buildEntry(
+          product: buildProduct(
+            id: 'b',
+            name: 'Ron nuevo',
+            pendingReview: true,
+          ),
+        ),
+      ]),
+    );
+    await pumpCatalog(tester, canEdit: false);
+
+    // Act
+    await tester.tap(find.text('Por revisar · 1'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inTable(find.text('Ron nuevo')), findsOneWidget);
+    expect(find.text('Cerveza Pilsen'), findsNothing);
+  });
 }
