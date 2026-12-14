@@ -40,6 +40,10 @@ enum Permission {
 
   /// Correcting the store's data (BR-121, decided 2026-12-12).
   editStore,
+
+  /// Copying the database by hand and to a USB stick, which takes the business's
+  /// data away (BR-126, decided 2026-12-13). The automatic copies need nobody.
+  manageBackups,
 }
 
 /// The whole permission model, as a pure function of the role.
@@ -56,6 +60,7 @@ extension RolePermissions on UserRole {
       Permission.voidOthersTabPayments => false,
       Permission.configurePrinter => false,
       Permission.editStore => false,
+      Permission.manageBackups => false,
     },
   };
 }

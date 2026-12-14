@@ -59,6 +59,7 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |
 | 0039 | Validate forms per field, on Save, then live while she fixes them | Accepted |
 | 0040 | Run CI once per change, and not for changes to documents only | Accepted |
+| 0041 | Back up with `VACUUM INTO`, check each copy, and recognize the stick by its folder | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -71,13 +72,17 @@ exit condition: `Accepted` once the shopkeeper's side approved the PR and their 
 answered or moved to `status.md`. Both held on 2026-12-09, when PR #3 was approved and merged, and no
 ADR was `Proposed` after that until **0039**, which waited on the cash-session pull request (#6)
 with the exit condition written in its header. It held on 2026-12-10, when PR #6 was approved and
-merged. **0040** was accepted by the project owner on 2026-12-11, before its pull request was opened.
+merged. **0040** was accepted by the project owner on 2026-12-11, before its pull request was opened, and
+**0041** on 2026-12-13, with the plan of the backup.
 No ADR is `Proposed` today.
 
 ## How to add an ADR
 
 Sequential numbering, never reusing numbers. An accepted ADR is not edited: if the decision changes,
 a new one is written and the old one moves to `Superseded by ADR-XXXX`.
+
+A dated note may clarify an accepted ADR or record a detail decided later. If it changes the decision
+itself, a new ADR is written.
 
 Format:
 

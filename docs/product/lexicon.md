@@ -168,7 +168,8 @@ how they land in the code without losing anything.
 | Ticket sin imprimir / ticket en cola | Print job | `PrintJob` |
 | — (not seen by her) | Queued print | `QueuedPrint` |
 | Parámetros | Parameters | `Parameter` |
-| Respaldo | Backup | `backup` |
+| Respaldo, copia | Backup | `backup` |
+| Memoria USB | USB stick | `UsbDrive` |
 | Sembrado / seeds | Seed | `seed` |
 
 ## 10b. Prose terms

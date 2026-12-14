@@ -524,7 +524,8 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 - void a tab payment someone else took (BR-83);
 - choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
   Decided by the developer on 2026-12-11: it is a setting of the PC, like the users;
-- correct the store's data (BR-121).
+- correct the store's data (BR-121);
+- see the backups or make one by hand (BR-126).
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
@@ -657,6 +658,47 @@ Decided by the developer on 2026-12-12, with the plan of the first-run wizard (F
 **BR-122 — A RUC has 11 digits, and the last one checks the others.**
 The check digit catches nearly every slip while typing it. What the first two digits say about the
 taxpayer is not checked.
+
+---
+
+## 16. Backup
+
+Decided by the developer on 2026-12-13, with the plan of the backup. How it is done is in ADR-0041, and how to
+put a copy back, in `docs/product/04-restoring-a-backup.md`.
+
+**BR-123 — The system copies its data by itself.**
+- It makes a copy **when a cash session closes**, and **when the last copy is of an earlier business day**
+  (§2). It looks on start, on every close and every hour, so an app left open for days still copies, and a
+  copy that failed is tried again.
+- **One copy per business day, the last 14 days.** A later copy of the day takes the place of the earlier one,
+  but only once it is whole: a copy that fails never takes the good one with it.
+- **A copy dated after today is set apart**: it is not deleted, is not one of the 14, does not go to the stick
+  and is not shown as the last one. The PC's clock was wrong when it was made, or is wrong now, and the system
+  cannot tell which. Decided by the developer on 2026-12-13.
+- It does so whoever is signed in, and also with nobody.
+- **It never holds up a sale or a close.** A close whose copy fails is a close like any other.
+- Before there are users there is nothing to copy.
+
+**BR-124 — The copy on a USB stick starts with a button, and goes on by itself.**
+- The first time, the administrator takes "Copiar a USB". With several sticks connected, it asks which.
+- From then on the system recognizes that stick by its folder of copies. If it is connected when an automatic
+  copy is made, the copy goes there too. A stick that never had one is never written to without being asked.
+- The stick also keeps the last 14 days. Nothing else on it is touched.
+- Only removable sticks are offered. An external hard disk is not.
+
+**BR-125 — What is missing is said on the dark bar, to both roles.**
+- When a copy on the PC fails, when the copy to the stick fails, and when **7 days** go by with no copy on a
+  stick. With none ever made, the 7 days count from the oldest copy on the PC. If the last one is dated after
+  now, the clock was wrong then, and the notice shows at once.
+- A failure stays until a copy works. One notice at a time, the worst first.
+- The assistant sees it too, to tell the administrator.
+
+**BR-126 — Only the administrator sees the backups and makes one by hand.**
+- "Respaldo", in the user menu, shows when the last copies were made, and "Copiar a USB", "Copiar ahora" and
+  "Abrir carpeta". The assistant does not see it (BR-113).
+- **The copy is not encrypted.** Whoever has the stick can read the sales and the customers' data, and the
+  screen says to keep it somewhere safe.
+- A copy is put back by hand, with the app closed. There is no button for it yet.
 
 ---
 

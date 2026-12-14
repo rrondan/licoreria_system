@@ -9,6 +9,8 @@ import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
+import 'package:licoreria_system/features/backup/presentation/pages/backup_page.dart';
+import 'package:licoreria_system/features/backup/presentation/pages/backup_status_entry.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/bulk_load_page.dart';
@@ -125,6 +127,11 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
+          backupStatus: BackupStatusEntry(
+            onOpen: currentUser.can(Permission.manageBackups)
+                ? () => context.go('/backup')
+                : null,
+          ),
           printStatus: const PrintStatusEntry(),
           cashStatus: CashStatusEntry(
             offersToOpen: state.uri.toString() != setupEndLocation,
@@ -213,6 +220,13 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
                     builder: (context, state) => restricted(
                       Permission.editStore,
                       const StoreSettingsPage(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'backup',
+                    builder: (context, state) => restricted(
+                      Permission.manageBackups,
+                      const BackupPage(),
                     ),
                   ),
                 ],

@@ -62,6 +62,11 @@ dependencies:
   # migration test — the one safeguard standing between a schema change and a real
   # business's sales history. Revisit together with the freezed 4 upgrade.
   drift: 2.34.0
+
+  # Already in the graph through drift, which is what brings the native library;
+  # declared because the backup opens its copies on their own to check them
+  # (ADR-0041). Not `sqlite3_flutter_libs`, which stays out.
+  sqlite3: ^3.5.1
   freezed_annotation: ^3.1.0
 
   # State (ADR-0002) and dependency injection (ADR-0005). One flat container, no
