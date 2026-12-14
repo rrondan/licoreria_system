@@ -220,7 +220,7 @@ the spot (BR-115).
 
 **Pending review** — *"pendiente de revisión"*
 The mark on a product the assistant created mid-sale (BR-114). The administrator confirms or
-corrects it, and saving it in the product form clears the mark.
+corrects it, and saving it in the product form clears the mark. On screen it reads *"Por revisar"*.
 → `products.pending_review`
 
 **Recovery code** — *"código de recuperación"*

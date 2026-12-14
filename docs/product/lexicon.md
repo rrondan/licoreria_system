@@ -88,7 +88,7 @@ how they land in the code without losing anything.
 | Quién atiende | Current user | `CurrentUser` |
 | Cambiar usuario | Switch user | `CurrentUser.signOut` |
 | Permiso | Permission | `Permission` |
-| Pendiente de revisión | Pending review | `pendingReview` / `products.pending_review` (BR-114) |
+| Pendiente de revisión, "Por revisar" on screen | Pending review | `pendingReview` / `products.pending_review`, `CatalogFilter.pendingReview` (BR-114) |
 | Código de recuperación | Recovery code | `recoveryCode` / `users.recovery_hash` (BR-116) |
 | Fiado | Tab | `Tab` |
 | Cargo (de fiado) | Charge | `charge` |

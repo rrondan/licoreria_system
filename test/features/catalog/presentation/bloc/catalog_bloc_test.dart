@@ -151,6 +151,153 @@ void main() {
     );
   });
 
+  group('pending review filter (BR-114)', () {
+    final pending = buildEntry(
+      product: buildProduct(
+        id: 'p-new',
+        name: 'Ron nuevo',
+        pendingReview: true,
+      ),
+    );
+    final otherPending = buildEntry(
+      product: buildProduct(
+        id: 'p-new-2',
+        name: 'Vino nuevo',
+        pendingReview: true,
+      ),
+    );
+    final inactivePending = buildEntry(
+      product: buildProduct(
+        id: 'p-off-new',
+        name: 'Pisco nuevo',
+        isActive: false,
+        pendingReview: true,
+      ),
+    );
+
+    CatalogState pendingState({String searchTerm = ''}) => CatalogState.ready(
+      products: [pilsen, pending, inactivePending, otherPending],
+      filter: const CatalogFilter.pendingReview(),
+      searchTerm: searchTerm,
+    );
+
+    test('should admit only active products pending review', () {
+      // Act & Assert — a reviewed one and a deactivated one stay out.
+      expect(pendingState().visibleProducts, [pending, otherPending]);
+    });
+
+    test('should combine with the search term', () {
+      // Act & Assert
+      expect(pendingState(searchTerm: 'vino').visibleProducts, [otherPending]);
+      expect(pendingState(searchTerm: 'pilsen').visibleProducts, isEmpty);
+    });
+
+    test('BR-114: should count with an empty search whatever is typed', () {
+      // Act & Assert
+      expect(
+        pendingState(searchTerm: 'vino')
+            .countFor(const CatalogFilter.pendingReview()),
+        2,
+      );
+    });
+
+    blocTest<CatalogBloc, CatalogState>(
+      'ADR-0038: a barcode lookup from this filter should go back to all',
+      build: () {
+        when(() => repository.watchCatalog())
+            .thenAnswer((_) => Stream.value([pilsen, pending]));
+        when(() => repository.findByBarcode(any()))
+            .thenAnswer((_) async => Success(pilsen));
+        return build();
+      },
+      act: (bloc) async {
+        await open(bloc);
+        bloc
+          ..add(
+            const CatalogEvent.filterSelected(CatalogFilter.pendingReview()),
+          )
+          ..add(const CatalogEvent.barcodeSubmitted('7750182001019'));
+      },
+      skip: 2,
+      expect: () => [
+        isA<CatalogReady>()
+            .having(
+              (state) => state.filter,
+              'filter',
+              const CatalogFilter.all(),
+            )
+            .having((state) => state.selectedEntry, 'selected', pilsen),
+      ],
+    );
+
+    group('the selection follows what the pane shows', () {
+      late StreamController<List<ProductWithPackagings>> catalog;
+
+      setUp(() {
+        catalog = StreamController<List<ProductWithPackagings>>();
+        addTearDown(catalog.close);
+        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+      });
+
+      /// The "Por revisar" chip with the second of its products selected.
+      Future<void> selectSecond(
+        CatalogBloc bloc,
+        List<ProductWithPackagings> products,
+      ) async {
+        await open(bloc);
+        catalog.add(products);
+        await Future<void>.delayed(Duration.zero);
+        bloc
+          ..add(
+            const CatalogEvent.filterSelected(CatalogFilter.pendingReview()),
+          )
+          ..add(const CatalogEvent.productSelected('p-new-2'));
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      blocTest<CatalogBloc, CatalogState>(
+        'BR-114: after a save takes it out of the filter, "Todas" should stay '
+        'on the product the pane fell back to',
+        build: build,
+        act: (bloc) async {
+          await selectSecond(bloc, [pilsen, pending, otherPending]);
+          final reviewed = otherPending.copyWith(
+            product: otherPending.product.copyWith(pendingReview: false),
+          );
+          catalog.add([pilsen, pending, reviewed]);
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const CatalogEvent.filterSelected(CatalogFilter.all()));
+        },
+        verify: (bloc) => expect(bloc.state.selectedEntry, pending),
+      );
+
+      blocTest<CatalogBloc, CatalogState>(
+        'BR-114: after deactivating it from "Por revisar", "Inactivos" should '
+        'show its first row, not the deactivated product',
+        build: () {
+          when(() => repository.setProductActive('p-new-2', isActive: false))
+              .thenAnswer((_) async => const Success(null));
+          return build();
+        },
+        act: (bloc) async {
+          await selectSecond(bloc, [inactivePending, pending, otherPending]);
+          bloc.add(const CatalogEvent.productActiveToggled('p-new-2', false));
+          await Future<void>.delayed(Duration.zero);
+          catalog.add([
+            inactivePending,
+            pending,
+            otherPending.copyWith(
+              product: otherPending.product.copyWith(isActive: false),
+            ),
+          ]);
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const CatalogEvent.filterSelected(CatalogFilter.inactive()));
+        },
+        verify: (bloc) => expect(bloc.state.selectedEntry, inactivePending),
+      );
+    });
+  });
+
   group('selection', () {
     test('should show the first visible row when nothing is selected', () {
       // Act & Assert — the pane is never empty while the table is not.

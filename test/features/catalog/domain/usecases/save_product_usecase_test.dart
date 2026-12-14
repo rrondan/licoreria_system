@@ -391,6 +391,39 @@ void main() {
       );
     });
 
+    test('BR-113: refuses an assistant saving an existing product that is '
+        'pending review', () async {
+      // Arrange
+      stubSave();
+      final assistantUseCase = SaveProductUseCase(
+        repository,
+        signedInAssistant(),
+      );
+
+      // Act
+      final result = await assistantUseCase(
+        SaveProductParams(
+          product: buildProduct(pendingReview: true),
+          isNew: false,
+          packagings: packagings,
+          returnableLinksByPackagingId: const {},
+        ),
+      );
+
+      // Assert
+      expect(result.errorOrNull?.code, 'BR-113');
+      verifyNever(
+        () => repository.saveProduct(
+          product: any(named: 'product'),
+          isNew: any(named: 'isNew'),
+          packagings: any(named: 'packagings'),
+          returnableLinksByPackagingId: any(
+            named: 'returnableLinksByPackagingId',
+          ),
+        ),
+      );
+    });
+
     test('BR-114: lets an assistant create a product pending review, and '
         'records who created it', () async {
       // Arrange

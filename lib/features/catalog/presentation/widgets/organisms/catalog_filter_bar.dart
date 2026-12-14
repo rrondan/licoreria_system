@@ -7,8 +7,8 @@ import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc
 import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
 
 /// The chips above the catalog table: every category with its count, then the
-/// two cross-cutting slices — what needs restocking (BR-64) and what is
-/// inactive (ADR-0038).
+/// three cross-cutting slices — what needs restocking (BR-64), what awaits
+/// review (BR-114) and what is inactive (ADR-0038).
 ///
 /// The counts are the catalog's, not the search's: "Cerveza · 4" says how many
 /// beers the store carries, whatever she has typed.
@@ -53,6 +53,10 @@ class CatalogFilterBar extends StatelessWidget {
           CatalogStrings.filterRestock,
           const CatalogFilter.restock(),
           isWarning: true,
+        ),
+        pill(
+          CatalogStrings.filterPendingReview,
+          const CatalogFilter.pendingReview(),
         ),
         pill(CatalogStrings.filterInactive, const CatalogFilter.inactive()),
       ],
