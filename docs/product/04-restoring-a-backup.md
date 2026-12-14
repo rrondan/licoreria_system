@@ -37,9 +37,11 @@ would replace the old ones.
 4. **Copy** the chosen file from `backups`, or from the stick, into `Documentos\LicoreriaSystem`. Copy it; do
    not move it, so that the backup stays where it was.
 5. Rename it to `licoreria.sqlite`.
-6. Open the app and sign in with the same PIN as always.
-7. Check the last sale in "Ventas", and the cash session. If it was open when the copy was made, it is open
-   again.
+6. **Take the stick out**, if it is connected. On opening, the app makes a copy and takes it to the stick: if the
+   copy you chose was an old one, it could replace today's there.
+7. Open the app and sign in with the same PIN as always.
+8. Check the last sale in "Ventas", and the cash session. If it was open when the copy was made, it is open
+   again. Only when all is right, connect the stick again.
 
 On a new PC the printer has to be chosen again in "Impresora": that setting belongs to the PC and is not in the
 copy.
