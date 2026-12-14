@@ -13,6 +13,9 @@ $name = "Licorer$([char]0xED)a"
 $app = "$env:LOCALAPPDATA\Programs\LicoreriaSystem"
 $exe = "$app\licoreria_system.exe"
 $data = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'LicoreriaSystem'
+# Where the chosen printer is kept (ADR-0021). The names in Runner.rc are this
+# folder: if they change, an update forgets it.
+$preferences = "$env:APPDATA\LicoreriaSystem\LicoreriaSystem"
 $shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"),
     (Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk")
@@ -61,8 +64,8 @@ function Stop-App($process) {
     if (-not $process.WaitForExit(30000)) { throw 'FAILED: the app did not close' }
 }
 
-if ((Test-Path $data) -or (Test-Path $app) -or (Get-Installed)) {
-    throw "This PC has the app or its data ($data): run it on one that can be thrown away."
+if ((Test-Path $data) -or (Test-Path $preferences) -or (Test-Path $app) -or (Get-Installed)) {
+    throw "This PC has the app or its data ($data, $preferences): run it on one that can be thrown away."
 }
 
 '--- Install'
@@ -80,16 +83,25 @@ Assert-That (@($runtime).Count -ge 3) 'the Visual C++ runtime is loaded'
 Assert-That (-not ($runtime | Where-Object { $_.FileName -notlike "$app\*" })) 'and it is the one that was installed'
 Assert-That ((Invoke-Silently $Installer) -ne 0) 'it does not update while the app is open'
 Assert-That (-not $process.HasExited) 'nor closes the app'
+$second = Start-Process $exe -PassThru
+Assert-That ($second.WaitForExit(30000)) 'a second start ends by itself'
+Assert-That (-not $process.HasExited) 'and leaves the first one open'
+[void] $process.CloseMainWindow()
+$process = Start-App
+'ok: it opens again right after closing it'
 Stop-App $process
+Assert-That (Test-Path $preferences) 'the preferences are in their folder'
 
 '--- Update'
 $before = Get-DataState
+Set-Content "$preferences\shared_preferences.json" '{"installer.test":"kept"}'
 Set-Content "$app\data\left-over.txt" 'from an earlier version'
 Assert-That ((Invoke-Silently $Installer) -eq 0) 'it installs over itself'
 Assert-That (-not (Test-Path "$app\data\left-over.txt")) 'what the earlier version left is gone'
 Assert-That ((Get-DataState) -eq $before) 'the data is the same'
 Stop-App (Start-App)
 'ok: the app opens again'
+Assert-That ((Get-Content "$preferences\shared_preferences.json" -Raw) -like '*"kept"*') 'the preferences are the same'
 
 '--- An older installer'
 $key = (Get-Installed).PSPath
