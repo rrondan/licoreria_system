@@ -325,6 +325,43 @@ void main() {
     );
   });
 
+  test('BR-125: not knowing whether a copy is due should be said, until it is '
+      'known again', () async {
+    // Arrange
+    final seen = await listen();
+    when(database.lastCloseAt).thenAnswer((_) async => null);
+    when(database.hasData).thenThrow(failure);
+
+    // Act — as `AutomaticBackup` does after each check.
+    expect((await repository.readSchedule()).errorOrNull, failure);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen.last.failure, 'lleno');
+
+    when(database.hasData).thenAnswer((_) async => true);
+    await repository.readSchedule();
+    repository.refresh();
+    await pumpEventQueue();
+    expect(seen.last.failure, isNull);
+  });
+
+  test(
+    'BR-125: a copy that failed should still be said when whether one is due '
+    'can be read',
+    () async {
+      whenStoring().thenThrow(failure);
+      when(database.hasData).thenAnswer((_) async => true);
+      when(database.lastCloseAt).thenAnswer((_) async => null);
+      await repository.makeCopy();
+
+      await repository.readSchedule();
+
+      expect((await repository.watchStatus().first).failure, 'lleno');
+    },
+  );
+
   test('ADR-0033: should not repeat a close it already said', () async {
     when(database.watchLastClose)
         .thenAnswer((_) => Stream.fromIterable([null, null, tenAm, tenAm]));

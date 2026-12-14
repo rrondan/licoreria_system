@@ -43,6 +43,9 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
 
   String? _failure;
 
+  /// Why it could not be known whether a copy is due: none is made meanwhile.
+  String? _scheduleFailure;
+
   /// Kept in the settings too, for the next start. This one is for when they
   /// cannot be written.
   String? _usbFailure;
@@ -68,7 +71,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         lastUsbCopyAt: lastUsbCopyAt,
         oldestCopyAt: copies.firstOrNull,
       ),
-      failure: _failure,
+      failure: _failure ?? _scheduleFailure,
       usbFailure: _usbFailure ?? await _settings.usbFailure(),
     );
   }
@@ -80,14 +83,18 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   Stream<DateTime?> watchLastClose() => _database.watchLastClose().distinct();
 
   @override
-  Future<Result<BackupSchedule, AppError>> readSchedule() => guard(
-    () async => BackupSchedule(
-      hasData: await _database.hasData(),
-      lastCopyAt: _files.copyTimes(today: await _today()).lastOrNull,
-      lastCloseAt: await _database.lastCloseAt(),
-      cutoffMinutes: await _database.cutoffMinutes(),
-    ),
-  );
+  Future<Result<BackupSchedule, AppError>> readSchedule() async {
+    final result = await guard(
+      () async => BackupSchedule(
+        hasData: await _database.hasData(),
+        lastCopyAt: _files.copyTimes(today: await _today()).lastOrNull,
+        lastCloseAt: await _database.lastCloseAt(),
+        cutoffMinutes: await _database.cutoffMinutes(),
+      ),
+    );
+    _scheduleFailure = result.errorOrNull?.message;
+    return result;
+  }
 
   @override
   Future<Result<void, AppError>> makeCopy() => _oneAtATime(() async {
