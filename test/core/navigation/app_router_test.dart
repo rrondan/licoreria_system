@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +13,24 @@ import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/backup/presentation/bloc/backup_bloc.dart';
 import 'package:licoreria_system/features/backup/presentation/pages/backup_status_entry.dart';
+import 'package:licoreria_system/features/cash/presentation/bloc/cash_session_bloc.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
+import 'package:licoreria_system/features/printing/presentation/bloc/print_queue_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
@@ -22,6 +40,8 @@ import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/sign_in_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/cash_mocks.dart';
+import '../../support/catalog_fixtures.dart';
 import '../../support/store_fixtures.dart';
 import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
@@ -82,6 +102,7 @@ void main() {
 
   _redirectTests();
   _restrictedTests();
+  _catalogViewTests();
 
   // ADR-0013: Venta, Caja, Ventas (2026-12-11) and Clientes (2026-12-12) are
   // tabs of the shell, not screens over the catalog, so each is the root of
@@ -419,3 +440,232 @@ void _restrictedTests() {
     });
   });
 }
+
+/// R6 of the pending-review spec (BR-114): the catalog stays mounted under the
+/// product form, so she comes back to the chip and the term she left.
+///
+/// The app's own router and pages; only the data and the dark bar's blocs are
+/// stood in for.
+void _catalogViewTests() {
+  group('the catalog keeps its view across the product form', () {
+    late GoRouter router;
+    late _CatalogInMemory catalog;
+
+    setUp(() {
+      final admin = signedInAdmin();
+      router = buildAppRouter(admin, StorePresence(isSetUp: true));
+      catalog = _CatalogInMemory([
+        for (final (id, name, pending) in [
+          ('a', 'Ron nuevo', true),
+          ('b', 'Ron viejo', true),
+          ('c', 'Ron añejo', true),
+          ('d', 'Cerveza Pilsen', false),
+        ])
+          buildEntry(
+            product: buildProduct(id: id, name: name, pendingReview: pending),
+          ),
+      ]);
+      final repository = catalog.repository;
+
+      final backup = _MockBackupBloc();
+      when(() => backup.state).thenReturn(const BackupState.loading());
+      final prints = _MockPrintQueueBloc();
+      when(() => prints.state).thenReturn(const PrintQueueState.loading());
+      final cash = MockCashSessionBloc();
+      when(() => cash.state).thenReturn(const CashSessionState.loading());
+
+      getIt
+        ..registerFactory(
+          () => CatalogBloc(
+            repository,
+            SetProductActiveUseCase(repository, admin),
+          ),
+        )
+        ..registerFactory(
+          () => ProductFormBloc(
+            repository,
+            SaveProductUseCase(repository, admin),
+            SetPackagingActiveUseCase(repository, admin),
+          ),
+        )
+        ..registerFactory<BackupBloc>(() => backup)
+        ..registerFactory<PrintQueueBloc>(() => prints)
+        ..registerFactory<CashSessionBloc>(() => cash);
+    });
+
+    tearDown(() async {
+      await getIt.unregister<CatalogBloc>();
+      await getIt.unregister<ProductFormBloc>();
+      await getIt.unregister<BackupBloc>();
+      await getIt.unregister<PrintQueueBloc>();
+      await getIt.unregister<CashSessionBloc>();
+      router.dispose();
+      await catalog.close();
+    });
+
+    Finder inTable(Finder finder) =>
+        find.descendant(of: find.byType(CatalogTable), matching: finder);
+
+    Finder inPane(Finder finder) =>
+        find.descendant(of: find.byType(CatalogDetailPane), matching: finder);
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pumpCatalog(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// The "Por revisar" chip and a term, then the form of the second row.
+    Future<void> openSecondPending(WidgetTester tester) async {
+      await pumpCatalog(tester);
+      await tap(tester, find.text('Por revisar · 3'));
+      await tester.enterText(find.byType(TextField), 'ron');
+      await tester.pumpAndSettle();
+      await tap(tester, inTable(find.text('Ron viejo')));
+      await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+      expect(find.byType(ProductFormPage), findsOneWidget);
+    }
+
+    void expectView(WidgetTester tester, {required String chip}) {
+      expect(find.byType(ProductFormPage), findsNothing);
+      expect(
+        tester
+            .widget<FilterPill>(find.widgetWithText(FilterPill, chip))
+            .isSelected,
+        isTrue,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'ron',
+      );
+      expect(inTable(find.text('Cerveza Pilsen')), findsNothing);
+    }
+
+    String? selectedRow(WidgetTester tester) => tester
+        .widget<CatalogTable>(find.byType(CatalogTable))
+        .selectedProductId;
+
+    testWidgets('R6: after saving, the chip and the term stay and the first '
+        'product left is selected', (tester) async {
+      // Arrange
+      await openSecondPending(tester);
+
+      // Act
+      await tap(tester, find.text(CatalogStrings.saveProduct));
+
+      // Assert
+      expectView(tester, chip: 'Por revisar · 2');
+      expect(inTable(find.text('Ron viejo')), findsNothing);
+      expect(selectedRow(tester), 'a');
+      expect(inPane(find.text('Ron nuevo')), findsOneWidget);
+
+      // Act — the other two, one after the other.
+      for (var i = 0; i < 2; i++) {
+        // "Producto guardado." covers the pane's buttons until it leaves.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+        await tap(tester, find.text(CatalogStrings.saveProduct));
+      }
+
+      // Assert — nothing left, and the view is still hers.
+      expectView(tester, chip: 'Por revisar · 0');
+      expect(find.text(CatalogStrings.noProductSelected), findsOneWidget);
+    });
+
+    testWidgets('R6: going back should leave the view as it was', (
+      tester,
+    ) async {
+      // Arrange
+      await openSecondPending(tester);
+
+      // Act
+      await tap(tester, find.byType(BackButton));
+
+      // Assert
+      expectView(tester, chip: 'Por revisar · 3');
+      expect(selectedRow(tester), 'b');
+      expect(inPane(find.text('Ron viejo')), findsOneWidget);
+    });
+
+    testWidgets('R6: a saved product still in the view should stay selected', (
+      tester,
+    ) async {
+      // Arrange — "Todas", where saving removes nothing.
+      await pumpCatalog(tester);
+      await tap(tester, inTable(find.text('Ron viejo')));
+      await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+
+      // Act
+      await tap(tester, find.text(CatalogStrings.saveProduct));
+
+      // Assert
+      expect(selectedRow(tester), 'b');
+      expect(inPane(find.text('Ron viejo')), findsOneWidget);
+    });
+  });
+}
+
+/// A repository whose stream replays the catalog and follows its saves, as the
+/// real one does.
+class _CatalogInMemory {
+  _CatalogInMemory(this._entries) {
+    registerFallbackValue(buildProduct());
+    when(repository.watchCatalog).thenAnswer(
+      (_) => Stream.multi((listener) {
+        listener.add(_entries);
+        final subscription = _changes.stream.listen(listener.add);
+        listener.onCancel = subscription.cancel;
+      }),
+    );
+    when(repository.watchCategories)
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    when(() => repository.findReturnableLinks(any()))
+        .thenAnswer((_) async => const Success({}));
+    when(() => repository.findPackagingsLinkingTo(any()))
+        .thenAnswer((_) async => const Success([]));
+    when(
+      () => repository.saveProduct(
+        product: any(named: 'product'),
+        isNew: any(named: 'isNew'),
+        packagings: any(named: 'packagings'),
+        returnableLinksByPackagingId: any(
+          named: 'returnableLinksByPackagingId',
+        ),
+      ),
+    ).thenAnswer((invocation) async {
+      final product = invocation.namedArguments[#product] as Product;
+      final saved = buildEntry(product: product);
+      _entries = [
+        for (final entry in _entries)
+          if (entry.product.id == product.id) saved else entry,
+      ];
+      _changes.add(_entries);
+      return Success(saved);
+    });
+  }
+
+  final repository = _MockCatalogRepository();
+  final _changes = StreamController<List<ProductWithPackagings>>.broadcast();
+  List<ProductWithPackagings> _entries;
+
+  Future<void> close() => _changes.close();
+}
+
+class _MockCatalogRepository extends Mock implements CatalogRepository {}
+
+class _MockBackupBloc extends MockBloc<BackupEvent, BackupState>
+    implements BackupBloc {}
+
+class _MockPrintQueueBloc extends MockBloc<PrintQueueEvent, PrintQueueState>
+    implements PrintQueueBloc {}
