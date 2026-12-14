@@ -15,6 +15,8 @@ to get it:
 - **On the development PC**, with Inno Setup 6: `powershell -ExecutionPolicy Bypass -File installer/build.ps1`.
 
 Before building one for the store, raise `version` in `pubspec.yaml`: the installer takes its number from there.
+Raise one of the three numbers before the `+`. What follows the `+` does not count: `0.9.0+1` and `0.9.0+2` are the
+same version for the installer.
 
 ## Before the first installation
 
@@ -47,8 +49,9 @@ the front.
 If the update changes the database, the app makes a copy of it before, in `backups`, with a name that starts with
 `pre-v`.
 
-**An older version does not install over a newer one**: the database may have changed already, and the older app
-would not understand it.
+**Never go back to an older version**: the database may have changed already, and the older app would not
+understand it. The installer refuses it. If the newer one was uninstalled first, the older one does install, and the
+app says "Esta versión de Licorería es más antigua que tus datos". Nothing was changed: install the newer one.
 
 ## Uninstalling
 
