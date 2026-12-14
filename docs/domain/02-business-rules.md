@@ -693,7 +693,10 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
   stick. With none ever made, the 7 days count from the oldest copy on the PC. If the last one is dated after
   now, the clock was wrong then, and the notice shows at once.
 - Not being able to read the copies, or whether one is due, is said like a copy that failed.
-- A failure stays until a copy works, also when the app is started again. One notice at a time, the worst first.
+- A failure stays until a copy works. The one of the stick also stays when the app is started again. The one of
+  the PC does not need to: on start, a copy that is due is tried again. What is forgotten is a "Copiar ahora" that
+  failed with no copy due. Decided by the developer on 2026-12-14.
+- One notice at a time, the worst first.
 - The assistant sees it too, to tell the administrator.
 
 **BR-126 — Only the administrator sees the backups and makes one by hand.**
