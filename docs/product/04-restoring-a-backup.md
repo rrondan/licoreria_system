@@ -35,7 +35,7 @@ would replace the old ones.
    whose name starts with `licoreria.sqlite`, such as `licoreria.sqlite-journal`. Do not delete them, and do not
    leave any behind: what is left would be mixed with the copy. If there is already an `anterior`, call the new
    one `anterior 2`, `anterior 3` and so on. **Never move them into one that has files**: they would replace
-   what was there at first.
+   what was there at first. Write down the name of the folder: it holds what the PC had before this restore.
 4. **Copy** the chosen file from `backups`, or from the stick, into `Documentos\LicoreriaSystem`. Copy it; do
    not move it, so that the backup stays where it was.
 5. Rename it to `licoreria.sqlite`.
@@ -49,4 +49,5 @@ On a new PC the printer has to be chosen again in "Impresora": that setting belo
 copy.
 
 If the app does not open, or what it shows is wrong, close it and repeat from step 2 with the copy of the day
-before, **with another new folder in step 3**. What was there at first is still in the first one, `anterior`.
+before, **with another new folder in step 3**. What was there at first is still in the first folder you created
+this time, the one you wrote down. It is not always `anterior`: that one can be from an earlier restore.
