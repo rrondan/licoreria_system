@@ -1,3 +1,4 @@
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart' show SqliteException;
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -41,6 +42,10 @@ abstract class BaseLocalDataSource {
   /// converts it into a `Result`, which keeps this class free of the `Result` type
   /// and the repository free of `SqliteException`.
   ///
+  /// The app's database runs in an isolate of its own, and drift wraps what fails
+  /// there in a `DriftRemoteException`. The in-memory database of the tests has
+  /// none, which is how every message here was once lost in the app (2026-12-13).
+  ///
   /// [context] is a short label naming the operation — `'watchProducts'`. It never
   /// reaches the screen; it exists so a log line says which call failed.
   Future<T> guard<T>(Future<T> Function() operation, {String? context}) async {
@@ -56,6 +61,18 @@ abstract class BaseLocalDataSource {
         exception,
         context: _describe(context, stackTrace),
       );
+    } on DriftRemoteException catch (exception, stackTrace) {
+      final described = _describe(context, stackTrace);
+      throw switch (exception.remoteCause) {
+        final SqliteException cause => mapSqliteException(
+          cause,
+          context: described,
+        ),
+        final cause => AppErrorFactories.unexpected(
+          code: cause.runtimeType.toString(),
+          context: described,
+        ),
+      };
     } catch (exception, stackTrace) {
       // The explicit fallback. Not `on Exception`: that would miss an `Error`, and
       // a bug reaching this point still has to arrive somewhere legible rather

@@ -1,4 +1,6 @@
-import 'package:drift/native.dart' show SqliteException;
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
@@ -186,6 +188,42 @@ void main() {
         // A nested guard, or a subclass raising a domain rule, must arrive intact.
         // Reclassifying is exactly the loss of information ADR-0004 rejects.
         await expectLater(failing, throwsA(same(original)));
+      },
+    );
+
+    test(
+      'should classify the same when the database runs in the background, as '
+      'it does in the app',
+      () async {
+        // Arrange — drift wraps what comes from its isolate, and the in-memory
+        // database of the other tests has none.
+        final directory = Directory.systemTemp.createTempSync('licoreria');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final background = AppDatabase(
+          NativeDatabase.createInBackground(
+            File('${directory.path}/db.sqlite'),
+          ),
+        );
+        addTearDown(background.close);
+        await background
+            .into(background.categoriesTable)
+            .insert(_category.toInsertable());
+
+        // Act & Assert
+        await expectLater(
+          _TestDataSource(background).guard(
+            () => background
+                .into(background.categoriesTable)
+                .insert(_category.toInsertable()),
+          ),
+          throwsA(
+            isA<PersistenceError>().having(
+              (e) => e.message,
+              'message',
+              AppStrings.persistenceDuplicate,
+            ),
+          ),
+        );
       },
     );
 
