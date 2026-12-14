@@ -80,6 +80,9 @@ promised; the store has one PC.
 
   > **Amended 2026-12-14:** "Por revisar" sits between "Por reponer" and "Inactivos": the active
   > products pending review (BR-114), in the neutral style.
+  > The catalog keeps its view across the product form: after saving or going back, the filter and the search
+  > text stay. A saved product still in view stays selected; when it leaves the list, the first one left is
+  > selected. A barcode lookup still goes back to "Todas".
 - **Product form — two columns.** The product's own fields in a 360 px panel; on the right, the
   packagings as a table (name with a "Base" pill, factor, barcode, price, chilled surcharge, type,
   a default dot, a chevron; the whole row opens the packaging's dialog), and an "Envases que

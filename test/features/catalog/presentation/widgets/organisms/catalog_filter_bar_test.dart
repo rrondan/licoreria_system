@@ -59,7 +59,7 @@ void main() {
     categories: [buildCategory()],
   );
 
-  testWidgets('R3: should count the active products pending review', (
+  testWidgets('BR-114: should count the active products pending review', (
     tester,
   ) async {
     await pumpHosted(
@@ -70,7 +70,7 @@ void main() {
     expect(find.text('Por revisar · 2'), findsOneWidget);
   });
 
-  testWidgets('R3: should sit between Por reponer and Inactivos', (
+  testWidgets('BR-114: should sit between Por reponer and Inactivos', (
     tester,
   ) async {
     await pumpHosted(
@@ -87,7 +87,7 @@ void main() {
     expect(pending.dx, lessThan(inactive.dx));
   });
 
-  testWidgets('R8: should say zero with nothing pending', (tester) async {
+  testWidgets('BR-114: should say zero with nothing pending', (tester) async {
     await pumpHosted(
       tester,
       CatalogFilterBar(state: state, onSelected: (_) {}),
@@ -96,7 +96,9 @@ void main() {
     expect(find.text('Por revisar · 0'), findsOneWidget);
   });
 
-  testWidgets('should report the pending review filter', (tester) async {
+  testWidgets('BR-114: should report the pending review filter', (
+    tester,
+  ) async {
     CatalogFilter? picked;
     await pumpHosted(
       tester,
@@ -111,7 +113,7 @@ void main() {
     expect(picked, const CatalogFilter.pendingReview());
   });
 
-  testWidgets('R11: should draw the pill neutral, not as a warning', (
+  testWidgets('BR-114: should draw the pill neutral, not as a warning', (
     tester,
   ) async {
     await pumpHosted(

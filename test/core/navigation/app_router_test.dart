@@ -441,13 +441,14 @@ void _restrictedTests() {
   });
 }
 
-/// R6 of the pending-review spec (BR-114): the catalog stays mounted under the
-/// product form, so she comes back to the chip and the term she left.
+/// The view kept for the review of BR-114 (ADR-0038, amended 2026-12-14): the
+/// catalog stays mounted under the product form, so she comes back to the chip
+/// and the term she left.
 ///
 /// The app's own router and pages; only the data and the dark bar's blocs are
 /// stood in for.
 void _catalogViewTests() {
-  group('the catalog keeps its view across the product form', () {
+  group('BR-114, ADR-0038: the view kept', () {
     late GoRouter router;
     late _CatalogInMemory catalog;
 
@@ -555,35 +556,38 @@ void _catalogViewTests() {
         .widget<CatalogTable>(find.byType(CatalogTable))
         .selectedProductId;
 
-    testWidgets('R6: after saving, the chip and the term stay and the first '
-        'product left is selected', (tester) async {
-      // Arrange
-      await openSecondPending(tester);
+    testWidgets(
+      'ADR-0038: after saving, the chip and the term stay and the first '
+      'product left is selected',
+      (tester) async {
+        // Arrange
+        await openSecondPending(tester);
 
-      // Act
-      await tap(tester, find.text(CatalogStrings.saveProduct));
-
-      // Assert
-      expectView(tester, chip: 'Por revisar · 2');
-      expect(inTable(find.text('Ron viejo')), findsNothing);
-      expect(selectedRow(tester), 'a');
-      expect(inPane(find.text('Ron nuevo')), findsOneWidget);
-
-      // Act — the other two, one after the other.
-      for (var i = 0; i < 2; i++) {
-        // "Producto guardado." covers the pane's buttons until it leaves.
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-        await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+        // Act
         await tap(tester, find.text(CatalogStrings.saveProduct));
-      }
 
-      // Assert — nothing left, and the view is still hers.
-      expectView(tester, chip: 'Por revisar · 0');
-      expect(find.text(CatalogStrings.noProductSelected), findsOneWidget);
-    });
+        // Assert
+        expectView(tester, chip: 'Por revisar · 2');
+        expect(inTable(find.text('Ron viejo')), findsNothing);
+        expect(selectedRow(tester), 'a');
+        expect(inPane(find.text('Ron nuevo')), findsOneWidget);
 
-    testWidgets('R6: going back should leave the view as it was', (
+        // Act — the other two, one after the other.
+        for (var i = 0; i < 2; i++) {
+          // "Producto guardado." covers the pane's buttons until it leaves.
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pumpAndSettle();
+          await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+          await tap(tester, find.text(CatalogStrings.saveProduct));
+        }
+
+        // Assert — nothing left, and the view is still hers.
+        expectView(tester, chip: 'Por revisar · 0');
+        expect(find.text(CatalogStrings.noProductSelected), findsOneWidget);
+      },
+    );
+
+    testWidgets('ADR-0038: going back should leave the view as it was', (
       tester,
     ) async {
       // Arrange
@@ -598,21 +602,22 @@ void _catalogViewTests() {
       expect(inPane(find.text('Ron viejo')), findsOneWidget);
     });
 
-    testWidgets('R6: a saved product still in the view should stay selected', (
-      tester,
-    ) async {
-      // Arrange — "Todas", where saving removes nothing.
-      await pumpCatalog(tester);
-      await tap(tester, inTable(find.text('Ron viejo')));
-      await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
+    testWidgets(
+      'ADR-0038: a saved product still in the view should stay selected',
+      (tester) async {
+        // Arrange — "Todas", where saving removes nothing.
+        await pumpCatalog(tester);
+        await tap(tester, inTable(find.text('Ron viejo')));
+        await tap(tester, inPane(find.text(CatalogStrings.editProduct)));
 
-      // Act
-      await tap(tester, find.text(CatalogStrings.saveProduct));
+        // Act
+        await tap(tester, find.text(CatalogStrings.saveProduct));
 
-      // Assert
-      expect(selectedRow(tester), 'b');
-      expect(inPane(find.text('Ron viejo')), findsOneWidget);
-    });
+        // Assert
+        expect(selectedRow(tester), 'b');
+        expect(inPane(find.text('Ron viejo')), findsOneWidget);
+      },
+    );
   });
 }
 

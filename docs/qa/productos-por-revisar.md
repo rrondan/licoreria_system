@@ -1,9 +1,7 @@
 # QA cases: productos por revisar
 
-Rules: BR-114, with BR-93, BR-110 and BR-113 (`docs/domain/02-business-rules.md`); the filter chips of
-ADR-0038, amended 2026-12-14; and the spec "products pending review in the catalog", approved by the owner on
-2026-12-14 (R1 to R11 and P1 to P7), with two decisions taken while it was built: a saved product that is still
-in view stays selected, and the pills sit closer together.
+Rules: BR-114, with BR-93, BR-110 and BR-113 (`docs/domain/02-business-rules.md`), and the filter chips and the
+view of the catalog in ADR-0038, amended 2026-12-14.
 Data: the demo catalog and users (`docs/domain/03-test-data.md`). It has twelve products, one of them inactive
 ("Agua San Luis 2.5L"), and none pending review.
 
@@ -30,7 +28,7 @@ The four products the cases create, all with the barcode typed by hand on the sa
 
 ### C1: With nothing pending the filter says zero, and the chip bar is whole
 
-Rule: R3, R8, R11; ADR-0038
+Rule: BR-114; ADR-0038
 
 1. As Dueña Demo, open the catalog. Take a screenshot.
 2. Press "Por revisar · 0". Take a screenshot.
@@ -60,7 +58,7 @@ Expected:
 
 ### C3: The assistant sees the label and the filter, and cannot confirm
 
-Rule: R1, R3, R4, R9, R10; BR-113
+Rule: BR-114; BR-113
 
 1. As Asistente Demo, open the catalog. Press "Por revisar · 3". Take a screenshot.
 2. Type "Simple" in the search field. Then empty it.
@@ -75,7 +73,7 @@ Expected:
 
 ### C4: Selling a pending product does not review it
 
-Rule: R7
+Rule: BR-114
 
 1. On the sales screen, type the barcode of "Nuevo Simple", press Enter and charge it in cash.
 2. Open the catalog.
@@ -86,7 +84,7 @@ Expected:
 
 ### C5: Going back keeps the view, and a barcode goes back to "Todas"
 
-Rule: R6, P7
+Rule: ADR-0038
 
 1. Switch user to Dueña Demo. In the catalog press "Por revisar · 3", type "Nuevo" and select the second row.
 2. Press "Editar", then go back without saving.
@@ -98,7 +96,7 @@ Expected:
 
 ### C6: Deactivated, it leaves the filter and keeps its label; reactivated, it comes back
 
-Rule: R1, R2, R7, P3, P5
+Rule: BR-114
 
 1. Press the filter, select "Nuevo Frio" and deactivate it from the pane.
 2. Press "Inactivos". Take a screenshot.
@@ -119,7 +117,7 @@ Expected:
 
 ### C7: Correcting and saving takes it out of the filter, with the view kept
 
-Rule: R5, R6
+Rule: BR-114; ADR-0038
 
 1. Press the filter, type "Nuevo" and select "Nuevo Simple". Press "Editar".
 2. Change its price to S/ 13.00 and save the product.
@@ -131,7 +129,7 @@ Expected:
 
 ### C8: A saved product that is still in view stays selected
 
-Rule: the owner's decision of 2026-12-14 on R6
+Rule: ADR-0038, amended 2026-12-14
 
 1. Press "Todas", empty the search, select "Nuevo Tercero" and press "Editar".
 2. Save without changing anything.
@@ -142,7 +140,7 @@ Expected:
 
 ### C9: Saving the last one unchanged leaves zero
 
-Rule: R5, R8
+Rule: BR-114; ADR-0038
 
 1. Press the filter, select "Nuevo Frio", press "Editar" and save without changing anything.
 
@@ -153,7 +151,7 @@ Expected:
 
 ### C10: Saved while inactive, it does not come back to the filter
 
-Rule: R7
+Rule: BR-114
 
 1. Switch user to Asistente Demo, create "Nuevo Cuarto" on the sales screen as in C2 and charge it in cash.
 2. Switch user to Dueña Demo and open the catalog.
@@ -167,7 +165,7 @@ Expected:
 
 ## Not covered
 
-- Activating and deactivating a packaging (R7): the new products have only one. `test/features/catalog/pending_review_test.dart` covers it.
+- Activating and deactivating a packaging (BR-114): the new products have only one. `test/features/catalog/pending_review_test.dart` covers it.
 - "Carga masiva" as a way to reactivate: it shares the path of "Nuevo producto".
 - Counts of two digits, more categories than the demo's five, and longer product names.
 - A maximised window on the store PC, which gives the app less than 768 of height, and other display scaling.

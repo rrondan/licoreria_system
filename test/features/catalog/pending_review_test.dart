@@ -205,7 +205,7 @@ void main() {
   bool isBoxActive() =>
       entry().packagings.singleWhere((p) => p.id == 'pack-box').isActive;
 
-  test('R5: saving the form unchanged should take the product out of the '
+  test('BR-114: saving the form unchanged should take the product out of the '
       'filter and lower the count', () async {
     // Arrange
     const filter = CatalogFilter.pendingReview();
@@ -222,7 +222,7 @@ void main() {
     expect(bloc.state.currentFilter, filter);
   });
 
-  test('R7: selling it should not review it', () async {
+  test('BR-114: selling it should not review it', () async {
     // Arrange
     final outbox = OutboxWriter(db, clock);
     final sessions = CashSessionLocalDataSource(db, clock, outbox);
@@ -278,7 +278,7 @@ void main() {
     expect(isListed(), isTrue);
   });
 
-  test('R7: deactivating should take it out of the filter and reactivating '
+  test('BR-114: deactivating should take it out of the filter and reactivating '
       'bring it back, still unreviewed', () async {
     // Act
     await deactivate();
@@ -295,7 +295,7 @@ void main() {
     expect(isListed(), isTrue);
   });
 
-  test('R7: reactivating it by its barcode should not review it', () async {
+  test('BR-114: reactivating it by its barcode should not review it', () async {
     // Arrange
     await deactivate();
 
@@ -319,7 +319,7 @@ void main() {
   });
 
   test(
-    'R7: deactivating and activating a packaging should not review it',
+    'BR-114: deactivating and activating a packaging should not review it',
     () async {
       // Arrange
       final box = await addBox();
@@ -342,7 +342,7 @@ void main() {
   );
 
   test(
-    'R7: activating a packaging by its barcode should not review it',
+    'BR-114: activating a packaging by its barcode should not review it',
     () async {
       // Arrange
       final box = await addBox();
@@ -373,17 +373,20 @@ void main() {
     },
   );
 
-  test('R7: saved while inactive, it should not come back to the filter when '
-      'reactivated', () async {
-    // Arrange
-    await deactivate();
+  test(
+    'BR-114: saved while inactive, it should not come back to the filter when '
+    'reactivated',
+    () async {
+      // Arrange
+      await deactivate();
 
-    // Act
-    await saveForm();
-    await reactivate();
+      // Act
+      await saveForm();
+      await reactivate();
 
-    // Assert
-    expect(await isMarked(), isFalse);
-    expect(isListed(), isFalse);
-  });
+      // Assert
+      expect(await isMarked(), isFalse);
+      expect(isListed(), isFalse);
+    },
+  );
 }

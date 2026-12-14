@@ -151,7 +151,7 @@ void main() {
     );
   });
 
-  group('pending review filter (R4)', () {
+  group('pending review filter (BR-114)', () {
     final pending = buildEntry(
       product: buildProduct(
         id: 'p-new',
@@ -192,7 +192,7 @@ void main() {
       expect(pendingState(searchTerm: 'pilsen').visibleProducts, isEmpty);
     });
 
-    test('R3: should count with an empty search whatever is typed', () {
+    test('BR-114: should count with an empty search whatever is typed', () {
       // Act & Assert
       expect(
         pendingState(searchTerm: 'vino')
@@ -202,7 +202,7 @@ void main() {
     });
 
     blocTest<CatalogBloc, CatalogState>(
-      'R6: a barcode lookup from this filter should go back to all',
+      'ADR-0038: a barcode lookup from this filter should go back to all',
       build: () {
         when(() => repository.watchCatalog())
             .thenAnswer((_) => Stream.value([pilsen, pending]));

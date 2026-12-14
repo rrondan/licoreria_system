@@ -467,7 +467,7 @@ void main() {
     expect(find.text(CatalogStrings.deactivateProduct), findsNothing);
   });
 
-  testWidgets('R8: should explain an empty pending review filter', (
+  testWidgets('BR-114: should explain an empty pending review filter', (
     tester,
   ) async {
     // Arrange
@@ -492,7 +492,7 @@ void main() {
     expect(find.text(CatalogStrings.emptyFilter), findsNothing);
   });
 
-  testWidgets('R10: should give the assistant the same filter and count', (
+  testWidgets('BR-114: should give the assistant the same filter and count', (
     tester,
   ) async {
     // Arrange
@@ -521,7 +521,7 @@ void main() {
     expect(find.text('Cerveza Pilsen'), findsNothing);
   });
 
-  testWidgets('R1: should label a product pending review, active or not', (
+  testWidgets('BR-114: should label a product pending review, active or not', (
     tester,
   ) async {
     // Arrange
@@ -571,7 +571,9 @@ void main() {
     }
   });
 
-  testWidgets('R10: should show the assistant the same label', (tester) async {
+  testWidgets('BR-114: should show the assistant the same label', (
+    tester,
+  ) async {
     // Arrange
     when(() => repository.watchCatalog()).thenAnswer(
       (_) => Stream.value([
@@ -589,76 +591,86 @@ void main() {
 
   // Last on purpose: a loaded font stays loaded for the tests after it, and the
   // others are written against the test font.
-  testWidgets('R2: should fit the label beside Permite frío on the store PC', (
-    tester,
-  ) async {
-    // Arrange — the app's own font: the test font is much wider.
-    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      final bytes = await tester.runAsync(
-        File('assets/fonts/archivo/Archivo-$weight.ttf').readAsBytes,
-      );
-      await (FontLoader(
-        'Archivo',
-      )..addFont(Future.value(ByteData.sublistView(bytes!)))).load();
-    }
-    when(() => repository.watchCatalog()).thenAnswer(
-      (_) => Stream.value([
-        buildEntry(product: buildProduct(id: 'a', pendingReview: true)),
-        buildEntry(
-          product: buildProduct(id: 'b', isActive: false, pendingReview: true),
-        ),
-      ]),
-    );
-
-    // Act
-    await pumpCatalog(tester);
-
-    // Assert
-    for (final (id, labels) in [
-      ('a', ['Por revisar', CatalogStrings.chillable]),
-      ('b', ['Por revisar', CatalogStrings.inactive, CatalogStrings.chillable]),
-    ]) {
-      final row = find.byKey(ValueKey(id));
-      final chips = find.descendant(
-        of: row,
-        matching: find.byType(ProductChips),
-      );
-      final rowRect = tester.getRect(row);
-      final cell = AppSpacing.cellPadding.deflateRect(
-        tester.getRect(
-          find.ancestor(of: chips, matching: find.byType(Padding)).first,
-        ),
-      );
-
-      final rects = <Rect>[];
-      for (final label in labels) {
-        final text = find.descendant(of: row, matching: find.text(label));
-        final chip = tester.getRect(
-          find.ancestor(of: text, matching: find.byType(InfoChip)),
+  testWidgets(
+    'BR-114: should fit the label beside Permite frío on the store PC',
+    (tester) async {
+      // Arrange — the app's own font: the test font is much wider.
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        final bytes = await tester.runAsync(
+          File('assets/fonts/archivo/Archivo-$weight.ttf').readAsBytes,
         );
-        expect(chip.top, greaterThanOrEqualTo(rowRect.top), reason: label);
-        expect(chip.bottom, lessThanOrEqualTo(rowRect.bottom), reason: label);
-        expect(chip.left, greaterThanOrEqualTo(cell.left), reason: label);
-        expect(chip.right, lessThanOrEqualTo(cell.right), reason: label);
-        // Read whole, on one line of its own.
-        final paragraph = tester.renderObject<RenderParagraph>(text);
-        expect(
-          paragraph.size.width,
-          greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
-          reason: label,
-        );
-        rects.add(chip);
+        await (FontLoader(
+          'Archivo',
+        )..addFont(Future.value(ByteData.sublistView(bytes!)))).load();
       }
-      // In reading order: the next pill is further right, or a line below.
-      for (var i = 1; i < rects.length; i++) {
-        final previous = rects[i - 1];
-        final next = rects[i];
-        expect(
-          next.top >= previous.bottom || next.left >= previous.right,
-          isTrue,
-          reason: '${labels[i - 1]} before ${labels[i]}',
+      when(() => repository.watchCatalog()).thenAnswer(
+        (_) => Stream.value([
+          buildEntry(product: buildProduct(id: 'a', pendingReview: true)),
+          buildEntry(
+            product: buildProduct(
+              id: 'b',
+              isActive: false,
+              pendingReview: true,
+            ),
+          ),
+        ]),
+      );
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert
+      for (final (id, labels) in [
+        ('a', ['Por revisar', CatalogStrings.chillable]),
+        (
+          'b',
+          ['Por revisar', CatalogStrings.inactive, CatalogStrings.chillable],
+        ),
+      ]) {
+        final row = find.byKey(ValueKey(id));
+        final chips = find.descendant(
+          of: row,
+          matching: find.byType(ProductChips),
         );
+        final rowRect = tester.getRect(row);
+        final cell = AppSpacing.cellPadding.deflateRect(
+          tester.getRect(
+            find.ancestor(of: chips, matching: find.byType(Padding)).first,
+          ),
+        );
+
+        final rects = <Rect>[];
+        for (final label in labels) {
+          final text = find.descendant(of: row, matching: find.text(label));
+          final chip = tester.getRect(
+            find.ancestor(of: text, matching: find.byType(InfoChip)),
+          );
+          expect(chip.top, greaterThanOrEqualTo(rowRect.top), reason: label);
+          expect(chip.bottom, lessThanOrEqualTo(rowRect.bottom), reason: label);
+          expect(chip.left, greaterThanOrEqualTo(cell.left), reason: label);
+          expect(chip.right, lessThanOrEqualTo(cell.right), reason: label);
+          // Read whole, on one line of its own.
+          final paragraph = tester.renderObject<RenderParagraph>(text);
+          expect(
+            paragraph.size.width,
+            greaterThanOrEqualTo(
+              paragraph.getMaxIntrinsicWidth(double.infinity),
+            ),
+            reason: label,
+          );
+          rects.add(chip);
+        }
+        // In reading order: the next pill is further right, or a line below.
+        for (var i = 1; i < rects.length; i++) {
+          final previous = rects[i - 1];
+          final next = rects[i];
+          expect(
+            next.top >= previous.bottom || next.left >= previous.right,
+            isTrue,
+            reason: '${labels[i - 1]} before ${labels[i]}',
+          );
+        }
       }
-    }
-  });
+    },
+  );
 }

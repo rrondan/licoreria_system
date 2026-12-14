@@ -37,7 +37,7 @@ void main() {
     expect(find.text(CatalogStrings.belowReorderLevel), findsOneWidget);
   });
 
-  testWidgets('R2: should lead the attributes with Por revisar', (
+  testWidgets('BR-114: should lead the attributes with Por revisar', (
     tester,
   ) async {
     await pumpHosted(
@@ -61,7 +61,7 @@ void main() {
     ]);
   });
 
-  testWidgets('R11: should draw Por revisar neutral and outlined', (
+  testWidgets('BR-114: should draw Por revisar neutral and outlined', (
     tester,
   ) async {
     await pumpHosted(
