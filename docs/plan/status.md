@@ -31,8 +31,8 @@ and "Datos de la tienda" to correct them. No schema change. The follow-up to its
 day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e4d`, its two audits
 answered): automatic copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar (BR-123 to
 BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged on 2026-12-14 (PR #28,
-`3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and the follow-up to its audit is
-on `phase-3/installer-audit-follow-up`.
+`3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and so was the follow-up to its audit
+(PR #31, `bc49e17`).
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -914,6 +914,29 @@ in its QA run; the discarding was read in the code, not tried with different dat
 **Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
 what was typed.
 
+### D26 — What the second audit of PR #31 suggested and was left — opened 2026-12-14
+
+It found nothing blocking, and the four hold. **To take in Phase 3**, decided by the developer on 2026-12-14. They
+were read in the code: none was seen failing.
+
+| # | What | Closes with |
+|---|---|---|
+| D26.1 | **The installer's test accepts an app that fails to start**: `Start-App` only looks for a window, and since PR #31 a failed start has one (`installer/test.ps1`). | Checking that `logs\app.log` has no `Uncaught error`, outside the comparison of the data. |
+| D26.2 | Opening the app again can still open nothing when the one closing takes more than 500 ms to end after its window was seen: the limit is not raised again when that window goes away (`windows/runner/main.cpp`, `IsOnlyInstance`). How long a close takes was not measured. | Going back to the 10 s limit once the window is gone, and reopening right after closing, many times. |
+| D26.3 | No test takes a newer database to the message she reads. The only failed start tested is a damaged file (`test/main_test.dart`). | A case with a `user_version` above the code's that expects a `NewerDatabaseException` in the window. |
+| D26.4 | A comment of the backup's test says that drift refuses to downgrade, and it does not. The same file holds a raw NUL byte, so Git takes it as binary and shows no diff (`test/core/database/database_backup_test.dart`). | Correcting the comment, and writing the byte as `\x00`. |
+
+### D27 — What the second audit of PR #30 suggested and was left — opened 2026-12-14
+
+It found nothing blocking, and the four hold. None was seen failing.
+
+| # | What | Closes with |
+|---|---|---|
+| D27.1 | After a failed operation, saving the selected product out of "Por revisar" does not move the selection, so "Todas" jumps back to it (`CatalogBloc._onCatalogUpdated`, the loading and failure branch). | Following the pane in that branch too, and a test that starts from a failure. |
+| D27.2 | The router test's fake save puts the default packaging back, so three products end up sharing one (`test/core/navigation/app_router_test.dart`). | Passing the product's own packagings. |
+| D27.3 | Other fixtures share the default packaging between products (`catalog_bloc_test.dart`, `catalog_filter_bar_test.dart`). It hides no bug today. | One packaging for each product. |
+| D27.4 | The note of ADR-0038 does not say that, when the view is left empty, the saved product stays selected. | One sentence in that note. |
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -923,9 +946,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/installer-audit-follow-up`, before the first installation at the store**: the version
-installed there has to be one that refuses a newer database. Then take D23.7 and D23.8. The developer's trip to the
-store is from 2026-12-27. The
+**Decide how the opening quantities are entered (open question 11), and take D26, before the first installation at
+the store.** Then D23.7 and D23.8. What is installed there has to come from `main` at `bc49e17` or later, which
+refuses a newer database. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -937,7 +960,11 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-14:** the step this section asked for before, "finish, audit and merge the installer". PR #29 was
+**Done 2026-12-14:** the step this section asked for before, "audit and merge
+`phase-3/installer-audit-follow-up`, before the first installation at the store", in part. PR #31 was merged into
+`main` as `bc49e17`; D23.7 and D23.8 are still to be taken.
+
+**Done 2026-12-14:** the step before that one, "finish, audit and merge the installer". PR #29 was
 merged into `main` as `26784cf`.
 
 **Done 2026-12-14:** the step before that one, "audit and merge `phase-3/backup-audit-follow-up`,
