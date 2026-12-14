@@ -31,7 +31,8 @@ class BackupStatusChip extends StatelessWidget {
       builder: (context, state) {
         final label = switch (state) {
           BackupLoading() => null,
-          BackupFailed() => BackupStrings.barFailed,
+          BackupFailed() ||
+          BackupReady(isStale: true) => BackupStrings.barFailed,
           BackupReady(:final status) => _labelOf(status),
         };
         if (label == null) return const SizedBox.shrink();

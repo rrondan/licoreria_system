@@ -11,6 +11,9 @@ sealed class BackupState with _$BackupState {
 
   const factory BackupState.ready({
     required BackupStatus status,
+
+    /// The last time, the status could not be read: [status] is the one before.
+    @Default(false) bool isStale,
     BackupTask? running,
 
     /// The sticks to choose from, when there is more than one; else empty.

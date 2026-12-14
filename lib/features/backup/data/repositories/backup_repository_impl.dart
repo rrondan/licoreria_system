@@ -42,17 +42,35 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   final StreamController<void> _changes = StreamController.broadcast();
 
   String? _failure;
+
+  /// Why it could not be known whether a copy is due: none is made meanwhile.
+  String? _scheduleFailure;
+
+  /// Kept in the settings too, for the next start. This one is for when they
+  /// cannot be written.
   String? _usbFailure;
 
   /// The copy that is running, or the last one.
   Future<void> _running = Future.value();
 
+  /// A failed read is compared like any other: `distinct` lets an error through
+  /// and still drops the next status if it equals the one before the error, so
+  /// whoever was told of the failure would not hear that it is over.
   @override
-  Stream<BackupStatus> watchStatus() => Stream<void>.multi((listener) {
-    listener.add(null);
-    final changes = _changes.stream.listen(listener.add);
-    listener.onCancel = changes.cancel;
-  }).asyncMap((_) => _readStatus()).distinct();
+  Stream<BackupStatus> watchStatus() =>
+      Stream<void>.multi((listener) {
+            listener.add(null);
+            final changes = _changes.stream.listen(listener.add);
+            listener.onCancel = changes.cancel;
+          })
+          .asyncMap((_) => guard(_readStatus))
+          .distinct()
+          .map(
+            (read) => switch (read) {
+              Success(:final data) => data,
+              Error(:final error) => throw error,
+            },
+          );
 
   Future<BackupStatus> _readStatus() async {
     final copies = _files.copyTimes(today: await _today());
@@ -65,8 +83,8 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         lastUsbCopyAt: lastUsbCopyAt,
         oldestCopyAt: copies.firstOrNull,
       ),
-      failure: _failure,
-      usbFailure: _usbFailure,
+      failure: _failure ?? _scheduleFailure,
+      usbFailure: await _readUsbFailure(),
     );
   }
 
@@ -77,14 +95,18 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   Stream<DateTime?> watchLastClose() => _database.watchLastClose().distinct();
 
   @override
-  Future<Result<BackupSchedule, AppError>> readSchedule() => guard(
-    () async => BackupSchedule(
-      hasData: await _database.hasData(),
-      lastCopyAt: _files.copyTimes(today: await _today()).lastOrNull,
-      lastCloseAt: await _database.lastCloseAt(),
-      cutoffMinutes: await _database.cutoffMinutes(),
-    ),
-  );
+  Future<Result<BackupSchedule, AppError>> readSchedule() async {
+    final result = await guard(
+      () async => BackupSchedule(
+        hasData: await _database.hasData(),
+        lastCopyAt: _files.copyTimes(today: await _today()).lastOrNull,
+        lastCloseAt: await _database.lastCloseAt(),
+        cutoffMinutes: await _database.cutoffMinutes(),
+      ),
+    );
+    _scheduleFailure = result.errorOrNull?.message;
+    return result;
+  }
 
   @override
   Future<Result<void, AppError>> makeCopy() => _oneAtATime(() async {
@@ -113,9 +135,21 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         await _settings.saveLastUsbCopy(_clock.now());
       });
       _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
+      if (_usbFailure case final message?) {
+        _reported(
+          await guard(() => _settings.saveUsbFailure(message)),
+          'The failure of the USB copy could not be kept',
+        );
+      }
       return result;
     },
   );
+
+  @override
+  Future<Result<String?, AppError>> usbFailure() => guard(_readUsbFailure);
+
+  Future<String?> _readUsbFailure() async =>
+      _usbFailure ?? await _settings.usbFailure();
 
   @override
   Future<Result<void, AppError>> openFolder() =>

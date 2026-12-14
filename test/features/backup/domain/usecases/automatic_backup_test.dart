@@ -42,6 +42,7 @@ void main() {
         .thenAnswer((_) async => const Success([knownStick, newStick]));
     when(() => repository.copyToUsb(knownStick))
         .thenAnswer((_) async => const Success(null));
+    when(repository.usbFailure).thenAnswer((_) async => const Success(null));
     backup = AutomaticBackup(repository, clock, logger);
   });
 
@@ -130,6 +131,47 @@ void main() {
     await backup.check();
 
     verifyNever(repository.connectedUsbDrives);
+  });
+
+  test('BR-124: should try again the copy that did not reach the stick, with '
+      'no new copy, and not once it worked', () async {
+    // Arrange — nothing is due.
+    when(repository.usbFailure).thenAnswer((_) async => const Success('lleno'));
+
+    // Act
+    await backup.check();
+
+    // Assert
+    verify(() => repository.copyToUsb(knownStick)).called(1);
+    verifyNever(() => repository.copyToUsb(newStick));
+    verifyNever(repository.makeCopy);
+
+    when(repository.usbFailure).thenAnswer((_) async => const Success(null));
+    await backup.check();
+    verifyNever(() => repository.copyToUsb(knownStick));
+  });
+
+  test('BR-123: not knowing whether the stick failed should only be '
+      'logged', () async {
+    when(repository.usbFailure).thenAnswer((_) async => const Error(failure));
+
+    await backup.check();
+
+    verify(() => logger.w(any(), error: failure)).called(1);
+    verifyNever(repository.connectedUsbDrives);
+  });
+
+  test('BR-124: sticks that cannot be listed should be logged, and the copy '
+      'here stay made', () async {
+    schedule = buildSchedule();
+    when(repository.connectedUsbDrives)
+        .thenAnswer((_) async => const Error(failure));
+
+    await backup.check();
+
+    verify(repository.makeCopy).called(1);
+    verify(() => logger.w(any(), error: failure)).called(1);
+    verifyNever(() => repository.copyToUsb(knownStick));
   });
 
   test('BR-125: should have the status read again, for the week that went '

@@ -28,6 +28,10 @@ abstract interface class BackupRepository {
   /// Puts the newest copy of this PC on [drive] (BR-124).
   Future<Result<void, AppError>> copyToUsb(UsbDrive drive);
 
+  /// Why the last copy to a stick failed, `null` when it did not: what tells
+  /// that it has to be tried again (BR-124).
+  Future<Result<String?, AppError>> usbFailure();
+
   /// Shows the `backups` folder in Explorer.
   Future<Result<void, AppError>> openFolder();
 }

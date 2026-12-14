@@ -44,6 +44,8 @@ Measured on 2026-12-13 on the development PC, with a 27 MB database: `VACUUM INT
    to it.*
 4. **A stick is recognized by its folder**, `LicoreriaSystem\backups`. Nothing about it is stored on the PC.
    The date of the last copy to a stick is stored, as an app preference: the stick is not there to be asked.
+   *Note, 2026-12-13 (second audit of PR #27): why the last one failed is stored next to it, until one works. It
+   keeps the notice after a restart, and tells that the copy has to be tried again (BR-124).*
 5. **The sticks are listed behind a contract with a simulator** (ADR-0028). On Windows, the drives that
    `GetDriveType` calls removable. Anywhere else, and **in the demo build**, the folder
    `Documents\LicoreriaSystem\usb-simulado`: a demo run with the store's stick connected cannot write

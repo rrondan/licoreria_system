@@ -53,7 +53,7 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
     final current = state;
     emit(
       current is BackupReady
-          ? current.copyWith(status: event.status)
+          ? current.copyWith(status: event.status, isStale: false)
           : BackupState.ready(status: event.status),
     );
   }
@@ -62,7 +62,7 @@ class BackupBloc extends Bloc<BackupEvent, BackupState> {
     final current = state;
     emit(
       current is BackupReady
-          ? current.copyWith(errorMessage: BackupStrings.loadFailed)
+          ? current.copyWith(isStale: true)
           : const BackupState.failed(BackupStrings.loadFailed),
     );
   }

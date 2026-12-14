@@ -674,7 +674,7 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
   but only once it is whole: a copy that fails never takes the good one with it.
 - **A copy dated after today is set apart**: it is not deleted, is not one of the 14, does not go to the stick
   and is not shown as the last one. The PC's clock was wrong when it was made, or is wrong now, and the system
-  cannot tell which. Decided by the developer on 2026-12-13.
+  cannot tell which. Decided by the developer on 2026-12-13. A close dated after now does not count either.
 - It does so whoever is signed in, and also with nobody.
 - **It never holds up a sale or a close.** A close whose copy fails is a close like any other.
 - Before there are users there is nothing to copy.
@@ -683,6 +683,8 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
 - The first time, the administrator takes "Copiar a USB". With several sticks connected, it asks which.
 - From then on the system recognizes that stick by its folder of copies. If it is connected when an automatic
   copy is made, the copy goes there too. A stick that never had one is never written to without being asked.
+- **A copy that did not reach the stick is tried again every hour**, while a stick that the system recognizes is
+  connected: plugging it in again is enough. Decided by the developer on 2026-12-13.
 - The stick also keeps the last 14 days. Nothing else on it is touched.
 - Only removable sticks are offered. An external hard disk is not.
 
@@ -690,7 +692,11 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
 - When a copy on the PC fails, when the copy to the stick fails, and when **7 days** go by with no copy on a
   stick. With none ever made, the 7 days count from the oldest copy on the PC. If the last one is dated after
   now, the clock was wrong then, and the notice shows at once.
-- A failure stays until a copy works. One notice at a time, the worst first.
+- Not being able to read the copies, or whether one is due, is said like a copy that failed.
+- A failure stays until a copy works. The one of the stick also stays when the app is started again. The one of
+  the PC does not need to: on start, a copy that is due is tried again. What is forgotten is a "Copiar ahora" that
+  failed with no copy due. Decided by the developer on 2026-12-14.
+- One notice at a time, the worst first.
 - The assistant sees it too, to tell the administrator.
 
 **BR-126 — Only the administrator sees the backups and makes one by hand.**

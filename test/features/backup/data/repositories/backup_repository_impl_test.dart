@@ -38,6 +38,17 @@ void main() {
   late BackupRepositoryImpl repository;
   late List<DateTime> copies;
 
+  /// The app, started again: what was only in memory is gone.
+  BackupRepositoryImpl startApp() => BackupRepositoryImpl(
+    database,
+    files,
+    usbDrives,
+    settings,
+    folders,
+    clock,
+    logger,
+  );
+
   const failure = AppError.persistence(
     message: 'lleno',
     code: null,
@@ -67,6 +78,7 @@ void main() {
     clock = FakeClock();
     copies = [];
     DateTime? usbCopyAt;
+    String? usbFailure;
     when(database.cutoffMinutes).thenAnswer((_) async => 300);
     when(() => files.copyTimes(today: any(named: 'today')))
         .thenAnswer((_) => copies);
@@ -79,16 +91,13 @@ void main() {
     when(settings.lastUsbCopyAt).thenAnswer((_) async => usbCopyAt);
     when(() => settings.saveLastUsbCopy(any())).thenAnswer((call) async {
       usbCopyAt = call.positionalArguments.single as DateTime;
+      usbFailure = null;
     });
-    repository = BackupRepositoryImpl(
-      database,
-      files,
-      usbDrives,
-      settings,
-      folders,
-      clock,
-      logger,
-    );
+    when(settings.usbFailure).thenAnswer((_) async => usbFailure);
+    when(() => settings.saveUsbFailure(any())).thenAnswer((call) async {
+      usbFailure = call.positionalArguments.single as String;
+    });
+    repository = startApp();
   });
 
   /// What the status says from now on.
@@ -214,6 +223,47 @@ void main() {
     verifyNever(() => settings.saveLastUsbCopy(any()));
   });
 
+  test('BR-125: a copy that did not reach the stick should still be said after '
+      'the app starts again, until one works', () async {
+    // Arrange
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenThrow(failure);
+    await repository.copyToUsb(knownStick);
+
+    // Act & Assert
+    repository = startApp();
+    expect((await repository.watchStatus().first).usbFailure, 'lleno');
+    expect((await repository.usbFailure()).dataOrNull, 'lleno');
+
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenAnswer((_) async => null);
+    await repository.copyToUsb(knownStick);
+    expect((await repository.watchStatus().first).usbFailure, isNull);
+    repository = startApp();
+    expect((await repository.watchStatus().first).usbFailure, isNull);
+  });
+
+  test('BR-125: a failure that cannot be kept should be said while the app is '
+      'open, and logged', () async {
+    // Arrange
+    const notSaved = AppError.persistence(
+      message: 'no se pudo anotar',
+      code: null,
+      context: null,
+    );
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenThrow(failure);
+    when(() => settings.saveUsbFailure(any())).thenThrow(notSaved);
+
+    // Act
+    final result = await repository.copyToUsb(knownStick);
+
+    // Assert
+    expect(result.errorOrNull, failure);
+    expect((await repository.watchStatus().first).usbFailure, 'lleno');
+    verify(() => logger.e(any(), error: notSaved)).called(1);
+  });
+
   test('BR-125: a refresh should say the week that went by, and nothing when '
       'nothing changed', () async {
     // Arrange
@@ -230,6 +280,28 @@ void main() {
 
     // Assert
     expect(seen.map((s) => s.isUsbDue), [false, true]);
+  });
+
+  test('BR-125: after a read that failed, the next good one should be said, '
+      'even if it says the same as before', () async {
+    // Arrange
+    copies = [tenAm];
+    final seen = <Object>[];
+    final status = repository.watchStatus().listen(seen.add, onError: seen.add);
+    addTearDown(status.cancel);
+    await pumpEventQueue();
+    when(() => files.copyTimes(today: any(named: 'today'))).thenThrow(failure);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Act
+    when(() => files.copyTimes(today: any(named: 'today')))
+        .thenAnswer((_) => copies);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen, [isA<BackupStatus>(), failure, seen.first]);
   });
 
   test('should run one copy at a time, and the next one even if the first '
@@ -275,6 +347,43 @@ void main() {
       ),
     );
   });
+
+  test('BR-125: not knowing whether a copy is due should be said, until it is '
+      'known again', () async {
+    // Arrange
+    final seen = await listen();
+    when(database.lastCloseAt).thenAnswer((_) async => null);
+    when(database.hasData).thenThrow(failure);
+
+    // Act — as `AutomaticBackup` does after each check.
+    expect((await repository.readSchedule()).errorOrNull, failure);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen.last.failure, 'lleno');
+
+    when(database.hasData).thenAnswer((_) async => true);
+    await repository.readSchedule();
+    repository.refresh();
+    await pumpEventQueue();
+    expect(seen.last.failure, isNull);
+  });
+
+  test(
+    'BR-125: a copy that failed should still be said when whether one is due '
+    'can be read',
+    () async {
+      whenStoring().thenThrow(failure);
+      when(database.hasData).thenAnswer((_) async => true);
+      when(database.lastCloseAt).thenAnswer((_) async => null);
+      await repository.makeCopy();
+
+      await repository.readSchedule();
+
+      expect((await repository.watchStatus().first).failure, 'lleno');
+    },
+  );
 
   test('ADR-0033: should not repeat a close it already said', () async {
     when(database.watchLastClose)

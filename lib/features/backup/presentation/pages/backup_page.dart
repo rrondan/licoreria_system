@@ -75,8 +75,10 @@ class BackupPageBody extends StatelessWidget {
       LastCopyRow(
         label: BackupStrings.lastCopy,
         copiedAt: status.lastCopyAt,
-        // The buttons' own answer says it below.
-        problem: state.errorMessage == null ? status.failure : null,
+        problem: state.isStale
+            ? BackupStrings.loadFailed
+            // The buttons' own answer says it below.
+            : (state.errorMessage == null ? status.failure : null),
       ),
       LastCopyRow(
         label: BackupStrings.lastUsbCopy,
