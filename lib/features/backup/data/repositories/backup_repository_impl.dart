@@ -42,6 +42,9 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   final StreamController<void> _changes = StreamController.broadcast();
 
   String? _failure;
+
+  /// Kept in the settings too, for the next start. This one is for when they
+  /// cannot be written.
   String? _usbFailure;
 
   /// The copy that is running, or the last one.
@@ -66,7 +69,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         oldestCopyAt: copies.firstOrNull,
       ),
       failure: _failure,
-      usbFailure: _usbFailure,
+      usbFailure: _usbFailure ?? await _settings.usbFailure(),
     );
   }
 
@@ -113,6 +116,12 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         await _settings.saveLastUsbCopy(_clock.now());
       });
       _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
+      if (_usbFailure case final message?) {
+        _reported(
+          await guard(() => _settings.saveUsbFailure(message)),
+          'The failure of the USB copy could not be kept',
+        );
+      }
       return result;
     },
   );

@@ -26,6 +26,7 @@ void main() {
       saved = call.positionalArguments.last as int;
     });
     when(() => preferences.getInt(any())).thenAnswer((_) async => saved);
+    when(() => preferences.remove(any())).thenAnswer((_) async {});
     expect(await dataSource.lastUsbCopyAt(), isNull);
 
     // Act
@@ -33,6 +34,29 @@ void main() {
 
     // Assert
     expect(await dataSource.lastUsbCopyAt(), tenAm);
+  });
+
+  test('BR-125: should keep a failure until a copy works', () async {
+    // Arrange
+    final saved = <String, Object>{};
+    when(() => preferences.setString(any(), any())).thenAnswer((call) async {
+      saved[call.positionalArguments.first as String] =
+          call.positionalArguments.last as String;
+    });
+    when(() => preferences.getString(any())).thenAnswer(
+      (call) async => saved[call.positionalArguments.single] as String?,
+    );
+    when(() => preferences.setInt(any(), any())).thenAnswer((_) async {});
+    when(
+      () => preferences.remove(any()),
+    ).thenAnswer((call) async => saved.remove(call.positionalArguments.single));
+    expect(await dataSource.usbFailure(), isNull);
+
+    // Act & Assert
+    await dataSource.saveUsbFailure('lleno');
+    expect(await dataSource.usbFailure(), 'lleno');
+    await dataSource.saveLastUsbCopy(tenAm);
+    expect(await dataSource.usbFailure(), isNull);
   });
 
   test('ADR-0021: a date that cannot be read is not "never"', () {
