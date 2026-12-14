@@ -456,14 +456,18 @@ void _catalogViewTests() {
       final admin = signedInAdmin();
       router = buildAppRouter(admin, StorePresence(isSetUp: true));
       catalog = _CatalogInMemory([
-        for (final (id, name, pending) in [
-          ('a', 'Ron nuevo', true),
-          ('b', 'Ron viejo', true),
-          ('c', 'Ron añejo', true),
-          ('d', 'Cerveza Pilsen', false),
+        for (final (id, name, barcode, pending) in [
+          ('a', 'Ron nuevo', '7750000000017', true),
+          ('b', 'Ron viejo', '7750000000024', true),
+          ('c', 'Ron añejo', '7750000000031', true),
+          ('d', 'Cerveza Pilsen', '7750000000048', false),
         ])
           buildEntry(
             product: buildProduct(id: id, name: name, pendingReview: pending),
+            // Its own packaging: one belongs to one product (INV-02, INV-04).
+            packagings: [
+              buildPackaging(id: 'pack-$id', productId: id, barcode: barcode),
+            ],
           ),
       ]);
       final repository = catalog.repository;
