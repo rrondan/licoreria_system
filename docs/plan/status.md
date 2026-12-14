@@ -40,8 +40,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1871 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
-  `phase-3/backup`; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1879 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
+  `phase-3/backup` with the audit of PR #27 answered; 1871 before it; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -859,6 +859,21 @@ them again.
 it was; and relying on the size Windows returns instead of on the error. Look at it before the trip of
 2026-12-27: that screen is the first one she sees after the setup.
 
+### D23 — What the audit of PR #27 suggested for the backup and was left — opened 2026-12-13
+
+The five hold. None blocks, and the copy on the PC is made in all of them.
+
+| # | What | Closes with |
+|---|---|---|
+| D23.1 | **The copies can stop with nothing on the dark bar**: when whether one is due cannot be read, only the log says so (`automatic_backup.dart`). The first one to do. | The failure on the status, and a test. |
+| D23.2 | A copy that fails to reach the stick is not tried again until the next copy that is due. The bar does say it. | A decision: BR-123 says that a copy that failed is tried again, and BR-124 does not say it of the stick. |
+| D23.3 | A full stick does not free space by itself: the old copies are deleted only after the new one is in place. The screen says to free space. | A decision: deleting first leaves one copy less if the new one fails. |
+| D23.4 | Anyone can make the `LicoreriaSystem\backups` folder on a stick of their own and receive the data. | A note in ADR-0041, or another way to recognize the stick. |
+| D23.5 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
+
+**Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
+except the first, which needs the database itself to fail.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -1056,6 +1071,23 @@ The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer deci
 6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
    that opens a copy and finds the same data. A button may come later.
 7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-13 — The audit of PR #27: four blocking findings and three suggestions, all taken
+
+Two came from the PC's clock being wrong. **The developer decided that a copy dated after today is set apart**
+(BR-123): not deleted, not one of the 14, not taken to the stick. The other option was to make no copy and say
+that the date is wrong, which would leave the store without copies until someone corrected it.
+
+- **B1.** After the clock was ahead, "Copiar a USB" took the old copy with the later date and said it was saved.
+- **B2.** With the clock behind and 14 copies there, the new one was deleted as soon as it was written.
+- **B3.** A file kept by hand whose name ended like a copy's was counted and deleted.
+- **B4.** An unfinished copy that could not be deleted was not in the log. It had been left so on purpose;
+  prohibition 5 has one exception, and this was not it.
+- **S1.** An old copy open in another program made the new one be reported as failed.
+- **S4.** A USB copy dated in the future kept the 7-day notice quiet.
+- **S7.** The restore guide now says to take the stick out before opening the app.
+
+Suggestions 2, 3, 5, 6 and 8 hold and are D23.
 
 ### 2026-12-13 — What a real stick showed that the simulated one did not
 
