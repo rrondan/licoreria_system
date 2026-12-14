@@ -80,16 +80,24 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         filter: state.currentFilter,
         selectedProductId: state.currentSelectedProductId,
       ),
-      // A write re-emitted the catalog: the chip, the term and the selected
-      // row stay put. A lookup's notice does not — it described the catalog
-      // as it was before this emission, as it always has.
-      final CatalogReady ready => ready.copyWith(
-        products: event.products,
-        notice: null,
-        notFoundBarcode: null,
+      // A write re-emitted the catalog: the chip and the term stay put, and
+      // so does the selected row while it is still in view. A lookup's notice
+      // does not — it described the catalog as it was before this emission,
+      // as it always has.
+      final CatalogReady ready => _followingPane(
+        ready.copyWith(
+          products: event.products,
+          notice: null,
+          notFoundBarcode: null,
+        ),
       ),
     });
   }
+
+  /// A write can take the selected product out of the view, such as a save in
+  /// "Por revisar". With nothing selected yet, the first row stays the default.
+  CatalogState _followingPane(CatalogReady next) =>
+      next.selectedProductId == null ? next : _pinSelection(next);
 
   void _onCategoriesUpdated(
     CatalogCategoriesUpdated event,
@@ -275,8 +283,8 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     );
   }
 
-  /// Makes the selection what the pane shows. When a chip or a term hides
-  /// the selected product, the pane falls back to the first visible row; the
+  /// Makes the selection what the pane shows. When a chip, a term or a write
+  /// hides the selected product, the pane falls back to the first visible row; the
   /// selection now follows it, so going back to "Todas" stays on the product
   /// she was looking at instead of jumping to one she no longer sees (PR #3
   /// review S4). With nothing visible, the old selection is kept: an empty

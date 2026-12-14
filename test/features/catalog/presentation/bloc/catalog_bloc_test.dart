@@ -229,6 +229,73 @@ void main() {
             .having((state) => state.selectedEntry, 'selected', pilsen),
       ],
     );
+
+    group('the selection follows what the pane shows', () {
+      late StreamController<List<ProductWithPackagings>> catalog;
+
+      setUp(() {
+        catalog = StreamController<List<ProductWithPackagings>>();
+        addTearDown(catalog.close);
+        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+      });
+
+      /// The "Por revisar" chip with the second of its products selected.
+      Future<void> selectSecond(
+        CatalogBloc bloc,
+        List<ProductWithPackagings> products,
+      ) async {
+        await open(bloc);
+        catalog.add(products);
+        await Future<void>.delayed(Duration.zero);
+        bloc
+          ..add(
+            const CatalogEvent.filterSelected(CatalogFilter.pendingReview()),
+          )
+          ..add(const CatalogEvent.productSelected('p-new-2'));
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      blocTest<CatalogBloc, CatalogState>(
+        'BR-114: after a save takes it out of the filter, "Todas" should stay '
+        'on the product the pane fell back to',
+        build: build,
+        act: (bloc) async {
+          await selectSecond(bloc, [pilsen, pending, otherPending]);
+          final reviewed = otherPending.copyWith(
+            product: otherPending.product.copyWith(pendingReview: false),
+          );
+          catalog.add([pilsen, pending, reviewed]);
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const CatalogEvent.filterSelected(CatalogFilter.all()));
+        },
+        verify: (bloc) => expect(bloc.state.selectedEntry, pending),
+      );
+
+      blocTest<CatalogBloc, CatalogState>(
+        'BR-114: after deactivating it from "Por revisar", "Inactivos" should '
+        'show its first row, not the deactivated product',
+        build: () {
+          when(() => repository.setProductActive('p-new-2', isActive: false))
+              .thenAnswer((_) async => const Success(null));
+          return build();
+        },
+        act: (bloc) async {
+          await selectSecond(bloc, [inactivePending, pending, otherPending]);
+          bloc.add(const CatalogEvent.productActiveToggled('p-new-2', false));
+          await Future<void>.delayed(Duration.zero);
+          catalog.add([
+            inactivePending,
+            pending,
+            otherPending.copyWith(
+              product: otherPending.product.copyWith(isActive: false),
+            ),
+          ]);
+          await Future<void>.delayed(Duration.zero);
+          bloc.add(const CatalogEvent.filterSelected(CatalogFilter.inactive()));
+        },
+        verify: (bloc) => expect(bloc.state.selectedEntry, inactivePending),
+      );
+    });
   });
 
   group('selection', () {
