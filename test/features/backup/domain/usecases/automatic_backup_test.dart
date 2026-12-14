@@ -161,6 +161,19 @@ void main() {
     verifyNever(repository.connectedUsbDrives);
   });
 
+  test('BR-124: sticks that cannot be listed should be logged, and the copy '
+      'here stay made', () async {
+    schedule = buildSchedule();
+    when(repository.connectedUsbDrives)
+        .thenAnswer((_) async => const Error(failure));
+
+    await backup.check();
+
+    verify(repository.makeCopy).called(1);
+    verify(() => logger.w(any(), error: failure)).called(1);
+    verifyNever(() => repository.copyToUsb(knownStick));
+  });
+
   test('BR-125: should have the status read again, for the week that went '
       'by', () async {
     await backup.check();
