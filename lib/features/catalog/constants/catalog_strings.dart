@@ -58,6 +58,10 @@ abstract final class CatalogStrings {
 
   static const String inactive = 'Inactivo';
 
+  /// BR-114: a product the assistant created that the administrator has not
+  /// saved yet.
+  static const String pendingReview = 'Por revisar';
+
   static const String returnable = 'Envase';
 
   static const String chillable = 'Permite frío';

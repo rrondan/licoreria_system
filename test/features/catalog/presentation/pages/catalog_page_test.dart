@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -515,5 +519,146 @@ void main() {
     // Assert
     expect(inTable(find.text('Ron nuevo')), findsOneWidget);
     expect(find.text('Cerveza Pilsen'), findsNothing);
+  });
+
+  testWidgets('R1: should label a product pending review, active or not', (
+    tester,
+  ) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(
+          product: buildProduct(
+            id: 'a',
+            name: 'Ron nuevo',
+            pendingReview: true,
+          ),
+        ),
+        buildEntry(
+          product: buildProduct(
+            id: 'b',
+            name: 'Pisco nuevo',
+            isActive: false,
+            pendingReview: true,
+          ),
+        ),
+        buildEntry(
+          product: buildProduct(id: 'c', name: 'Cerveza Pilsen'),
+        ),
+      ]),
+    );
+    await pumpCatalog(tester);
+
+    Finder row(String id) => find.byKey(ValueKey(id));
+    Finder labelIn(Finder where) =>
+        find.descendant(of: where, matching: find.text('Por revisar'));
+
+    // Assert — the table.
+    expect(labelIn(row('a')), findsOneWidget);
+    expect(labelIn(row('b')), findsOneWidget);
+    expect(labelIn(row('c')), findsNothing);
+
+    // Assert — the pane, one product at a time.
+    for (final (name, matcher) in [
+      ('Ron nuevo', findsOneWidget),
+      ('Pisco nuevo', findsOneWidget),
+      ('Cerveza Pilsen', findsNothing),
+    ]) {
+      await tester.tap(inTable(find.text(name)));
+      await tester.pumpAndSettle();
+      expect(inPane(find.text(name)), findsOneWidget);
+      expect(inPane(find.text('Por revisar')), matcher, reason: name);
+    }
+  });
+
+  testWidgets('R10: should show the assistant the same label', (tester) async {
+    // Arrange
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(product: buildProduct(pendingReview: true)),
+      ]),
+    );
+
+    // Act
+    await pumpCatalog(tester, canEdit: false);
+
+    // Assert
+    expect(inTable(find.text('Por revisar')), findsOneWidget);
+    expect(inPane(find.text('Por revisar')), findsOneWidget);
+  });
+
+  // Last on purpose: a loaded font stays loaded for the tests after it, and the
+  // others are written against the test font.
+  testWidgets('R2: should fit the label beside Permite frío on the store PC', (
+    tester,
+  ) async {
+    // Arrange — the app's own font: the test font is much wider.
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      final bytes = await tester.runAsync(
+        File('assets/fonts/archivo/Archivo-$weight.ttf').readAsBytes,
+      );
+      await (FontLoader(
+        'Archivo',
+      )..addFont(Future.value(ByteData.sublistView(bytes!)))).load();
+    }
+    when(() => repository.watchCatalog()).thenAnswer(
+      (_) => Stream.value([
+        buildEntry(product: buildProduct(id: 'a', pendingReview: true)),
+        buildEntry(
+          product: buildProduct(id: 'b', isActive: false, pendingReview: true),
+        ),
+      ]),
+    );
+
+    // Act
+    await pumpCatalog(tester);
+
+    // Assert
+    for (final (id, labels) in [
+      ('a', ['Por revisar', CatalogStrings.chillable]),
+      ('b', ['Por revisar', CatalogStrings.inactive, CatalogStrings.chillable]),
+    ]) {
+      final row = find.byKey(ValueKey(id));
+      final chips = find.descendant(
+        of: row,
+        matching: find.byType(ProductChips),
+      );
+      final rowRect = tester.getRect(row);
+      final cell = AppSpacing.cellPadding.deflateRect(
+        tester.getRect(
+          find.ancestor(of: chips, matching: find.byType(Padding)).first,
+        ),
+      );
+
+      final rects = <Rect>[];
+      for (final label in labels) {
+        final text = find.descendant(of: row, matching: find.text(label));
+        final chip = tester.getRect(
+          find.ancestor(of: text, matching: find.byType(InfoChip)),
+        );
+        expect(chip.top, greaterThanOrEqualTo(rowRect.top), reason: label);
+        expect(chip.bottom, lessThanOrEqualTo(rowRect.bottom), reason: label);
+        expect(chip.left, greaterThanOrEqualTo(cell.left), reason: label);
+        expect(chip.right, lessThanOrEqualTo(cell.right), reason: label);
+        // Read whole, on one line of its own.
+        final paragraph = tester.renderObject<RenderParagraph>(text);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+          reason: label,
+        );
+        rects.add(chip);
+      }
+      // In reading order: the next pill is further right, or a line below.
+      for (var i = 1; i < rects.length; i++) {
+        final previous = rects[i - 1];
+        final next = rects[i];
+        expect(
+          next.top >= previous.bottom || next.left >= previous.right,
+          isTrue,
+          reason: '${labels[i - 1]} before ${labels[i]}',
+        );
+      }
+    }
   });
 }
