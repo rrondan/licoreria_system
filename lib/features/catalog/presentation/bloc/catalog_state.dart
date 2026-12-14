@@ -20,6 +20,10 @@ sealed class CatalogFilter with _$CatalogFilter {
   /// reactivating one happens from this same screen.
   const factory CatalogFilter.inactive() = CatalogFilterInactive;
 
+  /// BR-114: active products the assistant created that the administrator has
+  /// not saved yet.
+  const factory CatalogFilter.pendingReview() = CatalogFilterPendingReview;
+
   const CatalogFilter._();
 
   bool admits(ProductWithPackagings entry) => switch (this) {
@@ -28,6 +32,8 @@ sealed class CatalogFilter with _$CatalogFilter {
       entry.product.categoryId == categoryId,
     CatalogFilterRestock() => entry.product.needsRestock,
     CatalogFilterInactive() => !entry.product.isActive,
+    CatalogFilterPendingReview() =>
+      entry.product.isActive && entry.product.pendingReview,
   };
 }
 

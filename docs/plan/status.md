@@ -42,8 +42,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1891 passing, 0 failing**, across 225 test files (2026-12-14, on Windows, on
-  `phase-3/backup-audit-follow-up`; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1920 passing, 0 failing**, across 226 test files (2026-12-14, on Windows, on
+  `catalog/pending-review`; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -187,9 +187,10 @@ Genuinely finished, not merely created:
   the assistant, the demo users. Analyze clean, 618 tests green. The owner walked it in the running
   app with the demo seed the same day; the one finding (the recovery code field did not add its
   dashes as she typed) was fixed before the commit. What it does **not** do yet:
-  - **BR-114's review side.** An assistant's quick add creates the product marked
+  - ~~**BR-114's review side.** An assistant's quick add creates the product marked
     `pending_review`, and an administrator's save clears the mark, but the catalog list does not
-    show the mark yet and there is no "pending review" filter.
+    show the mark yet and there is no "pending review" filter.~~ **Closed 2026-12-14**, see
+    Decisions made.
   - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
     spot.
   - ~~**The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
@@ -259,7 +260,7 @@ Genuinely finished, not merely created:
   - ~~**The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.~~
     **Written 2026-12-11** on `phase-2/sales-list`; see below.
   - ~~**The tab** (F2, `tab` payment)~~ **Written 2026-12-12** on `phase-2/tab`; see below.
-  - **BR-114's review side** in the catalog.
+  - ~~**BR-114's review side** in the catalog.~~ **Closed 2026-12-14**, see Decisions made.
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
@@ -892,6 +893,16 @@ checked one by one.
 **Closes with:** comparing the failures too, in `BaseRepository.distinctList`, as `BackupRepositoryImpl.watchStatus`
 does; and a test: good read, failed read, the same good read.
 
+### D25 — Reactivating by barcode discards what was typed — opened 2026-12-14
+
+Typing the barcode of an inactive product in "Nuevo producto" says the code is not in the catalog, asks for a name
+and a price, and then reactivates the product with its old data: what was typed is discarded
+(`QuickAddProductUseCase._reviveOrReject`). Older than the "Por revisar" view. The message and the form were seen
+in its QA run; the discarding was read in the code, not tried with different data.
+
+**Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
+what was typed.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -1085,6 +1096,21 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-14 — BR-114's review side in the catalog
+
+**Closed, because the administrator had no way to know which products the assistant had created**, and could
+keep a wrong price or category. On `catalog/pending-review`: the "Por revisar" label in the table and the pane,
+and the "Por revisar" filter. A QA run in the app at 1366×768, with screenshots of the label and the filter bar,
+passed 9 of its 10 cases and failed none; C8, a saved product still in view, was not run as written, and a test
+covers it. The audit of PR #30 then changed what stays selected when a write hides a product, which that run did
+not see. The owner's walkthrough is still pending. While it was built, the owner decided:
+
+1. **After a save, a product still in view stays selected.** The first one left is selected only when the saved
+   product leaves the list.
+2. **The pills sit closer together**, `AppSpacing.xs` to `xxs`, in the table and the pane, so an inactive
+   pending "Permite frío" product is read whole at 1366×768. The space between their lines went from `xxs` to
+   `xxxs` for the same reason, so that two lines fit in a row; that one was taken while building, not by the owner.
 
 ### 2026-12-13 — The backup: seven questions answered before writing it
 

@@ -559,7 +559,10 @@ opens quick add, and the assistant may fill in the name and the price, so the sa
 up (vision: the system never prevents a sale).
 - The product is marked **pending review**.
 - The administrator sees the pending products and confirms or corrects them.
-- Saving such a product in the product form clears the mark.
+- Saving such a product in the product form clears the mark. Nothing else does: not selling it,
+  not deactivating or reactivating it, not activating or deactivating a packaging.
+- Until then the catalog shows it as **"Por revisar"**, active or not, to both users, and the
+  "Por revisar" filter lists the active ones (approved by the owner on 2026-12-14).
 
 This is the only catalog write the assistant can make; editing stays administrator-only (BR-110).
 
