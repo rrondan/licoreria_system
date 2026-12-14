@@ -112,6 +112,49 @@ void main() {
     );
   });
 
+  test('BR-123: with the clock behind, the new copy should stay, here and on '
+      'the stick, and so should the ones dated later', () async {
+    // Arrange — two weeks of copies in both places.
+    final onStick = BackupFilesDataSource.directoryOn(stick.root);
+    final later = [
+      for (var i = 1; i <= 14; i++)
+        'licoreria-2026-12-${'$i'.padLeft(2, '0')}.sqlite',
+    ];
+    for (var i = 1; i <= 14; i++) {
+      await store(DateTime(2026, 12, i));
+      await files.copyNewestTo(stick, today: DateTime(2026, 12, i));
+    }
+
+    // Act
+    final wrongDay = DateTime(2020);
+    await store(wrongDay, value: 'new');
+    await files.copyNewestTo(stick, today: wrongDay);
+
+    // Assert
+    for (final directory in [files.directory, onStick]) {
+      expect(namesIn(directory), ['licoreria-2020-01-01.sqlite', ...later]);
+      expect(valueIn(directory, 'licoreria-2020-01-01.sqlite'), 'new');
+    }
+  });
+
+  test('BR-123: the copies dated after today should not take the place of the '
+      'last 14 days', () async {
+    for (var i = 1; i <= 14; i++) {
+      await store(DateTime(2027, 1, i));
+    }
+
+    for (var i = 1; i <= 15; i++) {
+      await store(DateTime(2026, 12, i));
+    }
+
+    expect(namesIn(files.directory), [
+      for (var i = 2; i <= 15; i++)
+        'licoreria-2026-12-${'$i'.padLeft(2, '0')}.sqlite',
+      for (var i = 1; i <= 14; i++)
+        'licoreria-2027-01-${'$i'.padLeft(2, '0')}.sqlite',
+    ]);
+  });
+
   test('BR-123: a copy that comes out damaged should be thrown away, and the '
       'good one of the day stay', () async {
     // Arrange

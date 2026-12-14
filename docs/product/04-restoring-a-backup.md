@@ -15,6 +15,9 @@ to BR-126 and the design is ADR-0041.
 Each file is a day: `licoreria-2026-12-10.sqlite`. The ones called `pre-v…` were made by the system before an
 update, and are not the ones to use here.
 
+**A file dated after today is not the newest.** It was made while the PC's clock was wrong: use the newest one
+up to today.
+
 ## On a new PC
 
 Do it **before using the app there**. With the stick connected, the new PC also copies to it, and its copies

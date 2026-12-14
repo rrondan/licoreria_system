@@ -37,7 +37,11 @@ Measured on 2026-12-13 on the development PC, with a 27 MB database: `VACUUM INT
    real stick, creating the folder froze the app for ten seconds, and on Windows `File.copy` writes first under
    a name of its own, which a stick pulled out too soon would keep for good.
 3. **Only files with that exact name are counted and deleted**, past the last 14. The `pre-v…` copies of
-   ADR-0025 and anything else in the folder are not touched.
+   ADR-0025 and anything else in the folder are not touched. *Note, 2026-12-13 (audit of PR #27): a copy dated
+   after today is set apart (BR-123), here and on the stick. With the clock behind, the new copy was the oldest
+   by name and was deleted at once; with the clock right again after being ahead, the old copy with the later
+   date was taken for the newest. Today is the business day, and the newest is the one with the latest name up
+   to it.*
 4. **A stick is recognized by its folder**, `LicoreriaSystem\backups`. Nothing about it is stored on the PC.
    The date of the last copy to a stick is stored, as an app preference: the stick is not there to be asked.
 5. **The sticks are listed behind a contract with a simulator** (ADR-0028). On Windows, the drives that
@@ -81,7 +85,8 @@ worst day by someone in a hurry. The button may come later.
 
 ### Negative and accepted costs
 
-- **Two weeks of copies take about 2 GB** after a year of sales. The stick needs that much free.
+- **Two weeks of copies take about 2 GB** after a year of sales. The stick needs that much free. After the clock
+  was wrong there can be up to 14 more for a while, until their dates arrive.
 - Whoever finds the stick can read it.
 - The PC and the stick can be lost together, if the stick stays plugged in. The screen says when it can be
   taken out.

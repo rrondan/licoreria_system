@@ -54,6 +54,7 @@ class BackupFilesDataSource {
   }) => _replace(
     directory,
     name: _nameOf(businessDay),
+    today: businessDay,
     takenAt: takenAt,
     write: write,
     failedMessage: BackupStrings.copyFailed,
@@ -89,6 +90,7 @@ class BackupFilesDataSource {
     await _replace(
       directoryOn(root),
       name: _nameIn(newest),
+      today: today,
       takenAt: newest.lastModifiedSync(),
       write: (destination) => _copyInto(destination, newest),
       failedMessage: BackupStrings.usbCopyFailed,
@@ -114,6 +116,7 @@ class BackupFilesDataSource {
   static Future<void> _replace(
     Directory directory, {
     required String name,
+    required DateTime today,
     required DateTime takenAt,
     required Future<void> Function(File destination) write,
     required String failedMessage,
@@ -129,7 +132,7 @@ class BackupFilesDataSource {
       temporary
         ..setLastModifiedSync(takenAt)
         ..renameSync(_join(directory.path, name));
-      _prune(directory);
+      _prune(directory, today);
     } on FileSystemException catch (exception) {
       throw _discarding(
         temporary,
@@ -165,11 +168,8 @@ class BackupFilesDataSource {
     }
   }
 
-  static void _prune(Directory directory) {
-    // By name, which is the day: a file's date changes when someone opens it.
-    final copies = _copiesIn(directory)
-      ..sort((a, b) => _nameIn(b).compareTo(_nameIn(a)));
-    for (final old in copies.skip(retainedDays)) {
+  static void _prune(Directory directory, DateTime today) {
+    for (final old in _copiesUntil(today, directory).skip(retainedDays)) {
       old.deleteSync();
     }
   }
@@ -192,17 +192,16 @@ class BackupFilesDataSource {
   ///
   /// **The ones dated later are set apart** (BR-123): the clock was wrong when
   /// they were made, or is wrong now, and nothing here can tell which.
-  static List<File> _copiesUntil(DateTime today, Directory directory) => [
-    for (final copy in _copiesIn(directory))
-      if (_nameIn(copy).compareTo(_nameOf(today)) <= 0) copy,
-  ]..sort((a, b) => _nameIn(b).compareTo(_nameIn(a)));
-
-  static List<File> _copiesIn(Directory directory) => directory.existsSync()
-      ? [
-          for (final entry in directory.listSync())
-            if (entry is File && _name.hasMatch(_nameIn(entry))) entry,
-        ]
-      : [];
+  static List<File> _copiesUntil(DateTime today, Directory directory) {
+    if (!directory.existsSync()) return [];
+    return [
+      for (final entry in directory.listSync())
+        if (entry is File &&
+            _name.hasMatch(_nameIn(entry)) &&
+            _nameIn(entry).compareTo(_nameOf(today)) <= 0)
+          entry,
+    ]..sort((a, b) => _nameIn(b).compareTo(_nameIn(a)));
+  }
 
   static T _mapping<T>(String message, T Function() operation) {
     try {
