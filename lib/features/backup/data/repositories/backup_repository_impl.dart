@@ -89,10 +89,12 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   @override
   Future<Result<void, AppError>> makeCopy() => _oneAtATime(() async {
     final result = await guard(() async {
-      await _files.store(
-        businessDay: await _today(),
-        takenAt: _clock.now(),
-        write: _database.copyInto,
+      _logOldCopies(
+        await _files.store(
+          businessDay: await _today(),
+          takenAt: _clock.now(),
+          write: _database.copyInto,
+        ),
       );
     });
     _failure = _reported(result, 'The backup failed');
@@ -104,15 +106,16 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
       guard(_usbDrives.connectedDrives);
 
   @override
-  Future<Result<void, AppError>> copyToUsb(UsbDrive drive) =>
-      _oneAtATime(() async {
-        final result = await guard(() async {
-          await _files.copyNewestTo(drive, today: await _today());
-          await _settings.saveLastUsbCopy(_clock.now());
-        });
-        _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
-        return result;
+  Future<Result<void, AppError>> copyToUsb(UsbDrive drive) => _oneAtATime(
+    () async {
+      final result = await guard(() async {
+        _logOldCopies(await _files.copyNewestTo(drive, today: await _today()));
+        await _settings.saveLastUsbCopy(_clock.now());
       });
+      _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
+      return result;
+    },
+  );
 
   @override
   Future<Result<void, AppError>> openFolder() =>
@@ -131,6 +134,12 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
     final result = _running.then((_) => copy());
     _running = result.whenComplete(refresh);
     return result;
+  }
+
+  /// Only the log: the new copy is made, and the next one tries again.
+  void _logOldCopies(String? problem) {
+    if (problem == null) return;
+    _logger.w('Old backups could not be deleted', error: problem);
   }
 
   /// Why [result] failed, for the status, after writing it to the log: an

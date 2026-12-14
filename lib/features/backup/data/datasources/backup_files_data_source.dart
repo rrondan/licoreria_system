@@ -47,7 +47,10 @@ class BackupFilesDataSource {
   );
 
   /// Puts what [write] writes in the place of the copy of [businessDay].
-  Future<void> store({
+  ///
+  /// Answers which old copies could not be deleted and why, for the log; `null`
+  /// when there were none. The new one is in its place either way.
+  Future<String?> store({
     required DateTime businessDay,
     required DateTime takenAt,
     required Future<void> Function(File destination) write,
@@ -62,16 +65,16 @@ class BackupFilesDataSource {
   );
 
   /// Puts the newest copy up to [today] on [drive], creating its folder the
-  /// first time.
+  /// first time. Answers the same as [store].
   ///
   /// Off the main isolate, all of it: creating the folder on a real stick took
   /// ten seconds, with the app frozen meanwhile (2026-12-13).
-  Future<void> copyNewestTo(UsbDrive drive, {required DateTime today}) {
+  Future<String?> copyNewestTo(UsbDrive drive, {required DateTime today}) {
     final source = directory;
     return Isolate.run(() => _copyNewest(source, drive.root, today));
   }
 
-  static Future<void> _copyNewest(
+  static Future<String?> _copyNewest(
     Directory directory,
     String root,
     DateTime today,
@@ -87,7 +90,7 @@ class BackupFilesDataSource {
         context: 'copyNewestTo',
       );
     }
-    await _replace(
+    return _replace(
       directoryOn(root),
       name: _nameIn(newest),
       today: today,
@@ -113,7 +116,7 @@ class BackupFilesDataSource {
     }
   }
 
-  static Future<void> _replace(
+  static Future<String?> _replace(
     Directory directory, {
     required String name,
     required DateTime today,
@@ -132,7 +135,7 @@ class BackupFilesDataSource {
       temporary
         ..setLastModifiedSync(takenAt)
         ..renameSync(_join(directory.path, name));
-      _prune(directory, today);
+      return _prune(directory, today);
     } on FileSystemException catch (exception) {
       throw _discarding(
         temporary,
@@ -168,10 +171,19 @@ class BackupFilesDataSource {
     }
   }
 
-  static void _prune(Directory directory, DateTime today) {
+  /// Deletes the copies past the last [retainedDays], and answers why some
+  /// could not be: one that another program has open does not make the new copy
+  /// a failure, and the next one tries again.
+  static String? _prune(Directory directory, DateTime today) {
+    final problems = <String>[];
     for (final old in _copiesUntil(today, directory).skip(retainedDays)) {
-      old.deleteSync();
+      try {
+        old.deleteSync();
+      } on FileSystemException catch (exception) {
+        problems.add('$exception');
+      }
     }
+    return problems.isEmpty ? null : problems.join('; ');
   }
 
   /// Deletes half a copy, which may be what filled the disk, and answers why

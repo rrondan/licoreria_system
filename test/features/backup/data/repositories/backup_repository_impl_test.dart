@@ -44,7 +44,7 @@ void main() {
     context: null,
   );
 
-  When<Future<void>> whenStoring() => when(
+  When<Future<String?>> whenStoring() => when(
     () => files.store(
       businessDay: any(named: 'businessDay'),
       takenAt: any(named: 'takenAt'),
@@ -72,9 +72,10 @@ void main() {
         .thenAnswer((_) => copies);
     whenStoring().thenAnswer((call) async {
       copies = [...copies, call.namedArguments[#takenAt] as DateTime];
+      return null;
     });
     when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
-        .thenAnswer((_) async {});
+        .thenAnswer((_) async => null);
     when(settings.lastUsbCopyAt).thenAnswer((_) async => usbCopyAt);
     when(() => settings.saveLastUsbCopy(any())).thenAnswer((call) async {
       usbCopyAt = call.positionalArguments.single as DateTime;
@@ -162,11 +163,37 @@ void main() {
     expect((await repository.watchStatus().first).failure, 'lleno');
     verify(() => logger.e(any(), error: failure)).called(1);
 
-    whenStoring().thenAnswer((_) async {});
+    whenStoring().thenAnswer((_) async => null);
     await repository.makeCopy();
     await pumpEventQueue();
     expect(seen.last.failure, isNull);
   });
+
+  test(
+    'an old copy that cannot be deleted should only go to the log',
+    () async {
+      // Arrange
+      final seen = await listen();
+      whenStoring().thenAnswer((_) async => 'en uso');
+      when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+          .thenAnswer((_) async => 'en uso en el USB');
+
+      // Act
+      final results = [
+        await repository.makeCopy(),
+        await repository.copyToUsb(knownStick),
+      ];
+      await pumpEventQueue();
+
+      // Assert
+      expect(results.map((result) => result.errorOrNull), [null, null]);
+      expect(seen.last.failure, isNull);
+      expect(seen.last.usbFailure, isNull);
+      expect(seen.last.lastUsbCopyAt, tenAm);
+      verify(() => logger.w(any(), error: 'en uso')).called(1);
+      verify(() => logger.w(any(), error: 'en uso en el USB')).called(1);
+    },
+  );
 
   test('BR-125: a copy that does not reach the stick should not count, nor '
       'hide that the one here worked', () async {
@@ -208,7 +235,7 @@ void main() {
   test('should run one copy at a time, and the next one even if the first '
       'fails', () async {
     // Arrange
-    final first = Completer<void>();
+    final first = Completer<String?>();
     whenStoring().thenAnswer((_) => first.future);
 
     // Act

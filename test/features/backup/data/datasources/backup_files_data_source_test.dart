@@ -41,11 +41,12 @@ void main() {
       entry.path.split(Platform.pathSeparator).last,
   ]..sort();
 
-  Future<void> store(DateTime businessDay, {String value = 'x'}) => files.store(
-    businessDay: businessDay,
-    takenAt: businessDay.add(const Duration(hours: 22)),
-    write: writing(value),
-  );
+  Future<String?> store(DateTime businessDay, {String value = 'x'}) =>
+      files.store(
+        businessDay: businessDay,
+        takenAt: businessDay.add(const Duration(hours: 22)),
+        write: writing(value),
+      );
 
   Matcher failsSaying(String message) => throwsA(
     isA<PersistenceError>().having((e) => e.message, 'message', message),
@@ -154,6 +155,45 @@ void main() {
         'licoreria-2027-01-${'$i'.padLeft(2, '0')}.sqlite',
     ]);
   });
+
+  test('BR-123, BR-124: an old copy that cannot be deleted should not make the '
+      'new one fail, nor keep the others', () async {
+    // Arrange — Windows does not delete what another program has open.
+    final onStick = BackupFilesDataSource.directoryOn(stick.root);
+    for (var i = 1; i <= 14; i++) {
+      await store(DateTime(2026, 11, i));
+      await files.copyNewestTo(stick, today: DateTime(2026, 11, i));
+    }
+    const oldest = 'licoreria-2026-11-01.sqlite';
+    final held = [
+      for (final directory in [files.directory, onStick])
+        File('${directory.path}/$oldest').openSync(),
+    ];
+
+    // Act
+    final List<String?> problems;
+    try {
+      problems = [
+        await store(day),
+        await files.copyNewestTo(stick, today: day),
+      ];
+    } finally {
+      for (final file in held) {
+        file.closeSync();
+      }
+    }
+
+    // Assert
+    expect(problems, everyElement(contains(oldest)));
+    for (final directory in [files.directory, onStick]) {
+      expect(namesIn(directory), contains('licoreria-2026-12-10.sqlite'));
+      expect(namesIn(directory), contains(oldest));
+    }
+
+    // And it goes with the next one.
+    expect(await store(DateTime(2026, 12, 11)), isNull);
+    expect(namesIn(files.directory), hasLength(14));
+  }, skip: !Platform.isWindows);
 
   test('BR-123: a copy that comes out damaged should be thrown away, and the '
       'good one of the day stay', () async {
