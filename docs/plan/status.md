@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -41,7 +41,7 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1890 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
+- `flutter test`: **1891 passing, 0 failing**, across 225 test files (2026-12-14, on Windows, on
   `phase-3/backup-audit-follow-up`; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
@@ -862,8 +862,8 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 
 ### D23 — What the audit of PR #27 suggested for the backup and was left — opened 2026-12-13
 
-**D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. D23.3
-and D23.4 stay open. The five held. None blocked, and the copy on the PC was made in all of them.
+**D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. D23.3,
+D23.4 and D23.6 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
 
 | # | What | Closes with |
 |---|---|---|
@@ -871,10 +871,21 @@ and D23.4 stay open. The five held. None blocked, and the copy on the PC was mad
 | ~~D23.2~~, closed 2026-12-13 | A copy that fails to reach the stick is not tried again until the next copy that is due. The bar does say it. | A decision: BR-123 says that a copy that failed is tried again, and BR-124 does not say it of the stick. |
 | D23.3 | A full stick does not free space by itself: the old copies are deleted only after the new one is in place. The screen says to free space. | A decision: deleting first leaves one copy less if the new one fails. |
 | D23.4 | Anyone can make the `LicoreriaSystem\backups` folder on a stick of their own and receive the data. | A note in ADR-0041, or another way to recognize the stick. |
+| D23.6, added 2026-12-14 by the audit of PR #28 | With two known sticks connected, if the first fails and the second works, the failure is removed: the notice goes away, and the first is not tried again until the next copy that is due (`automatic_backup.dart`). One stick did receive the copy. | Keeping the failure when any stick of the same pass failed, and a test with two sticks. |
 | ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
 
 **Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
 except the first, which needs the database itself to fail.
+
+### D24 — The print queue can keep saying that it cannot be read — opened 2026-12-14
+
+Seen while fixing B1 of PR #28, and older than it. `distinct` drops a good read that equals the one before a
+failed one, so `PrintQueueState.failed` stays until the queue changes, with the next ticket for example. Found by
+reading the code, not seen in the app. The other screens show their failed read as a message, and were not
+checked one by one.
+
+**Closes with:** comparing the failures too, in `BaseRepository.distinctList`, as `BackupRepositoryImpl.watchStatus`
+does; and a test: good read, failed read, the same good read.
 
 ### D3 — `suppliers` is the only table without a business rule of its own
 
@@ -1076,6 +1087,16 @@ The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer deci
 6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
    that opens a copy and finds the same data. A button may come later.
 7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-14 — The audit of PR #28: one blocking finding and three suggestions
+
+- **B1, fixed.** "No se pudo leer la carpeta" did not go away when the next good read equalled the one before the
+  failure: `distinct` dropped it. S4 of PR #27 brought the notice, and its test gave the bloc a stream that skips
+  the repository. The test is now in the repository.
+- **S2, the text.** BR-125 promised that both failures are remembered after a restart. **The developer decided to
+  keep only the one of the stick**: on start, a copy on the PC that is due is tried again.
+- **S3, the text.** The end of the restore guide named `anterior`, which can be from an earlier restore.
+- **S1, left as D23.6**: it needs two known sticks connected at once, and one of them does receive the copy.
 
 ### 2026-12-13 — The second audit of PR #27: nothing blocking, five suggestions and three debts taken after the merge
 
