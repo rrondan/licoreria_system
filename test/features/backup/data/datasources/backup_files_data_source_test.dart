@@ -150,6 +150,45 @@ void main() {
     expect(namesIn(files.directory), isEmpty);
   });
 
+  test(
+    'prohibition 5: half a copy that cannot be deleted should be said next to '
+    'why the copy failed',
+    () async {
+      // Arrange — Windows does not delete what another program has open.
+      late RandomAccessFile held;
+
+      // Act
+      Object? error;
+      try {
+        await files.store(
+          businessDay: day,
+          takenAt: takenAt,
+          write: (destination) async {
+            held = destination.openSync(mode: FileMode.writeOnly);
+            throw const FileSystemException('cut short');
+          },
+        );
+      } on AppError catch (caught) {
+        error = caught;
+      } finally {
+        held.closeSync();
+      }
+
+      // Assert
+      expect(
+        error,
+        isA<PersistenceError>()
+            .having((e) => e.message, 'message', BackupStrings.copyFailed)
+            .having(
+              (e) => e.context,
+              'context',
+              allOf(contains('cut short'), contains('Cannot delete file')),
+            ),
+      );
+    },
+    skip: !Platform.isWindows,
+  );
+
   test('BR-123: half a copy, from a PC turned off in the middle, should not '
       'stop the next one', () async {
     files.directory.createSync();

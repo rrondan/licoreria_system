@@ -127,11 +127,12 @@ class BackupFilesDataSource {
         ..renameSync(_join(directory.path, name));
       _prune(directory);
     } on FileSystemException catch (exception) {
-      _discard(temporary);
-      throw _mapped(exception, failedMessage, fullMessage: fullMessage);
-    } on AppError {
-      _discard(temporary);
-      rethrow;
+      throw _discarding(
+        temporary,
+        _mapped(exception, failedMessage, fullMessage: fullMessage),
+      );
+    } on AppError catch (error) {
+      throw _discarding(temporary, error);
     }
   }
 
@@ -169,13 +170,16 @@ class BackupFilesDataSource {
     }
   }
 
-  /// Half a copy may be what filled the disk. If it cannot be deleted either,
-  /// what she is told is why the copy failed; the next one tries again.
-  static void _discard(File temporary) {
+  /// Deletes half a copy, which may be what filled the disk, and answers why
+  /// the copy failed. If it cannot be deleted either, [error] takes that to the
+  /// log with it: what she is told does not change, and the next copy tries
+  /// again.
+  static AppError _discarding(File temporary, AppError error) {
     try {
       if (temporary.existsSync()) temporary.deleteSync();
-    } on FileSystemException {
-      return;
+      return error;
+    } on FileSystemException catch (exception) {
+      return error.copyWith(context: '${error.context}; $exception');
     }
   }
 
