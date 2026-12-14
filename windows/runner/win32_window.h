@@ -12,6 +12,8 @@
 // rendering and input handling
 class Win32Window {
  public:
+  static constexpr const wchar_t kClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+
   struct Point {
     unsigned int x;
     unsigned int y;
@@ -36,7 +38,7 @@ class Win32Window {
   // |Show| is called. Returns true if the window was created successfully.
   bool Create(const std::wstring& title, const Point& origin, const Size& size);
 
-  // Show the current window. Returns true if the window was successfully shown.
+  // Show the current window, maximized. Returns true if it was visible before.
   bool Show();
 
   // Release OS resources associated with window.

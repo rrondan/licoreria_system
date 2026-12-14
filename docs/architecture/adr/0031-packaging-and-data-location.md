@@ -19,6 +19,20 @@ uninstall entry. Updates are manual: a new installer is brought over.
 **Data: a visible folder.** `Documents\LicoreriaSystem\` via `getApplicationDocumentsDirectory()`,
 with `licoreria.sqlite` and `backups\` inside it.
 
+*Notes, 2026-12-14 (decided by the project owner with the plan of the installer):*
+
+- *It installs **for one Windows user**, in `AppData\Local\Programs`, with no administrator password. The data is
+  that user's too. With another Windows account the app is not there.*
+- *It is called "Licorería": the trade name cannot be in a public repository.*
+- *The version is `pubspec.yaml`'s: 0.9.x for the pilot, and 1.0.0 when Phase 3 ends. An older version never
+  installs over a newer one, because the database may have been migrated already.*
+- *It brings the Visual C++ runtime next to the executable. The app does not open without it, and a PC may lack it.*
+- *The app runs **once at a time**. Two would share the database and each would send the same pending prints. The
+  installer finds out that it is open in the same way, and asks to close it.*
+- *The company and product names in `Runner.rc` are the folder of the preferences (ADR-0021). They do not change
+  after the first installation.*
+- *Nobody signs it, and it does not start with Windows.*
+
 ## Alternatives considered
 
 **MSIX.** It is the modern Windows format and supports updates. Rejected because installing outside
@@ -44,7 +58,8 @@ stick, and the manual backup is the project's last safety net.
 
 ### Negative and accepted costs
 - Without code signing, SmartScreen will show a warning the first time. She has to be taught to get
-  past it during installation, and it has to be documented.
+  past it during installation, and it has to be documented: `docs/product/05-installing.md`. *Note, 2026-12-14:
+  on Windows 11 with Smart App Control on there may be no way past it, so it is checked before the trip.*
 - The data is exposed to accidental deletion by being in plain sight. The automatic backup
   mitigates that.
 - No auto-update: every new version requires going there in person or guiding her by phone.

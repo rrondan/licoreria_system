@@ -25,3 +25,4 @@ Gotchas:
 - A dialog whose button repeats its title needs `~1` (`tap~Cerrar caja~1`).
 - `key~tab` scrolls a dialog to what is below.
 - The "Zone mismatch" in the log comes from the driver, not from the app.
+- Only one instance runs: with the app already open, installed or not, the driver shows that one and ends.

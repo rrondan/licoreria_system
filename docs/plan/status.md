@@ -29,8 +29,9 @@ roadmap lists for Phase 2 is written. The follow-up to its last audit was merged
 its two audits answered): the store's data, the administrator and the recovery code on an empty database,
 and "Datos de la tienda" to correct them. No schema change. The follow-up to its last audit was merged the same
 day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e4d`, its two audits
-answered), and the follow-up to its last audit is on `phase-3/backup-audit-follow-up` (BR-123 to BR-126, ADR-0041): automatic
-copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar. No schema change.
+answered): automatic copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar (BR-123 to
+BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged on 2026-12-14 (PR #28,
+`3b94f5d`). The installer (ADR-0031) is on `phase-3/installer`.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -863,7 +864,7 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 ### D23 — What the audit of PR #27 suggested for the backup and was left — opened 2026-12-13
 
 **D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. D23.3,
-D23.4 and D23.6 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
+D23.4 and D23.6 to D23.10 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
 
 | # | What | Closes with |
 |---|---|---|
@@ -872,6 +873,10 @@ D23.4 and D23.6 stay open. The five of that audit held. None blocked, and the co
 | D23.3 | A full stick does not free space by itself: the old copies are deleted only after the new one is in place. The screen says to free space. | A decision: deleting first leaves one copy less if the new one fails. |
 | D23.4 | Anyone can make the `LicoreriaSystem\backups` folder on a stick of their own and receive the data. | A note in ADR-0041, or another way to recognize the stick. |
 | D23.6, added 2026-12-14 by the audit of PR #28 | With two known sticks connected, if the first fails and the second works, the failure is removed: the notice goes away, and the first is not tried again until the next copy that is due (`automatic_backup.dart`). One stick did receive the copy. | Keeping the failure when any stick of the same pass failed, and a test with two sticks. |
+| D23.7, added 2026-12-14 by the second audit of PR #28 | While the copy on the PC is failing, or whether one is due cannot be read, the copy a stick is missing is not tried again (`automatic_backup.dart`, the two early returns of `_copyIfDue`). It takes two failures at once, and the bar says the one on the PC. The first one to do, with D23.8. | `_retryUsb()` on both exits, and a test of each. |
+| D23.8, added 2026-12-14 by the second audit of PR #28 | After a check that could not read whether a copy is due, a "Copiar ahora" that works leaves the notice on the bar until the next check, an hour at most (`backup_repository_impl.dart`, `makeCopy`). | Clearing `_scheduleFailure` when a copy works, and a test. |
+| D23.9, added 2026-12-14 by the second audit of PR #28 | When the settings of the stick cannot be read for the status, the screen says so and the log has no reason. The folder and the cutoff are logged by the hourly check. | A log line where `watchStatus` throws the error again. |
+| D23.10, added 2026-12-14 by the second audit of PR #28 | An hourly retry that falls inside a "Copiar a USB" queues a second copy behind it. If she takes the stick out right after "Copiado", a failure shows until the next retry with the stick connected. | Asking `usbFailure()` after the running copy, and a test. |
 | ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
 
 **Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
@@ -896,8 +901,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/backup-audit-follow-up`, then the installer** (Inno Setup,
-ADR-0031), with its own plan, so that it is ready for the developer's trip to the store, from 2026-12-27. The
+**Finish, audit and merge the installer, `phase-3/installer`** (Inno Setup,
+ADR-0031), so that it is ready for the developer's trip to the store, from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -906,7 +911,13 @@ the developer; and unplugging the printer in the middle of a sale, at the store.
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-13:** the step this section asked for before, "audit and merge `phase-3/backup`, then the
+**To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
+inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
+
+**Done 2026-12-14:** the step this section asked for before, "audit and merge `phase-3/backup-audit-follow-up`,
+then the installer", in part. PR #28 was merged into `main` as `3b94f5d`.
+
+**Done 2026-12-13:** the step before that one, "audit and merge `phase-3/backup`, then the
 installer", in part. PR #27 was merged into `main` as `40e2e4d`.
 
 **Done 2026-12-13:** the step before that one, "merge `phase-3/setup-audit-follow-up`, then the
@@ -1087,6 +1098,25 @@ The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer deci
 6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
    that opens a copy and finds the same data. A button may come later.
 7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-14 — The installer: what was decided before writing it
+
+The developer decided, with the plan: the app is called **"Licorería"** where she sees it; it installs **for one
+Windows user**, with no administrator password; the pilot's version is **0.9.0**, and 1.0.0 waits for the end of
+Phase 3; and the app gets an icon of its own. The reasons are in the notes of ADR-0031, and the steps for the
+store in `docs/product/05-installing.md`.
+
+Found on the way: the app would not have opened on a PC without the Visual C++ runtime, and opening it twice would
+have sent the same pending prints twice. Both are fixed on `phase-3/installer`.
+
+**Checked on 2026-12-14** in Windows Sandbox, a clean Windows 11 without that runtime: `installer/test.ps1` passed
+whole, and the windows of the installer were looked at one by one. Not checked: the SmartScreen warning, an update
+that changes the database, and Windows 10.
+
+### 2026-12-14 — The second audit of PR #28: nothing blocking, four suggestions left as debt
+
+Three of the four hold and the other holds in part. They are D23.7 to D23.10. None loses a copy, and the installer
+has a date.
 
 ### 2026-12-14 — The audit of PR #28: one blocking finding and three suggestions
 
