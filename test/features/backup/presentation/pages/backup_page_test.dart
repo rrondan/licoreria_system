@@ -104,6 +104,20 @@ void main() {
     expect(find.text('lleno'), findsOneWidget);
   });
 
+  testWidgets('should say that the copies can no longer be read, without '
+      'hiding what failed on the stick', (tester) async {
+    await pump(
+      tester,
+      BackupState.ready(
+        status: buildBackupStatus(usbFailure: 'lleno'),
+        isStale: true,
+      ),
+    );
+
+    expect(find.text(BackupStrings.loadFailed), findsOneWidget);
+    expect(find.text('lleno'), findsOneWidget);
+  });
+
   testWidgets('should say that the copies cannot be read', (tester) async {
     await pump(tester, const BackupState.failed(BackupStrings.loadFailed));
 

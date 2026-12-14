@@ -70,6 +70,11 @@ void main() {
       const BackupState.failed(BackupStrings.loadFailed),
       BackupStrings.barFailed,
     ),
+    (
+      'that the copies can no longer be read',
+      BackupState.ready(status: buildBackupStatus(), isStale: true),
+      BackupStrings.barFailed,
+    ),
   ]) {
     testWidgets('BR-125: should say $what', (tester) async {
       await pump(tester, state);

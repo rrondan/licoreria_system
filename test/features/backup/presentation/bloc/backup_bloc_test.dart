@@ -76,11 +76,22 @@ void main() {
   );
 
   blocTest<BackupBloc, BackupState>(
-    'should keep what it shows when the status stops being read',
+    'should keep what it shows when the status stops being read, and say so '
+    'until it can be read again',
     build: build,
-    seed: () => ready,
-    act: (bloc) => bloc.add(const BackupEvent.statusFailed()),
-    expect: () => [ready.copyWith(errorMessage: BackupStrings.loadFailed)],
+    seed: () => ready.copyWith(errorMessage: 'lleno'),
+    act: (bloc) async {
+      bloc.add(const BackupEvent.opened());
+      await pumpEventQueue();
+      status
+        ..addError(failure)
+        ..add(ready.status);
+    },
+    // What a button answered is another matter, and stays.
+    expect: () => [
+      ready.copyWith(errorMessage: 'lleno', isStale: true),
+      ready.copyWith(errorMessage: 'lleno'),
+    ],
   );
 
   blocTest<BackupBloc, BackupState>(
