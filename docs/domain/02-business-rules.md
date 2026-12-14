@@ -688,7 +688,8 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
 
 **BR-125 — What is missing is said on the dark bar, to both roles.**
 - When a copy on the PC fails, when the copy to the stick fails, and when **7 days** go by with no copy on a
-  stick. With none ever made, the 7 days count from the oldest copy on the PC.
+  stick. With none ever made, the 7 days count from the oldest copy on the PC. If the last one is dated after
+  now, the clock was wrong then, and the notice shows at once.
 - A failure stays until a copy works. One notice at a time, the worst first.
 - The assistant sees it too, to tell the administrator.
 

@@ -15,6 +15,13 @@ void main() {
     expect(due(usb: weekAgo.add(const Duration(seconds: 1))), isFalse);
   });
 
+  test('BR-125: is due when the last USB copy is dated after now: the clock '
+      'was wrong, and the date says nothing', () {
+    final ahead = tenAm.add(const Duration(days: 365));
+
+    expect(due(usb: ahead, oldest: tenAm), isTrue);
+  });
+
   test('BR-125: with no USB copy yet, counts from the oldest copy on the '
       'PC', () {
     expect(due(oldest: weekAgo), isTrue);
