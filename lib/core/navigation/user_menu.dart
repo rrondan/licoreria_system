@@ -10,8 +10,7 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 /// Who is at the counter, and "Cambiar usuario" — BR-111.
 ///
 /// Lives in `core/` because every screen's bar carries it, and features do not
-/// import each other. "Usuarios" and "Impresora" are listed for the
-/// administrator only (BR-113).
+/// import each other. Every screen it lists is the administrator's (BR-113).
 ///
 /// Signing out does not navigate: the router hears the current user change and
 /// takes the screen to the sign-in by itself.
@@ -50,6 +49,14 @@ class UserMenu extends StatelessWidget {
             child: const ListTile(
               leading: Icon(Icons.storefront_outlined),
               title: Text(AppStrings.storeData),
+            ),
+          ),
+        if (currentUser.can(Permission.manageBackups))
+          PopupMenuItem(
+            value: () => context.go('/backup'),
+            child: const ListTile(
+              leading: Icon(Icons.save_outlined),
+              title: Text(AppStrings.backup),
             ),
           ),
         PopupMenuItem(

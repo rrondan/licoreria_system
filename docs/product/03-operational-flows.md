@@ -235,7 +235,7 @@ registers and edits them: name, phone, note, whether they may take a tab and its
    optionally, the receipt footer (BR-121). Then the administrator, and the recovery code (BR-116).
 2. Printer selection from those installed in Windows.
 3. Printing a test receipt.
-4. Backup folder configuration.
+4. Backup: nothing to configure. The folder is always `Documentos\LicoreriaSystem\backups`.
 
 These values are **never versioned in git**. They live only in the local database.
 
@@ -251,3 +251,7 @@ only on the first run. **The printer's name is the one value here kept outside t
 an app preference of this PC, in `shared_preferences` (CLAUDE.md, prohibition 6 — not domain data),
 decided by the developer on 2026-12-11. Until one is chosen, every receipt waits in the queue
 (BR-90).
+
+Step 4 exists since 2026-12-13. The copies on the PC start by themselves (BR-123). What is left for her is to
+connect a USB stick and take "Copiar a USB" once, in "Respaldo"; after that the stick is recognized (BR-124).
+If she does not, the dark bar reminds her after a week (BR-125).

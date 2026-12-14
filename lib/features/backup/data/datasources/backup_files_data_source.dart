@@ -1,0 +1,227 @@
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/database/database_location.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
+import 'package:licoreria_system/features/backup/domain/entities/usb_drive.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+/// The folder of copies: `licoreria-2026-12-12.sqlite`, one per business day,
+/// the last [retainedDays] — BR-123. The same on a USB stick (BR-124).
+///
+/// A copy is written under another name, checked, and only then takes the place
+/// of the day's previous one: what has the right name is always whole.
+///
+/// The copies taken before a migration (`pre-v…`) live in the same folder and
+/// are not touched (ADR-0025).
+class BackupFilesDataSource {
+  const BackupFilesDataSource(this.directory);
+
+  final Directory directory;
+
+  /// Two weeks: long enough to notice that something went wrong, and about 2 GB
+  /// after a year of sales.
+  static const int retainedDays = 14;
+
+  static const String _temporaryName = 'copying.tmp';
+  static final RegExp _name = RegExp(r'licoreria-\d{4}-\d{2}-\d{2}\.sqlite$');
+
+  /// The folder of copies a USB stick has once one was made there.
+  static Directory directoryOn(String driveRoot) => Directory(
+    _join(
+      _join(driveRoot, DatabaseLocation.folderName),
+      DatabaseLocation.backupsFolderName,
+    ),
+  );
+
+  /// When each copy was made, oldest first. Empty when the folder is not there.
+  List<DateTime> copyTimes() => _mapping(
+    BackupStrings.loadFailed,
+    () =>
+        [for (final file in _copiesIn(directory)) file.lastModifiedSync()]
+          ..sort(),
+  );
+
+  /// Puts what [write] writes in the place of the copy of [businessDay].
+  Future<void> store({
+    required DateTime businessDay,
+    required DateTime takenAt,
+    required Future<void> Function(File destination) write,
+  }) => _replace(
+    directory,
+    name: _nameOf(businessDay),
+    takenAt: takenAt,
+    write: write,
+    failedMessage: BackupStrings.copyFailed,
+    fullMessage: AppStrings.persistenceDiskFull,
+  );
+
+  /// Puts the newest copy on [drive], creating its folder the first time.
+  ///
+  /// Off the main isolate, all of it: creating the folder on a real stick took
+  /// ten seconds, with the app frozen meanwhile (2026-12-13).
+  Future<void> copyNewestTo(UsbDrive drive) {
+    final source = directory;
+    return Isolate.run(() => _copyNewest(source, drive.root));
+  }
+
+  static Future<void> _copyNewest(Directory directory, String root) async {
+    final newest = _mapping(BackupStrings.loadFailed, () {
+      final copies = _copiesIn(directory);
+      if (copies.isEmpty) return null;
+      return copies.reduce(
+        (a, b) => b.lastModifiedSync().isAfter(a.lastModifiedSync()) ? b : a,
+      );
+    });
+    if (newest == null) {
+      throw const AppError.persistence(
+        message: BackupStrings.copyFailed,
+        code: 'no-copy',
+        context: 'copyNewestTo',
+      );
+    }
+    await _replace(
+      directoryOn(root),
+      name: _nameIn(newest),
+      takenAt: newest.lastModifiedSync(),
+      write: (destination) => _copyInto(destination, newest),
+      failedMessage: BackupStrings.usbCopyFailed,
+      fullMessage: BackupStrings.usbFull,
+    );
+  }
+
+  /// Not `File.copy`: on Windows it writes under a name of its own first, and a
+  /// stick pulled out then would keep that file for good.
+  static Future<void> _copyInto(File destination, File source) async {
+    final output = await destination.open(mode: FileMode.writeOnly);
+    try {
+      await for (final chunk in source.openRead()) {
+        await output.writeFrom(chunk);
+      }
+      // On the stick, not in a cache: next she is told that she can pull it out.
+      await output.flush();
+    } finally {
+      await output.close();
+    }
+  }
+
+  static Future<void> _replace(
+    Directory directory, {
+    required String name,
+    required DateTime takenAt,
+    required Future<void> Function(File destination) write,
+    required String failedMessage,
+    required String fullMessage,
+  }) async {
+    final temporary = File(_join(directory.path, _temporaryName));
+    try {
+      directory.createSync(recursive: true);
+      // Left by a copy the PC was turned off in the middle of.
+      if (temporary.existsSync()) temporary.deleteSync();
+      await write(temporary);
+      await _check(temporary.path);
+      temporary
+        ..setLastModifiedSync(takenAt)
+        ..renameSync(_join(directory.path, name));
+      _prune(directory);
+    } on FileSystemException catch (exception) {
+      _discard(temporary);
+      throw _mapped(exception, failedMessage, fullMessage: fullMessage);
+    } on AppError {
+      _discard(temporary);
+      rethrow;
+    }
+  }
+
+  /// Opens the copy and has SQLite walk it whole, off the main isolate: a year
+  /// of sales takes a while, and more on a USB stick.
+  static Future<void> _check(String path) async {
+    final problem = await Isolate.run(() {
+      try {
+        final copy = sqlite3.open(path, mode: OpenMode.readOnly);
+        try {
+          final result = copy.select('PRAGMA quick_check').first.values.first;
+          return result == 'ok' ? null : '$result';
+        } finally {
+          copy.close();
+        }
+      } on SqliteException catch (exception) {
+        return '$exception';
+      }
+    });
+    if (problem != null) {
+      throw AppError.persistence(
+        message: BackupStrings.copyDamaged,
+        code: 'quick-check',
+        context: problem,
+      );
+    }
+  }
+
+  static void _prune(Directory directory) {
+    // By name, which is the day: a file's date changes when someone opens it.
+    final copies = _copiesIn(directory)
+      ..sort((a, b) => _nameIn(b).compareTo(_nameIn(a)));
+    for (final old in copies.skip(retainedDays)) {
+      old.deleteSync();
+    }
+  }
+
+  /// Half a copy may be what filled the disk. If it cannot be deleted either,
+  /// what she is told is why the copy failed; the next one tries again.
+  static void _discard(File temporary) {
+    try {
+      if (temporary.existsSync()) temporary.deleteSync();
+    } on FileSystemException {
+      return;
+    }
+  }
+
+  static List<File> _copiesIn(Directory directory) => directory.existsSync()
+      ? [
+          for (final entry in directory.listSync())
+            if (entry is File && _name.hasMatch(entry.path)) entry,
+        ]
+      : [];
+
+  static T _mapping<T>(String message, T Function() operation) {
+    try {
+      return operation();
+    } on FileSystemException catch (exception) {
+      throw _mapped(exception, message);
+    }
+  }
+
+  static AppError _mapped(
+    FileSystemException exception,
+    String message, {
+    String? fullMessage,
+  }) {
+    final code = exception.osError?.errorCode;
+    return AppError.persistence(
+      message: _diskFullCodes.contains(code) ? fullMessage ?? message : message,
+      code: '$code',
+      context: '$exception',
+    );
+  }
+
+  /// `ERROR_HANDLE_DISK_FULL` and `ERROR_DISK_FULL` on Windows, `ENOSPC` on
+  /// macOS.
+  static const Set<int> _diskFullCodes = {39, 112, 28};
+
+  static String _nameOf(DateTime day) {
+    final date = day.toIso8601String().split('T').first;
+    return 'licoreria-$date.sqlite';
+  }
+
+  static String _nameIn(File file) =>
+      file.path.split(Platform.pathSeparator).last;
+
+  /// A drive's root already ends with the separator.
+  static String _join(String parent, String child) =>
+      parent.endsWith(Platform.pathSeparator)
+      ? '$parent$child'
+      : '$parent${Platform.pathSeparator}$child';
+}

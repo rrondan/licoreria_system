@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
+import 'package:licoreria_system/features/backup/domain/usecases/automatic_backup.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 
@@ -37,11 +38,12 @@ Future<void> main() async {
   }, (error, stackTrace) => _report(error.toString(), stackTrace));
 }
 
-/// The app as [container] wires it, with the print queue already draining.
+/// The app as [container] wires it, with the print queue already draining and
+/// the automatic copies watching.
 ///
-/// Apart from `main()` so a test can check that the worker is started: without
-/// it every ticket would stay in the queue and nothing else would fail (PR #12
-/// review, 7).
+/// Apart from `main()` so a test can check that both are started: without the
+/// first every ticket would stay in the queue, without the second there would be
+/// no copies, and nothing else would fail (PR #12 review, 7).
 @visibleForTesting
 Future<LicoreriaApp> startApp(GetIt container) async {
   // The print queue drains from here on, whoever is signed in (ADR-0027):
@@ -49,6 +51,10 @@ Future<LicoreriaApp> startApp(GetIt container) async {
   // now. It never throws: a queue that cannot be read shows on the dark
   // bar, it does not keep the app from opening.
   await container<PrintQueueWorker>().start();
+
+  // It only starts watching: a copy that is due is made while the app is
+  // already in use (BR-123).
+  await container<AutomaticBackup>().start();
 
   // The router needs the signed-in user and whether the store is set up, and
   // this is the composition root: the one place that may resolve them from the

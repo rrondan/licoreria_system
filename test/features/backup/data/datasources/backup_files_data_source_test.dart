@@ -1,0 +1,245 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
+import 'package:licoreria_system/features/backup/data/datasources/backup_files_data_source.dart';
+import 'package:licoreria_system/features/backup/domain/entities/usb_drive.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+/// The folder of copies — BR-123, and the one on the stick — BR-124. Real
+/// files, real databases.
+void main() {
+  late Directory root;
+  late BackupFilesDataSource files;
+  late UsbDrive stick;
+
+  final day = DateTime(2026, 12, 10);
+  final takenAt = DateTime(2026, 12, 10, 22, 40, 5);
+
+  /// Writes a small database that holds [value].
+  Future<void> Function(File) writing(String value) => (destination) async {
+    sqlite3.open(destination.path)
+      ..execute('CREATE TABLE t (v TEXT)')
+      ..execute('INSERT INTO t VALUES (?)', [value])
+      ..close();
+  };
+
+  String valueIn(Directory directory, String name) {
+    final database = sqlite3.open(
+      '${directory.path}/$name',
+      mode: OpenMode.readOnly,
+    );
+    final value = database.select('SELECT v FROM t').first['v'] as String;
+    database.close();
+    return value;
+  }
+
+  List<String> namesIn(Directory directory) => [
+    for (final entry in directory.listSync())
+      entry.path.split(Platform.pathSeparator).last,
+  ]..sort();
+
+  Future<void> store(DateTime businessDay, {String value = 'x'}) => files.store(
+    businessDay: businessDay,
+    takenAt: businessDay.add(const Duration(hours: 22)),
+    write: writing(value),
+  );
+
+  Matcher failsSaying(String message) => throwsA(
+    isA<PersistenceError>().having((e) => e.message, 'message', message),
+  );
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('licoreria ñ ');
+    files = BackupFilesDataSource(
+      Directory('${root.path}${Platform.pathSeparator}backups'),
+    );
+    final drive = Directory('${root.path}${Platform.pathSeparator}usb')
+      ..createSync();
+    stick = UsbDrive(root: drive.path, label: null, hasBackups: false);
+  });
+
+  tearDown(() => root.deleteSync(recursive: true));
+
+  test('BR-123: should name the copy after its business day, and date it when '
+      'it was made', () async {
+    expect(files.copyTimes(), isEmpty);
+
+    await files.store(businessDay: day, takenAt: takenAt, write: writing('a'));
+
+    expect(namesIn(files.directory), ['licoreria-2026-12-10.sqlite']);
+    expect(files.copyTimes(), [takenAt]);
+  });
+
+  test('BR-123: the second copy of a day should take the place of the '
+      'first', () async {
+    await store(day, value: 'morning');
+    await store(day, value: 'night');
+
+    expect(namesIn(files.directory), ['licoreria-2026-12-10.sqlite']);
+    expect(valueIn(files.directory, 'licoreria-2026-12-10.sqlite'), 'night');
+  });
+
+  test('BR-123: should keep the last 14 days, and not touch what is not a '
+      'daily copy', () async {
+    // Arrange
+    files.directory.createSync();
+    for (final name in ['pre-v8-2026.sqlite', 'notas.txt']) {
+      File('${files.directory.path}/$name').createSync();
+    }
+
+    // Act
+    for (var i = 1; i <= 16; i++) {
+      await store(DateTime(2026, 12, i));
+    }
+
+    // Assert
+    expect(namesIn(files.directory), [
+      for (var i = 3; i <= 16; i++)
+        'licoreria-2026-12-${'$i'.padLeft(2, '0')}.sqlite',
+      'notas.txt',
+      'pre-v8-2026.sqlite',
+    ]);
+  });
+
+  test('BR-123: a copy that comes out damaged should be thrown away, and the '
+      'good one of the day stay', () async {
+    // Arrange
+    await store(day, value: 'good');
+
+    // Act & Assert
+    await expectLater(
+      files.store(
+        businessDay: day,
+        takenAt: takenAt,
+        write: (destination) async =>
+            destination.writeAsStringSync('not a database ' * 200),
+      ),
+      failsSaying(BackupStrings.copyDamaged),
+    );
+    expect(namesIn(files.directory), ['licoreria-2026-12-10.sqlite']);
+    expect(valueIn(files.directory, 'licoreria-2026-12-10.sqlite'), 'good');
+  });
+
+  test('BR-123: a write that fails should leave nothing behind', () async {
+    await expectLater(
+      files.store(
+        businessDay: day,
+        takenAt: takenAt,
+        write: (destination) async {
+          destination.writeAsStringSync('half');
+          throw const AppError.persistence(
+            message: 'lleno',
+            code: null,
+            context: null,
+          );
+        },
+      ),
+      failsSaying('lleno'),
+    );
+    expect(namesIn(files.directory), isEmpty);
+  });
+
+  test('BR-123: half a copy, from a PC turned off in the middle, should not '
+      'stop the next one', () async {
+    files.directory.createSync();
+    File('${files.directory.path}/copying.tmp').writeAsStringSync('half');
+
+    await store(day);
+
+    expect(namesIn(files.directory), ['licoreria-2026-12-10.sqlite']);
+  });
+
+  test('BR-124: should put the newest copy on the stick, in a folder of its '
+      'own', () async {
+    // Arrange
+    File('${stick.root}/fotos.txt').createSync();
+    await store(DateTime(2026, 12, 9), value: 'old');
+    await store(day, value: 'new');
+
+    // Act
+    await files.copyNewestTo(stick);
+
+    // Assert
+    final onStick = BackupFilesDataSource.directoryOn(stick.root);
+    expect(namesIn(Directory(stick.root)), ['LicoreriaSystem', 'fotos.txt']);
+    expect(namesIn(onStick), ['licoreria-2026-12-10.sqlite']);
+    expect(valueIn(onStick, 'licoreria-2026-12-10.sqlite'), 'new');
+    expect(BackupFilesDataSource(onStick).copyTimes(), [
+      DateTime(2026, 12, 10, 22),
+    ]);
+  });
+
+  test('BR-124: while it copies to the stick, the app should go on, and '
+      'nothing be there that the next copy would not clean up', () async {
+    // Arrange — big enough to be seen halfway.
+    await files.store(
+      businessDay: day,
+      takenAt: takenAt,
+      write: (destination) async => sqlite3.open(destination.path)
+        ..execute('CREATE TABLE t (v BLOB)')
+        ..execute('INSERT INTO t VALUES (zeroblob(40000000))')
+        ..close(),
+    );
+    final onStick = BackupFilesDataSource.directoryOn(stick.root);
+    final seen = <String>{};
+
+    // Act
+    var isDone = false;
+    final copy = files.copyNewestTo(stick).whenComplete(() => isDone = true);
+    while (!isDone) {
+      if (onStick.existsSync()) seen.addAll(namesIn(onStick));
+      await Future<void>.delayed(Duration.zero);
+    }
+    await copy;
+
+    // Assert
+    expect(seen, contains('copying.tmp'));
+    expect(
+      seen.difference({'copying.tmp', 'licoreria-2026-12-10.sqlite'}),
+      isEmpty,
+    );
+  });
+
+  test('BR-124: half a copy, from a stick pulled out too soon, should be '
+      'cleaned up by the next one', () async {
+    final onStick = BackupFilesDataSource.directoryOn(stick.root)
+      ..createSync(recursive: true);
+    File('${onStick.path}/copying.tmp').writeAsStringSync('half');
+    await store(day);
+
+    await files.copyNewestTo(stick);
+
+    expect(namesIn(onStick), ['licoreria-2026-12-10.sqlite']);
+  });
+
+  test('BR-124: a stick that is gone should say so', () async {
+    // Arrange — nothing can be created under a file.
+    await store(day);
+    final gone = File('${root.path}/gone')..createSync();
+
+    // Act & Assert
+    await expectLater(
+      files.copyNewestTo(
+        UsbDrive(root: gone.path, label: null, hasBackups: false),
+      ),
+      failsSaying(BackupStrings.usbCopyFailed),
+    );
+  });
+
+  test('a full disk should say so, and no other failure should', () async {
+    Future<void> failingWith(int code) => files.store(
+      businessDay: day,
+      takenAt: takenAt,
+      write: (_) async => throw FileSystemException('', '', OSError('', code)),
+    );
+
+    await expectLater(
+      failingWith(112),
+      failsSaying(AppStrings.persistenceDiskFull),
+    );
+    await expectLater(failingWith(5), failsSaying(BackupStrings.copyFailed));
+  });
+}

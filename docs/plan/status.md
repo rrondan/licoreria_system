@@ -27,7 +27,9 @@ roadmap lists for Phase 2 is written. The follow-up to its last audit was merged
 2026-12-12 (PR #24, `cc4497e`); the other two are checked by hand, see "Next concrete step".
 **Phase 3 started 2026-12-12 with the first-run wizard (F10)**, merged on 2026-12-13 (PR #25, `674fd92`,
 its two audits answered): the store's data, the administrator and the recovery code on an empty database,
-and "Datos de la tienda" to correct them. No schema change.
+and "Datos de la tienda" to correct them. No schema change. The follow-up to its last audit was merged the same
+day (PR #26, `507a7f9`). **The backup is written** on `phase-3/backup` (BR-123 to BR-126, ADR-0041): automatic
+copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar. No schema change.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -38,8 +40,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1783 passing, 0 failing**, across 208 test files (2026-12-13, on Windows, on
-  `phase-3/setup-audit-follow-up`; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1871 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
+  `phase-3/backup`; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -67,6 +69,16 @@ session, which will probably have no context at all.
   databases with fictional data: the three steps with their errors, closing with the code on screen and
   opening again, "Datos de la tienda", the cutoff locked after the first session, and a ticket printed to a
   file with the corrected data. **The developer has not walked it yet.**
+- The backup was driven from inside the app (the `verify` skill) on 2026-12-13, with the demo seed and a
+  **simulated** stick: the copy on start, "Copiar a USB" with and without a stick, a close whose copy failed
+  (it closed, the bar said it, and the next start made the copy), the week's notice seen by the assistant, and
+  a copy from the stick put in the place of the database by hand.
+- The backup was tried the same day with a **real stick** (32 GB, FAT32) and the normal build on a throwaway
+  database: the automatic copy did not touch it while unknown, "Copiar a USB" left the same bytes as on the PC,
+  the next copies went by themselves on closing the session, also after unplugging it and plugging it in again,
+  and nothing else on it changed. It found two defects, both fixed; see Decisions made. The first copy to a
+  stick with no folder yet, where the app froze, was repeated after the fix: it answered all the time. The
+  stick was quick that time too, so the slow case itself was not seen again.
 - Walkthrough of the Boleta (PR #16) on Windows: **done**, confirmed by the developer on 2026-12-12.
 - QA of the tab (`docs/qa/fiados.md`): **all 22 cases passed** in the running app on 2026-12-12, at
   `f7fbd6a`. C1 to C18 had passed before, at `8a16002`; C19 to C22 came with the fixes that run led to.
@@ -856,8 +868,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Merge `phase-3/setup-audit-follow-up`, then the backup and the installer**, each with its own
-plan, so that they are ready for the developer's trip to the store, from 2026-12-27. The store's real data
+**Audit and merge `phase-3/backup`, then the installer** (Inno Setup,
+ADR-0031), with its own plan, so that it is ready for the developer's trip to the store, from 2026-12-27. The
+store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
 (`roadmap.md`) are still to be checked by hand: the sale of five lines in under 30 seconds with no mouse, by
@@ -865,8 +878,10 @@ the developer; and unplugging the printer in the middle of a sale, at the store.
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-13:** the step this section asked for before, "walk, audit and merge
-`phase-3/first-run-wizard`". PR #25 was merged into `main` as `674fd92`. Whether the developer walked the setup
+**Done 2026-12-13:** the step this section asked for before, "merge `phase-3/setup-audit-follow-up`, then the
+backup and the installer", in part. PR #26 was merged into `main` as `507a7f9`, and the backup is written.
+
+**Done 2026-12-13:** the step before that one, "walk, audit and merge `phase-3/first-run-wizard`". PR #25 was merged into `main` as `674fd92`. Whether the developer walked the setup
 before merging is not recorded.
 
 **Done 2026-12-12:** the step before that one, "merge `phase-2/close-out`, then start Phase 3
@@ -1022,12 +1037,50 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 39, two are superseded (ADR-0008 by
+All design-phase decisions are recorded as ADRs. Of the 41, two are superseded (ADR-0008 by
 ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
-#3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-10; it had said 33, then
-36, then 37, then 38. Modelling decisions worth revisiting
+#3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
+36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-13 — The backup: seven questions answered before writing it
+
+The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer decided:
+
+1. **It copies by itself** when the cash session closes, and when the last copy is of an earlier day.
+2. **One copy per day, the last 14 days.**
+3. **The stick starts with the button.** From then on, if it is connected, each automatic copy goes there too.
+4. **After 7 days with no copy on a stick, the dark bar says so**, to the assistant too.
+5. **"Respaldo" is the administrator's.** The automatic copies are made whoever is signed in.
+6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
+   that opens a copy and finds the same data. A button may come later.
+7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-13 — What a real stick showed that the simulated one did not
+
+Both were in the copy to the stick, with every test passing, and each is now covered by a test except the
+freeze, which needs a slow stick.
+
+- **The app froze for ten seconds** on the first copy: the folder was created on the isolate that draws the
+  screen. The whole copy to the stick now runs in another.
+- **A stick pulled out too soon could keep a file for good.** On Windows, `File.copy` writes first under a
+  random name that nothing would clean up. The copy now writes `copying.tmp` itself, which the next one
+  deletes.
+
+### 2026-12-13 — SQLite's errors had no message of their own in the app
+
+Found while writing the backup, and older than it. The app's database runs in an isolate of its own, and drift
+wraps what fails there in a `DriftRemoteException`. `BaseLocalDataSource` only looked for `SqliteException`, so
+a full disk, a locked or a damaged database all said "Ocurrió un error inesperado". The tests did not see it
+because theirs runs in memory, with no isolate. It now looks inside, with a test over a database opened as the
+app opens it.
+
+### 2026-12-13 — An accepted ADR may take a dated note
+
+The audit of PR #26 saw that the ADR index forbids editing an accepted ADR, while several already carry dated
+notes. The developer decided to allow them: a note may clarify it or record a detail decided later, and a
+change to the decision itself still needs a new ADR. Written in `docs/architecture/adr/README.md`.
 
 ### 2026-12-13 — The second audit of PR #25: nothing blocking, six suggestions taken after the merge
 

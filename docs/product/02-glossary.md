@@ -491,6 +491,15 @@ What the worker takes from the queue; the receipt was rendered to these bytes on
 queued (ADR-0027). Added 2026-12-11.
 → `QueuedPrint`
 
+**Backup** — *"respaldo"* (the screen and the whole), *"copia"* (each one)
+A whole copy of the database on one business day, made by the system itself (BR-123). Added 2026-12-13.
+→ `backup`, `BackupStatus`, `AutomaticBackup`
+
+**USB stick** — *"memoria USB"*
+Where the copies that survive the PC go (BR-124). One that already holds copies is recognized by itself. Not an
+external hard disk. Added 2026-12-13.
+→ `UsbDrive`
+
 **Outbox** — *"outbox"*
 Table where every syncable operation leaves a record, written **in the same transaction** as the
 operation (ADR-0029). Present from v1 so we never migrate with real data on top, and filling since

@@ -10,6 +10,7 @@ import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
+import 'package:licoreria_system/features/backup/presentation/pages/backup_status_entry.dart';
 import 'package:licoreria_system/features/cash/presentation/pages/cash_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
@@ -55,6 +56,7 @@ void main() {
       '/users': 'users',
       '/printer': 'printer',
       '/store': 'store',
+      '/backup': 'backup',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -328,6 +330,7 @@ void _restrictedTests() {
       '/users',
       '/printer',
       '/store',
+      '/backup',
     ];
 
     // The route's own builder, called directly: mounting the stack would
@@ -360,6 +363,27 @@ void _restrictedTests() {
         expect(page, isNot(isA<NeedsAdministratorScreen>()));
       });
     }
+
+    test('BR-126: the warning on the bar should open Respaldo for the '
+        'administrator alone', () {
+      VoidCallback? onOpenFor(CurrentUser currentUser) {
+        final shell = buildAppRouter(
+          currentUser,
+          _setUp,
+        ).configuration.routes.whereType<StatefulShellRoute>().single;
+        final state = _MockRouterState();
+        when(() => state.uri).thenReturn(Uri.parse('/'));
+        final page = shell.builder!(
+          _MockBuildContext(),
+          state,
+          _MockNavigationShell(),
+        ) as AppShell;
+        return (page.backupStatus as BackupStatusEntry).onOpen;
+      }
+
+      expect(onOpenFor(signedInAdmin()), isNotNull);
+      expect(onOpenFor(signedInAssistant()), isNull);
+    });
 
     // BR-110: the cash session is shared; the assistant opens, moves and
     // closes it too (PR #6 review).

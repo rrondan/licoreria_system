@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
@@ -6,15 +9,19 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/design_system/widgets/bar_alert_chip.dart';
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/user_menu.dart';
+import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/sales_fixtures.dart';
 import '../../support/sales_mocks.dart';
+import '../../support/user_fixtures.dart';
 import '../../support/widget_host.dart';
 
 /// The persistent shell — ADR-0013, 2026-12-10.
@@ -75,6 +82,47 @@ void main() {
       expect(other.style!.fontWeight, FontWeight.w500);
     });
 
+    testWidgets('should fit every warning at once on the store PC', (
+      tester,
+    ) async {
+      // Arrange — the app's own font: the test font is much wider.
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        final bytes = await tester.runAsync(
+          File('assets/fonts/archivo/Archivo-$weight.ttf').readAsBytes,
+        );
+        await (FontLoader(
+          'Archivo',
+        )..addFont(Future.value(ByteData.sublistView(bytes!)))).load();
+      }
+      Widget chip(String label) => Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.lg),
+        child: BarAlertChip(child: Text(label)),
+      );
+
+      // Act — the longest text of each.
+      await pumpHosted(
+        tester,
+        Column(
+          children: [
+            ShellBar(
+              currentIndex: 0,
+              onTabSelected: (_) {},
+              backupStatus: chip(BackupStrings.barFailed),
+              printStatus: chip('99 tickets sin imprimir · Reintentar'),
+              cashStatus: const BarAlertChip(child: Text('Caja del 30 sept.')),
+              userMenu: UserMenu(currentUser: signedInAdmin()),
+            ),
+          ],
+        ),
+      );
+
+      // Assert — with no overflow, which would have thrown.
+      expect(
+        tester.getRect(find.byType(UserMenu)).right,
+        storeScreen.width - AppSpacing.lg,
+      );
+    });
+
     testWidgets('a tap selects that tab', (tester) async {
       final selected = await pumpBar(tester);
 
@@ -113,6 +161,7 @@ void main() {
           StatefulShellRoute.indexedStack(
             builder: (context, state, navigationShell) => AppShell(
               navigationShell: navigationShell,
+              backupStatus: const SizedBox.shrink(),
               printStatus: const SizedBox.shrink(),
               cashStatus: cashStatus,
               userMenu: userMenu,

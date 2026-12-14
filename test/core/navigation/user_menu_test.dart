@@ -15,6 +15,7 @@ void main() {
   const usersScreen = Key('users-screen');
   const printerScreen = Key('printer-screen');
   const storeDataScreen = Key('store-screen');
+  const backupScreen = Key('backup-screen');
 
   Future<void> pumpMenu(WidgetTester tester, CurrentUser currentUser) async {
     tester.view
@@ -40,6 +41,10 @@ void main() {
         GoRoute(
           path: '/store',
           builder: (_, _) => const SizedBox(key: storeDataScreen),
+        ),
+        GoRoute(
+          path: '/backup',
+          builder: (_, _) => const SizedBox(key: backupScreen),
         ),
       ],
     );
@@ -95,7 +100,22 @@ void main() {
     expect(find.text(AppStrings.manageUsers), findsNothing);
     expect(find.text(AppStrings.printerSettings), findsNothing);
     expect(find.text(AppStrings.storeData), findsNothing);
+    expect(find.text(AppStrings.backup), findsNothing);
     expect(find.text(AppStrings.switchUser), findsOneWidget);
+  });
+
+  testWidgets('BR-126: should offer "Respaldo" to the administrator and take '
+      'her there', (tester) async {
+    // Arrange
+    await pumpMenu(tester, signedInAdmin());
+    await openMenu(tester);
+
+    // Act
+    await tester.tap(find.text(AppStrings.backup));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(backupScreen), findsOneWidget);
   });
 
   testWidgets('F10: should offer "Impresora" to the administrator and take '

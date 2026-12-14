@@ -11,17 +11,20 @@ void main() {
     }
   });
 
-  test('BR-110: the assistant cannot edit the catalog, see reports, record '
-      'purchases on their own, manage users or customers, void the others\' '
-      'sales or tab payments, or configure the printer', () {
-    for (final permission in Permission.values) {
-      expect(
-        UserRole.assistant.can(permission),
-        isFalse,
-        reason: '$permission',
-      );
-    }
-  });
+  test(
+    'BR-110: the assistant cannot edit the catalog, see reports, record '
+    'purchases on their own, manage users or customers, void the others\' '
+    'sales or tab payments, configure the printer, or manage the backups',
+    () {
+      for (final permission in Permission.values) {
+        expect(
+          UserRole.assistant.can(permission),
+          isFalse,
+          reason: '$permission',
+        );
+      }
+    },
+  );
 
   test('should read the role back from its stored name', () {
     expect(UserRole.fromName('admin'), UserRole.admin);

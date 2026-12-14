@@ -1,0 +1,244 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/backup/data/datasources/backup_files_data_source.dart';
+import 'package:licoreria_system/features/backup/data/datasources/backup_local_data_source.dart';
+import 'package:licoreria_system/features/backup/data/datasources/backup_settings_data_source.dart';
+import 'package:licoreria_system/features/backup/data/datasources/folder_opener_data_source.dart';
+import 'package:licoreria_system/features/backup/data/datasources/usb_drive_data_source.dart';
+import 'package:licoreria_system/features/backup/data/repositories/backup_repository_impl.dart';
+import 'package:licoreria_system/features/backup/domain/entities/backup_schedule.dart';
+import 'package:licoreria_system/features/backup/domain/entities/backup_status.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/backup_fixtures.dart';
+import '../../../../support/backup_mocks.dart';
+import '../../../../support/fake_clock.dart';
+
+class _MockDatabase extends Mock implements BackupLocalDataSource {}
+
+class _MockFiles extends Mock implements BackupFilesDataSource {}
+
+class _MockUsbDrives extends Mock implements UsbDriveDataSource {}
+
+class _MockSettings extends Mock implements BackupSettingsDataSource {}
+
+class _MockFolders extends Mock implements FolderOpenerDataSource {}
+
+void main() {
+  late _MockDatabase database;
+  late _MockFiles files;
+  late _MockUsbDrives usbDrives;
+  late _MockSettings settings;
+  late _MockFolders folders;
+  late MockAppLogger logger;
+  late FakeClock clock;
+  late BackupRepositoryImpl repository;
+  late List<DateTime> copies;
+
+  const failure = AppError.persistence(
+    message: 'lleno',
+    code: null,
+    context: null,
+  );
+
+  When<Future<void>> whenStoring() => when(
+    () => files.store(
+      businessDay: any(named: 'businessDay'),
+      takenAt: any(named: 'takenAt'),
+      write: any(named: 'write'),
+    ),
+  );
+
+  setUpAll(() {
+    registerFallbackValue(tenAm);
+    registerFallbackValue((File _) async {});
+  });
+
+  setUp(() {
+    database = _MockDatabase();
+    files = _MockFiles();
+    usbDrives = _MockUsbDrives();
+    settings = _MockSettings();
+    folders = _MockFolders();
+    logger = MockAppLogger();
+    clock = FakeClock();
+    copies = [];
+    DateTime? usbCopyAt;
+    when(database.cutoffMinutes).thenAnswer((_) async => 300);
+    when(files.copyTimes).thenAnswer((_) => copies);
+    whenStoring().thenAnswer((call) async {
+      copies = [...copies, call.namedArguments[#takenAt] as DateTime];
+    });
+    when(() => files.copyNewestTo(knownStick)).thenAnswer((_) async {});
+    when(settings.lastUsbCopyAt).thenAnswer((_) async => usbCopyAt);
+    when(() => settings.saveLastUsbCopy(any())).thenAnswer((call) async {
+      usbCopyAt = call.positionalArguments.single as DateTime;
+    });
+    repository = BackupRepositoryImpl(
+      database,
+      files,
+      usbDrives,
+      settings,
+      folders,
+      clock,
+      logger,
+    );
+  });
+
+  /// What the status says from now on.
+  Future<List<BackupStatus>> listen() async {
+    final seen = <BackupStatus>[];
+    final status = repository.watchStatus().listen(seen.add);
+    addTearDown(status.cancel);
+    await pumpEventQueue();
+    return seen;
+  }
+
+  test('BR-123: a copy made after midnight should belong to the day '
+      'before', () async {
+    clock.current = DateTime(2026, 12, 11, 0, 30);
+
+    await repository.makeCopy();
+
+    verify(
+      () => files.store(
+        businessDay: DateTime(2026, 12, 10),
+        takenAt: clock.current,
+        write: any(named: 'write'),
+      ),
+    ).called(1);
+  });
+
+  test('should say each copy as it is made', () async {
+    // Arrange
+    final seen = await listen();
+
+    // Act
+    await repository.makeCopy();
+    await pumpEventQueue();
+    await repository.copyToUsb(knownStick);
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen.map((s) => s.lastCopyAt), [null, tenAm, tenAm]);
+    expect(seen.map((s) => s.lastUsbCopyAt), [null, null, tenAm]);
+  });
+
+  test('BR-125: a failure should stay on the status, and in the log, until a '
+      'copy works', () async {
+    // Arrange
+    final seen = await listen();
+    whenStoring().thenThrow(failure);
+
+    // Act
+    final result = await repository.makeCopy();
+    await pumpEventQueue();
+
+    // Assert — also for whoever looks later.
+    expect(result.errorOrNull, failure);
+    expect(seen.last.failure, 'lleno');
+    expect((await repository.watchStatus().first).failure, 'lleno');
+    verify(() => logger.e(any(), error: failure)).called(1);
+
+    whenStoring().thenAnswer((_) async {});
+    await repository.makeCopy();
+    await pumpEventQueue();
+    expect(seen.last.failure, isNull);
+  });
+
+  test('BR-125: a copy that does not reach the stick should not count, nor '
+      'hide that the one here worked', () async {
+    // Arrange
+    final seen = await listen();
+    when(() => files.copyNewestTo(knownStick)).thenThrow(failure);
+
+    // Act
+    final result = await repository.copyToUsb(knownStick);
+    await pumpEventQueue();
+
+    // Assert
+    expect(result.errorOrNull, failure);
+    expect(seen.last.usbFailure, 'lleno');
+    expect(seen.last.failure, isNull);
+    expect(seen.last.lastUsbCopyAt, isNull);
+    verifyNever(() => settings.saveLastUsbCopy(any()));
+  });
+
+  test('BR-125: a refresh should say the week that went by, and nothing when '
+      'nothing changed', () async {
+    // Arrange
+    copies = [tenAm];
+    final seen = await listen();
+    repository.refresh();
+    await pumpEventQueue();
+    expect(seen.single.isUsbDue, isFalse);
+
+    // Act
+    clock.current = tenAm.add(const Duration(days: 7));
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen.map((s) => s.isUsbDue), [false, true]);
+  });
+
+  test('should run one copy at a time, and the next one even if the first '
+      'fails', () async {
+    // Arrange
+    final first = Completer<void>();
+    whenStoring().thenAnswer((_) => first.future);
+
+    // Act
+    final copy = repository.makeCopy();
+    final toUsb = repository.copyToUsb(knownStick);
+    await pumpEventQueue();
+
+    // Assert
+    verifyNever(() => files.copyNewestTo(knownStick));
+    first.completeError(failure);
+    expect((await copy).errorOrNull, failure);
+    expect((await toUsb).errorOrNull, isNull);
+    verify(() => files.copyNewestTo(knownStick)).called(1);
+  });
+
+  test('BR-123: should read the schedule from the database and the '
+      'folder', () async {
+    // Arrange
+    copies = [tenAm.subtract(const Duration(days: 1)), tenAm];
+    when(database.hasData).thenAnswer((_) async => true);
+    when(database.lastCloseAt).thenAnswer((_) async => tenAm);
+
+    // Act
+    final result = await repository.readSchedule();
+
+    // Assert
+    expect(
+      result.dataOrNull,
+      BackupSchedule(
+        hasData: true,
+        lastCopyAt: tenAm,
+        lastCloseAt: tenAm,
+        cutoffMinutes: 300,
+      ),
+    );
+  });
+
+  test('ADR-0033: should not repeat a close it already said', () async {
+    when(database.watchLastClose)
+        .thenAnswer((_) => Stream.fromIterable([null, null, tenAm, tenAm]));
+
+    expect(await repository.watchLastClose().toList(), [null, tenAm]);
+  });
+
+  test('should open the folder of the copies', () async {
+    final folder = Directory('backups');
+    when(() => files.directory).thenReturn(folder);
+    when(() => folders.open(folder)).thenAnswer((_) async {});
+
+    expect((await repository.openFolder()).errorOrNull, isNull);
+    verify(() => folders.open(folder)).called(1);
+  });
+}

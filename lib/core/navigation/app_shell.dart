@@ -7,8 +7,8 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 
 /// The persistent shell of Phase 2 — ADR-0013. A dark bar with the five
-/// sections, the receipts not printed (when there are any), the cash session
-/// and who is at the counter, then the tocapu
+/// sections, the copies that are missing and the receipts not printed (when
+/// there are any), the cash session and who is at the counter, then the tocapu
 /// stripe, then the section itself.
 ///
 /// Each tab is a branch of a `StatefulShellRoute`, so it keeps its state: a
@@ -18,6 +18,7 @@ import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
+    required this.backupStatus,
     required this.printStatus,
     required this.cashStatus,
     required this.userMenu,
@@ -25,6 +26,10 @@ class AppShell extends StatelessWidget {
   });
 
   final StatefulNavigationShell navigationShell;
+
+  /// A copy that failed or is due (BR-125), from the `backup` feature by way of
+  /// the router. Empty while all is well.
+  final Widget backupStatus;
 
   /// The receipts not printed, from the `printing` feature by way of the
   /// router. Empty while every receipt prints.
@@ -49,6 +54,7 @@ class AppShell extends StatelessWidget {
               index,
               initialLocation: index == navigationShell.currentIndex,
             ),
+            backupStatus: backupStatus,
             printStatus: printStatus,
             cashStatus: cashStatus,
             userMenu: userMenu,
@@ -72,6 +78,7 @@ class ShellBar extends StatelessWidget {
     required this.onTabSelected,
     required this.cashStatus,
     required this.userMenu,
+    this.backupStatus = const SizedBox.shrink(),
     this.printStatus = const SizedBox.shrink(),
     super.key,
   });
@@ -88,7 +95,9 @@ class ShellBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
 
-  /// Draws its own gap after it when it shows: it is empty most of the time.
+  /// These two draw their own gap after them when they show: they are empty
+  /// most of the time.
+  final Widget backupStatus;
   final Widget printStatus;
   final Widget cashStatus;
   final Widget userMenu;
@@ -112,6 +121,7 @@ class ShellBar extends StatelessWidget {
                   onTap: () => onTabSelected(index),
                 ),
               const Spacer(),
+              backupStatus,
               printStatus,
               cashStatus,
               AppSpacing.horizontalLg,
