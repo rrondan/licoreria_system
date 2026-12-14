@@ -53,12 +53,24 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   /// The copy that is running, or the last one.
   Future<void> _running = Future.value();
 
+  /// A failed read is compared like any other: `distinct` lets an error through
+  /// and still drops the next status if it equals the one before the error, so
+  /// whoever was told of the failure would not hear that it is over.
   @override
-  Stream<BackupStatus> watchStatus() => Stream<void>.multi((listener) {
-    listener.add(null);
-    final changes = _changes.stream.listen(listener.add);
-    listener.onCancel = changes.cancel;
-  }).asyncMap((_) => _readStatus()).distinct();
+  Stream<BackupStatus> watchStatus() =>
+      Stream<void>.multi((listener) {
+            listener.add(null);
+            final changes = _changes.stream.listen(listener.add);
+            listener.onCancel = changes.cancel;
+          })
+          .asyncMap((_) => guard(_readStatus))
+          .distinct()
+          .map(
+            (read) => switch (read) {
+              Success(:final data) => data,
+              Error(:final error) => throw error,
+            },
+          );
 
   Future<BackupStatus> _readStatus() async {
     final copies = _files.copyTimes(today: await _today());

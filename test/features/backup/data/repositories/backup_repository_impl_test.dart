@@ -282,6 +282,28 @@ void main() {
     expect(seen.map((s) => s.isUsbDue), [false, true]);
   });
 
+  test('BR-125: after a read that failed, the next good one should be said, '
+      'even if it says the same as before', () async {
+    // Arrange
+    copies = [tenAm];
+    final seen = <Object>[];
+    final status = repository.watchStatus().listen(seen.add, onError: seen.add);
+    addTearDown(status.cancel);
+    await pumpEventQueue();
+    when(() => files.copyTimes(today: any(named: 'today'))).thenThrow(failure);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Act
+    when(() => files.copyTimes(today: any(named: 'today')))
+        .thenAnswer((_) => copies);
+    repository.refresh();
+    await pumpEventQueue();
+
+    // Assert
+    expect(seen, [isA<BackupStatus>(), failure, seen.first]);
+  });
+
   test('should run one copy at a time, and the next one even if the first '
       'fails', () async {
     // Arrange
