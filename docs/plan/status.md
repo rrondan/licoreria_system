@@ -888,6 +888,16 @@ checked one by one.
 **Closes with:** comparing the failures too, in `BaseRepository.distinctList`, as `BackupRepositoryImpl.watchStatus`
 does; and a test: good read, failed read, the same good read.
 
+### D25 — Reactivating by barcode discards what was typed — opened 2026-12-14
+
+Typing the barcode of an inactive product in "Nuevo producto" says the code is not in the catalog, asks for a name
+and a price, and then reactivates the product with its old data: what was typed is discarded
+(`QuickAddProductUseCase._reviveOrReject`). Older than the "Por revisar" view. The message and the form were seen
+in its QA run; the discarding was read in the code, not tried with different data.
+
+**Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
+what was typed.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
