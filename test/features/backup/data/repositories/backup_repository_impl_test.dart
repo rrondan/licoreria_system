@@ -233,6 +233,7 @@ void main() {
     // Act & Assert
     repository = startApp();
     expect((await repository.watchStatus().first).usbFailure, 'lleno');
+    expect((await repository.usbFailure()).dataOrNull, 'lleno');
 
     when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
         .thenAnswer((_) async => null);

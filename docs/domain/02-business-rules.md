@@ -683,6 +683,8 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
 - The first time, the administrator takes "Copiar a USB". With several sticks connected, it asks which.
 - From then on the system recognizes that stick by its folder of copies. If it is connected when an automatic
   copy is made, the copy goes there too. A stick that never had one is never written to without being asked.
+- **A copy that did not reach the stick is tried again every hour**, while a stick that the system recognizes is
+  connected: plugging it in again is enough. Decided by the developer on 2026-12-13.
 - The stick also keeps the last 14 days. Nothing else on it is touched.
 - Only removable sticks are offered. An external hard disk is not.
 

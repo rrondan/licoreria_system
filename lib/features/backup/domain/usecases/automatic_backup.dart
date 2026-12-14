@@ -9,7 +9,8 @@ import 'package:meta/meta.dart';
 
 /// Makes the copies nobody asks for — BR-123, BR-124: when a cash session
 /// closes, and when the newest copy is of an earlier business day. With a stick
-/// connected that already holds copies, each one goes there too.
+/// connected that already holds copies, each one goes there too; if it did not
+/// arrive, it is tried again while the stick is connected.
 ///
 /// It looks on start, on every close and every [checkEvery], so an app left
 /// open for days still copies, and a copy that failed is tried again. **Nothing
@@ -82,13 +83,29 @@ class AutomaticBackup {
   Future<void> _copyIfDue() async {
     switch (await _backups.readSchedule()) {
       case Success(data: final schedule):
-        if (!schedule.isDueAt(_clock.now())) return;
+        if (!schedule.isDueAt(_clock.now())) return _retryUsb();
       case Error(:final error):
         _logger.e('Whether a backup is due could not be read', error: error);
         return;
     }
     // The repository logs what fails, and the dark bar says it.
     if (await _backups.makeCopy() is Error) return;
+    await _copyToKnownSticks();
+  }
+
+  /// The newest copy is already here: only the stick is missing it.
+  Future<void> _retryUsb() async {
+    switch (await _backups.usbFailure()) {
+      case Success(data: null):
+        return;
+      case Success():
+        await _copyToKnownSticks();
+      case Error(:final error):
+        _logger.w('Whether the USB copy failed is not known', error: error);
+    }
+  }
+
+  Future<void> _copyToKnownSticks() async {
     switch (await _backups.connectedUsbDrives()) {
       case Success(data: final drives):
         for (final drive in drives.where((drive) => drive.hasBackups)) {

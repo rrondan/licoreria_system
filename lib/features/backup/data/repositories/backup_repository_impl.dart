@@ -72,7 +72,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
         oldestCopyAt: copies.firstOrNull,
       ),
       failure: _failure ?? _scheduleFailure,
-      usbFailure: _usbFailure ?? await _settings.usbFailure(),
+      usbFailure: await _readUsbFailure(),
     );
   }
 
@@ -132,6 +132,12 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
       return result;
     },
   );
+
+  @override
+  Future<Result<String?, AppError>> usbFailure() => guard(_readUsbFailure);
+
+  Future<String?> _readUsbFailure() async =>
+      _usbFailure ?? await _settings.usbFailure();
 
   @override
   Future<Result<void, AppError>> openFolder() =>
