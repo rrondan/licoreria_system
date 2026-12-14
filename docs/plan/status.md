@@ -31,7 +31,8 @@ and "Datos de la tienda" to correct them. No schema change. The follow-up to its
 day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e4d`, its two audits
 answered): automatic copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar (BR-123 to
 BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged on 2026-12-14 (PR #28,
-`3b94f5d`). The installer (ADR-0031) is on `phase-3/installer`.
+`3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and the follow-up to its audit is
+on `phase-3/installer-audit-follow-up`.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -42,8 +43,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1891 passing, 0 failing**, across 225 test files (2026-12-14, on Windows, on
-  `phase-3/backup-audit-follow-up`; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1897 passing, 0 failing**, across 227 test files (2026-12-14, on Windows, on
+  `phase-3/installer-audit-follow-up`; 1891 across 225 on `phase-3/installer` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -901,8 +902,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Finish, audit and merge the installer, `phase-3/installer`** (Inno Setup,
-ADR-0031), so that it is ready for the developer's trip to the store, from 2026-12-27. The
+**Audit and merge `phase-3/installer-audit-follow-up`, before the first installation at the store**: the version
+installed there has to be one that refuses a newer database. Then take D23.7 and D23.8. The developer's trip to the
+store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -914,7 +916,10 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-14:** the step this section asked for before, "audit and merge `phase-3/backup-audit-follow-up`,
+**Done 2026-12-14:** the step this section asked for before, "finish, audit and merge the installer". PR #29 was
+merged into `main` as `26784cf`.
+
+**Done 2026-12-14:** the step before that one, "audit and merge `phase-3/backup-audit-follow-up`,
 then the installer", in part. PR #28 was merged into `main` as `3b94f5d`.
 
 **Done 2026-12-13:** the step before that one, "audit and merge `phase-3/backup`, then the
@@ -1112,6 +1117,22 @@ have sent the same pending prints twice. Both are fixed on `phase-3/installer`.
 **Checked on 2026-12-14** in Windows Sandbox, a clean Windows 11 without that runtime: `installer/test.ps1` passed
 whole, and the windows of the installer were looked at one by one. Not checked: the SmartScreen warning, an update
 that changes the database, and Windows 10.
+
+### 2026-12-14 — The audit of PR #29: nothing blocking, three of four suggestions taken after the merge
+
+- **S1, fixed.** Uninstalling and then running an older installer left an older app on a newer database, and drift
+  wrote the lower version in it. The app now refuses to open it and changes nothing (note in ADR-0025). **It has to
+  be in the first version the store gets**: a later one cannot protect an older one.
+- **S2, fixed.** A start right after closing opened nothing, 9 of 24 times in the first 165 ms. Now 0 of 60.
+- **S3, fixed.** `installer/test.ps1` starts the app twice, reopens it right after closing, and checks that the
+  preferences survive an update. It passed whole in Windows Sandbox, and its new step fails with the installer of
+  PR #29.
+- **S4, not taken.** Inno Setup is not pinned in CI: CI installs and tests the same file that it publishes,
+  whatever Inno Setup 6 built it.
+
+**Found while checking S1, and fixed**: a start that failed left the app running with no window. Since it opens
+only once, later double clicks did nothing until the process was killed. The log had no trace of it either,
+because the logger was created after the database. Now a window says so.
 
 ### 2026-12-14 — The second audit of PR #28: nothing blocking, four suggestions left as debt
 
