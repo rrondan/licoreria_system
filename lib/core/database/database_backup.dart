@@ -46,12 +46,15 @@ class DatabaseBackup {
   /// half-finished copy.
   static const int _headerLength = 100;
 
+  /// What every SQLite file starts with.
+  static const String _magic = 'SQLite format 3\u0000';
+
   /// Copies the database if [targetSchemaVersion] is ahead of the file's, then
   /// prunes old copies. Returns the file written, or `null` when nothing was due.
   ///
   /// Returning `null` covers three cases that all mean "no migration is pending":
   /// the file does not exist yet, it is already at the target version, or it is
-  /// somehow ahead of it — which would be a downgrade, and copying would not help.
+  /// ahead of it — a downgrade, which `openAppDatabase` refuses before this.
   Future<File?> backupIfMigrationPending({
     required int targetSchemaVersion,
   }) async {
@@ -94,6 +97,9 @@ class DatabaseBackup {
     final handle = file.openSync();
     try {
       if (handle.lengthSync() < _headerLength) return null;
+      if (String.fromCharCodes(handle.readSync(_magic.length)) != _magic) {
+        return null;
+      }
       handle.setPositionSync(_userVersionOffset);
       final bytes = handle.readSync(4);
       if (bytes.length < 4) return null;

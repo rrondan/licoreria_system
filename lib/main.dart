@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
+import 'package:licoreria_system/core/startup/startup_failure_app.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/backup/domain/usecases/automatic_backup.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
@@ -24,18 +25,29 @@ Future<void> main() async {
     // platform channel.
     WidgetsFlutterBinding.ensureInitialized();
 
-    // Before `runApp` — ADR-0005, rule 2. The database and the logger are both
-    // `@preResolve`, so a failure to open either happens here rather than in
-    // the middle of a sale.
-    await configureDependencies();
-
     FlutterError.onError = (details) {
       _report(details.exceptionAsString(), details.stack);
       FlutterError.presentError(details);
     };
 
-    runApp(await startApp(getIt));
+    runApp(await launch());
   }, (error, stackTrace) => _report(error.toString(), stackTrace));
+}
+
+/// Wires the container and starts the app or, if either fails, the window that
+/// says so: with nothing to run there would be no window at all.
+@visibleForTesting
+Future<Widget> launch() async {
+  try {
+    // Before `runApp` — ADR-0005, rule 2. The database and the logger are both
+    // `@preResolve`, so a failure to open either happens here rather than in
+    // the middle of a sale.
+    await configureDependencies();
+    return await startApp(getIt);
+  } catch (error, stackTrace) {
+    _report(error.toString(), stackTrace);
+    return StartupFailureApp(error: error);
+  }
 }
 
 /// The app as [container] wires it, with the print queue already draining and

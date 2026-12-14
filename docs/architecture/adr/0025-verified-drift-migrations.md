@@ -25,6 +25,10 @@ Every schema change runs four steps, without exception, via `/drift-migration`:
 In addition, `beforeOpen` copies the `.sqlite` file to `backups/pre-v{N}-{timestamp}.sqlite` before
 applying any `onUpgrade`, retaining 10 copies.
 
+*Note, 2026-12-14 (audit of PR #29, S1): the app refuses to open a database whose version is above its own, and
+changes nothing in it. Drift runs no step in that case and then writes the lower number, so the next update would
+repeat a migration on tables that already have it.*
+
 ## Alternatives considered
 
 **Migrations without a test.** This is the norm and what most people do. Rejected: a test that only

@@ -155,6 +155,23 @@ abstract final class AppStrings {
       'No se pudo guardar la información. Vuelve a intentar; si continúa, avisa '
       'al técnico.';
 
+  // ----------------------------------------------------------------- Startup
+  //
+  // The only thing on the screen when the app cannot start.
+
+  static const String olderThanDataTitle =
+      'Esta versión de Licorería es más antigua que tus datos';
+
+  static const String olderThanData =
+      'No se cambió nada. Instala la versión más nueva para continuar.';
+
+  static const String startupFailureTitle = 'Licorería no pudo abrir';
+
+  static const String startupFailure =
+      'Cierra esta ventana y vuelve a abrirla. Si sigue igual, avisa al '
+      r'técnico, y no borres nada de la carpeta Documentos\LicoreriaSystem: '
+      'ahí están tus datos y las copias de seguridad.';
+
   static const String unknownFailure =
       'Ocurrió un error inesperado. Avisa al técnico.';
 

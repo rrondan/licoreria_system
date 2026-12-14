@@ -14,8 +14,15 @@ constexpr const wchar_t kWindowTitle[] = L"Licorer\u00EDa";
 // before an update: change both.
 constexpr const wchar_t kInstanceMutex[] = L"LicoreriaSystem.Instance";
 
-// How long a start waits for a window that has just been closed to finish.
-constexpr DWORD kClosingTimeoutMs = 10000;
+// How long a start waits for another one whose window is not on the screen.
+constexpr ULONGLONG kOtherTimeoutMs = 10000;
+
+// And for one whose window is, in case it has just been closed: it stays a
+// moment on the screen.
+constexpr ULONGLONG kOtherShownMs = 500;
+
+// How often it looks again meanwhile.
+constexpr DWORD kOtherPollMs = 50;
 
 // Whether this is the only one running. Two would share the database and each
 // would send the same pending prints, so a second start brings the first one to
@@ -27,19 +34,25 @@ bool IsOnlyInstance() {
   if (mutex == nullptr || ::GetLastError() != ERROR_ALREADY_EXISTS) {
     return true;
   }
-  HWND window = ::FindWindowW(Win32Window::kClassName, kWindowTitle);
-  if (window == nullptr) {
-    // Its window is gone and the process is still finishing. Or it is not there
-    // yet, and the wait runs out.
-    return ::WaitForSingleObject(mutex, kClosingTimeoutMs) != WAIT_TIMEOUT;
-  }
-  // Until its first frame it is hidden, and it will show itself.
-  if (::IsWindowVisible(window)) {
-    if (::IsIconic(window)) {
-      ::ShowWindow(window, SW_RESTORE);
+  // With no window, or a hidden one, the other is either closing or still
+  // starting: wait until its process ends, and take its place, or until its
+  // window shows.
+  ULONGLONG limit = ::GetTickCount64() + kOtherTimeoutMs;
+  bool shown = false;
+  do {
+    HWND window = ::FindWindowW(Win32Window::kClassName, kWindowTitle);
+    if (!shown && window != nullptr && ::IsWindowVisible(window)) {
+      if (::IsIconic(window)) {
+        ::ShowWindow(window, SW_RESTORE);
+      }
+      ::SetForegroundWindow(window);
+      shown = true;
+      limit = ::GetTickCount64() + kOtherShownMs;
     }
-    ::SetForegroundWindow(window);
-  }
+    if (::WaitForSingleObject(mutex, kOtherPollMs) != WAIT_TIMEOUT) {
+      return true;
+    }
+  } while (::GetTickCount64() < limit);
   return false;
 }
 

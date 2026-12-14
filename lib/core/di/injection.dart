@@ -70,11 +70,12 @@ abstract class StoreModule {
 ///
 /// `@preResolve` for the same reason as the database: [LogLocation] resolves the
 /// visible data folder through a platform channel, and the logger has to exist
-/// before `main()` wires `FlutterError.onError`, which happens before `runApp`.
+/// before anything else can fail: `order` puts it ahead of the database, whose
+/// failure would otherwise leave no trace.
 @module
 abstract class LoggingModule {
   @preResolve
-  @lazySingleton
+  @LazySingleton(order: -1)
   Future<AppLogger> appLogger() async {
     final directory = await LogLocation.resolveDirectory();
     return AppLogger(
