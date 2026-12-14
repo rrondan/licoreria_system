@@ -55,7 +55,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   }).asyncMap((_) => _readStatus()).distinct();
 
   Future<BackupStatus> _readStatus() async {
-    final copies = _files.copyTimes();
+    final copies = _files.copyTimes(today: await _today());
     final lastUsbCopyAt = await _settings.lastUsbCopyAt();
     return BackupStatus(
       lastCopyAt: copies.lastOrNull,
@@ -80,7 +80,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   Future<Result<BackupSchedule, AppError>> readSchedule() => guard(
     () async => BackupSchedule(
       hasData: await _database.hasData(),
-      lastCopyAt: _files.copyTimes().lastOrNull,
+      lastCopyAt: _files.copyTimes(today: await _today()).lastOrNull,
       lastCloseAt: await _database.lastCloseAt(),
       cutoffMinutes: await _database.cutoffMinutes(),
     ),
@@ -89,13 +89,9 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   @override
   Future<Result<void, AppError>> makeCopy() => _oneAtATime(() async {
     final result = await guard(() async {
-      final now = _clock.now();
       await _files.store(
-        businessDay: BusinessDay.of(
-          now.millisecondsSinceEpoch,
-          cutoffMinutes: await _database.cutoffMinutes(),
-        ),
-        takenAt: now,
+        businessDay: await _today(),
+        takenAt: _clock.now(),
         write: _database.copyInto,
       );
     });
@@ -111,7 +107,7 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   Future<Result<void, AppError>> copyToUsb(UsbDrive drive) =>
       _oneAtATime(() async {
         final result = await guard(() async {
-          await _files.copyNewestTo(drive);
+          await _files.copyNewestTo(drive, today: await _today());
           await _settings.saveLastUsbCopy(_clock.now());
         });
         _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
@@ -121,6 +117,12 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
   @override
   Future<Result<void, AppError>> openFolder() =>
       guard(() => _folders.open(_files.directory));
+
+  /// The business day it is now (ADR-0030): what the copies are named after.
+  Future<DateTime> _today() async => BusinessDay.of(
+    _clock.now().millisecondsSinceEpoch,
+    cutoffMinutes: await _database.cutoffMinutes(),
+  );
 
   /// Runs [copy] after the one before it, and says the status changed.
   Future<Result<void, AppError>> _oneAtATime(

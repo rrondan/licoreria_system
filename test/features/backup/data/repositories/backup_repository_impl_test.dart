@@ -68,11 +68,13 @@ void main() {
     copies = [];
     DateTime? usbCopyAt;
     when(database.cutoffMinutes).thenAnswer((_) async => 300);
-    when(files.copyTimes).thenAnswer((_) => copies);
+    when(() => files.copyTimes(today: any(named: 'today')))
+        .thenAnswer((_) => copies);
     whenStoring().thenAnswer((call) async {
       copies = [...copies, call.namedArguments[#takenAt] as DateTime];
     });
-    when(() => files.copyNewestTo(knownStick)).thenAnswer((_) async {});
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenAnswer((_) async {});
     when(settings.lastUsbCopyAt).thenAnswer((_) async => usbCopyAt);
     when(() => settings.saveLastUsbCopy(any())).thenAnswer((call) async {
       usbCopyAt = call.positionalArguments.single as DateTime;
@@ -110,6 +112,23 @@ void main() {
         write: any(named: 'write'),
       ),
     ).called(1);
+  });
+
+  test('BR-123, BR-124: after midnight, today should still be the day before '
+      'for the copies too', () async {
+    // Arrange
+    clock.current = DateTime(2026, 12, 11, 0, 30);
+    when(database.hasData).thenAnswer((_) async => true);
+    when(database.lastCloseAt).thenAnswer((_) async => null);
+
+    // Act
+    await repository.copyToUsb(knownStick);
+    await repository.readSchedule();
+
+    // Assert
+    final today = DateTime(2026, 12, 10);
+    verify(() => files.copyNewestTo(knownStick, today: today)).called(1);
+    verify(() => files.copyTimes(today: today)).called(1);
   });
 
   test('should say each copy as it is made', () async {
@@ -153,7 +172,8 @@ void main() {
       'hide that the one here worked', () async {
     // Arrange
     final seen = await listen();
-    when(() => files.copyNewestTo(knownStick)).thenThrow(failure);
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenThrow(failure);
 
     // Act
     final result = await repository.copyToUsb(knownStick);
@@ -197,11 +217,14 @@ void main() {
     await pumpEventQueue();
 
     // Assert
-    verifyNever(() => files.copyNewestTo(knownStick));
+    verifyNever(
+      () => files.copyNewestTo(knownStick, today: any(named: 'today')),
+    );
     first.completeError(failure);
     expect((await copy).errorOrNull, failure);
     expect((await toUsb).errorOrNull, isNull);
-    verify(() => files.copyNewestTo(knownStick)).called(1);
+    verify(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .called(1);
   });
 
   test('BR-123: should read the schedule from the database and the '

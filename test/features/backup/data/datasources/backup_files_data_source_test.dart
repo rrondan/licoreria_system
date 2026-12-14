@@ -65,12 +65,12 @@ void main() {
 
   test('BR-123: should name the copy after its business day, and date it when '
       'it was made', () async {
-    expect(files.copyTimes(), isEmpty);
+    expect(files.copyTimes(today: day), isEmpty);
 
     await files.store(businessDay: day, takenAt: takenAt, write: writing('a'));
 
     expect(namesIn(files.directory), ['licoreria-2026-12-10.sqlite']);
-    expect(files.copyTimes(), [takenAt]);
+    expect(files.copyTimes(today: day), [takenAt]);
   });
 
   test('BR-123: the second copy of a day should take the place of the '
@@ -207,17 +207,36 @@ void main() {
     await store(day, value: 'new');
 
     // Act
-    await files.copyNewestTo(stick);
+    await files.copyNewestTo(stick, today: day);
 
     // Assert
     final onStick = BackupFilesDataSource.directoryOn(stick.root);
     expect(namesIn(Directory(stick.root)), ['LicoreriaSystem', 'fotos.txt']);
     expect(namesIn(onStick), ['licoreria-2026-12-10.sqlite']);
     expect(valueIn(onStick, 'licoreria-2026-12-10.sqlite'), 'new');
-    expect(BackupFilesDataSource(onStick).copyTimes(), [
+    expect(BackupFilesDataSource(onStick).copyTimes(today: day), [
       DateTime(2026, 12, 10, 22),
     ]);
   });
+
+  test(
+    'BR-124: a copy dated after today, from when the clock was ahead, should '
+    'not go to the stick nor be taken for the last one',
+    () async {
+      // Arrange
+      await store(DateTime(2027, 3), value: 'clock ahead');
+      await store(day, value: 'today');
+
+      // Act
+      await files.copyNewestTo(stick, today: day);
+
+      // Assert
+      final onStick = BackupFilesDataSource.directoryOn(stick.root);
+      expect(namesIn(onStick), ['licoreria-2026-12-10.sqlite']);
+      expect(valueIn(onStick, 'licoreria-2026-12-10.sqlite'), 'today');
+      expect(files.copyTimes(today: day), [DateTime(2026, 12, 10, 22)]);
+    },
+  );
 
   test('BR-124: while it copies to the stick, the app should go on, and '
       'nothing be there that the next copy would not clean up', () async {
@@ -235,7 +254,9 @@ void main() {
 
     // Act
     var isDone = false;
-    final copy = files.copyNewestTo(stick).whenComplete(() => isDone = true);
+    final copy = files
+        .copyNewestTo(stick, today: day)
+        .whenComplete(() => isDone = true);
     while (!isDone) {
       if (onStick.existsSync()) seen.addAll(namesIn(onStick));
       await Future<void>.delayed(Duration.zero);
@@ -257,7 +278,7 @@ void main() {
     File('${onStick.path}/copying.tmp').writeAsStringSync('half');
     await store(day);
 
-    await files.copyNewestTo(stick);
+    await files.copyNewestTo(stick, today: day);
 
     expect(namesIn(onStick), ['licoreria-2026-12-10.sqlite']);
   });
@@ -271,6 +292,7 @@ void main() {
     await expectLater(
       files.copyNewestTo(
         UsbDrive(root: gone.path, label: null, hasBackups: false),
+        today: day,
       ),
       failsSaying(BackupStrings.usbCopyFailed),
     );

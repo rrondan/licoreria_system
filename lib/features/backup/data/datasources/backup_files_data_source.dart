@@ -36,12 +36,14 @@ class BackupFilesDataSource {
     ),
   );
 
-  /// When each copy was made, oldest first. Empty when the folder is not there.
-  List<DateTime> copyTimes() => _mapping(
+  /// When each copy up to [today] was made, oldest first. Empty when the folder
+  /// is not there.
+  List<DateTime> copyTimes({required DateTime today}) => _mapping(
     BackupStrings.loadFailed,
-    () =>
-        [for (final file in _copiesIn(directory)) file.lastModifiedSync()]
-          ..sort(),
+    () => [
+      for (final file in _copiesUntil(today, directory))
+        file.lastModifiedSync(),
+    ]..sort(),
   );
 
   /// Puts what [write] writes in the place of the copy of [businessDay].
@@ -58,23 +60,25 @@ class BackupFilesDataSource {
     fullMessage: AppStrings.persistenceDiskFull,
   );
 
-  /// Puts the newest copy on [drive], creating its folder the first time.
+  /// Puts the newest copy up to [today] on [drive], creating its folder the
+  /// first time.
   ///
   /// Off the main isolate, all of it: creating the folder on a real stick took
   /// ten seconds, with the app frozen meanwhile (2026-12-13).
-  Future<void> copyNewestTo(UsbDrive drive) {
+  Future<void> copyNewestTo(UsbDrive drive, {required DateTime today}) {
     final source = directory;
-    return Isolate.run(() => _copyNewest(source, drive.root));
+    return Isolate.run(() => _copyNewest(source, drive.root, today));
   }
 
-  static Future<void> _copyNewest(Directory directory, String root) async {
-    final newest = _mapping(BackupStrings.loadFailed, () {
-      final copies = _copiesIn(directory);
-      if (copies.isEmpty) return null;
-      return copies.reduce(
-        (a, b) => b.lastModifiedSync().isAfter(a.lastModifiedSync()) ? b : a,
-      );
-    });
+  static Future<void> _copyNewest(
+    Directory directory,
+    String root,
+    DateTime today,
+  ) async {
+    final newest = _mapping(
+      BackupStrings.loadFailed,
+      () => _copiesUntil(today, directory).firstOrNull,
+    );
     if (newest == null) {
       throw const AppError.persistence(
         message: BackupStrings.copyFailed,
@@ -182,6 +186,16 @@ class BackupFilesDataSource {
       return error.copyWith(context: '${error.context}; $exception');
     }
   }
+
+  /// The copies up to [today], newest first. By name, which is the day: a file's
+  /// date changes when someone opens it.
+  ///
+  /// **The ones dated later are set apart** (BR-123): the clock was wrong when
+  /// they were made, or is wrong now, and nothing here can tell which.
+  static List<File> _copiesUntil(DateTime today, Directory directory) => [
+    for (final copy in _copiesIn(directory))
+      if (_nameIn(copy).compareTo(_nameOf(today)) <= 0) copy,
+  ]..sort((a, b) => _nameIn(b).compareTo(_nameIn(a)));
 
   static List<File> _copiesIn(Directory directory) => directory.existsSync()
       ? [
