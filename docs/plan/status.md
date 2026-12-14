@@ -531,6 +531,16 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
+### 11. How are the opening quantities entered? — open since 2026-12-14, needed before the store uses the stock
+
+Seen by the owner walking PR #30: there is nowhere to add stock. Intake (F5) and the stocktake (F8) are
+Phase 4, but Phase 3 asks for a second pass of `opening_stock` for the quantities, and no screen records it: only
+the demo seed does. Without it every product of the store starts at 0 and goes negative as it is sold. Selling
+still works (BR-23), and the drawer is not affected, but "Por reponer" lists every product, so it says nothing.
+
+**Proposed, not decided:** bring forward only the stocktake of F8 (type the counted quantity, record the
+difference), before the trip to the store from 2026-12-27, and leave purchases in Phase 4.
+
 ### ~~10. Should the app offer to open the cash session right after the first setup?~~ — opened 2026-12-12, closed 2026-12-13
 
 **Decided by the developer: no, only from the next sign-in on** — see Decisions made. Original text kept:
@@ -1109,7 +1119,8 @@ keep a wrong price or category. On `catalog/pending-review`: the "Por revisar" l
 and the "Por revisar" filter. A QA run in the app at 1366×768, with screenshots of the label and the filter bar,
 passed 9 of its 10 cases and failed none; C8, a saved product still in view, was not run as written, and a test
 covers it. The audit of PR #30 then changed what stays selected when a write hides a product, which that run did
-not see. The owner's walkthrough is still pending. While it was built, the owner decided:
+not see. The owner then walked the branch in the running app with the demo seed, the same day, and found nothing to fix;
+the missing way to add stock that the walkthrough brought up is open question 11. While it was built, the owner decided:
 
 1. **After a save, a product still in view stays selected.** The first one left is selected only when the saved
    product leaves the list.
