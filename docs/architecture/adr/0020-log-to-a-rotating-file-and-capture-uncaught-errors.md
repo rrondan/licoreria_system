@@ -41,7 +41,8 @@ literally invisible.
    raisable to `debug` to diagnose a specific incident.
 4. **Capture of the uncaught**, absent in the reference project and mandatory here:
    `FlutterError.onError` and `runZonedGuarded` around `runApp`, writing to the same file with a
-   stack trace. A crash must leave a trace.
+   stack trace. A crash must leave a trace. *Note, 2026-12-14: the logger is created before the database, or a
+   database that cannot open leaves none. A start that fails opens a window that says so.*
 5. **A business operations log**, separate from the technical log: every sale, void, session opening
    and session close leaves a record with identifier, amount, timestamp and outcome. This is what
    makes reconstructing a cash discrepancy possible, and it is a functional requirement, not a

@@ -53,6 +53,11 @@ If the update changes the database, the app makes a copy of it before, in `backu
 understand it. The installer refuses it. If the newer one was uninstalled first, the older one does install, and the
 app says "Esta versión de Licorería es más antigua que tus datos". Nothing was changed: install the newer one.
 
+## If it does not open
+
+The app opens a window that says so, and the reason is in `Documentos\LicoreriaSystem\logs\app.log`. If it keeps
+failing, copy the whole `LicoreriaSystem` folder before trying anything else.
+
 ## Uninstalling
 
 "Configuración" → "Aplicaciones" → "Aplicaciones instaladas" → "Licorería" → "Desinstalar". The program goes away
