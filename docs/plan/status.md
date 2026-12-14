@@ -911,6 +911,9 @@ the developer; and unplugging the printer in the middle of a sale, at the store.
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
+**To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
+inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
+
 **Done 2026-12-14:** the step this section asked for before, "audit and merge `phase-3/backup-audit-follow-up`,
 then the installer", in part. PR #28 was merged into `main` as `3b94f5d`.
 
@@ -1095,6 +1098,16 @@ The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer deci
 6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
    that opens a copy and finds the same data. A button may come later.
 7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-14 — The installer: what was decided before writing it
+
+The developer decided, with the plan: the app is called **"Licorería"** where she sees it; it installs **for one
+Windows user**, with no administrator password; the pilot's version is **0.9.0**, and 1.0.0 waits for the end of
+Phase 3; and the app gets an icon of its own. The reasons are in the notes of ADR-0031, and the steps for the
+store in `docs/product/05-installing.md`.
+
+Found on the way: the app would not have opened on a PC without the Visual C++ runtime, and opening it twice would
+have sent the same pending prints twice. Both are fixed on `phase-3/installer`.
 
 ### 2026-12-14 — The second audit of PR #28: nothing blocking, four suggestions left as debt
 
