@@ -21,7 +21,7 @@ class BackupLocalDataSource extends BaseLocalDataSource {
 
   /// To the second: that is as precise as a file's date, which it is compared
   /// with.
-  Future<DateTime?> lastCloseAt() async {
+  Future<DateTime?> lastCloseAt() => guard(() async {
     final sessions = database.cashSessionsTable;
     final latest = sessions.closedAt.max();
     final row =
@@ -34,13 +34,16 @@ class BackupLocalDataSource extends BaseLocalDataSource {
     return DateTime.fromMillisecondsSinceEpoch(
       closedAt - closedAt % Duration.millisecondsPerSecond,
     );
-  }
+  }, context: 'lastCloseAt');
 
-  Future<int> cutoffMinutes() => database.readCutoffMinutes();
+  Future<int> cutoffMinutes() =>
+      guard(database.readCutoffMinutes, context: 'cutoffMinutes');
 
   /// Whether anyone has been created: before that there is nothing to lose.
-  Future<bool> hasData() async =>
-      await database.usersTable.count().getSingle() > 0;
+  Future<bool> hasData() => guard(
+    () async => await database.usersTable.count().getSingle() > 0,
+    context: 'hasData',
+  );
 
   /// Writes the whole database, as it is now, to [destination], which must not
   /// exist.

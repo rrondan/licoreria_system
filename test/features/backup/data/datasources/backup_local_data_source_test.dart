@@ -142,17 +142,27 @@ void main() {
       NativeDatabase.createInBackground(file('damaged.sqlite')),
     );
 
-    // Act & Assert
-    await expectLater(
-      BackupLocalDataSource(damaged).copyInto(file('copia.sqlite')),
-      throwsA(
-        isA<PersistenceError>().having(
-          (e) => e.message,
-          'message',
-          AppStrings.persistenceCorrupted,
+    addTearDown(damaged.close);
+
+    // Act & Assert — the copy, and what is read before it.
+    final source = BackupLocalDataSource(damaged);
+    for (final operation in [
+      () => source.copyInto(file('copia.sqlite')),
+      source.hasData,
+      source.lastCloseAt,
+      source.cutoffMinutes,
+    ]) {
+      await expectLater(
+        operation(),
+        throwsA(
+          isA<PersistenceError>().having(
+            (e) => e.message,
+            'message',
+            AppStrings.persistenceCorrupted,
+          ),
         ),
-      ),
-    );
+      );
+    }
     await damaged.close();
   });
 
