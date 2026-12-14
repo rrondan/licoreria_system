@@ -1109,6 +1109,10 @@ store in `docs/product/05-installing.md`.
 Found on the way: the app would not have opened on a PC without the Visual C++ runtime, and opening it twice would
 have sent the same pending prints twice. Both are fixed on `phase-3/installer`.
 
+**Checked on 2026-12-14** in Windows Sandbox, a clean Windows 11 without that runtime: `installer/test.ps1` passed
+whole, and the windows of the installer were looked at one by one. Not checked: the SmartScreen warning, an update
+that changes the database, and Windows 10.
+
 ### 2026-12-14 — The second audit of PR #28: nothing blocking, four suggestions left as debt
 
 Three of the four hold and the other holds in part. They are D23.7 to D23.10. None loses a copy, and the installer
