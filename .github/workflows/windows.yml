@@ -5,8 +5,9 @@ name: Windows
 # happened on macOS (ADR-0032); since 2026-12-08 development is on Windows too,
 # and this workflow is the clean-machine check a local build cannot be.
 #
-# It also publishes the built binary as an artifact, so going to the store does not
-# mean compiling there.
+# It also publishes the installer as an artifact, so going to the store does not
+# mean compiling there. It is installed, updated and uninstalled here first
+# (ADR-0031): this machine has no data to lose.
 
 # One run per change, and none when only documents change (ADR-0040). The two
 # lists must stay equal.
@@ -123,13 +124,18 @@ jobs:
       - name: Check the architecture
         run: fvm dart run tool/check_architecture.dart
 
-      - name: Build Windows release
-        run: fvm flutter build windows --release
+      - name: Build the installer
+        shell: powershell
+        run: installer/build.ps1
 
-      - name: Upload Windows build
+      - name: Test the installer
+        shell: powershell
+        run: installer/test.ps1 (Get-Item build/installer/*.exe).FullName
+
+      - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:
-          name: licoreria-system-windows
-          path: build/windows/x64/runner/Release/
+          name: licoreria-system-installer
+          path: build/installer/
           if-no-files-found: error
           retention-days: 30
