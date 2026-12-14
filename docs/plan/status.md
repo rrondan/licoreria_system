@@ -186,9 +186,10 @@ Genuinely finished, not merely created:
   the assistant, the demo users. Analyze clean, 618 tests green. The owner walked it in the running
   app with the demo seed the same day; the one finding (the recovery code field did not add its
   dashes as she typed) was fixed before the commit. What it does **not** do yet:
-  - **BR-114's review side.** An assistant's quick add creates the product marked
+  - ~~**BR-114's review side.** An assistant's quick add creates the product marked
     `pending_review`, and an administrator's save clears the mark, but the catalog list does not
-    show the mark yet and there is no "pending review" filter.
+    show the mark yet and there is no "pending review" filter.~~ **Closed 2026-12-14**, see
+    Decisions made.
   - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
     spot.
   - ~~**The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
@@ -258,7 +259,7 @@ Genuinely finished, not merely created:
   - ~~**The sales list and voiding a sale** (F7, BR-24): the next pull request, a fourth tab.~~
     **Written 2026-12-11** on `phase-2/sales-list`; see below.
   - ~~**The tab** (F2, `tab` payment)~~ **Written 2026-12-12** on `phase-2/tab`; see below.
-  - **BR-114's review side** in the catalog.
+  - ~~**BR-114's review side** in the catalog.~~ **Closed 2026-12-14**, see Decisions made.
   - ~~**A walkthrough in the running app.** The owner walks it before the commit.~~ **Done
     2026-12-10**, by the developer, after the second redesign; one defect found and fixed.
 
@@ -1074,6 +1075,18 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-14 — BR-114's review side in the catalog
+
+**Closed, because the administrator had no way to know which products the assistant had created**, and could
+keep a wrong price or category. On `catalog/pending-review`: the "Por revisar" label in the table and the pane,
+and the "Por revisar" filter. The real-app walkthrough, the screenshots of the label and the QA of saving are
+still pending. While it was built, the owner decided:
+
+1. **After a save, a product still in view stays selected.** The first one left is selected only when the saved
+   product leaves the list.
+2. **The pills sit closer together**, `AppSpacing.xs` to `xxs`, in the table and the pane, so an inactive
+   pending "Permite frío" product is read whole at 1366×768.
 
 ### 2026-12-13 — The backup: seven questions answered before writing it
 

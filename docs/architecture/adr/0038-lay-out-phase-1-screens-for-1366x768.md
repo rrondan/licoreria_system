@@ -77,6 +77,9 @@ promised; the store has one PC.
   `Product.needsRestock`) and "Inactivos". A chip row reads as "show me this"; two lit at once would
   need a second sentence to say whether they combine. The count on each chip is the catalog's, not
   the search's. The search term always applies on top.
+
+  > **Amended 2026-12-14:** "Por revisar" sits between "Por reponer" and "Inactivos": the active
+  > products pending review (BR-114), in the neutral style.
 - **Product form — two columns.** The product's own fields in a 360 px panel; on the right, the
   packagings as a table (name with a "Base" pill, factor, barcode, price, chilled surcharge, type,
   a default dot, a chevron; the whole row opens the packaging's dialog), and an "Envases que
