@@ -28,7 +28,8 @@ roadmap lists for Phase 2 is written. The follow-up to its last audit was merged
 **Phase 3 started 2026-12-12 with the first-run wizard (F10)**, merged on 2026-12-13 (PR #25, `674fd92`,
 its two audits answered): the store's data, the administrator and the recovery code on an empty database,
 and "Datos de la tienda" to correct them. No schema change. The follow-up to its last audit was merged the same
-day (PR #26, `507a7f9`). **The backup is written** on `phase-3/backup` (BR-123 to BR-126, ADR-0041): automatic
+day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e4d`, its two audits
+answered), and the follow-up to its last audit is on `phase-3/backup-audit-follow-up` (BR-123 to BR-126, ADR-0041): automatic
 copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar. No schema change.
 Phase 0 completed 2026-08-15.
 
@@ -40,8 +41,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1879 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
-  `phase-3/backup` with the audit of PR #27 answered; 1871 before it; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
+- `flutter test`: **1890 passing, 0 failing**, across 225 test files (2026-12-13, on Windows, on
+  `phase-3/backup-audit-follow-up`; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
   `phase-2/closing-summary` with the PR #13 review answered; 1382 as it went up for review; 1354
@@ -861,15 +862,16 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 
 ### D23 — What the audit of PR #27 suggested for the backup and was left — opened 2026-12-13
 
-The five hold. None blocks, and the copy on the PC is made in all of them.
+**D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. D23.3
+and D23.4 stay open. The five held. None blocked, and the copy on the PC was made in all of them.
 
 | # | What | Closes with |
 |---|---|---|
-| D23.1 | **The copies can stop with nothing on the dark bar**: when whether one is due cannot be read, only the log says so (`automatic_backup.dart`). The first one to do. | The failure on the status, and a test. |
-| D23.2 | A copy that fails to reach the stick is not tried again until the next copy that is due. The bar does say it. | A decision: BR-123 says that a copy that failed is tried again, and BR-124 does not say it of the stick. |
+| ~~D23.1~~, closed 2026-12-13 | **The copies can stop with nothing on the dark bar**: when whether one is due cannot be read, only the log says so (`automatic_backup.dart`). The first one to do. | The failure on the status, and a test. |
+| ~~D23.2~~, closed 2026-12-13 | A copy that fails to reach the stick is not tried again until the next copy that is due. The bar does say it. | A decision: BR-123 says that a copy that failed is tried again, and BR-124 does not say it of the stick. |
 | D23.3 | A full stick does not free space by itself: the old copies are deleted only after the new one is in place. The screen says to free space. | A decision: deleting first leaves one copy less if the new one fails. |
 | D23.4 | Anyone can make the `LicoreriaSystem\backups` folder on a stick of their own and receive the data. | A note in ADR-0041, or another way to recognize the stick. |
-| D23.5 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
+| ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
 
 **Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
 except the first, which needs the database itself to fail.
@@ -883,7 +885,7 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/backup`, then the installer** (Inno Setup,
+**Audit and merge `phase-3/backup-audit-follow-up`, then the installer** (Inno Setup,
 ADR-0031), with its own plan, so that it is ready for the developer's trip to the store, from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
@@ -893,7 +895,10 @@ the developer; and unplugging the printer in the middle of a sale, at the store.
 the store's printer waits for the same trip (open question 1). **Before the store uses the Boleta, the accountant confirms BR-43's two readings**: that
 only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta.
 
-**Done 2026-12-13:** the step this section asked for before, "merge `phase-3/setup-audit-follow-up`, then the
+**Done 2026-12-13:** the step this section asked for before, "audit and merge `phase-3/backup`, then the
+installer", in part. PR #27 was merged into `main` as `40e2e4d`.
+
+**Done 2026-12-13:** the step before that one, "merge `phase-3/setup-audit-follow-up`, then the
 backup and the installer", in part. PR #26 was merged into `main` as `507a7f9`, and the backup is written.
 
 **Done 2026-12-13:** the step before that one, "walk, audit and merge `phase-3/first-run-wizard`". PR #25 was merged into `main` as `674fd92`. Whether the developer walked the setup
@@ -1071,6 +1076,23 @@ The rules are in BR-123 to BR-126 and the design in ADR-0041. The developer deci
 6. **A copy is put back by hand for now**, with a guide (`docs/product/04-restoring-a-backup.md`) and a test
    that opens a copy and finds the same data. A button may come later.
 7. **The copy is not encrypted.** The screen says to keep the stick somewhere safe.
+
+### 2026-12-13 — The second audit of PR #27: nothing blocking, five suggestions and three debts taken after the merge
+
+**The developer decided that a copy that did not reach the stick is tried again every hour** while a stick the
+system recognizes is connected (BR-124, D23.2 closed). Before, it waited for the next close or the next day.
+
+- **S1.** The restore guide moved the database into the same folder on a second attempt, which could have
+  replaced the original. It now asks for a new folder each time.
+- **S2.** A failed copy to the stick was forgotten on restart. "The bar does say it", the reason D23.2 gave
+  for waiting, was only true while the app stayed open. It is kept on the PC now.
+- **S3.** After a close made with the clock ahead, the app copied every hour, and the real closes no longer
+  started a copy at once, which the audit had not seen. A close dated after now does not count.
+- **S4.** "No se pudo leer la carpeta" has a place of its own, goes away with the next good read, and shows on
+  the dark bar.
+- **S5.** A test for the sticks that cannot be listed.
+- **D23.1.** Not being able to read whether a copy is due is said on the dark bar.
+- **D23.5.** The three reads before a copy say SQLite's own message.
 
 ### 2026-12-13 — The audit of PR #27: four blocking findings and three suggestions, all taken
 
