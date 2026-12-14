@@ -89,13 +89,16 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "licoreria_system" "\0"
+            // CompanyName and ProductName are also the folder of the app's
+            // preferences, %APPDATA%\LicoreriaSystem\LicoreriaSystem: changing
+            // them forgets the chosen printer on every PC that updates.
+            VALUE "CompanyName", "LicoreriaSystem" "\0"
+            VALUE "FileDescription", "Licorería" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "licoreria_system" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026" "\0"
             VALUE "OriginalFilename", "licoreria_system.exe" "\0"
-            VALUE "ProductName", "licoreria_system" "\0"
+            VALUE "ProductName", "LicoreriaSystem" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
