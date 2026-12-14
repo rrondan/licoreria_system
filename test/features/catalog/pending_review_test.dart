@@ -148,6 +148,8 @@ void main() {
   /// Saves the product as it is, and waits for the write to reach the screen.
   Future<void> saveForm() async {
     final current = entry();
+    // A later stamp than any write before it, so the wait below is for this one.
+    clock.current = clock.current.add(const Duration(seconds: 1));
     done(
       await save(
         SaveProductParams(
