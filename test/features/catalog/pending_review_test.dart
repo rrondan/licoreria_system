@@ -118,7 +118,12 @@ void main() {
     admin = signedIn(UserRole.admin);
     assistant = signedIn(UserRole.assistant);
     repository = CatalogRepositoryImpl(
-      CatalogLocalDataSource(db, clock, OutboxWriter(db, clock)),
+      CatalogLocalDataSource(
+        db,
+        clock,
+        OutboxWriter(db, clock),
+        InventoryLocalDataSource(db, clock, OutboxWriter(db, clock)),
+      ),
     );
     save = SaveProductUseCase(repository, admin);
     setProductActive = SetProductActiveUseCase(repository, admin);

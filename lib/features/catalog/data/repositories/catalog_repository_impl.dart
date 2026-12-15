@@ -62,6 +62,12 @@ class CatalogRepositoryImpl extends BaseRepository
   );
 
   @override
+  Future<Result<int, AppError>> recordStocktake(
+    String productId,
+    int countedUnits,
+  ) => guard(() => _dataSource.recordStocktake(productId, countedUnits));
+
+  @override
   Future<Result<void, AppError>> setProductActive(
     String productId, {
     required bool isActive,
