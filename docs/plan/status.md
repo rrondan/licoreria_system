@@ -531,7 +531,16 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
-### 11. How are the opening quantities entered? — open since 2026-12-14, needed before the store uses the stock
+### 12. What cost does counted stock have? — open since 2026-12-14, needed for Phase 4
+
+A stocktake (BR-65) adds stock with no cost, so `average_cost` stays 0. In Phase 4 the first purchase after a
+count would average the purchase cost with that 0 (BR-61): 100 units counted and 10 bought at S/ 3 give
+S/ 0.27. Today stock is 0 or less when a first purchase arrives, so BR-61 takes the purchase cost and this does
+not show. Deciding it needs: what cost the counted units carry, or how a purchase treats stock with no cost.
+
+### ~~11. How are the opening quantities entered?~~ — opened 2026-12-14, closed 2026-12-14
+
+**Decided by the project owner: the stocktake of F8 comes to Phase 3** — see Decisions made. Original text kept:
 
 Seen by the owner walking PR #30: there is nowhere to add stock. Intake (F5) and the stocktake (F8) are
 Phase 4, but Phase 3 asks for a second pass of `opening_stock` for the quantities, and no screen records it: only
@@ -946,9 +955,10 @@ governs it directly.
 
 ## Next concrete step
 
-**Decide how the opening quantities are entered (open question 11), and take D26, before the first installation at
-the store.** Then D23.7 and D23.8. What is installed there has to come from `main` at `bc49e17` or later, which
-refuses a newer database. The developer's trip to the store is from 2026-12-27. The
+**Walk the stocktake of `phase-3/stocktake` in the running app with the demo seed, then its pull request, review and
+merge, and take D26, before the first installation at the store.** Then D23.7 and D23.8. What is installed there has
+to come from `main` with the stocktake merged: without it there is no way to type the opening quantities, and
+`main` since `bc49e17` refuses a newer database. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -960,7 +970,10 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-14:** the step this section asked for before, "audit and merge
+**Done 2026-12-14:** the step this section asked for before, "decide how the opening quantities are entered (open
+question 11), and take D26", in part: the question is decided (see Decisions made); D26 is still to be taken.
+
+**Done 2026-12-14:** the step before that one, "audit and merge
 `phase-3/installer-audit-follow-up`, before the first installation at the store", in part. PR #31 was merged into
 `main` as `bc49e17`; D23.7 and D23.8 are still to be taken.
 
@@ -1138,6 +1151,26 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-14 — The stocktake comes to Phase 3 (open question 11 closed)
+
+**Closed, because no screen added stock**: without one, every product of the store starts at 0 and goes negative
+as it is sold, and the second pass of `opening_stock` that Phase 3 asks for cannot be recorded. The stocktake of
+F8 is small and covers both needs until Phase 4: the first count when the store goes live, and a correction
+whenever the shelf and the screen disagree. The project owner decided, on `phase-3/stocktake`:
+
+1. **Only the administrator counts**, because a count can hide a shortfall (BR-62). It uses the catalog's
+   permission, `editCatalog`, rather than a new one.
+2. **A product's first count is `opening_stock`, later ones `adjustment`**, so the first count is never confused
+   with a later correction (BR-65).
+3. **A "Contar" button in the catalog's detail pane.** F8's screen of a whole category, one field per product,
+   is left out.
+4. **Only active products.** An inactive one is counted after reactivating it.
+5. **A limit of 99,999 units** for one count.
+6. **The roadmap moves the stocktake to Phase 3.** Intake, shrinkage, own use, external withdrawal and the
+   restocking panel stay in Phase 4.
+
+The cost of the counted stock is open question 12.
 
 ### 2026-12-14 — BR-114's review side in the catalog
 

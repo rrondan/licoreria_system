@@ -84,6 +84,10 @@ promised; the store has one PC.
   > text stay. A saved product still in view stays selected; when it leaves the list, the first one left is
   > selected. A barcode lookup still goes back to "Todas". The selection follows what the pane shows: a product
   > that a save or a deactivation takes out of view is no longer the selected one.
+
+  > **Amended 2026-12-14:** the bottom of the pane also holds "Contar", between "Editar" and "Desactivar", for
+  > the administrator and on an active product only (BR-65, BR-113). It opens the stocktake of that one
+  > product; F8's screen of a whole category, one field per product, is not built.
 - **Product form — two columns.** The product's own fields in a 360 px panel; on the right, the
   packagings as a table (name with a "Base" pill, factor, barcode, price, chilled surcharge, type,
   a default dot, a chevron; the whole row opens the packaging's dialog), and an "Envases que

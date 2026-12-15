@@ -388,7 +388,8 @@ Loss from breakage, expiry or theft. Requires a reason.
 → `shrinkage`
 
 **Adjustment** — *"ajuste"*
-Stock correction after a stocktake. Requires a reason.
+Stock correction. A stocktake records one for a product already given its opening stock (BR-65).
+Requires a reason.
 → `adjustment`
 
 **Own use** — *"autoconsumo"*
@@ -405,7 +406,8 @@ an `adjustment`, so the first count is never confused with a later correction.
 → `openingStock`
 
 **Stocktake** — *"conteo físico"*
-Counting the shelves and recording the difference as an adjustment (BR-65).
+Counting the units on the shelf and recording the difference: as opening stock on a product's
+first count, as an adjustment after that (BR-65).
 → `stocktake`
 
 **Average cost** — *"costo promedio"*

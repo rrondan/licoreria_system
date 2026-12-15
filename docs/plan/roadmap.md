@@ -117,7 +117,8 @@ This phase is not code. It is the one that decides whether the project survives.
 - Installer with Inno Setup
 - **Guided shop-scanning session**: walking the premises loading the 50–70 products with barcode,
   name and price
-- A second pass of `opening_stock` for the quantities
+- Stocktake of one product from the catalog (F8): the first count and later corrections
+- A second pass of `opening_stock` for the quantities, counted with that stocktake
 - A week of piloting in parallel with the notebook
 
 **Exit criteria**
@@ -137,7 +138,6 @@ This phase is not code. It is the one that decides whether the project survives.
 - Merchandise intake by pack with weighted average cost (F5)
 - Suppliers
 - Shrinkage, adjustment, own use and external withdrawal
-- Stocktake
 - Restocking panel by reorder level
 - Warning when price falls below cost (BR-66)
 
