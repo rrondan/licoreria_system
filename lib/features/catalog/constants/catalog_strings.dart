@@ -283,6 +283,10 @@ abstract final class CatalogStrings {
   static const String validationReturnableQuantityInvalid =
       'Escribe una cantidad entera, 1 o más.';
 
+  /// BR-65: the stocktake's field, and the use case's refusal.
+  static const String validationCountInvalid =
+      'Escribe cuántas unidades hay, de 0 a 99,999.';
+
   static const String validationPriceRequiredForSale =
       'Las presentaciones de venta necesitan un precio.';
 
