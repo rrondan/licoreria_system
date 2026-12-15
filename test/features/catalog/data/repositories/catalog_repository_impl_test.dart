@@ -420,23 +420,26 @@ void main() {
       );
     });
 
-    test('BR-65: should re-propagate a failure without reclassifying', () async {
-      // Arrange
-      const failure = AppError.business(
-        message: 'x',
-        code: 'BR-65',
-        context: 'recordStocktake',
-      );
-      when(() => dataSource.recordStocktake('p1', 30)).thenThrow(failure);
+    test(
+      'BR-65: should re-propagate a failure without reclassifying',
+      () async {
+        // Arrange
+        const failure = AppError.business(
+          message: 'x',
+          code: 'BR-65',
+          context: 'recordStocktake',
+        );
+        when(() => dataSource.recordStocktake('p1', 30)).thenThrow(failure);
 
-      // Act
-      final result = await repository.recordStocktake('p1', 30);
+        // Act
+        final result = await repository.recordStocktake('p1', 30);
 
-      // Assert
-      expect(
-        result,
-        isA<Error<int, AppError>>().having((r) => r.error, 'error', failure),
-      );
-    });
+        // Assert
+        expect(
+          result,
+          isA<Error<int, AppError>>().having((r) => r.error, 'error', failure),
+        );
+      },
+    );
   });
 }

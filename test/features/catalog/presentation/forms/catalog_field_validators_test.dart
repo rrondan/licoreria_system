@@ -116,4 +116,16 @@ void main() {
       expect(examples, [1250, 152650]);
     }
   });
+
+  test('BR-65: a count is a whole number from 0 to 99,999', () {
+    for (final text in [null, '', '100000', '-1', '1.5']) {
+      expect(
+        CatalogFieldValidators.countedUnits(text),
+        CatalogStrings.validationCountInvalid,
+        reason: '$text',
+      );
+    }
+    expect(CatalogFieldValidators.countedUnits('0'), isNull);
+    expect(CatalogFieldValidators.countedUnits('99999'), isNull);
+  });
 }

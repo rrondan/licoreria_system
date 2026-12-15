@@ -2,6 +2,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/category_name_rule.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/product_name_rule.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 
 /// The validators of the catalog forms' fields (ADR-0039). Each returns the
 /// message to write under the field, or `null` when it is fine.
@@ -63,6 +64,15 @@ abstract final class CatalogFieldValidators {
     1,
     CatalogStrings.validationReturnableQuantityInvalid,
   );
+
+  /// BR-65: the units counted, from 0 to the use case's limit.
+  static String? countedUnits(String? text) {
+    final typed = (text ?? '').trim();
+    final value = _digits.hasMatch(typed) ? int.tryParse(typed) : null;
+    return value == null || value > RecordStocktakeUseCase.maxCountedUnits
+        ? CatalogStrings.validationCountInvalid
+        : null;
+  }
 
   /// Digits only: `int.tryParse` alone also reads `+3` and `0x10` (PR #8
   /// review, S4). The fields filter to digits as she types; this catches the

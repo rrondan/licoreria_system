@@ -22,6 +22,7 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
@@ -484,6 +485,7 @@ void _catalogViewTests() {
           () => CatalogBloc(
             repository,
             SetProductActiveUseCase(repository, admin),
+            RecordStocktakeUseCase(repository, admin),
           ),
         )
         ..registerFactory(
@@ -520,6 +522,8 @@ void _catalogViewTests() {
     }
 
     Future<void> pumpCatalog(WidgetTester tester) async {
+      // The pane's three buttons, measured in the app's own font (ADR-0038).
+      await loadAppFont(tester);
       tester.view
         ..physicalSize = storeScreen
         ..devicePixelRatio = 1;

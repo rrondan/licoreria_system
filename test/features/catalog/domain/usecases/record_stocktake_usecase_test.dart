@@ -19,24 +19,32 @@ void main() {
         .thenAnswer((_) async => const Success(4));
   });
 
-  Future<Result<int, AppError>> count(int units) =>
-      RecordStocktakeUseCase(repository, signedInAdmin())(
-        RecordStocktakeParams(productId: 'p1', countedUnits: units),
+  Future<Result<int, AppError>> count(int units) => RecordStocktakeUseCase(
+    repository,
+    signedInAdmin(),
+  )(RecordStocktakeParams(productId: 'p1', countedUnits: units));
+
+  test(
+    'BR-113: should refuse the assistant before reaching the repository',
+    () async {
+      // Act
+      final result = await RecordStocktakeUseCase(
+        repository,
+        signedInAssistant(),
+      )(const RecordStocktakeParams(productId: 'p1', countedUnits: 3));
+
+      // Assert
+      expect(
+        result,
+        isA<Error<int, AppError>>().having(
+          (e) => e.error.code,
+          'code',
+          'BR-113',
+        ),
       );
-
-  test('BR-113: should refuse the assistant before reaching the repository', () async {
-    // Act
-    final result = await RecordStocktakeUseCase(repository, signedInAssistant())(
-      const RecordStocktakeParams(productId: 'p1', countedUnits: 3),
-    );
-
-    // Assert
-    expect(
-      result,
-      isA<Error<int, AppError>>().having((e) => e.error.code, 'code', 'BR-113'),
-    );
-    verifyNever(() => repository.recordStocktake(any(), any()));
-  });
+      verifyNever(() => repository.recordStocktake(any(), any()));
+    },
+  );
 
   test('BR-65: should pass on 0 and 99,999', () async {
     for (final units in [0, 99999]) {

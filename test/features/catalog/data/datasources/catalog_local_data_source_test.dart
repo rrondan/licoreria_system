@@ -1329,7 +1329,9 @@ void main() {
         db.select(db.stockMovementsTable).get();
 
     /// The movement [count] wrote.
-    Future<StockMovementsTableData> countedBy(Future<int> Function() count) async {
+    Future<StockMovementsTableData> countedBy(
+      Future<int> Function() count,
+    ) async {
       final before = (await movements()).map((m) => m.id).toSet();
       await count();
       return (await movements()).singleWhere((m) => !before.contains(m.id));
@@ -1446,22 +1448,22 @@ void main() {
       expect(next.type, 'opening_stock');
     });
 
-    test('BR-65, BR-32: should record a negative opening_stock for a returnable '
-        'whose stock came from the empties received', () async {
-      // Arrange
-      await addProduct(isReturnable: true);
-      await move('sale', 6);
+    test(
+      'BR-65, BR-32: should record a negative opening_stock for a returnable '
+      'whose stock came from the empties received',
+      () async {
+        // Arrange
+        await addProduct(isReturnable: true);
+        await move('sale', 6);
 
-      // Act
-      final movement = await countedBy(() => counting.recordStocktake(id, 2));
+        // Act
+        final movement = await countedBy(() => counting.recordStocktake(id, 2));
 
-      // Assert
-      expect(
-        (movement.type, movement.baseQuantity),
-        ('opening_stock', -4),
-      );
-      expect(await stock(), 2);
-    });
+        // Assert
+        expect((movement.type, movement.baseQuantity), ('opening_stock', -4));
+        expect(await stock(), 2);
+      },
+    );
 
     test('BR-23: should count a negative stock up', () async {
       // Arrange

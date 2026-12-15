@@ -137,6 +137,38 @@ abstract final class CatalogStrings {
 
   static const String reactivateProduct = 'Reactivar';
 
+  // ------------------------------------------------------------- Stocktake
+
+  /// The detail pane's button (BR-65).
+  static const String countProduct = 'Contar';
+
+  static const String stocktakeTitle = 'Contar stock';
+
+  /// `{name}` is the product, `{count}` its stock in units (BR-01).
+  static const String stocktakeSubtitle =
+      '{name} · Stock actual: {count} unidades';
+
+  static const String countedUnitsLabel = 'Unidades contadas';
+
+  /// `{count}` is how many units the count adds.
+  static const String stocktakeDifferenceUp = 'Diferencia: +{count}';
+
+  /// `{count}` is how many units the count takes away.
+  static const String stocktakeDifferenceDown = 'Diferencia: -{count}';
+
+  static const String stocktakeDifferenceNone = 'Sin diferencia';
+
+  static const String cancelStocktake = 'Cancelar';
+
+  static const String saveStocktake = 'Guardar';
+
+  /// The notice after a count: `{name}` is the product, `{count}` its stock.
+  static const String stocktakeSaved = 'Stock de {name}: {count} unidades.';
+
+  /// The notice after a count that matched the stock, so nothing was recorded.
+  static const String stocktakeUnchanged =
+      'Sin diferencia: {name} sigue con {count} unidades.';
+
   // ------------------------------------------------------------ Product form
 
   static const String editProductTitle = 'Editar producto';
