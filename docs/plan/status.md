@@ -48,8 +48,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1971 passing, 0 failing**, across 231 test files (2026-12-16, on Windows, on
-  `phase-3/stocktake-audit-follow-up`; 1967 on `phase-3/backup-second-audit-follow-up` with the audit of PR #35 answered; 1965 as it went up for review; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
+- `flutter test`: **1972 passing, 0 failing**, across 231 test files (2026-12-16, on Windows, on
+  `phase-3/stocktake-audit-follow-up` with the audit of PR #36 answered; 1971 as it went up for review; 1967 on `phase-3/backup-second-audit-follow-up` with the audit of PR #35 answered; 1965 as it went up for review; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
   it; 1926 across 228 on
   `phase-3/installer-audit-follow-up` with PR #30 in it; 1920 across 226 on `catalog/pending-review` as it was merged; 1897 across 227 before that merge; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
@@ -590,7 +590,7 @@ rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR 
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
+(opened the same day by the tab's QA, two screen details), and five opened since: D21 (2026-12-12, "Olvidé mi
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14) and D27 (2026-12-14, by the
 second PR #30 audit). D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
@@ -1220,6 +1220,11 @@ a product that is not there to sell.** Taken in Phase 3, as the developer decide
 
 The two messages were approved by the developer on 2026-12-16. No screen reaches any of the three today: the button
 is hidden for inactive products, and deleted ones are not listed.
+
+**The audit of PR #36, on `f39c909`, found nothing blocking.** Its three suggestions held and were taken on the same
+branch, as the developer decided: the debt introduction said "six opened since" and named five; a page test now
+saves a count, checks the product id and finds the name in the notice, since the event takes two strings in a row;
+and BR-65 says that only active products are counted, which was decided on 2026-12-14 and written only here.
 
 ### 2026-12-16 — The audit of PR #35: a copy sent to the stick is dated when it was made
 
