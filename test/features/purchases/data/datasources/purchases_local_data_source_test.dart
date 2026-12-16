@@ -1,0 +1,702 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNull;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/database/product_outbox_payload.dart';
+import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
+import 'package:licoreria_system/features/purchases/data/datasources/purchases_outbox_serializer.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+
+import '../../../../support/fake_clock.dart';
+import '../../../../support/purchases_fixtures.dart';
+import '../../../../support/test_database.dart';
+
+/// The purchase's one transaction — F5 step 4, ADR-0024 — against a real
+/// in-memory database. Stock is built only through movements (INV-18).
+void main() {
+  late AppDatabase db;
+  late FakeClock clock;
+  late InventoryLocalDataSource inventory;
+  late PurchasesLocalDataSource dataSource;
+
+  setUp(() async {
+    db = openTestDatabase();
+    clock = FakeClock();
+    final outbox = OutboxWriter(db, clock);
+    inventory = InventoryLocalDataSource(db, clock, outbox);
+    dataSource = PurchasesLocalDataSource(db, clock, outbox, inventory);
+    await seedPurchasesCatalog(db);
+  });
+
+  tearDown(() => db.close());
+
+  int now() => clock.now().millisecondsSinceEpoch;
+
+  /// [packs] of the crate of 12 of Pilsen, at [costPerPack].
+  PurchaseLine crate({
+    int packs = 2,
+    int costPerPack = 3000,
+    int factor = 12,
+  }) => PurchaseLine(
+    productId: 'prod-pilsen',
+    packagingId: 'pack-pilsen-crate',
+    factor: factor,
+    packs: packs,
+    costPerPack: costPerPack,
+  );
+
+  /// [packs] bottles of Pilsen, at [costPerPack] each.
+  PurchaseLine bottles({required int packs, required int costPerPack}) =>
+      PurchaseLine(
+        productId: 'prod-pilsen',
+        packagingId: 'pack-pilsen-unit',
+        factor: 1,
+        packs: packs,
+        costPerPack: costPerPack,
+      );
+
+  const rum = PurchaseLine(
+    productId: 'prod-rum',
+    packagingId: 'pack-rum',
+    factor: 1,
+    packs: 6,
+    costPerPack: 2400,
+  );
+
+  Future<RecordedPurchase> record(
+    List<PurchaseLine> lines, {
+    String userId = 'user-admin',
+    String? authorizedByUserId,
+    PurchaseDocumentType documentType = PurchaseDocumentType.none,
+    String? documentNumber,
+  }) => dataSource.recordPurchase(
+    lines: lines,
+    documentType: documentType,
+    documentNumber: documentNumber,
+    userId: userId,
+    authorizedByUserId: authorizedByUserId,
+  );
+
+  Future<({int stock, int cost})> pilsen() async {
+    final row = await (db.select(
+      db.productsTable,
+    )..where((p) => p.id.equals('prod-pilsen'))).getSingle();
+    return (stock: row.currentStock, cost: row.averageCost);
+  }
+
+  /// [units] of Pilsen leave, as a sale does — no cash session needed here,
+  /// since the movement is what the cost reads.
+  Future<void> sell(int units) => inventory.recordMovement(
+    productId: 'prod-pilsen',
+    type: 'sale',
+    baseQuantity: -units,
+    occurredAt: now(),
+  );
+
+  Future<int> count(String table) async =>
+      (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle())
+          .read<int>('n');
+
+  /// Nothing of a purchase is in the database, and Pilsen is as it was.
+  Future<void> expectNothingWritten({
+    int outboxBefore = 0,
+    ({int stock, int cost}) pilsenBefore = (stock: 0, cost: 0),
+    int movementsBefore = 0,
+  }) async {
+    expect(await count('purchases'), 0);
+    expect(await count('purchase_lines'), 0);
+    expect(await count('stock_movements'), movementsBefore);
+    expect(await count('sync_outbox'), outboxBefore);
+    expect(await pilsen(), pilsenBefore);
+  }
+
+  group('watchPurchasableProducts', () {
+    test('should list every product not deleted, inactive ones included, '
+        'with its packagings not deleted', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE packagings SET deleted_at = 9 WHERE id = 'pack-pilsen-box'",
+      );
+
+      // Act
+      final products = await dataSource.watchPurchasableProducts().first;
+
+      // Assert
+      expect(products.map((p) => p.id), [
+        'prod-bottle',
+        'prod-pilsen',
+        'prod-crate',
+        'prod-gone',
+        'prod-rum',
+      ]);
+      final pilsen = products[1];
+      expect(pilsen.name, 'Cerveza Pilsen 650ml retornable');
+      expect(pilsen.isActive, isTrue);
+      expect(pilsen.packagings, const [
+        PurchasablePackaging(
+          id: 'pack-pilsen-unit',
+          name: 'Botella',
+          factor: 1,
+          barcode: '7750182000123',
+          isPurchaseType: true,
+          isActive: true,
+          price: 450,
+        ),
+        PurchasablePackaging(
+          id: 'pack-pilsen-six',
+          name: 'Six-pack',
+          factor: 6,
+          barcode: null,
+          isPurchaseType: false,
+          isActive: true,
+          price: 2600,
+        ),
+        PurchasablePackaging(
+          id: 'pack-pilsen-crate',
+          name: 'Jaba x12',
+          factor: 12,
+          barcode: null,
+          isPurchaseType: true,
+          isActive: true,
+          price: 4500,
+        ),
+      ]);
+      expect(products[3].isActive, isFalse);
+    });
+
+    test(
+      'should carry the stock and the cost the preview starts from',
+      () async {
+        // Arrange
+        await record([crate()]);
+
+        // Act
+        final products = await dataSource.watchPurchasableProducts().first;
+
+        // Assert
+        final pilsen = products.singleWhere((p) => p.id == 'prod-pilsen');
+        expect(pilsen.currentStock, 24);
+        expect(pilsen.averageCost, 250);
+      },
+    );
+  });
+
+  group('recordPurchase — BR-60, ADR-0024', () {
+    test('BR-60, INV-18: writes the purchase, a line per line with the '
+        "packaging's factor, and a purchase movement per line", () async {
+      // Act
+      final recorded = await record(
+        [crate(), rum],
+        documentType: PurchaseDocumentType.invoice,
+        documentNumber: 'F001-123',
+      );
+
+      // Assert
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      expect(purchase.id, recorded.purchaseId);
+      expect(purchase.supplierId, isNull);
+      expect(purchase.occurredAt, now());
+      expect(purchase.documentType, 'invoice');
+      expect(purchase.documentNumber, 'F001-123');
+      expect(purchase.total, 2 * 3000 + 6 * 2400);
+      expect(purchase.notes, isNull);
+      expect(purchase.userId, 'user-admin');
+      expect(purchase.authorizedByUserId, isNull);
+
+      final lines = await (db.select(
+        db.purchaseLinesTable,
+      )..orderBy([(l) => OrderingTerm(expression: l.productId)])).get();
+      expect(
+        lines.map(
+          (l) => (
+            l.purchaseId,
+            l.productId,
+            l.packagingId,
+            l.packagingQuantity,
+            l.appliedFactor,
+            l.baseQuantity,
+            l.baseUnitCost,
+            l.subtotal,
+          ),
+        ),
+        [
+          (
+            purchase.id,
+            'prod-pilsen',
+            'pack-pilsen-crate',
+            2,
+            12,
+            24,
+            250,
+            6000,
+          ),
+          (purchase.id, 'prod-rum', 'pack-rum', 6, 1, 6, 2400, 14400),
+        ],
+      );
+
+      final movements = await (db.select(
+        db.stockMovementsTable,
+      )..orderBy([(m) => OrderingTerm(expression: m.productId)])).get();
+      expect(
+        movements.map(
+          (m) => (
+            m.productId,
+            m.type,
+            m.baseQuantity,
+            m.packagingId,
+            m.packagingQuantity,
+            m.baseUnitCost,
+            m.referenceType,
+            m.referenceId,
+            m.occurredAt,
+          ),
+        ),
+        [
+          (
+            'prod-pilsen',
+            'purchase',
+            24,
+            'pack-pilsen-crate',
+            2,
+            250,
+            'purchase',
+            purchase.id,
+            now(),
+          ),
+          (
+            'prod-rum',
+            'purchase',
+            6,
+            'pack-rum',
+            6,
+            2400,
+            'purchase',
+            purchase.id,
+            now(),
+          ),
+        ],
+      );
+      // INV-18: the cache equals the sum of the movements.
+      expect(await inventory.recalculateStock(), 0);
+    });
+
+    test('BR-60: a failure in the last write keeps nothing — no purchase, '
+        'line, movement, cost or outbox row', () async {
+      // Arrange
+      // The product's outbox row is the last thing written.
+      await db.customStatement(
+        'CREATE TEMP TRIGGER fail_late BEFORE INSERT ON sync_outbox '
+        "WHEN NEW.entity = 'products' "
+        "BEGIN SELECT RAISE(ABORT, 'late failure'); END",
+      );
+
+      // Act & Assert
+      await expectLater(() => record([crate(), rum]), throwsA(isA<AppError>()));
+      await expectNothingWritten();
+      expect(
+        (await (db.select(
+          db.productsTable,
+        )..where((p) => p.id.equals('prod-rum'))).getSingle()).averageCost,
+        0,
+      );
+    });
+
+    test('F5 step 4: the total is the sum of the subtotals, and each line '
+        'brings in packs × factor', () async {
+      // Act
+      await record([
+        crate(packs: 3, costPerPack: 3001),
+        bottles(packs: 7, costPerPack: 333),
+        rum,
+      ]);
+
+      // Assert
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      final lines = await db.select(db.purchaseLinesTable).get();
+      expect(purchase.total, lines.fold(0, (sum, l) => sum + l.subtotal));
+      for (final line in lines) {
+        expect(line.baseQuantity, line.packagingQuantity * line.appliedFactor);
+      }
+    });
+
+    test(
+      'BR-61: keeps two lines of the same packaging apart, and averages '
+      'them together over the stock read before the first movement',
+      () async {
+        // Arrange
+        // 14 on hand at S/ 2.50: 24 bought, 10 sold.
+        await record([crate(costPerPack: 3000)]);
+        await sell(10);
+        final outboxBefore = await count('sync_outbox');
+
+        // Act
+        // 24 more at S/ 3.10, in two lines of one crate each.
+        await record([
+          crate(packs: 1, costPerPack: 3720),
+          crate(packs: 1, costPerPack: 3720),
+        ]);
+
+        // Assert
+        // (14 × 250 + 7,440) / 38 = 287.9. Read after the first line's
+        // movement, the stock would be 26 and the cost S/ 2.79.
+        expect(await pilsen(), (stock: 38, cost: 288));
+        expect(await count('purchase_lines'), 3);
+        // Two lines, two movements, but one cost update for the product.
+        final productRows =
+            await (db.select(db.syncOutboxTable)..where(
+                  (o) =>
+                      o.entity.equals('products') &
+                      o.id.isBiggerThanValue(outboxBefore),
+                ))
+                .get();
+        expect(productRows, hasLength(1));
+      },
+    );
+
+    test('INV-20: with negative previous stock, the cost becomes the purchase '
+        'cost', () async {
+      // Arrange
+      // −5 at S/ 3.00: 12 bought at S/ 3.00, then 17 sold.
+      await record([bottles(packs: 12, costPerPack: 300)]);
+      await sell(17);
+      expect(await pilsen(), (stock: -5, cost: 300));
+
+      // Act
+      await record([bottles(packs: 12, costPerPack: 250)]);
+
+      // Assert
+      expect(await pilsen(), (stock: 7, cost: 250));
+    });
+
+    test('BR-61: two purchases at different prices give the weighted '
+        'cost', () async {
+      // Act
+      await record([bottles(packs: 24, costPerPack: 250)]);
+      await record([bottles(packs: 24, costPerPack: 310)]);
+
+      // Assert
+      expect(await pilsen(), (stock: 48, cost: 280));
+    });
+
+    test('BR-61: with 10 sold in between, and no cash session, the weighted '
+        'cost is S/ 2.88', () async {
+      // Act
+      await record([bottles(packs: 24, costPerPack: 250)]);
+      await sell(10);
+      await record([bottles(packs: 24, costPerPack: 310)]);
+
+      // Assert
+      expect(await pilsen(), (stock: 38, cost: 288));
+    });
+
+    test('BR-61: a free purchase from zero leaves no cost, and the next paid '
+        'one sets its own', () async {
+      // Act & Assert
+      await record([bottles(packs: 12, costPerPack: 0)]);
+      expect(await pilsen(), (stock: 12, cost: 0));
+
+      await record([bottles(packs: 12, costPerPack: 300)]);
+      expect(await pilsen(), (stock: 24, cost: 300));
+    });
+
+    test('BR-61: a free purchase over a cost lowers it', () async {
+      // Arrange
+      await record([bottles(packs: 12, costPerPack: 300)]);
+
+      // Act
+      await record([bottles(packs: 12, costPerPack: 0)]);
+
+      // Assert
+      expect(await pilsen(), (stock: 24, cost: 150));
+    });
+
+    test('ADR-0029: the outbox gets the purchase, each line, each product '
+        'with the payload the catalog writes, and each movement', () async {
+      // Act
+      final recorded = await record([crate(), rum]);
+
+      // Assert
+      final rows = await (db.select(
+        db.syncOutboxTable,
+      )..orderBy([(o) => OrderingTerm(expression: o.id)])).get();
+      expect(
+        rows.map((r) => (r.entity, r.operation)),
+        unorderedEquals([
+          ('purchases', 'insert'),
+          ('purchase_lines', 'insert'),
+          ('purchase_lines', 'insert'),
+          ('stock_movements', 'insert'),
+          ('stock_movements', 'insert'),
+          ('products', 'update'),
+          ('products', 'update'),
+        ]),
+      );
+      Map<String, Object?> payloadOf(String entity, String id) => jsonDecode(
+        rows.singleWhere((r) => r.entity == entity && r.entityId == id).payload,
+      ) as Map<String, Object?>;
+
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      expect(purchase.id, recorded.purchaseId);
+      expect(
+        payloadOf('purchases', purchase.id),
+        PurchasesOutboxSerializer.purchase(purchase),
+      );
+      for (final line in await db.select(db.purchaseLinesTable).get()) {
+        expect(
+          payloadOf('purchase_lines', line.id),
+          PurchasesOutboxSerializer.line(line),
+        );
+      }
+      for (final product in await (db.select(
+        db.productsTable,
+      )..where((p) => p.id.isIn(['prod-pilsen', 'prod-rum']))).get()) {
+        expect(
+          payloadOf('products', product.id),
+          ProductOutboxPayload.of(product),
+        );
+      }
+    });
+
+    test('BR-73: needs no open cash session, and moves no cash', () async {
+      // Act
+      await record([crate()]);
+
+      // Assert
+      expect(await count('cash_sessions'), 0);
+      expect(await count('cash_movements'), 0);
+    });
+
+    test('a crate carrying returnables brings in its contents only: no '
+        'empty moves', () async {
+      // Act
+      await record([crate()]);
+
+      // Assert
+      final moved = await db.select(db.stockMovementsTable).get();
+      expect(moved.map((m) => m.productId), ['prod-pilsen']);
+      final returnables = await (db.select(
+        db.productsTable,
+      )..where((p) => p.id.isIn(['prod-bottle', 'prod-crate']))).get();
+      expect(returnables.map((p) => p.currentStock), [0, 0]);
+    });
+
+    test('should return what changed, read from what was written, with the '
+        'packagings left under cost (BR-66)', () async {
+      // Arrange
+      await record([bottles(packs: 24, costPerPack: 250)]);
+
+      // Act
+      // 24 more at S/ 4.30 each: the cost goes to S/ 3.40, so the crate at
+      // S/ 45.00 costs S/ 40.80 and is still over; the bottle at S/ 4.50 too.
+      final recorded = await record([crate(costPerPack: 5160), rum]);
+
+      // Assert
+      expect(recorded.total, 2 * 5160 + 6 * 2400);
+      expect(recorded.products, [
+        const PurchasedProduct(
+          productId: 'prod-pilsen',
+          name: 'Cerveza Pilsen 650ml retornable',
+          stockBefore: 24,
+          stockAfter: 48,
+          costBefore: 250,
+          costAfter: 340,
+          underCost: [],
+        ),
+        const PurchasedProduct(
+          productId: 'prod-rum',
+          name: 'Ron Cartavio 750ml',
+          stockBefore: 0,
+          stockAfter: 6,
+          costBefore: 0,
+          costAfter: 2400,
+          underCost: [],
+        ),
+      ]);
+
+      // Act
+      // 24 at S/ 7.00 each: (48 × 340 + 16,800) / 72 = S/ 4.60. The bottle at
+      // S/ 4.50 is under it, though its S/ 0.50 chilled would cover it: the
+      // surcharge never counts.
+      final under = await record([crate(costPerPack: 8400)]);
+
+      // Assert
+      expect(under.products.single.underCost, const [
+        PriceUnderCost(packagingName: 'Botella', price: 450, cost: 460),
+        PriceUnderCost(packagingName: 'Six-pack', price: 2600, cost: 2760),
+        PriceUnderCost(packagingName: 'Jaba x12', price: 4500, cost: 5520),
+      ]);
+    });
+  });
+
+  group('recordPurchase refuses, and writes nothing — BR-06', () {
+    Future<void> expectRefused(
+      Future<void> Function() change,
+      String message, {
+      PurchaseLine? line,
+    }) async {
+      // Arrange
+      await change();
+
+      // Act & Assert
+      await expectLater(
+        () => record([rum, line ?? crate()]),
+        throwsA(isA<AppError>().having((e) => e.message, 'message', message)),
+      );
+      await expectNothingWritten();
+    }
+
+    String notBought(String product, String packaging) => AppStrings.replace(
+      PurchasesStrings.packagingNotBought,
+      {'product': product, 'packaging': packaging},
+    );
+
+    test('a factor changed since the line was written', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE packagings SET factor = 10 WHERE id = 'pack-pilsen-crate'",
+        ),
+        AppStrings.replace(PurchasesStrings.packagingChanged, {
+          'product': 'Cerveza Pilsen 650ml retornable',
+          'packaging': 'Jaba x12',
+        }),
+      );
+    });
+
+    test('a packaging deactivated', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE packagings SET is_active = 0 WHERE id = 'pack-pilsen-crate'",
+        ),
+        notBought('Cerveza Pilsen 650ml retornable', 'Jaba x12'),
+      );
+    });
+
+    test('a packaging deleted', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE packagings SET deleted_at = 9 WHERE id = 'pack-pilsen-crate'",
+        ),
+        notBought('Cerveza Pilsen 650ml retornable', 'Jaba x12'),
+      );
+    });
+
+    test('a packaging made sale only', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE packagings SET type = 'sale' WHERE id = 'pack-pilsen-crate'",
+        ),
+        notBought('Cerveza Pilsen 650ml retornable', 'Jaba x12'),
+      );
+    });
+
+    test('its product deactivated', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE products SET is_active = 0 WHERE id = 'prod-pilsen'",
+        ),
+        notBought('Cerveza Pilsen 650ml retornable', 'Jaba x12'),
+      );
+    });
+
+    test('its product deleted', () async {
+      await expectRefused(
+        () => db.customStatement(
+          "UPDATE products SET deleted_at = 9 WHERE id = 'prod-pilsen'",
+        ),
+        notBought('Cerveza Pilsen 650ml retornable', 'Jaba x12'),
+      );
+    });
+
+    test('a line whose packaging is not its product\'s', () async {
+      await expectRefused(
+        () async {},
+        notBought('Ron Cartavio 750ml', 'Jaba x12'),
+        line: const PurchaseLine(
+          productId: 'prod-rum',
+          packagingId: 'pack-pilsen-crate',
+          factor: 12,
+          packs: 1,
+          costPerPack: 3000,
+        ),
+      );
+    });
+  });
+
+  group('who records — BR-115', () {
+    test('an assistant authorized by the administrator records, and both '
+        'are stored', () async {
+      // Act
+      await record(
+        [crate()],
+        userId: 'user-assistant',
+        authorizedByUserId: 'user-admin',
+      );
+
+      // Assert
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      expect(purchase.userId, 'user-assistant');
+      expect(purchase.authorizedByUserId, 'user-admin');
+    });
+
+    test('an authorization whose administrator was deactivated meanwhile is '
+        'refused, and nothing is written', () async {
+      // Arrange
+      // A second administrator, so INV-24 lets the first be deactivated.
+      await db.customStatement(
+        'INSERT INTO users (id, created_at, updated_at, name, role, pin_hash, '
+        "pin_salt) VALUES ('user-admin-2', 1, 1, 'Carmen', 'admin', 'h', 's')",
+      );
+      await db.customStatement(
+        "UPDATE users SET is_active = 0 WHERE id = 'user-admin'",
+      );
+
+      // Act & Assert
+      await expectLater(
+        () => record(
+          [crate()],
+          userId: 'user-assistant',
+          authorizedByUserId: 'user-admin',
+        ),
+        throwsA(
+          isA<AppError>().having(
+            (e) => e.message,
+            'message',
+            PurchasesStrings.needsAdministrator,
+          ),
+        ),
+      );
+      await expectNothingWritten();
+    });
+
+    test('an authorization by someone who is not an administrator is '
+        'refused', () async {
+      await expectLater(
+        () => record(
+          [crate()],
+          userId: 'user-assistant',
+          authorizedByUserId: 'user-assistant',
+        ),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-115')),
+      );
+      await expectNothingWritten();
+    });
+
+    test('an assistant with no authorization is refused', () async {
+      await expectLater(
+        () => record([crate()], userId: 'user-assistant'),
+        throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-115')),
+      );
+      await expectNothingWritten();
+    });
+  });
+}

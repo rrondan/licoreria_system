@@ -1,0 +1,83 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
+import 'package:licoreria_system/features/purchases/data/repositories/purchases_repository_impl.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/purchases_fixtures.dart';
+
+class _MockPurchasesLocalDataSource extends Mock
+    implements PurchasesLocalDataSource {}
+
+void main() {
+  late _MockPurchasesLocalDataSource dataSource;
+  late PurchasesRepositoryImpl repository;
+
+  setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));
+
+  setUp(() {
+    dataSource = _MockPurchasesLocalDataSource();
+    repository = PurchasesRepositoryImpl(dataSource);
+  });
+
+  test('ADR-0033: absorbs a re-emission of the same products', () async {
+    // Arrange
+    final source = StreamController<List<PurchasableProduct>>();
+    when(dataSource.watchPurchasableProducts).thenAnswer((_) => source.stream);
+    final emitted = <List<PurchasableProduct>>[];
+    final subscription = repository.watchPurchasableProducts().listen(
+      emitted.add,
+    );
+
+    // Act
+    // drift re-emits on every write to the table, as new lists.
+    source
+      ..add([buildPurchasableProduct()])
+      ..add([buildPurchasableProduct()])
+      ..add([buildPurchasableProduct(currentStock: 12)]);
+    await pumpEventQueue();
+
+    // Assert
+    expect(emitted, [
+      [buildPurchasableProduct()],
+      [buildPurchasableProduct(currentStock: 12)],
+    ]);
+    await subscription.cancel();
+    await source.close();
+  });
+
+  test('should pass on what the transaction refuses, as it is', () async {
+    // Arrange
+    const refusal = AppError.business(
+      message: PurchasesStrings.needsAdministrator,
+      code: 'BR-115',
+      context: 'recordPurchase',
+    );
+    when(
+      () => dataSource.recordPurchase(
+        lines: any(named: 'lines'),
+        documentType: any(named: 'documentType'),
+        documentNumber: any(named: 'documentNumber'),
+        userId: any(named: 'userId'),
+        authorizedByUserId: any(named: 'authorizedByUserId'),
+      ),
+    ).thenThrow(refusal);
+
+    // Act
+    final result = await repository.recordPurchase(
+      lines: const [],
+      documentType: PurchaseDocumentType.none,
+      documentNumber: null,
+      userId: 'user-assistant',
+      authorizedByUserId: null,
+    );
+
+    // Assert
+    expect(result.errorOrNull, refusal);
+  });
+}
