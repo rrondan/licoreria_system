@@ -66,6 +66,9 @@ What it builds on:
 | R31 | **A free purchase meets *P1*.** From zero stock, 12 units bought at S/ 0.00 leave the cost at 0; 12 more bought next at S/ 3.00 give a cost of S/ 3.00, not S/ 1.50. With a cost of S/ 3.00 and 12 units on hand, 12 more at S/ 0.00 give S/ 1.50. | BR-61, *P1*, *P9* | test against a real database |
 | R32 | **The authorization's PIN field** takes digits only, up to 4. "Autorizar" is disabled until there are 4, so a shorter PIN is never checked and never counts towards the BR-117 wait. It has no text of its own. | BR-111, BR-117, *P17* | widget test |
 | R33 | When Compras cannot read the products it can buy, or the active administrator, it shows "No se pudo leer el catálogo. Sal de Compras y vuelve a entrar." in place of the purchase or of the authorization panel, and records nothing. | *P21* | bloc test |
+| R34 | **Enter moves along the line.** Enter in a line's "Empaques" takes the keyboard to that line's "Costo por empaque"; Enter in "Costo por empaque" takes it back to the search field, for the next scan. | F5, R29, *P25* | widget test |
+| R35 | **A wrong PIN keeps the keyboard in the field.** After a wrong PIN on the authorization panel, the field is emptied and still has the keyboard, so the administrator types again without a click. | BR-117, *P26* | widget test |
+| R36 | **Every error on a line is read whole** at 1366×768 (ADR-0038): none is cut short or ends in "…". "Escribe cuántos empaques llegaron." is the longest. | ADR-0038, ADR-0039, *P27* | widget test at 1366×768 |
 
 ### Text on screen
 
@@ -153,6 +156,9 @@ decided the same day.
 | P22 | The PIN check moved to `core/` (Notes) takes its tests and the texts it raises. Do they count as "changed" under Done when 2? | **No.** Tests of moved code move to the mirrored path under `test/core/`, unchanged but for imports and the owner of a moved constant; every text the moved code raises (`wrongPin`, `pinLocked`, `userInactive`, `waitSeconds`, `waitMinutes`) moves to `AppStrings`, with no copy in `UsersStrings`. | `test/` mirrors `lib/` (CLAUDE.md), `core/` cannot import a feature's texts, and a copy kept in `UsersStrings` would be two literals of one text. A verifier read the earlier wording strictly and one round tried to undo the move. |
 | P23 | `PurchasesStrings.columnProduct` ("Producto") was defined but not shown: the line showed the product's name with no label. Is it shown, or removed? | **Shown**: it labels the product's name on every line, as the other columns label theirs. | The text table already lists it among the line's columns; a label nobody reads is a constant nobody uses (ADR-0034). |
 | P24 | `/review-architecture` reports a blocker that predates this branch: `BaseLocalDataSource.mapSqliteException` is public and used only in its own file and test (since `40e2e4d`, the backup). Is it fixed here? | **No.** It is recorded as debt in `status.md`, and it is the one blocker Done when 2 accepts. | It belongs to the backup's pull request; fixing it here would put a change unrelated to the purchase in this one. |
+| P25 | The QA run found that Enter in "Empaques" leaves the keyboard nowhere, while the ten-product case types packs, Enter, cost, Enter. The spec said nothing. Does Enter move to the cost? | **Yes** (R34): Enter in "Empaques" goes to that line's "Costo por empaque", and Enter in the cost goes back to the search field, as it already does. | A purchase of ten products by keyboard and scanner in under ten minutes (R29) needs the keyboard to stay in the line. |
+| P26 | The QA run found that a wrong PIN empties the authorization's field and takes the keyboard out of it. Does it keep the keyboard? | **Yes** (R35). | The administrator is at the counter typing her PIN: a second try should not need the mouse. |
+| P27 | The QA run found the "Empaques" error drawn cut as "Escribe cuántos empaques l…": the field is narrow and the error has three lines at most. Is the error read whole? | **Yes** (R36): every error on a line is read whole at 1366×768. How (a wider field, more lines, the error under the line) is the build's choice, with its width a token. | An error that cannot be read does not tell her what to fix (ADR-0039). |
 
 ## Out of scope
 
@@ -284,3 +290,9 @@ decided the same day.
   `BaseLocalDataSource.mapSqliteException`, recorded as debt in `status.md` instead (Done when 3 gains it). The
   builder asked about the first, and found the second (`/rr-dev:build-spec`, run `wf_a48bdc71-fb5`). Decided by
   the owner the same day.
+
+- **2026-12-16** — Added R34 to R36 and decisions P25 to P27, from the first QA run of
+  `/rr-dev:qa-feature merchandise-intake` (`docs/qa/merchandise-intake.md` at `744bc0c`): Enter in "Empaques" goes
+  to the line's cost, a wrong PIN keeps the keyboard in the authorization's field, and every error on a line is
+  read whole at 1366×768. The run found the cut error (case C7) and the two keyboard gaps, on which the spec was
+  silent. Decided by the owner the same day.
