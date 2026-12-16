@@ -8,7 +8,8 @@ sealed class PurchaseEvent with _$PurchaseEvent {
   const factory PurchaseEvent.catalogUpdated(List<PurchasableProduct> catalog) =
       PurchaseCatalogUpdated;
 
-  const factory PurchaseEvent.loadFailed(String message) = PurchaseLoadFailed;
+  /// The catalog could not be read. The bloc chooses the text.
+  const factory PurchaseEvent.loadFailed() = PurchaseLoadFailed;
 
   /// The administrator typed on the authorization panel (BR-115).
   const factory PurchaseEvent.pinChanged(String pin) = PurchasePinChanged;

@@ -9,6 +9,11 @@ abstract final class PurchasesStrings {
 
   static const String title = 'Nueva compra';
 
+  /// The products it can buy, or the active administrator, could not be read.
+  /// Shown in place of the purchase or of the authorization panel.
+  static const String loadFailed =
+      'No se pudo leer el catálogo. Sal de Compras y vuelve a entrar.';
+
   /// Under the title, for an assistant the administrator authorized. `{name}`.
   static const String authorizedBy = 'Autorizada por {name}';
 

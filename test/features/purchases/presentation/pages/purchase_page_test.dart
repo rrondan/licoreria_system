@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -269,6 +271,22 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a catalog that cannot be read shows its text in place of '
+        'the panel', (tester) async {
+      final products = StreamController<List<PurchasableProduct>>();
+      addTearDown(products.close);
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => products.stream);
+      await pumpPage(tester, user: signedInAssistant());
+      expect(find.text(PurchasesStrings.authorize), findsOneWidget);
+
+      products.addError(Exception('disk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(PurchasesStrings.loadFailed), findsOneWidget);
+      expect(find.text(PurchasesStrings.authorize), findsNothing);
     });
   });
 

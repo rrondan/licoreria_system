@@ -8,7 +8,6 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/pin_format.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
-import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/core/utils/search_query.dart';
@@ -93,19 +92,18 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     // A failed read is shown, not swallowed (D6.4's lesson).
     _subscription = _repository.watchPurchasableProducts().listen(
       (catalog) => add(PurchaseEvent.catalogUpdated(catalog)),
-      onError: (Object error) => add(
-        PurchaseEvent.loadFailed(
-          error is AppError ? error.message : AppStrings.persistenceUnexpected,
-        ),
-      ),
+      onError: (Object _) => add(const PurchaseEvent.loadFailed()),
     );
     if (_isAdmin) return;
-    switch (await _administratorPin.activeAdministrator()) {
+    final result = await _administratorPin.activeAdministrator();
+    // The catalog may have failed while she waited: that text stays.
+    if (state is! PurchaseLoading) return;
+    switch (result) {
       case Success(:final data):
         _administrator = data;
         emit(_panel(data));
-      case Error(:final error):
-        emit(PurchaseState.failed(error.message));
+      case Error():
+        emit(const PurchaseState.failed(PurchasesStrings.loadFailed));
     }
   }
 
@@ -133,8 +131,10 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     }
   }
 
+  /// In place of the purchase, the panel or the summary: nothing is recorded
+  /// from here.
   void _onLoadFailed(PurchaseLoadFailed event, Emitter<PurchaseState> emit) =>
-      emit(PurchaseState.failed(event.message));
+      emit(const PurchaseState.failed(PurchasesStrings.loadFailed));
 
   void _onPinChanged(PurchasePinChanged event, Emitter<PurchaseState> emit) {
     final current = state;

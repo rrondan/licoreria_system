@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
@@ -702,6 +706,109 @@ void main() {
         bloc.add(const PurchaseEvent.newPurchaseStarted());
       },
       verify: (bloc) => expect(bloc.state, panel),
+    );
+  });
+
+  group('a catalog or an administrator that cannot be read', () {
+    const failed = PurchaseState.failed(PurchasesStrings.loadFailed);
+    const readError = AppError.persistence(
+      message: 'disk I/O error',
+      code: null,
+      context: 'watchPurchasableProducts',
+    );
+    late StreamController<List<PurchasableProduct>> products;
+
+    /// The catalog as a stream the test feeds, or fails.
+    void controlled() {
+      products = StreamController<List<PurchasableProduct>>();
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => products.stream);
+    }
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'the administrator is told the catalog could not be read, in place of '
+      'the purchase',
+      build: admin,
+      setUp: () =>
+          when(repository.watchPurchasableProducts)
+              .thenAnswer((_) => Stream.error(Exception('disk'))),
+      act: open,
+      expect: () => [failed],
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'the assistant is told the catalog could not be read when the active '
+      'administrator cannot be read, and never sees the panel',
+      build: assistant,
+      setUp: () => when(administratorPin.activeAdministrator).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(
+            message: 'disk I/O error',
+            code: null,
+            context: 'activeAdministrator',
+          ),
+        ),
+      ),
+      act: open,
+      expect: () => [failed],
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a catalog that fails to read replaces the authorization panel',
+      build: assistant,
+      setUp: controlled,
+      act: (bloc) async {
+        await open(bloc);
+        products.addError(readError);
+        await settle();
+      },
+      tearDown: () => products.close(),
+      expect: () => [panel, failed],
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a catalog that fails while the administrator is still being read is '
+      'not covered by the panel',
+      build: assistant,
+      setUp: controlled,
+      act: (bloc) async {
+        final administrator = Completer<Result<User, AppError>>();
+        when(administratorPin.activeAdministrator)
+            .thenAnswer((_) => administrator.future);
+        bloc.add(const PurchaseEvent.started());
+        await settle();
+        products.addError(readError);
+        await settle();
+        administrator.complete(Success(buildUser()));
+        await settle();
+      },
+      tearDown: () => products.close(),
+      expect: () => [failed],
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a purchase being written is replaced, and "Registrar compra" then '
+      'records nothing',
+      build: admin,
+      setUp: controlled,
+      act: (bloc) async {
+        bloc.add(const PurchaseEvent.started());
+        await settle();
+        products.add(catalog);
+        await settle();
+        addRum(bloc, key: 0);
+        await settle();
+        expect(writing(bloc).lines, hasLength(1));
+        products.addError(readError);
+        await settle();
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      tearDown: () => products.close(),
+      verify: (bloc) {
+        expect(bloc.state, failed);
+        verifyNever(() => recordPurchase(any()));
+      },
     );
   });
 }
