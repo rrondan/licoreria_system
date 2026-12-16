@@ -69,6 +69,8 @@ What it builds on:
 | R34 | **Enter moves along the line.** Enter in a line's "Empaques" takes the keyboard to that line's "Costo por empaque"; Enter in "Costo por empaque" takes it back to the search field, for the next scan. | F5, R29, *P25* | widget test |
 | R35 | **A wrong PIN keeps the keyboard in the field.** After a wrong PIN on the authorization panel, the field is emptied and still has the keyboard, so the administrator types again without a click. | BR-117, *P26* | widget test |
 | R36 | **Every error on a line is read whole** at 1366×768 (ADR-0038): none is cut short or ends in "…". "Escribe cuántos empaques llegaron." is the longest. | ADR-0038, ADR-0039, *P27* | widget test at 1366×768 |
+| R37 | **The packaging picker shows when it has the keyboard**, with the same focus border the line's text fields show (the theme's focus colour, 2 px), so she sees where the keyboard is after a product is added again (R11). | ADR-0038, *P28* | widget test |
+| R38 | **Choosing a packaging on a line's picker takes the keyboard to that line's "Empaques"**, so the packs are typed with no click: a purchase by keyboard and scanner (R29) never needs the mouse. | F5, R29, *P29* | widget test |
 
 ### Text on screen
 
@@ -159,6 +161,8 @@ decided the same day.
 | P25 | The QA run found that Enter in "Empaques" leaves the keyboard nowhere, while the ten-product case types packs, Enter, cost, Enter. The spec said nothing. Does Enter move to the cost? | **Yes** (R34): Enter in "Empaques" goes to that line's "Costo por empaque", and Enter in the cost goes back to the search field, as it already does. | A purchase of ten products by keyboard and scanner in under ten minutes (R29) needs the keyboard to stay in the line. |
 | P26 | The QA run found that a wrong PIN empties the authorization's field and takes the keyboard out of it. Does it keep the keyboard? | **Yes** (R35). | The administrator is at the counter typing her PIN: a second try should not need the mouse. |
 | P27 | The QA run found the "Empaques" error drawn cut as "Escribe cuántos empaques l…": the field is narrow and the error has three lines at most. Is the error read whole? | **Yes** (R36): every error on a line is read whole at 1366×768. How (a wider field, more lines, the error under the line) is the build's choice, with its width a token. | An error that cannot be read does not tell her what to fix (ADR-0039). |
+| P28 | The second QA run could not show that adding a product again takes the keyboard to its packaging picker (R11); the owner checked by hand that Enter opens the picker, so the keyboard is there, but the picker shows no sign of it. Does it show its focus? | **Yes** (R37): the same focus border the text fields show. | A keyboard that cannot be seen cannot be followed; the text fields already show theirs. |
+| P29 | The QA run, and the owner by hand, found that choosing a packaging leaves the keyboard on the picker: the packs need a Tab or a click. Does choosing move it to "Empaques"? | **Yes** (R38). | The packs are the next thing she types; R29 times a purchase by keyboard and scanner. |
 
 ## Out of scope
 
@@ -296,3 +300,9 @@ decided the same day.
   to the line's cost, a wrong PIN keeps the keyboard in the authorization's field, and every error on a line is
   read whole at 1366×768. The run found the cut error (case C7) and the two keyboard gaps, on which the spec was
   silent. Decided by the owner the same day.
+
+- **2026-12-16** — Added R37 and R38 and decisions P28 and P29, from the second QA run of
+  `/rr-dev:qa-feature merchandise-intake` (at `8473f01`) and the owner's check by hand: the packaging picker shows
+  its focus, and choosing a packaging takes the keyboard to the line's "Empaques". The run could not show where the
+  keyboard was after a product was added again (case C7); by hand, the picker had it but showed nothing. Decided by
+  the owner the same day.
