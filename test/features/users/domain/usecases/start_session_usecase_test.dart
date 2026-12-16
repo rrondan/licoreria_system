@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
-import 'package:licoreria_system/features/users/constants/users_strings.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/features/users/domain/usecases/start_session_usecase.dart';
 
 import '../../../../support/user_fixtures.dart';
@@ -32,7 +32,7 @@ void main() {
     final result = await useCase(buildUser(isActive: false));
 
     // Assert
-    expect(result.errorOrNull?.message, UsersStrings.userInactive);
+    expect(result.errorOrNull?.message, AppStrings.userInactive);
     expect(result.errorOrNull?.code, 'BR-111');
     expect(currentUser.isSignedIn, isFalse);
   });

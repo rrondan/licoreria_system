@@ -1,15 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/datasources/pin_check_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
 import 'package:licoreria_system/features/users/data/repositories/users_repository_impl.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/user_fixtures.dart';
 
 class _MockUsersLocalDataSource extends Mock implements UsersLocalDataSource {}
+
+class _MockPinCheckLocalDataSource extends Mock
+    implements PinCheckLocalDataSource {}
 
 typedef _Matches = Future<bool> Function(HashedSecret);
 
@@ -23,6 +28,7 @@ Future<bool> _noMatch(HashedSecret stored) async => false;
 /// raises, unclassified.
 void main() {
   late _MockUsersLocalDataSource dataSource;
+  late _MockPinCheckLocalDataSource pinCheck;
   late CredentialHasher hasher;
   late UsersRepositoryImpl repository;
 
@@ -33,8 +39,9 @@ void main() {
 
   setUp(() {
     dataSource = _MockUsersLocalDataSource();
+    pinCheck = _MockPinCheckLocalDataSource();
     hasher = CredentialHasher.forTesting(iterations: 2);
-    repository = UsersRepositoryImpl(dataSource, hasher);
+    repository = UsersRepositoryImpl(dataSource, pinCheck, hasher);
   });
 
   group('verifyPin — BR-111', () {
@@ -43,7 +50,7 @@ void main() {
       // Arrange
       _Matches? check;
       when(
-        () => dataSource.checkPin('user-admin', matches: any(named: 'matches')),
+        () => pinCheck.checkPin('user-admin', matches: any(named: 'matches')),
       ).thenAnswer((invocation) async {
         check = invocation.namedArguments[#matches] as _Matches;
         return buildUser();
@@ -64,11 +71,11 @@ void main() {
     test('should pass on the datasource refusal as it is', () async {
       // Arrange
       const refusal = AppError.business(
-        message: UsersStrings.wrongPin,
+        message: AppStrings.wrongPin,
         code: 'BR-111',
         context: 'checkPin',
       );
-      when(() => dataSource.checkPin(any(), matches: any(named: 'matches')))
+      when(() => pinCheck.checkPin(any(), matches: any(named: 'matches')))
           .thenThrow(refusal);
 
       // Act

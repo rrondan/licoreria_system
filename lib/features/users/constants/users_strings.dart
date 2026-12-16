@@ -9,7 +9,6 @@ abstract final class UsersStrings {
   static const String signInTitle = '¿Quién atiende?';
   static const String signInSubtitle = 'Elige tu nombre e ingresa tu PIN.';
   static const String enterPinFor = 'PIN de {name}';
-  static const String wrongPin = 'PIN incorrecto. Vuelve a intentar.';
   static const String chooseAnotherUser = 'Elegir otro usuario';
   static const String forgotPin = 'Olvidé mi PIN';
   static const String deletePinDigit = 'Borrar';
@@ -89,15 +88,6 @@ abstract final class UsersStrings {
       'Debe quedar al menos un administrador activo.';
   static const String cannotDeactivateYourself =
       'No puedes desactivar tu propio usuario mientras lo usas.';
-  static const String userInactive =
-      'Este usuario está desactivado. Pide al administrador que lo reactive.';
-
-  /// BR-117. `{wait}` is [waitSeconds] or [waitMinutes].
-  static const String pinLocked =
-      'Demasiados intentos con PIN incorrecto. Espera {wait} y vuelve a '
-      'intentar.';
-  static const String waitSeconds = '{seconds} s';
-  static const String waitMinutes = '{minutes} min';
 
   /// BR-118.
   static const String currentPinRequired =

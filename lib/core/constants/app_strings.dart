@@ -54,6 +54,23 @@ abstract final class AppStrings {
 
   static const String roleAssistant = 'Asistente';
 
+  // --------------------------------------------------------------- PIN check
+  //
+  // The PIN check lives in core/auth, because sign-in and the purchase's
+  // authorization (BR-115) both run it, so its texts live here too.
+
+  static const String wrongPin = 'PIN incorrecto. Vuelve a intentar.';
+
+  static const String userInactive =
+      'Este usuario está desactivado. Pide al administrador que lo reactive.';
+
+  /// BR-117. `{wait}` is [waitSeconds] or [waitMinutes].
+  static const String pinLocked =
+      'Demasiados intentos con PIN incorrecto. Espera {wait} y vuelve a '
+      'intentar.';
+  static const String waitSeconds = '{seconds} s';
+  static const String waitMinutes = '{minutes} min';
+
   // ------------------------------------------------------------------- Shell
   //
   // The dark bar every signed-in screen sits under (ADR-0013, 2026-12-10).

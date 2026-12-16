@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
@@ -43,7 +44,7 @@ void main() {
         .thenAnswer(
           (_) async => const Error(
             AppError.business(
-              message: UsersStrings.wrongPin,
+              message: AppStrings.wrongPin,
               code: 'BR-111',
               context: 'verifyPin',
             ),
@@ -56,7 +57,7 @@ void main() {
     );
 
     // Assert
-    expect(result.errorOrNull?.message, UsersStrings.wrongPin);
+    expect(result.errorOrNull?.message, AppStrings.wrongPin);
     expect(currentUser.isSignedIn, isFalse);
   });
 

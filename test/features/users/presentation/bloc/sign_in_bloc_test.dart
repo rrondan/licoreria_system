@@ -1,9 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
-import 'package:licoreria_system/features/users/constants/users_strings.dart';
 import 'package:licoreria_system/features/users/domain/usecases/sign_in_usecase.dart';
 import 'package:licoreria_system/features/users/presentation/bloc/sign_in_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -121,7 +121,7 @@ void main() {
     setUp: () => when(() => signIn(any())).thenAnswer(
       (_) async => const Error(
         AppError.business(
-          message: UsersStrings.wrongPin,
+          message: AppStrings.wrongPin,
           code: 'BR-111',
           context: 'verifyPin',
         ),
@@ -139,7 +139,7 @@ void main() {
       SignInState.ready(
         users: [admin],
         selected: admin,
-        errorMessage: UsersStrings.wrongPin,
+        errorMessage: AppStrings.wrongPin,
       ),
     ],
   );

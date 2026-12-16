@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
-import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
@@ -10,18 +10,19 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
-import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rules.dart';
 
 /// Reads and writes `users` — ADR-0036.
 ///
 /// Hashing is not done here: this class stores the hashes it is handed, and is
 /// handed the hasher's check as a function when it must compare one. What *is*
 /// done here is every rule that needs the row or the whole table: INV-24, "the
-/// first administrator only when there are no users", the wait after wrong PINs
-/// (BR-117), and the business errors they raise. CLAUDE.md puts that
-/// classification in the datasource; the repository re-propagates (PR #5 review
-/// S7). No hash ever leaves this class.
+/// first administrator only when there are no users", and the business errors
+/// they raise. CLAUDE.md puts that classification in the datasource; the
+/// repository re-propagates (PR #5 review S7). No hash ever leaves this class.
+///
+/// Checking a PIN, with the wait after wrong ones (BR-117), is
+/// `PinCheckLocalDataSource`'s, in `core/`: the purchase's authorization runs
+/// it too.
 ///
 /// The outbox payload for a user **leaves out the four credential columns**: the
 /// data model says they never travel to Supabase in Phase 6, and the cheapest
@@ -56,64 +57,6 @@ class UsersLocalDataSource extends BaseLocalDataSource {
   /// The user, without credentials — for a use case that decides by role.
   Future<User> findUser(String userId) =>
       guard(() async => _toUser(await _byId(userId)), context: 'findUser');
-
-  /// BR-111 and BR-117: whether [userId]'s PIN is right, counting the wrong ones
-  /// and refusing to check one during the wait they earned.
-  ///
-  /// [matches] is the hasher's verification, handed in because hashing is not
-  /// this class's job. It runs **outside** the transaction — it takes about
-  /// 300 ms — and the count is then written in a short one that re-reads it.
-  ///
-  /// An unknown user reads like a wrong PIN: the screen picked the user from a
-  /// list, so the only way to reach "unknown" is a stale list. The count and the
-  /// wait are local state: no `updated_at`, no outbox row.
-  Future<User> checkPin(
-    String userId, {
-    required Future<bool> Function(HashedSecret stored) matches,
-  }) => guard(() async {
-    final row = await _liveRow(userId);
-    if (row == null) throw _wrongPin;
-
-    final now = _now();
-    if (row.pinLockedUntil case final until? when now < until) {
-      throw _waitFor(Duration(milliseconds: until - now));
-    }
-
-    final isRight = await matches((hash: row.pinHash, salt: row.pinSalt));
-    final failures = await database.transaction(() async {
-      final current = await _byId(userId);
-      final failures = isRight ? 0 : current.failedPinAttempts + 1;
-      final wait = PinAttemptRules.waitAfter(failures);
-      final lockedUntil = wait == Duration.zero
-          ? null
-          : now + wait.inMilliseconds;
-      if (failures != current.failedPinAttempts ||
-          lockedUntil != current.pinLockedUntil) {
-        await (database.update(
-          database.usersTable,
-        )..where((u) => u.id.equals(userId))).write(
-          UsersTableCompanion(
-            failedPinAttempts: Value(failures),
-            pinLockedUntil: Value(lockedUntil),
-          ),
-        );
-      }
-      return failures;
-    });
-
-    if (!isRight) {
-      final wait = PinAttemptRules.waitAfter(failures);
-      throw wait == Duration.zero ? _wrongPin : _waitFor(wait);
-    }
-    if (!row.isActive) {
-      throw const AppError.business(
-        message: UsersStrings.userInactive,
-        code: 'BR-111',
-        context: 'checkPin',
-      );
-    }
-    return _toUser(row);
-  }, context: 'checkPin');
 
   /// BR-116: the **active** administrator whose recovery code [matches]. There
   /// is usually one; the code is checked against each. An inactive one is
@@ -296,20 +239,6 @@ class UsersLocalDataSource extends BaseLocalDataSource {
     if (row == null) throw _missing('byId');
     return row;
   }
-
-  static const AppError _wrongPin = AppError.business(
-    message: UsersStrings.wrongPin,
-    code: 'BR-111',
-    context: 'checkPin',
-  );
-
-  static AppError _waitFor(Duration remaining) => AppError.business(
-    message: AppStrings.replace(UsersStrings.pinLocked, {
-      'wait': PinAttemptRules.describe(remaining),
-    }),
-    code: 'BR-117',
-    context: 'checkPin',
-  );
 
   /// The payload carries what a remote copy could need — never the hashes.
   Future<void> _writeOutbox(String userId, String operation) async {

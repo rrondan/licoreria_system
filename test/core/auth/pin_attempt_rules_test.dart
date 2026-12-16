@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoreria_system/features/users/domain/usecases/pin_attempt_rules.dart';
+import 'package:licoreria_system/core/auth/pin_attempt_rules.dart';
 
 /// BR-117: five wrong PINs are free, then a wait of 30 s that doubles up to
 /// 15 min. A wait, never a lock-out.

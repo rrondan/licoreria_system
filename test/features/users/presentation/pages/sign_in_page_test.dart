@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
@@ -107,7 +108,7 @@ void main() {
     when(() => signIn(any())).thenAnswer(
       (_) async => const Error(
         AppError.business(
-          message: UsersStrings.wrongPin,
+          message: AppStrings.wrongPin,
           code: 'BR-111',
           context: 'verifyPin',
         ),
@@ -125,7 +126,7 @@ void main() {
     // Assert
     verify(() => signIn(const SignInParams(userId: 'user-admin', pin: '1239')))
         .called(1);
-    expect(find.text(UsersStrings.wrongPin), findsOneWidget);
+    expect(find.text(AppStrings.wrongPin), findsOneWidget);
   });
 
   testWidgets('should take the PIN from the keyboard, with Backspace', (

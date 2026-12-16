@@ -27,6 +27,10 @@ typedef HashedSecret = ({String hash, String salt});
 /// brute-forceable that way.
 ///
 /// The work runs in a separate isolate, so a sign-in never freezes the counter.
+///
+/// In `core/` because two features verify a PIN: sign-in, and the purchase's
+/// authorization (BR-115). Hashing and verifying share the scheme, so the class
+/// moved whole.
 @lazySingleton
 class CredentialHasher {
   @factoryMethod
