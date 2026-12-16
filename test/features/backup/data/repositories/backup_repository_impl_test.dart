@@ -234,8 +234,12 @@ void main() {
     final eightDaysAgo = tenAm.subtract(const Duration(days: 8));
     copies = [eightDaysAgo];
     when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenThrow(failure);
+    await repository.copyToUsb(knownStick);
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
         .thenAnswer((_) async => (takenAt: eightDaysAgo, problem: null));
     final seen = await listen();
+    expect(seen.single.usbFailure, 'lleno');
 
     // Act
     final result = await repository.copyToUsb(knownStick);
