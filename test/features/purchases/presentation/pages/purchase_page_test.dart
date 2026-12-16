@@ -471,6 +471,41 @@ void main() {
     });
   });
 
+  testWidgets("F5: Enter in a line's Empaques goes to its Costo por empaque, "
+      'and Enter in the cost goes back to the search field', (tester) async {
+    FocusNode focusOf(Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+    TextEditingController controllerOf(Finder field) =>
+        tester.widget<TextField>(field).controller!;
+
+    await pumpPage(tester);
+    // One packaging bought in: the line opens with the keyboard in Empaques.
+    await scan(tester, '7751234000011');
+    final packs = lineField(PurchasesStrings.columnPacks);
+    final cost = find.descendant(
+      of: lineField(PurchasesStrings.columnCostPerPack),
+      matching: find.byType(TextField),
+    );
+    expect(focusOf(packs).hasFocus, isTrue);
+
+    await tester.enterText(packs, '6');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(focusOf(cost).hasFocus, isTrue);
+    tester.testTextInput.enterText('12.00');
+    await tester.pumpAndSettle();
+    expect(controllerOf(cost).text, '12.00');
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(focusOf(searchField()).hasFocus, isTrue);
+  });
+
   group('ADR-0039: recording', () {
     testWidgets('"Registrar compra" is disabled with no line', (tester) async {
       await pumpPage(tester);

@@ -59,6 +59,7 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
   late final _cost = TextEditingController(text: widget.line.costText);
   final _packagingFocus = FocusNode();
   final _packsFocus = FocusNode();
+  final _costFocus = FocusNode();
 
   @override
   void initState() {
@@ -89,6 +90,7 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
     _cost.dispose();
     _packagingFocus.dispose();
     _packsFocus.dispose();
+    _costFocus.dispose();
     super.dispose();
   }
 
@@ -160,8 +162,13 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
                   focusNode: _packsFocus,
                   inputFormatters: TextLimits.wholeNumber,
                   keyboardType: TextInputType.number,
-                  // Enter goes on to the cost.
+                  // Enter goes on to this line's cost. It is asked for here:
+                  // TextInputAction.next alone left the keyboard nowhere on
+                  // Windows.
                   textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _costFocus.requestFocus(),
+                  // Without it, Enter would also move or drop the focus.
+                  onEditingComplete: () {},
                   decoration: const InputDecoration(
                     labelText: PurchasesStrings.columnPacks,
                     errorMaxLines: 3,
@@ -175,6 +182,7 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
                 width: AppSpacing.purchaseCostWidth,
                 child: AmountField(
                   controller: _cost,
+                  focusNode: _costFocus,
                   label: PurchasesStrings.columnCostPerPack,
                   autovalidateMode: AutovalidateMode.always,
                   validator: (_) =>

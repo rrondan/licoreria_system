@@ -11,6 +11,7 @@ class AmountField extends StatelessWidget {
     required this.label,
     this.validator,
     this.autovalidateMode,
+    this.focusNode,
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
@@ -24,6 +25,10 @@ class AmountField extends StatelessWidget {
   /// [AutovalidateMode.always] when the screen decides when its message
   /// shows (ADR-0039), as the purchase's lines do.
   final AutovalidateMode? autovalidateMode;
+
+  /// Given when the screen moves the keyboard here itself, as a purchase's
+  /// line does on Enter in its packs.
+  final FocusNode? focusNode;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -32,6 +37,7 @@ class AmountField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
       autofocus: autofocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
