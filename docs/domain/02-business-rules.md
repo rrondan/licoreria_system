@@ -309,6 +309,23 @@ updates `products.current_stock`.
 
 **BR-61 — Weighted average cost, recomputed only on purchase.**
 If previous stock is zero or negative, the new cost is the purchase cost.
+Decided by the project owner on 2026-12-16 (spec merchandise-intake):
+- **How it rounds.** A line's cost per unit (`base_unit_cost`) is the cost per pack divided by the
+  factor, rounded half up to the céntimo. The line's subtotal is exact: packs × cost per pack. The
+  average comes from the exact subtotals of the product's lines in one purchase and is rounded once,
+  half up, so it carries no rounding error from each unit and the total matches the supplier's
+  document to the céntimo.
+- **Once per product per purchase.** The average is recomputed once for each product of the
+  purchase, from the stock and the cost read before the purchase's first movement. A product with
+  two lines is averaged over the stock it had before either.
+- **An average cost of 0 means "no cost yet".** Counted stock carries no cost, so a product whose
+  cost is 0 takes the purchase's own cost, as it already does when its stock is zero or less.
+  Averaging with it would give a cost near 0 (100 counted and 10 bought at S/ 3.00 give S/ 0.27).
+- **A free purchase** (*bonificación*, a cost of S/ 0.00) meets the same case. From zero stock,
+  12 units bought at S/ 0.00 leave the cost at 0, and 12 more bought next at S/ 3.00 give S/ 3.00,
+  not S/ 1.50. A free purchase over a cost above 0 is averaged as usual and lowers it: S/ 3.00 × 12
+  on hand plus 12 free gives S/ 1.50.
+- **Only a purchase changes the cost.** A sale, a count or any other movement leaves it as it is.
 
 **BR-62 — Shrinkage, adjustment, own use and external withdrawal require a reason.**
 Nothing is recorded without a written reason. These are the ways to reduce stock without a sale,
@@ -333,6 +350,14 @@ Decided by the project owner on 2026-12-14:
 **BR-66 — Warning when price falls below cost.**
 If after a purchase any packaging's `price` ends up below the new `average_cost` scaled by the
 factor, the system warns.
+Decided by the project owner on 2026-12-16 (spec merchandise-intake):
+- **It warns twice**: on the purchase line, before confirming, where a mistyped cost gets caught;
+  and again in the summary after recording.
+- **Per active packaging with a price.** Each one is compared on its ambient `price` against the
+  new cost per unit × its factor. The chilled surcharge does not count.
+- **It never blocks** the purchase.
+- **While the product has no valid line** on the purchase (a packaging chosen, packs from 1 to
+  999,999 and a valid cost), there is no warning: an invalid line cannot be recorded.
 
 ---
 
@@ -577,6 +602,22 @@ Decided by the shopkeeper on 2026-12-09. Recording a purchase shows the cost, wh
 are made of. The assistant cannot open it on their own. If the administrator types her PIN at that
 moment, the assistant can record that one purchase. The purchase stores both the user who
 recorded it and the administrator who authorized it.
+Decided by the project owner on 2026-12-16 (spec merchandise-intake):
+- **Where.** The purchase is the sixth tab, **Compras**, after Clientes, and both roles see it, so
+  the entry is not hidden from the assistant (BR-113). The administrator writes a purchase with no
+  further step. The assistant sees only an authorization panel, where the administrator types her
+  PIN; the assistant never sees a cost outside an authorized purchase and its summary.
+- **The PIN is checked as sign-in checks it**, by the same code. A wrong PIN counts towards her
+  BR-117 wait, a waiting one is told how long, and a right one puts her count back to zero.
+- **"Autorizar" stays disabled until 4 digits are typed.** A shorter PIN is never checked and never
+  counts towards BR-117, as sign-in checks a PIN only on its fourth digit.
+- **The authorization has no time limit.** It covers one purchase and ends when that purchase is
+  discarded, when "Nueva compra" is taken after recording, or on "Cambiar usuario". The next
+  purchase asks again.
+- **The authorized assistant sees the summary** after recording, costs included: it is still the
+  purchase that was authorized. "Nueva compra" then returns them to the authorization panel.
+- **"Cambiar usuario" discards the purchase being written**, and its authorization, without asking,
+  so its costs do not stay on screen for the next person.
 
 **BR-116 — A forgotten administrator PIN is recovered with a one-time recovery code.**
 Decided by the shopkeeper on 2026-12-09.
@@ -619,6 +660,9 @@ paste could store a name that breaks every list and receipt it appears in.
 - A **barcode** takes up to **32**.
 - The **store's address** takes up to **100**, and its **receipt footer** up to **200** (decided by the
   developer on 2026-12-12). Its trade name is a name, and its phone takes **20**, like a customer's.
+- A **purchase's document number** takes up to **20** (`TextLimits.documentNumber`). It is a limit
+  of its own, not a phone's 20. Decided by the project owner on 2026-12-16 (spec
+  merchandise-intake).
 - The field stops accepting characters at the limit. A counter (`48/60`) appears only from 80% of
   the limit, so a short field shows nothing extra.
 - The limit lives in the form field (`TextLimits`). Neither the use cases nor the database check
@@ -735,3 +779,11 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
    the UI only, not the schema.~~ **Decided 2026-12-09: separately.** See BR-35.
 7. Do prices change by hour or by day of week? (assumed: no)
 8. Does she sell bundles or promotions made of several products? (assumed: no)
+9. How is a purchase recorded wrong corrected? Added 2026-12-16 (spec merchandise-intake). There is
+   no edit and no void of a purchase yet: undoing a weighted average is not a reversing movement,
+   and it needs a rule of its own. Meanwhile the stock is corrected with a count (BR-65); the cost
+   is not.
+10. Does a purchase move the empties handed to the supplier? Added 2026-12-16 (spec
+    merchandise-intake). Today a purchase records the contents only: no stock of an empty moves, and
+    nothing makes the stock of empties go down. It becomes a step of its own in Phase 4, or part of
+    the step for shrinkage and adjustments.
