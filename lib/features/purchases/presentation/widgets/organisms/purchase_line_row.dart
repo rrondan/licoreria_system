@@ -159,7 +159,15 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
                               ),
                           ],
                           onChanged: (id) {
-                            if (id != null) widget.onPackagingChosen(id);
+                            if (id == null) return;
+                            widget.onPackagingChosen(id);
+                            // The packs are typed next, by mouse or keyboard
+                            // choice alike. Asked after the frame, as the
+                            // line's other moves are, so the closing list
+                            // cannot hand the keyboard back to the picker.
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) _packsFocus.requestFocus();
+                            });
                           },
                         ),
                       ),

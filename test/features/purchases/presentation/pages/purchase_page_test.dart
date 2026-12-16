@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
@@ -591,6 +592,83 @@ void main() {
     await tester.tap(searchField());
     await tester.pumpAndSettle();
     expect(pickerFocused(), isFalse);
+  });
+
+  group("F5: choosing a packaging on a line's picker takes the keyboard to "
+      'its Empaques', () {
+    Finder packs() => lineField(PurchasesStrings.columnPacks);
+    EditableText packsInput(WidgetTester tester) => tester.widget<EditableText>(
+      find.descendant(of: packs(), matching: find.byType(EditableText)),
+    );
+    FocusNode packsFocus(WidgetTester tester) => packsInput(tester).focusNode;
+    String packsText(WidgetTester tester) => packsInput(tester).controller.text;
+
+    /// A product with two packagings bought in, added by name: none is
+    /// chosen, and the keyboard is on its picker.
+    Future<void> addPilsenByName(WidgetTester tester) async {
+      await tester.enterText(searchField(), 'pilsen');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+    }
+
+    testWidgets('chosen with the mouse', (tester) async {
+      await pumpPage(tester);
+      await addPilsenByName(tester);
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Jaba x12 (12 u.)');
+
+      expect(packsFocus(tester).hasFocus, isTrue);
+      tester.testTextInput.enterText('2');
+      await tester.pumpAndSettle();
+      expect(packsText(tester), '2');
+    });
+
+    testWidgets('chosen with the keyboard: Enter opens the list, the arrows '
+        'move, Enter chooses', (tester) async {
+      await pumpPage(tester);
+      await addPilsenByName(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jaba x12 (12 u.)'), findsOneWidget);
+      expect(packsFocus(tester).hasFocus, isTrue);
+      tester.testTextInput.enterText('2');
+      await tester.pumpAndSettle();
+      expect(packsText(tester), '2');
+    });
+
+    testWidgets('on a line whose packaging a scan chose, keeping the packs '
+        'already typed', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+      await tester.enterText(packs(), '3');
+      await tester.pumpAndSettle();
+      await tester.tap(searchField());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jaba x12 (12 u.)').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jaba x12 (12 u.)'), findsOneWidget);
+      expect(packsFocus(tester).hasFocus, isTrue);
+      expect(packsText(tester), '3');
+    });
   });
 
   group('ADR-0039: recording', () {
