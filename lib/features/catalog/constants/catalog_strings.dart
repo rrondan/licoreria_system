@@ -169,6 +169,10 @@ abstract final class CatalogStrings {
   static const String stocktakeUnchanged =
       'Sin diferencia: {name} sigue con {count} unidades.';
 
+  /// The refusal behind the hidden button: only active products are counted.
+  static const String stocktakeInactive =
+      'No se puede contar un producto inactivo.';
+
   // ------------------------------------------------------------ Product form
 
   static const String editProductTitle = 'Editar producto';

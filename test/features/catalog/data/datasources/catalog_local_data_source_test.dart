@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
@@ -1298,6 +1299,8 @@ void main() {
     Future<void> addProduct({
       bool isReturnable = false,
       bool pendingReview = false,
+      bool isActive = true,
+      int? deletedAt,
     }) async {
       await db
           .into(db.productsTable)
@@ -1307,6 +1310,8 @@ void main() {
               isReturnable: isReturnable,
               isChillable: false,
               pendingReview: pendingReview,
+              isActive: isActive,
+              deletedAt: deletedAt,
             ).toInsertable(),
           );
       await db
@@ -1488,6 +1493,28 @@ void main() {
       // Assert
       final product = await db.select(db.productsTable).getSingle();
       expect(product.pendingReview, isTrue);
+    });
+
+    test('BR-65: should refuse to count an inactive product, and write '
+        'nothing', () async {
+      // Arrange
+      await addProduct(isActive: false);
+
+      // Act & Assert
+      await expectLater(
+        counting.recordStocktake(id, 12),
+        throwsA(
+          isA<BusinessError>()
+              .having((e) => e.code, 'code', 'BR-65')
+              .having(
+                (e) => e.message,
+                'message',
+                CatalogStrings.stocktakeInactive,
+              ),
+        ),
+      );
+      expect(await stock(), 0);
+      expect(await movements(), isEmpty);
     });
 
     test('INV-18: after counts of every kind mixed with other movements, '

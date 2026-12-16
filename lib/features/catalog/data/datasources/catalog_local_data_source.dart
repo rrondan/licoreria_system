@@ -467,6 +467,15 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       final product = await (database.select(
         database.productsTable,
       )..where((row) => row.id.equals(productId))).getSingle();
+      // Only active products are counted: the button is hidden for the others,
+      // and this is the line behind it.
+      if (!product.isActive) {
+        throw const AppError.business(
+          message: CatalogStrings.stocktakeInactive,
+          code: 'BR-65',
+          context: 'recordStocktake',
+        );
+      }
       final difference = countedUnits - product.currentStock;
       if (difference == 0) return 0;
 
