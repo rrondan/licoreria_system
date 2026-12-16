@@ -86,14 +86,16 @@ class AutomaticBackup {
         if (!schedule.isDueAt(_clock.now())) return _retryUsb();
       case Error(:final error):
         _logger.e('Whether a backup is due could not be read', error: error);
-        return;
+        return _retryUsb();
     }
-    // The repository logs what fails, and the dark bar says it.
-    if (await _backups.makeCopy() is Error) return;
+    // The repository logs what fails, and the dark bar says it. The stick still
+    // gets the newest copy there is, if it missed it.
+    if (await _backups.makeCopy() is Error) return _retryUsb();
     await _copyToKnownSticks();
   }
 
-  /// The newest copy is already here: only the stick is missing it.
+  /// Sends the stick the newest copy here, if the last one did not reach it.
+  /// Also while no new copy can be made: BR-124 tries every hour.
   Future<void> _retryUsb() async {
     switch (await _backups.usbFailure()) {
       case Success(data: null):

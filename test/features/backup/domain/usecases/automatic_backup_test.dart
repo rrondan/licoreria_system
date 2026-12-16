@@ -151,6 +151,42 @@ void main() {
     verifyNever(() => repository.copyToUsb(knownStick));
   });
 
+  group(
+    'BR-124: the copy that did not reach the stick should be tried again',
+    () {
+      setUp(() {
+        when(repository.usbFailure)
+            .thenAnswer((_) async => const Success('lleno'));
+      });
+
+      test('while the copy here fails', () async {
+        // Arrange — a copy is due, and the disk here is full.
+        schedule = buildSchedule();
+        when(repository.makeCopy).thenAnswer((_) async => const Error(failure));
+
+        // Act
+        await backup.check();
+
+        // Assert — the newest copy here, the one before, goes to the stick.
+        verify(() => repository.copyToUsb(knownStick)).called(1);
+        verifyNever(() => repository.copyToUsb(newStick));
+      });
+
+      test('while whether a copy is due cannot be read', () async {
+        // Arrange
+        when(repository.readSchedule)
+            .thenAnswer((_) async => const Error(failure));
+
+        // Act
+        await backup.check();
+
+        // Assert
+        verifyNever(repository.makeCopy);
+        verify(() => repository.copyToUsb(knownStick)).called(1);
+      });
+    },
+  );
+
   test('BR-123: not knowing whether the stick failed should only be '
       'logged', () async {
     when(repository.usbFailure).thenAnswer((_) async => const Error(failure));
