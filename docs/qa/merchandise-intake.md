@@ -164,17 +164,18 @@ Expected:
 
 ### C7: A second scan, a second line, a wrong line, and leaving the tab
 
-Rule: BR-03, F5, ADR-0038, ADR-0039, and the spec: a product added again goes to its line, Enter moves along the
-line, and every error on a line is read whole
+Rule: BR-03, F5, ADR-0038, ADR-0039, and the spec: a product added again goes to its line, the picker shows its
+focus, choosing a pack goes to the packs, Enter moves along the line, and every error on a line is read whole
 
 1. Scan 7750182002016 again. Take a screenshot.
 2. Scan 7750182002016 once more. Take a screenshot.
 3. Press "Quitar" on the line added in step 1.
 4. Empty the search field, type Guaraná and press Enter. Take a screenshot.
-5. Empty the search field, type Guaraná and press Enter again. Take a screenshot.
+5. Empty the search field, type Guaraná and press Enter again. Take a screenshot. With no click, press Enter once
+   more and take a screenshot; close what opened with Esc.
 6. Press "Registrar compra". Take a screenshot.
 7. Press "Quitar" on the Guaraná line, and scan 7751271008018. Open the Guaraná line's "Empaque" picker and take
-   a screenshot; choose "Paquete x6 (6 u.)". Type 0 in the Guaraná line's "Empaques". Press "Registrar compra".
+   a screenshot; choose "Paquete x6 (6 u.)". With no click, type 0. Press "Registrar compra".
    Take a screenshot.
 8. In the Guaraná line's "Empaques" type 2 in place of the 0 and press Enter. Type 12.00, the cost, and press
    Enter. Take a screenshot.
@@ -187,12 +188,14 @@ Expected:
 - Step 3: that line goes; the six-pack line stays as it was.
 - Step 4: a line "Gaseosa Guaraná 1.5L" with no packaging chosen.
 - Step 5: no second Guaraná line: the keyboard goes to the "Empaque" of the Guaraná line, which still has no
-  packaging chosen.
+  packaging chosen. The picker shows it with the blue focus border the text fields show when they have the
+  keyboard, and the second Enter opens its list: "Unidad (1 u.)" then "Paquete x6 (6 u.)".
 - Step 6: nothing is recorded. Under the Guaraná line's fields: "Elige el empaque.", "Escribe cuántos empaques
   llegaron." and "Escribe el costo del empaque.", each read whole on screen: none is cut or ends in "…". The
   Pilsen line shows no error.
 - Step 7: the scan adds a Guaraná line with "Unidad (1 u.)" chosen. Its picker lists "Unidad (1 u.)" then
-  "Paquete x6 (6 u.)". After "Registrar compra" nothing is recorded, and under the Guaraná line "Escribe cuántos
+  "Paquete x6 (6 u.)". Choosing the pack takes the keyboard to the Guaraná line's "Empaques": the 0 typed with
+  no click lands there. After "Registrar compra" nothing is recorded, and under the Guaraná line "Escribe cuántos
   empaques llegaron." (0 is not a count) and "Escribe el costo del empaque.", each read whole.
 - Step 8: "Escribe cuántos empaques llegaron." goes as soon as the 2 is typed. Enter after the 2 puts the keyboard
   in the Guaraná line's "Costo por empaque", so the 12.00 lands there; Enter after the cost puts it back in the
@@ -305,6 +308,7 @@ the `verify` skill it proves only that every step can be done, and its time does
 
 Expected:
 - `t1` was taken **less than 10 minutes** after `t0`, by the two files' times. Write both times down.
+- After each pack chosen on a picker, the keyboard is in that line's "Empaques", so the packs need no click.
 - After each Enter on the packs, the keyboard is in that line's "Costo por empaque"; after each Enter on a cost,
   it is back in the search field for the next scan.
 - Before recording the total is S/ 788.40.
