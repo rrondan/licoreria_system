@@ -1,0 +1,234 @@
+# Spec: merchandise intake — a purchase by pack, with weighted average cost
+
+- **Status:** approved by Richard Rondán on 2026-12-16
+- **Rules:** BR-01, BR-03, BR-04, BR-06, BR-60, BR-61, BR-66, BR-73, BR-110, BR-111, BR-113, BR-115, BR-117,
+  BR-119, BR-120; INV-18, INV-20, INV-21, INV-24; flow F5 (`docs/product/03-operational-flows.md`); ADR-0022,
+  ADR-0024, ADR-0029, ADR-0036, ADR-0039
+- **Read first:** `CLAUDE.md`, `REVIEW.md`, `docs/domain/04-invariants.md`, F5 in
+  `docs/product/03-operational-flows.md`, §3 and §7 of `docs/domain/01-data-model.md`
+
+## Problem
+
+The supplier arrives with ten packs, and the system has nowhere to put them. Today stock comes in only
+through the stocktake (BR-65, `CatalogLocalDataSource.recordStocktake`), which carries no cost, so every
+product's `average_cost` is 0. Without a cost there is no margin, and the vision's second problem — "she
+does not know what she earns", products sold at nearly cost without her knowing — stays unsolved.
+
+This is step 1 of Phase 4 (`docs/plan/roadmap.md`): recording a purchase by pack, which brings the stock in
+as movements and recomputes the weighted average cost. Both exit criteria of the phase fall here.
+
+What it builds on:
+
+- The three tables exist since v1 and need no migration: `purchases`
+  (`lib/core/database/tables/purchases_table.dart`, with `user_id` and `authorized_by_user_id` since v3),
+  `purchase_lines` (`purchase_lines_table.dart`, with `applied_factor` as the snapshot) and `suppliers`.
+  Nothing writes them yet; no database holds a row of them.
+- `InventoryLocalDataSource.recordMovement` (`lib/core/datasources/inventory_local_data_source.dart`) writes a
+  movement, its cache update and its outbox row, and joins the caller's transaction.
+- `Permission.recordPurchases` (`lib/core/auth/permission.dart`) exists and is denied to the assistant.
+- The `type = 'purchase'` and `reference_type = 'purchase'` values already pass the `CHECK`s of
+  `stock_movements`.
+
+## Requirements
+
+| # | Requirement | Rule | Checked by |
+|---|---|---|---|
+| R1 | A sixth tab, **Compras**, after Clientes, opens the purchase being written. Both roles see the tab. | BR-115, *P5* | widget test |
+| R2 | The administrator writes a purchase with no further step. The assistant sees the authorization panel instead of the purchase, and the administrator types her PIN there. Only a right PIN produces an **authorization** — a value that only the core PIN check can create, holding the administrator's id — and with it the assistant writes **that one** purchase. The authorization has no time limit. It ends when the purchase is discarded, when "Nueva compra" is taken after recording (R26), and on "Cambiar usuario" (R5): the next purchase asks again. | BR-115, BR-110, *P14*, *P15* | widget test, bloc test |
+| R3 | The authorization's PIN is checked by the same code as sign-in, moved to `core/auth/` (see Notes): a wrong PIN counts towards the BR-117 wait for that administrator, a waiting one is told how long, and a right PIN puts her count back to zero. | BR-111, BR-117 | test against a real database |
+| R4 | The use case records a purchase for the administrator, or for an assistant holding an authorization whose administrator is still active when it records. Anything else is refused with its message and writes nothing. | BR-115 | unit test |
+| R5 | **"Cambiar usuario" discards the purchase being written**, and its authorization, without asking. The purchase's bloc is created by its page (`getIt` factory, as `SaleBloc` is), and signing out leaves the shell, so it goes with it. Checked by signing out with a purchase half written and signing in as the other user: the purchase is empty. | BR-115, BR-110 | widget test |
+| R6 | A barcode scanned, or typed and Entered, in the search field is looked up among the packagings of non-deleted products, active or not, and among the active products' names live as she types, as the sale does. Digits typed before a scan, and `6*`, are not a quantity here: they are part of what she searched. | BR-03, BR-08, BR-92, *P16* | widget test |
+| R7 | A barcode found on more than one packaging is reported and adds nothing. | BR-04 | unit test |
+| R8 | A barcode on no packaging, or only on a deleted product's, adds nothing; the field keeps the code and says it is not in the catalog. | *P7* | widget test |
+| R9 | A barcode or a name that leads to an inactive product adds nothing, with its message. An active product with no active packaging of type `purchase` or `both` adds nothing, with its own message. | *P8* | widget test |
+| R10 | Otherwise a line is added for the product. When the barcode belongs to an active packaging of type `purchase` or `both`, that packaging is chosen; otherwise — a name, or a barcode on an inactive or `sale`-only packaging — none is chosen. The line's picker lists the product's active packagings of type `purchase` or `both`, each with its factor, ordered by factor and then by name. With exactly one, it is chosen on its own. | BR-03, BR-01 | widget test |
+| R11 | Adding a product and packaging already on the purchase adds no second line: it takes her to that line's packs. The same product in another packaging is a line of its own. | *P12* | bloc test |
+| R12 | Each line takes how many packs arrived — a whole number from 1 to 999,999 — and the cost **per pack**, read as BR-120 says, up to `Money.maxCentimos`. The cost may be S/ 0.00 if she types it; an empty cost is refused. The use case checks both again. | BR-01, BR-119, BR-120, *P9* | unit test, widget test |
+| R13 | Each line shows, as she types: the units that come in (`packs × factor`), the cost per unit (*P3*), the line's subtotal (`packs × cost per pack`, exact), and the product's **current cost per unit** and the one it will have after this purchase, from the figures on screen. | F5 2d, BR-61, *P11* | widget test |
+| R14 | The purchase shows its total, the sum of the line subtotals, over "Compáralo con el documento del proveedor". A line subtotal, or the total, over `Money.maxCentimos` is refused with its message. | F5 3 | unit test |
+| R15 | The purchase takes, optionally, a document type — "Sin documento", "Factura", "Boleta", "Guía de remisión" — and a number of up to 20 characters (`TextLimits.documentNumber`, new), enabled only with a type other than "Sin documento". As BR-119 says for text, the field holds the limit and the use case does not. Stored as `document_type` `none`, `invoice`, `boleta`, `delivery_note`, and `document_number` trimmed, or NULL when empty. | F5 1, BR-119, *P6* | unit test |
+| R16 | A line can be removed. The purchase can be discarded, which asks first when it has a line. Leaving the tab keeps it as it was. | — | widget test |
+| R17 | "Registrar compra" is enabled with at least one line. It validates every line per field, on save then live (ADR-0039), and records nothing while one is wrong. | ADR-0039 | widget test |
+| R18 | On confirm, **in one transaction**: the `purchases` row (`supplier_id` NULL, `occurred_at` now, the document, `total`, `notes` NULL, `user_id` the user signed in, `authorized_by_user_id` the authorization's administrator or NULL); one `purchase_lines` row per line, with `applied_factor` the packaging's factor **read inside the transaction**, `base_quantity = packaging_quantity × applied_factor`, the line's `base_unit_cost` and `subtotal`; and one `stock_movements` row per line through `InventoryLocalDataSource.recordMovement` — `type 'purchase'`, `+base_quantity`, the packaging and its quantity, the `base_unit_cost`, `reference_type 'purchase'`, `reference_id` the purchase, the same `occurred_at`. If any write fails, nothing is kept. | BR-60, BR-01, ADR-0024, INV-18, INV-21 | test against a real database |
+| R19 | `purchases.total` equals the sum of its lines' `subtotal`, and each line's `base_quantity` equals `packaging_quantity × applied_factor`. | F5 4 | test against a real database |
+| R20 | Between adding a line and confirming, the packaging may have changed. **A different factor** refuses the whole purchase with "cambió"; **a packaging that can no longer be bought** — deactivated, deleted, made `sale` only, or its product deactivated or deleted — refuses it with "ya no se puede comprar". Nothing is written, and the purchase stays on screen to correct. | BR-06, *P13* | test against a real database |
+| R21 | Each product's `average_cost` is recomputed once per purchase, inside the same transaction. Its `current_stock` and `average_cost` are read **once, before the first movement of this purchase**, and its lines are grouped: `round((stock × average_cost + Σ subtotals) / (stock + Σ base quantities))`. **When that stock is zero or less, or that average cost is 0** (*P1*), the new cost is `round(Σ subtotals / Σ base quantities)`. Rounding is half up, to the céntimo. Only a purchase changes it. | BR-61, *P1*, *P3* | unit test, test against a real database |
+| R22 | The test `INV-20: with negative previous stock, the cost becomes the purchase cost` exists and passes: stock −5 at S/ 3.00, a purchase of 12 at S/ 2.50, gives 7 units at S/ 2.50. | INV-20 | test against a real database |
+| R23 | Two purchases of the same product at different prices give the weighted cost: 24 units bought at S/ 2.50, then 24 more at S/ 3.10, from zero stock, give S/ 2.80; and with 10 sold in between — written as a `sale` movement of −10 through `recordMovement`, with no cash session — 14 at S/ 2.50 and 24 at S/ 3.10 give S/ 2.88. | BR-61, phase exit criterion 2 | test against a real database |
+| R24 | Inside the same transaction, the outbox gets an `insert` for the `purchases` row and for each `purchase_lines` row, and an `update` for each `products` row whose cost was written, with the payload the catalog writes for a product. The movements' rows come from `recordMovement`. | ADR-0029 | test against a real database |
+| R25 | **Price under cost.** A line warns, before confirming, for each active packaging of its product with a price whose `price` is less than the cost per unit it would have after this purchase × the packaging's factor. The ambient price counts; the chilled surcharge does not. The warning never blocks. | BR-66, *P4* | unit test, widget test |
+| R26 | After recording, the screen shows what changed, per product: units before → after and cost per unit before → after, from what was written; and lists again every packaging left priced under its new cost (R25). An authorized assistant sees this summary too: it is still the purchase that was authorized. "Nueva compra" starts an empty purchase for the administrator, and returns the assistant to the authorization panel. | F5, BR-66, BR-115, *P4*, *P11*, *P14* | widget test |
+| R27 | Recording needs no open cash session, and moves no cash. Paying the supplier from the drawer is a withdrawal of BR-73, recorded in Caja. | BR-73 | test against a real database |
+| R28 | A purchase with a returnable's packaging records the contents only: no stock of an empty moves. | *P2* | test against a real database |
+| R29 | The phase's first exit criterion holds: a purchase of 10 products in packs is recorded in under 10 minutes, by keyboard and scanner, timed in the app. | roadmap, Phase 4 | QA case "Ten products in packs, timed" |
+| R30 | The assistant never sees a cost outside an authorized purchase and its summary: without an authorization, the tab shows only the authorization panel. | BR-110, BR-113 | widget test |
+| R31 | **A free purchase meets *P1*.** From zero stock, 12 units bought at S/ 0.00 leave the cost at 0; 12 more bought next at S/ 3.00 give a cost of S/ 3.00, not S/ 1.50. With a cost of S/ 3.00 and 12 units on hand, 12 more at S/ 0.00 give S/ 1.50. | BR-61, *P1*, *P9* | test against a real database |
+
+### Text on screen
+
+Every text is Spanish, as she reads it. The tab's name goes with the other tabs' in `AppStrings`; the rest in
+`PurchasesStrings`.
+
+| Where | Text |
+|---|---|
+| Tab (`AppStrings.tabPurchases`) | Compras |
+| Title | Nueva compra |
+| Authorization panel, assistant | Registrar una compra necesita al administrador. Que escriba su PIN para autorizar esta compra. |
+| Authorization panel, field | PIN de {name} |
+| Authorization panel, button | Autorizar |
+| Authorization, wrong PIN | PIN incorrecto. Vuelve a intentar. |
+| Authorization, wait (BR-117) | Demasiados intentos con PIN incorrecto. Espera {wait} y vuelve a intentar. |
+| Authorized, under the title | Autorizada por {name} |
+| Refused by the use case (R4) | Registrar una compra necesita al administrador. |
+| Document | Documento |
+| Document choices | Sin documento · Factura · Boleta · Guía de remisión |
+| Document number | Número |
+| Search field hint | Escanea una unidad o escribe el nombre |
+| Unknown barcode | El código {barcode} no está en el catálogo. Dalo de alta en Catálogo y vuelve a escanearlo. |
+| Barcode on more than one packaging (BR-04) | El código {barcode} está en más de un producto. Corrígelo en Catálogo. |
+| Inactive product | {product} está desactivado. Actívalo en Catálogo para comprarlo. |
+| No packaging can be bought | {product} no tiene un empaque de compra. Agrégalo en Catálogo. |
+| Empty purchase | Escanea una unidad del primer producto que llegó. |
+| Line columns | Producto · Empaque · Empaques · Costo por empaque · Unidades · Costo por unidad · Subtotal |
+| Packaging choice | {packaging} ({factor} u.) |
+| Packaging not chosen | Elige el empaque. |
+| Packs empty or zero | Escribe cuántos empaques llegaron. |
+| Packs over the cap | Hasta 999,999. |
+| Cost empty | Escribe el costo del empaque. |
+| Cost not an amount, or over the cap | Escribe un monto válido, por ejemplo 12.50 o 1,526.50. |
+| Line, current and new cost | Costo por unidad: S/ {before} → S/ {after} |
+| Line, price under cost (R25) | {packaging}: precio S/ {price}, costo S/ {cost}. Se vende bajo el costo. |
+| Line subtotal over the cap | El subtotal pasa de S/ 999,999.99. |
+| Remove line | Quitar |
+| Total | Total |
+| Under the total | Compáralo con el documento del proveedor. |
+| Total over the cap | El total pasa de S/ 999,999.99. |
+| Discard | Descartar compra |
+| Discard, question | ¿Descartar esta compra? Se pierden sus {n} líneas. |
+| Discard, buttons | Descartar · Volver |
+| Confirm | Registrar compra |
+| Factor changed (R20) | {product}: el empaque {packaging} cambió mientras escribías. Revisa la línea. |
+| Packaging no longer bought (R20) | {product}: el empaque {packaging} ya no se puede comprar. Revisa la línea. |
+| Recording failed | No se pudo guardar la información. Vuelve a intentar; si continúa, avisa al técnico. (`AppStrings.persistenceUnexpected`) |
+| Recorded, title | Compra registrada · S/ {total} |
+| Recorded, per product | {product}: {before} → {after} unidades · costo por unidad S/ {before} → S/ {after} |
+| Recorded, under-cost heading | Se venden bajo el costo: |
+| Recorded, button | Nueva compra |
+
+The authorization panel has no text for "no active administrator": INV-24 keeps one at all times.
+
+## Decisions
+
+Decided by the owner on 2026-12-16, every one as recommended. P14 to P16 came from the cold review and were
+decided the same day.
+
+| # | Question | Decided | Why |
+|---|---|---|---|
+| P1 | What cost does counted stock carry? (`status.md` open question 12) | **An average cost of 0 means "no cost yet"**: the purchase sets its own cost, as BR-61 does for stock of zero or less. No migration. **The S/ 0.00 purchase falls in the same case:** a product whose cost is 0 because everything bought so far came free (*P9*) is treated as having no cost, so the next paid purchase takes its own cost and the free units do not lower it. A free purchase over a cost above 0 is averaged as usual and lowers it. Accepted, and pinned by R31. | Counted stock has no cost, and averaging with it gives a cost near 0 (100 counted and 10 bought at S/ 3 give S/ 0.27). The alternatives add work on go-live day (a cost on the first count) or a column. |
+| P2 | Does a purchase move the empties handed to the supplier? | **No, not in this step.** A purchase records the contents only. The empties handed to the supplier become a step of their own in Phase 4, or part of step 3, and go to "Rules not yet decided" until then. | No rule covers it, and nothing makes the stock of empties go down today. It is not one of the exit criteria. |
+| P3 | How is the cost per unit rounded, and what does the average use? | **`base_unit_cost` is the cost per pack ÷ factor, rounded half up to the céntimo. The line's subtotal is exact (packs × cost per pack). The average is computed from the exact subtotals and rounded once.** §7's formula changes from `quantity × new_cost` to the lines' subtotals. | The total matches the supplier's document to the céntimo, and the average carries no rounding error from each unit. |
+| P4 | When does BR-66 warn? | **On the line, before confirming, and again in the summary after recording.** | Before confirming is where a mistyped cost gets caught; afterwards is what F5 says. |
+| P5 | Where is the purchase, and how does the assistant get authorized? | **A sixth tab, Compras, for both roles.** The assistant sees a panel where the administrator types her PIN; a wrong PIN counts towards BR-117. The authorization covers one purchase. "Cambiar usuario" discards the purchase being written. | BR-115 lets the assistant record a purchase with the PIN, so the entry cannot be hidden from them (BR-113); discarding on a change of user keeps costs from the next person. |
+| P6 | Does the purchase ask for the document type? | **Yes**: Sin documento, Factura, Boleta, Guía de remisión. The number is optional, up to 20 characters, enabled only with a type. The 20 is a new limit in BR-119. | The column exists with its four values, and the tax reports read it with `sales.issued_document`. |
+| P7 | An unknown barcode in a purchase | **It is reported and the field keeps the code.** The product is created in Catálogo; there is no quick add inside the purchase. | BR-93 and BR-114 are the sale's; an authorized assistant could otherwise create products outside the sale. |
+| P8 | An inactive product | **Refused**, as the stocktake does (BR-65). | Nobody restocks what the store stopped selling. |
+| P9 | A cost of S/ 0.00 | **Accepted when she types it**; an empty cost is refused. | Suppliers give free packs (*bonificación*), and that is their true cost. See *P1* for how it meets an average of 0. |
+| P10 | Correcting a purchase recorded wrong | **No edit and no void in this step.** It goes to "Rules not yet decided". Meanwhile the stock is corrected with a count; the cost is not. | Undoing a weighted average is not a reversing movement; it needs its own rule. |
+| P11 | Where does she see the average cost? | **On the purchase line, before → after, and in the summary after recording.** The catalog does not change. | It is where exit criterion 2 is checked, and it shows costs only inside the purchase (BR-110). |
+| P12 | The same product and packaging twice | **It goes to the existing line.** Another packaging of the same product is a line of its own. | It is how the sale treats a second scan (F1 step 4). |
+| P13 | A packaging changed while she was writing | **The whole purchase is refused**, nothing is written, and she reviews the line. | As BR-28 does for a sale: the cost she typed was per the old pack. |
+| P14 | Does the authorized assistant see the summary, with its costs, after recording? | **Yes**: it is still the purchase that was authorized. "Nueva compra" then returns them to the authorization panel. | The costs of that purchase were already on screen while they wrote it; hiding them a moment later protects nothing. |
+| P15 | Does the authorization expire? | **No.** It ends when the purchase is discarded, when "Nueva compra" is taken after recording, and on "Cambiar usuario". | BR-115 speaks of "that one purchase", not of a time; a purchase is written calmly (F5). |
+| P16 | Does the purchase's search field take a quantity before a scan (`6*`, digits then a scan)? | **No.** The packs are typed on each line; what is typed before a scan is part of the search. | The quantity of a purchase is in packs, not units, and has its own field; only the scan-or-typing distinction moves to `core/`. |
+
+## Out of scope
+
+- **Choosing the supplier**: step 2, `suppliers`. Until then every purchase stores `supplier_id` NULL; no store
+  has a supplier to choose, since nothing creates one.
+- **A list of past purchases** and its detail: not in F5. Goes with step 2, or to Phase 5's reports.
+- **Editing or voiding a purchase** (*P10*).
+- **The empties handed to the supplier** (*P2*).
+- **The NRUS annual purchase threshold** (BR-50): Phase 5.
+- **A purchase dated in the past**: `occurred_at` is now.
+- **Notes on a purchase**: `purchases.notes` stays NULL.
+- **Creating a product from the purchase**: it is created in Catálogo (*P7*).
+- **Showing the average cost in the catalog**: *P11*.
+- **Choosing among several administrators** in the authorization panel. Only the first-run setup creates an
+  administrator today (`UsersRepository.createFirstAdmin`; the users screen creates assistants only), so the
+  panel asks for the PIN of the one active administrator. If a later change allows a second, the panel gains a
+  picker then.
+
+## Done when
+
+1. Every requirement is met, and each one has a test that fails without it, or a QA case in
+   `docs/qa/merchandise-intake.md`.
+2. The project's checks pass: those of `REVIEW.md` — `flutter analyze`, `tool/check_architecture.dart`,
+   `flutter test` — and `/review-architecture` reports no blockers. The sign-in and change-PIN tests pass
+   unchanged after the PIN check moves to `core/`.
+3. These documents say what changed:
+   - `docs/domain/02-business-rules.md`: BR-61 gains *P1* (with the free purchase of R31) and *P3*; BR-66 gains
+     *P4*; BR-115 gains *P5*, *P14*, *P15*, R3 and R5; BR-119 gains the document number's 20; "Rules not yet
+     decided" gains two: how a purchase recorded wrong is corrected (*P10*), and the empties handed to the
+     supplier (*P2*).
+   - `docs/domain/01-data-model.md`: §7's average-cost formula says it uses the lines' subtotals and how it
+     rounds (*P3*), and the zero-cost case (*P1*).
+   - `docs/domain/04-invariants.md`: INV-20's "the code handles the negative-previous-stock case" adds the
+     zero-cost case (*P1*).
+   - `docs/product/03-operational-flows.md`: F5 says where it is (the Compras tab), the assistant's
+     authorization, that the supplier comes with step 2, the warning before and after, and the summary.
+   - `docs/product/02-glossary.md` and `lexicon.md`: "cost per pack", *"costo por empaque"*, and
+     "authorization", *"autorización"*, if they are not there.
+   - `docs/plan/status.md`: open question 12 moves to Decisions made with the date and the reason (*P1*); the
+     partition of Phase 4 gains the empties handed to the supplier (*P2*); a new open question for Phase 5 —
+     a sale of a product with no cost yet stores `base_unit_cost` 0 (BR-100), so the margin report would show
+     it at 100% margin, and every product starts that way; and the phase's progress.
+   - `docs/qa/merchandise-intake.md`: the QA cases, including "Ten products in packs, timed" (R29).
+
+## Notes for whoever builds it
+
+- **A new feature, `purchases`.** It cannot import `catalog`, `sales` or `users` (CLAUDE.md, Architecture 4).
+  Three things it needs live in those features today. Move them up to `core/` **before** the feature, each in
+  its own commit, with the existing tests passing unchanged:
+  - **The PIN check.** `UsersLocalDataSource.checkPin` (`lib/features/users/data/datasources/
+    users_local_data_source.dart`) with its wait, `PinAttemptRules`
+    (`lib/features/users/domain/usecases/pin_attempt_rules.dart`), the hash verification of `CredentialHasher`
+    (`lib/features/users/data/security/credential_hasher.dart`), and the two texts `UsersStrings.wrongPin` and
+    `UsersStrings.pinLocked`, to `core/auth/` and `AppStrings`. `users` and `purchases` both consume them; two
+    copies of the wait would drift. The same core contract gives the purchase the active administrator to ask
+    for, and creates the authorization of R2 — so a caller cannot make one without the PIN.
+  - **The product's outbox payload.** `CatalogOutboxSerializer.product` takes the catalog's `Product` entity,
+    which cannot move. Add a builder in `core/` from the drift row, the one source of the `products` payload's
+    shape; `CatalogOutboxSerializer.product` delegates to it, and a test asserts both give the same map. A
+    product row of another shape breaks Phase 6's sync.
+  - **The scan detector.** `ScanDetector` (`lib/features/sales/presentation/forms/scan_detector.dart`) imports
+    `SaleQuery`, which imports the sales domain's `CartLine` for the quantity cap. With *P16* the purchase needs only the scan-or-typing distinction: split that part out to `core/` and leave the quantity
+    reading in `sales`. Do not move `CartLine`.
+- **`InventoryLocalDataSource.recordMovement` already writes the movement's outbox row and the stock cache**;
+  the purchase's datasource calls it inside its own transaction and does not touch `current_stock` itself.
+  It does not touch `average_cost`: that update is the purchase's.
+- **Read each product's stock and cost once, before its first movement** (R21). `recordMovement` adds to
+  `current_stock` per line, so a product with two lines read after the first would be averaged over the wrong
+  stock. And read them inside the transaction, as `recordStocktake` does: the sale in another tab may sell the
+  same product while she types. The "after" figures on screen are a preview; the summary of R26 shows what was
+  written.
+- **Every product in the demo seed has stock and `average_cost` 0** (`opening_stock` movements, no cost). That
+  is exactly *P1*'s case, so with the demo data the first purchase of any product hits it.
+- **The packaging's factor is a snapshot** (`applied_factor`). Read it from the packaging inside the
+  transaction, not from the line on screen, and compare (R20).
+- **The cost per pack is not stored.** `purchase_lines` keeps `base_unit_cost` (rounded) and `subtotal`
+  (exact); the pack cost is `subtotal / packaging_quantity`, which is exact because `subtotal` is
+  `packaging_quantity × pack cost`.
+- **`stock_movements` has no `user_id`.** Who brought the stock in is on the purchase (`reference_id`).
+- **No feature listens to `CurrentUser.changes` today, and R5 does not need to.** Signing out redirects to
+  `/sign-in`, outside the shell, so a page-scoped bloc goes with it. Do not register the bloc as a singleton.
+- **`AppShell.tabs`** (`lib/core/navigation/app_shell.dart`) lists the tab names in branch order; the router's
+  branches (`lib/core/navigation/app_router.dart`) get the sixth. Check that six tabs fit the bar at 1366×768.
+- `Money.maxCentimos` is 99,999,999. `TextLimits` has no category for a document number; `documentNumber = 20`
+  is new (the 20 of `phone` is a phone's), with its line in BR-119.
+- `AmountField` has no error text of its own; the amount text in the table is the one `CashStrings` and
+  `SalesStrings` already carry, copied into `PurchasesStrings`.
+- The text "El código {barcode} está en más de un producto…" mirrors `SalesStrings.barcodeDuplicated`; the
+  purchase gets its own copy, since the feature cannot import `SalesStrings`.
+
+## Changes
