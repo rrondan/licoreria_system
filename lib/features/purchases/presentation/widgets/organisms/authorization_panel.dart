@@ -24,7 +24,8 @@ class AuthorizationPanel extends StatefulWidget {
 
   final String administratorName;
 
-  /// As the bloc holds it: emptied after a wrong PIN.
+  /// As the bloc holds it: emptied after a wrong PIN, and the field keeps the
+  /// keyboard so she types again without a click.
   final String pin;
   final bool checking;
   final String? errorMessage;
@@ -47,7 +48,11 @@ class _AuthorizationPanelState extends State<AuthorizationPanel> {
     super.didUpdateWidget(oldWidget);
     if (_controller.text != widget.pin) {
       _controller.text = widget.pin;
-      _focus.requestFocus();
+      // After the frame: the field was disabled while the PIN was checked,
+      // and a disabled field refuses the keyboard.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
     }
   }
 

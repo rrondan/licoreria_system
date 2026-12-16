@@ -256,6 +256,50 @@ void main() {
       expect(searchField(), findsNothing);
     });
 
+    testWidgets('BR-117: a wrong PIN empties the field and keeps the '
+        'keyboard in it', (tester) async {
+      // Answered later, so a frame is drawn while the PIN is checked and the
+      // field is disabled.
+      final answer = Completer<Result<AdministratorAuthorization, AppError>>();
+      when(
+        () => administratorPin.authorize(
+          administratorId: any(named: 'administratorId'),
+          pin: '9999',
+        ),
+      ).thenAnswer((_) => answer.future);
+      await pumpPage(tester, user: signedInAssistant());
+      final field = find.byType(TextField);
+      final button = find.widgetWithText(
+        FilledButton,
+        PurchasesStrings.authorize,
+      );
+
+      await tester.enterText(field, '9999');
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(tester.widget<TextField>(field).enabled, isFalse);
+      answer.complete(
+        const Error(
+          AppError.business(
+            message: AppStrings.wrongPin,
+            code: 'BR-111',
+            context: 'checkPin',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(AppStrings.wrongPin), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      tester.testTextInput.enterText('1234');
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, '1234');
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    });
+
     testWidgets('a right PIN opens the purchase, authorized by her', (
       tester,
     ) async {
