@@ -1262,7 +1262,7 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
-### 2026-12-16 — Merchandise intake: twenty-seven questions answered (open question 12 closed)
+### 2026-12-16 — Merchandise intake: twenty-nine questions answered (open question 12 closed)
 
 **Closed, because a purchase after a stocktake would have averaged its cost with the counted stock's 0**: 100 units
 counted and 10 bought at S/ 3.00 give S/ 0.27, and every product of the store starts with counted stock. The project
@@ -1274,21 +1274,28 @@ owner decided, on `phase-4/merchandise-intake`, every question as recommended:
    free purchase over a cost above 0 is averaged and lowers it. The alternatives added work on go-live day (a cost
    on the first count) or a column. Written into BR-61, §7 of `01-data-model.md` and INV-20.
 
-The other twenty-six — the rounding, the warning before and after, the Compras tab and the assistant's
+The other twenty-eight — the rounding, the warning before and after, the Compras tab and the assistant's
 authorization, the document, what a purchase refuses, the empties handed to the supplier, correcting a purchase
 recorded wrong, the "Producto" label over each line's name, the one earlier blocker of `/review-architecture` the
 branch accepts (D29), the three gaps its first QA run found (Enter in a line's "Empaques" goes to its "Costo por
 empaque", a wrong PIN leaves the authorization's field empty with the keyboard still in it, and every error on a
-line is read whole at 1366×768), and the rest — are in `docs/specs/merchandise-intake.md`, "Decisions", with their
-reasons. The ones that change a rule are written into BR-61, BR-66, BR-115 and BR-119; the two left open are items 9
-and 10 of "Rules not yet decided". A sale of a product with no cost yet is open question 13. The count said
-twenty-two until the "Producto" label and D29 were decided the same day, while it was built, then twenty-four until
-the QA run's three were decided the same day, before it was merged. The QA run found the "Empaques" error drawn cut
-as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the error reads in two lines. It also
-found the two keyboard gaps. Enter in a line's "Empaques" now asks for that line's "Costo por empaque" itself,
-since `TextInputAction.next` alone left the keyboard nowhere on Windows; and after a wrong PIN the authorization's
-field takes the keyboard back once it is enabled again, after the frame, where before it asked while still disabled
-and was refused. A page test pins each.
+line is read whole at 1366×768), the two its second QA run found (the packaging picker shows when it has the
+keyboard, and choosing a packaging takes the keyboard to that line's "Empaques"), and the rest — are in
+`docs/specs/merchandise-intake.md`, "Decisions", with their reasons. The ones that change a rule are written into
+BR-61, BR-66, BR-115 and BR-119; the two left open are items 9 and 10 of "Rules not yet decided". A sale of a
+product with no cost yet is open question 13. The count said twenty-two until the "Producto" label and D29 were
+decided the same day, while it was built, then twenty-four until the first QA run's three were decided the same day,
+before it was merged, then twenty-seven until the second QA run's two were decided the same day. The first QA run
+found the "Empaques" error drawn cut as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the
+error reads in two lines. It also found the two keyboard gaps. Enter in a line's "Empaques" now asks for that line's
+"Costo por empaque" itself, since `TextInputAction.next` alone left the keyboard nowhere on Windows; and after a
+wrong PIN the authorization's field takes the keyboard back once it is enabled again, after the frame, where before
+it asked while still disabled and was refused. A page test pins each. The second QA run found that the packaging
+picker showed no sign of the keyboard, so adding a product again with no packaging chosen sent the keyboard there
+unseen, and that choosing a packaging left the keyboard on the picker. The picker's decorator now takes the picker's
+focus state, as `DropdownButtonFormField` does, so it draws the theme's focus border; and choosing a packaging, by
+mouse or by keyboard, asks for that line's "Empaques" after the frame, keeping the packs already typed. A page test
+pins each.
 
 With the assistant's authorization written, the BR-115 item that the users and PIN slice left under "What is
 half-finished" — "Purchases do not exist yet, so neither does the administrator's PIN typed on the spot." — is
