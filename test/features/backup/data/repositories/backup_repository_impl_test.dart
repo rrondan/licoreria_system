@@ -55,6 +55,10 @@ void main() {
     context: null,
   );
 
+  /// What the stick receives when the copy here was just made.
+  UsbCopy copiedNow({String? problem}) =>
+      (takenAt: clock.now(), problem: problem);
+
   When<Future<String?>> whenStoring() => when(
     () => files.store(
       businessDay: any(named: 'businessDay'),
@@ -87,7 +91,7 @@ void main() {
       return null;
     });
     when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
-        .thenAnswer((_) async => null);
+        .thenAnswer((_) async => copiedNow());
     when(settings.lastUsbCopyAt).thenAnswer((_) async => usbCopyAt);
     when(() => settings.saveLastUsbCopy(any())).thenAnswer((call) async {
       usbCopyAt = call.positionalArguments.single as DateTime;
@@ -185,7 +189,7 @@ void main() {
       final seen = await listen();
       whenStoring().thenAnswer((_) async => 'en uso');
       when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
-          .thenAnswer((_) async => 'en uso en el USB');
+          .thenAnswer((_) async => copiedNow(problem: 'en uso en el USB'));
 
       // Act
       final results = [
@@ -223,6 +227,27 @@ void main() {
     verifyNever(() => settings.saveLastUsbCopy(any()));
   });
 
+  test('BR-125: an old copy that reaches the stick should count from when it '
+      'was made, not from when it was sent', () async {
+    // Arrange — no copy could be made here for 8 days, and the stick missed
+    // the last one.
+    final eightDaysAgo = tenAm.subtract(const Duration(days: 8));
+    copies = [eightDaysAgo];
+    when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
+        .thenAnswer((_) async => (takenAt: eightDaysAgo, problem: null));
+    final seen = await listen();
+
+    // Act
+    final result = await repository.copyToUsb(knownStick);
+    await pumpEventQueue();
+
+    // Assert — what the stick holds is 8 days old: the week is still gone.
+    expect(result.errorOrNull, isNull);
+    expect(seen.last.lastUsbCopyAt, eightDaysAgo);
+    expect(seen.last.isUsbDue, isTrue);
+    expect(seen.last.usbFailure, isNull);
+  });
+
   test('BR-125: a copy that did not reach the stick should still be said after '
       'the app starts again, until one works', () async {
     // Arrange
@@ -236,7 +261,7 @@ void main() {
     expect((await repository.usbFailure()).dataOrNull, 'lleno');
 
     when(() => files.copyNewestTo(knownStick, today: any(named: 'today')))
-        .thenAnswer((_) async => null);
+        .thenAnswer((_) async => copiedNow());
     await repository.copyToUsb(knownStick);
     expect((await repository.watchStatus().first).usbFailure, isNull);
     repository = startApp();

@@ -8,6 +8,10 @@ import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 import 'package:licoreria_system/features/backup/domain/entities/usb_drive.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+/// A copy put on a stick: when it was made, which is what the stick holds, and
+/// which old copies there could not be deleted and why, for the log.
+typedef UsbCopy = ({DateTime takenAt, String? problem});
+
 /// The folder of copies: `licoreria-2026-12-12.sqlite`, one per business day,
 /// the last [retainedDays] — BR-123. The same on a USB stick (BR-124).
 ///
@@ -65,16 +69,17 @@ class BackupFilesDataSource {
   );
 
   /// Puts the newest copy up to [today] on [drive], creating its folder the
-  /// first time. Answers the same as [store].
+  /// first time. Answers when that copy was made, which is days ago if no new
+  /// one could be made since, and what [store] answers.
   ///
   /// Off the main isolate, all of it: creating the folder on a real stick took
   /// ten seconds, with the app frozen meanwhile (2026-12-13).
-  Future<String?> copyNewestTo(UsbDrive drive, {required DateTime today}) {
+  Future<UsbCopy> copyNewestTo(UsbDrive drive, {required DateTime today}) {
     final source = directory;
     return Isolate.run(() => _copyNewest(source, drive.root, today));
   }
 
-  static Future<String?> _copyNewest(
+  static Future<UsbCopy> _copyNewest(
     Directory directory,
     String root,
     DateTime today,
@@ -90,15 +95,17 @@ class BackupFilesDataSource {
         context: 'copyNewestTo',
       );
     }
-    return _replace(
+    final takenAt = newest.lastModifiedSync();
+    final problem = await _replace(
       directoryOn(root),
       name: _nameIn(newest),
       today: today,
-      takenAt: newest.lastModifiedSync(),
+      takenAt: takenAt,
       write: (destination) => _copyInto(destination, newest),
       failedMessage: BackupStrings.usbCopyFailed,
       fullMessage: BackupStrings.usbFull,
     );
+    return (takenAt: takenAt, problem: problem);
   }
 
   /// Not `File.copy`: on Windows it writes under a name of its own first, and a
