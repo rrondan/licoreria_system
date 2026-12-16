@@ -43,8 +43,10 @@ in Catálogo, before C1:
    - Ron Cartavio 750ml: "Caja x12", factor 12.
    - Gaseosa Guaraná 1.5L: "Paquete x6", factor 6.
    - Cerveza Pilsen 305ml: "Caja x24", factor 24.
-3. "Nuevo producto": name "Ron Demo 1L", category Ron, its "Unidad" with barcode 9990000000110 and price
-   S/ 25.00, and "Agregar presentación" "Caja x6", factor 6, no barcode, no price, "Tipo" "Solo compra". Save it.
+3. "Nuevo producto" opens "Alta rápida", which asks only what a sale needs: "Código escaneado" 9990000000110,
+   "Nombre" Ron Demo 1L, "Categoría" Ron, "Precio" 25.00, "Permite frío" off, then "Guardar". Then "Editar" Ron
+   Demo 1L, "Agregar presentación" "Caja x6", factor 6, no barcode, no price, "Tipo" "Solo compra", then
+   "Guardar presentación" and "Guardar".
 
 Expected:
 - Every save says it was saved, and the catalog lists "Ron Demo 1L" with stock 0. No stock and no price of the
@@ -82,7 +84,8 @@ Expected:
   administrador. Que escriba su PIN para autorizar esta compra.", the field "PIN de Dueña Demo" and "Autorizar",
   disabled. There is no document, no search field, no line, no total and no cost anywhere.
 - Step 2: the field never holds a letter, and "Autorizar" is still disabled with three digits.
-- Step 3: "PIN incorrecto. Vuelve a intentar." under the field; the panel stays.
+- Step 3: "PIN incorrecto. Vuelve a intentar." under the field; the panel stays. The field is empty and still has
+  the keyboard: the cursor blinks in it, and digits typed at once, with no click, go into it.
 - Step 4: Dueña Demo has `failed_pin_attempts` 1.
 - Step 5: the purchase opens as in C1, with "Autorizada por Dueña Demo" beside "Nueva compra".
 - Step 6: Dueña Demo has `failed_pin_attempts` 0.
@@ -161,17 +164,20 @@ Expected:
 
 ### C7: A second scan, a second line, a wrong line, and leaving the tab
 
-Rule: BR-03, F5, ADR-0039, and the spec: a product added again goes to its line
+Rule: BR-03, F5, ADR-0038, ADR-0039, and the spec: a product added again goes to its line, Enter moves along the
+line, and every error on a line is read whole
 
 1. Scan 7750182002016 again. Take a screenshot.
 2. Scan 7750182002016 once more. Take a screenshot.
 3. Press "Quitar" on the line added in step 1.
-4. Empty the search field, type Guaraná and press Enter. Open its "Empaque" picker and take a screenshot; close
-   it with Esc.
+4. Empty the search field, type Guaraná and press Enter. Take a screenshot.
 5. Empty the search field, type Guaraná and press Enter again. Take a screenshot.
 6. Press "Registrar compra". Take a screenshot.
-7. Choose "Paquete x6 (6 u.)", type 0 in "Empaques". Take a screenshot.
-8. Type 2 in "Empaques" and 12.00 in "Costo por empaque".
+7. Press "Quitar" on the Guaraná line, and scan 7751271008018. Open the Guaraná line's "Empaque" picker and take
+   a screenshot; choose "Paquete x6 (6 u.)". Type 0 in the Guaraná line's "Empaques". Press "Registrar compra".
+   Take a screenshot.
+8. In the Guaraná line's "Empaques" type 2 in place of the 0 and press Enter. Type 12.00, the cost, and press
+   Enter. Take a screenshot.
 9. Open "Venta", then "Compras" again. Take a screenshot.
 
 Expected:
@@ -179,14 +185,18 @@ Expected:
   packaging.
 - Step 2: no third line: the keyboard goes to the "Empaques" of the Unidad line.
 - Step 3: that line goes; the six-pack line stays as it was.
-- Step 4: a line "Gaseosa Guaraná 1.5L" with no packaging chosen. The picker lists "Unidad (1 u.)" then "Paquete
-  x6 (6 u.)".
+- Step 4: a line "Gaseosa Guaraná 1.5L" with no packaging chosen.
 - Step 5: no second Guaraná line: the keyboard goes to the "Empaque" of the Guaraná line, which still has no
   packaging chosen.
 - Step 6: nothing is recorded. Under the Guaraná line's fields: "Elige el empaque.", "Escribe cuántos empaques
-  llegaron." and "Escribe el costo del empaque.". The Pilsen line shows no error.
-- Step 7: "Elige el empaque." is gone at once, and "Escribe cuántos empaques llegaron." stays for 0.
-- After step 8 the errors are gone, the Guaraná line shows "Costo por unidad: S/ 0.00 → S/ 2.00", and the total
+  llegaron." and "Escribe el costo del empaque.", each read whole on screen: none is cut or ends in "…". The
+  Pilsen line shows no error.
+- Step 7: the scan adds a Guaraná line with "Unidad (1 u.)" chosen. Its picker lists "Unidad (1 u.)" then
+  "Paquete x6 (6 u.)". After "Registrar compra" nothing is recorded, and under the Guaraná line "Escribe cuántos
+  empaques llegaron." (0 is not a count) and "Escribe el costo del empaque.", each read whole.
+- Step 8: "Escribe cuántos empaques llegaron." goes as soon as the 2 is typed. Enter after the 2 puts the keyboard
+  in the Guaraná line's "Costo por empaque", so the 12.00 lands there; Enter after the cost puts it back in the
+  search field. The errors are gone, the Guaraná line shows "Costo por unidad: S/ 0.00 → S/ 2.00", and the total
   is S/ 108.00.
 - Step 9: the purchase is as it was: "Factura", F001-000123, both lines and their figures.
 
@@ -295,7 +305,8 @@ the `verify` skill it proves only that every step can be done, and its time does
 
 Expected:
 - `t1` was taken **less than 10 minutes** after `t0`, by the two files' times. Write both times down.
-- After each Enter on a cost, the keyboard is back in the search field for the next scan.
+- After each Enter on the packs, the keyboard is in that line's "Costo por empaque"; after each Enter on a cost,
+  it is back in the search field for the next scan.
 - Before recording the total is S/ 788.40.
 - `t1` shows "Compra registrada · S/ 788.40" and ten products, one line each:
   - Cerveza Pilsen 650ml retornable: 96 → 120, S/ 0.00 → S/ 3.50
