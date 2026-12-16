@@ -43,7 +43,7 @@ What it builds on:
 | R8 | A barcode on no packaging, or only on a deleted product's, adds nothing; the field keeps the code and says it is not in the catalog. | *P7* | widget test |
 | R9 | A barcode or a name that leads to an inactive product adds nothing, with its message. An active product with no active packaging of type `purchase` or `both` adds nothing, with its own message. | *P8* | widget test |
 | R10 | Otherwise a line is added for the product. When the barcode belongs to an active packaging of type `purchase` or `both`, that packaging is chosen; otherwise — a name, or a barcode on an inactive or `sale`-only packaging — none is chosen. The line's picker lists the product's active packagings of type `purchase` or `both`, each with its factor, ordered by factor and then by name. With exactly one, it is chosen on its own. | BR-03, BR-01 | widget test |
-| R11 | Adding a product and packaging already on the purchase adds no second line: it takes her to that line's packs. The same product in another packaging is a line of its own. | *P12* | bloc test |
+| R11 | Adding a product and packaging already on the purchase adds no second line: it takes her to that line's packs. Adding a product that already has a line with no packaging chosen, again with none chosen, takes her to that line's packaging. The same product in another packaging is a line of its own. **Choosing on a line's picker a packaging that another line of the same product already has is allowed**: the two lines stay apart, are recorded as two `purchase_lines` rows, and R21 averages them together. | *P12*, *P18* | bloc test |
 | R12 | Each line takes how many packs arrived — a whole number from 1 to 999,999 — and the cost **per pack**, read as BR-120 says, up to `Money.maxCentimos`. The cost may be S/ 0.00 if she types it; an empty cost is refused. The use case checks both again. | BR-01, BR-119, BR-120, *P9* | unit test, widget test |
 | R13 | Each line shows, as she types: the units that come in (`packs × factor`), the cost per unit (*P3*), the line's subtotal (`packs × cost per pack`, exact), and the product's **current cost per unit** and the one it will have after this purchase, from the figures on screen. | F5 2d, BR-61, *P11* | widget test |
 | R14 | The purchase shows its total, the sum of the line subtotals, over "Compáralo con el documento del proveedor". A line subtotal, or the total, over `Money.maxCentimos` is refused with its message. | F5 3 | unit test |
@@ -143,6 +143,7 @@ decided the same day.
 | P15 | Does the authorization expire? | **No.** It ends when the purchase is discarded, when "Nueva compra" is taken after recording, and on "Cambiar usuario". | BR-115 speaks of "that one purchase", not of a time; a purchase is written calmly (F5). |
 | P16 | Does the purchase's search field take a quantity before a scan (`6*`, digits then a scan)? | **No.** The packs are typed on each line; what is typed before a scan is part of the search. | The quantity of a purchase is in packs, not units, and has its own field; only the scan-or-typing distinction moves to `core/`. |
 | P17 | What does the authorization panel do with a PIN shorter than 4 digits? | **"Autorizar" stays disabled until 4 digits are typed.** No text of its own; a shorter PIN is never checked and never counts towards BR-117. | As sign-in does: it checks the PIN only on the fourth digit. |
+| P18 | R11 left two cases: a product added again while its line has no packaging chosen, and a packaging chosen on the picker that another line of the same product already has. | **The first goes to the existing line; the second is allowed**, and the two lines stay apart. | The first is P12 again. The second needs no text, R19, R21 and R24 still hold, and it lets her record a free pack (*bonificación*, *P9*) on a line of its own, apart from the paid ones. |
 
 ## Out of scope
 
@@ -239,3 +240,8 @@ decided the same day.
   PIN has 4 digits, and a shorter PIN is never checked nor counted towards BR-117. The build's plan found that
   the spec had no behaviour for a short PIN (`/rr-dev:build-spec`, run `wf_82ee3b6d-12f`). Decided by the owner
   the same day.
+
+- **2026-12-16** — Rewrote R11 and added decision P18: a product added again while its line has no packaging
+  chosen goes to that line, and choosing on the picker a packaging another line of the same product already has
+  is allowed, the two lines kept apart. The build's plan found R11 silent on both (`/rr-dev:build-spec`, run
+  `wf_568bc1a8-d4f`). Decided by the owner the same day.
