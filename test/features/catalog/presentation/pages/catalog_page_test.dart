@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -665,6 +666,41 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(CatalogStrings.countProduct), findsNothing);
+    });
+
+    testWidgets('a count that is saved should go to the product, close the '
+        'dialog and say the product by name', (tester) async {
+      // Arrange
+      shows();
+      when(() => repository.recordStocktake('prod-1', 30))
+          .thenAnswer((_) async => const Success(22));
+      await pumpCatalog(tester);
+      await tester.tap(countButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        ),
+        '30',
+      );
+
+      // Act
+      await tester.tap(find.text(CatalogStrings.saveStocktake));
+      await tester.pumpAndSettle();
+
+      // Assert
+      verify(() => repository.recordStocktake('prod-1', 30)).called(1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.text(
+          AppStrings.replace(CatalogStrings.stocktakeSaved, {
+            'name': 'Cerveza Pilsen 650ml retornable',
+            'count': '30',
+          }),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('ADR-0039: a failing save should keep the dialog open with the '

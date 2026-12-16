@@ -833,7 +833,13 @@ void main() {
             .thenAnswer((_) async => result);
 
     Future<void> count(CatalogBloc bloc) async {
-      bloc.add(const CatalogEvent.stocktakeSubmitted('p-pilsen', 30));
+      bloc.add(
+        const CatalogEvent.stocktakeSubmitted(
+          'p-pilsen',
+          'Cerveza Pilsen 650ml',
+          30,
+        ),
+      );
       await tick();
     }
 
@@ -888,6 +894,26 @@ void main() {
       // Assert
       expect(noticeOf(bloc), saved);
       expect(bloc.state.isSavingCount, isFalse);
+    });
+
+    test('should still answer the dialog and say the count when the product '
+        'left the list while it was saved', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      final saving = Completer<Result<int, AppError>>();
+      when(() => repository.recordStocktake('p-pilsen', 30))
+          .thenAnswer((_) => saving.future);
+      await count(bloc);
+
+      // Act — the list no longer has it when the count is saved.
+      catalog.add([cusquena]);
+      await tick();
+      saving.complete(const Success(22));
+      await tick();
+
+      // Assert — the name is the one the dialog showed.
+      expect(bloc.state.isSavingCount, isFalse);
+      expect(noticeOf(bloc), saved);
     });
 
     test('should say there was no difference', () async {

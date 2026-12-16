@@ -72,9 +72,11 @@ sealed class CatalogEvent with _$CatalogEvent {
   ) = CatalogProductActiveToggled;
 
   /// She counted a product and saved: its stock is to become [countedUnits]
-  /// (BR-65).
+  /// (BR-65). [productName] is the one the dialog showed, for the notice: the
+  /// product may have left the list by the time the count is saved.
   const factory CatalogEvent.stocktakeSubmitted(
     String productId,
+    String productName,
     int countedUnits,
   ) = CatalogStocktakeSubmitted;
 }

@@ -328,6 +328,7 @@ Decided by the project owner on 2026-12-14:
 - **A product's first count is `opening_stock`**, with no reason: the product has no `opening_stock`
   movement yet. A later count is an `adjustment`, with reason "stocktake", so the first count is
   never confused with a later correction.
+- **Only active products are counted.** An inactive one is counted after reactivating it.
 
 **BR-66 — Warning when price falls below cost.**
 If after a purchase any packaging's `price` ends up below the new `average_cost` scaled by the

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -35,9 +35,9 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 (PR #31, `bc49e17`). **The stocktake (BR-65) was merged on 2026-12-15** (PR #32, `d9db652`): "Contar" in the
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
 suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
-follow-up to the second audit of PR #28 (D23.7, D23.8) is on `phase-3/backup-second-audit-follow-up` (PR #35). Its
-audit, on 2026-12-16, blocked on one finding, fixed on the same branch, and left D23.11. Its second found nothing
-blocking, and its three suggestions were taken on the same branch too.
+follow-up to the second audit of PR #28 (D23.7, D23.8) was merged on 2026-12-16 (PR #35, `d124fcd`), its three
+audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 is closed on
+`phase-3/stocktake-audit-follow-up`.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -48,8 +48,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1967 passing, 0 failing**, across 231 test files (2026-12-16, on Windows, on
-  `phase-3/backup-second-audit-follow-up` with the audit of PR #35 answered; 1965 as it went up for review; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
+- `flutter test`: **1972 passing, 0 failing**, across 231 test files (2026-12-16, on Windows, on
+  `phase-3/stocktake-audit-follow-up` with the audit of PR #36 answered; 1971 as it went up for review; 1967 on `phase-3/backup-second-audit-follow-up` with the audit of PR #35 answered; 1965 as it went up for review; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
   it; 1926 across 228 on
   `phase-3/installer-audit-follow-up` with PR #30 in it; 1920 across 226 on `catalog/pending-review` as it was merged; 1897 across 227 before that merge; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
@@ -583,22 +583,23 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Seventeen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Sixteen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
-PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the second
-PR #30 audit) and D28 (2026-12-15, by the PR #32 audit). D18 and D19 were opened and closed on
-2026-12-12, D22 on 2026-12-12 and 2026-12-13, and D26 on 2026-12-14 and 2026-12-15. D4 gained a row on 2026-12-11 (the sales widgets,
+(opened the same day by the tab's QA, two screen details), and five opened since: D21 (2026-12-12, "Olvidé mi
+PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14) and D27 (2026-12-14, by the
+second PR #30 audit). D18 and D19 were opened and closed on
+2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
+2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
-had stayed at eleven while D21 to D28 were opened. D1 and
+had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -962,7 +963,10 @@ It found nothing blocking, and the four hold. None was seen failing.
 | D27.3 | Other fixtures share the default packaging between products (`catalog_bloc_test.dart`, `catalog_filter_bar_test.dart`). It hides no bug today. | One packaging for each product. |
 | D27.4 | The note of ADR-0038 does not say that, when the view is left empty, the saved product stays selected. | One sentence in that note. |
 
-### D28 — What the audit of PR #32 suggested and was left — opened 2026-12-15
+### ~~D28 — What the audit of PR #32 suggested and was left~~ — opened 2026-12-15, closed 2026-12-16
+
+**Closed 2026-12-16** on `phase-3/stocktake-audit-follow-up`, the three of them; see Decisions made. The record as
+it was opened:
 
 It found nothing blocking, and the three hold. **To take in Phase 3**, decided by the developer on 2026-12-15. They
 were read in the code: no screen reaches any of them today.
@@ -982,8 +986,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit again and merge `phase-3/backup-second-audit-follow-up` (PR #35: D23.7, D23.8, and the answer to its first
-audit), then take D28, before the first installation at the store.** What is installed there has to come from `main` since `d9db652`: before it there is no
+**Audit and merge `phase-3/stocktake-audit-follow-up` (D28), before the first installation at the store.** With it,
+nothing that was planned in code is left before the trip. What is installed there has to come from `main` since `d9db652`: before it there is no
 way to type the opening quantities, and `main` since `bc49e17` refuses a newer database. With D26 merged, opening
 the app right after closing it no longer depends on how long the process takes to end once its window is gone,
 unless that takes more than 10 s. It
@@ -1000,7 +1004,12 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-15:** the step this section asked for before, "audit and merge
+**Done 2026-12-16:** the step this section asked for before, "audit again and merge
+`phase-3/backup-second-audit-follow-up` (PR #35: D23.7, D23.8, and the answer to its first audit), then take D28,
+before the first installation at the store", in part. PR #35 was merged into `main` as `d124fcd`, after three
+audits; D28 is closed on `phase-3/stocktake-audit-follow-up`, still to audit and merge.
+
+**Done 2026-12-15:** the step before that one, "audit and merge
 `phase-3/installer-second-audit-follow-up` (D26), before the first installation at the store. Then D23.7, D23.8 and
 D28", in part. PR #34 was merged into `main` as `e5def83`; D23.7 and D23.8 are closed on
 `phase-3/backup-second-audit-follow-up`, still to audit and merge, and D28 is still to be taken.
@@ -1193,6 +1202,29 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
+
+**Closed, because the stocktake is how the opening quantities are typed at the store, and a count must not land on
+a product that is not there to sell.** Taken in Phase 3, as the developer decided on 2026-12-15, on
+`phase-3/stocktake-audit-follow-up`, one commit each. Each test failed before its fix, for the reason the audit gave:
+
+1. **D28.1**: `CatalogLocalDataSource.recordStocktake` refuses an inactive product inside the transaction, with
+   `AppError.business` (`BR-65`) and "No se puede contar un producto inactivo." Before, the count was recorded.
+2. **D28.3**: it reads the product with `deletedAt IS NULL` and `getSingleOrNull()`, and refuses a deleted or unknown
+   one with "No se encontró el producto.", as `packagingNotFound` does for a packaging. Before, a deleted product was
+   counted, and an unknown id ended as an unexpected error with the general message.
+3. **D28.2**: `CatalogEvent.stocktakeSubmitted` carries the name the dialog showed, and the notice takes it from
+   there. Before, `singleWhere` over the loaded list threw when the product had left it, and the dialog waited for
+   an answer that never came.
+
+The two messages were approved by the developer on 2026-12-16. No screen reaches any of the three today: the button
+is hidden for inactive products, and deleted ones are not listed.
+
+**The audit of PR #36, on `f39c909`, found nothing blocking.** Its three suggestions held and were taken on the same
+branch, as the developer decided: the debt introduction said "six opened since" and named five; a page test now
+saves a count, checks the product id and finds the name in the notice, since the event takes two strings in a row;
+and BR-65 says that only active products are counted, which was decided on 2026-12-14 and written only here.
 
 ### 2026-12-16 — The audit of PR #35: a copy sent to the stick is dated when it was made
 

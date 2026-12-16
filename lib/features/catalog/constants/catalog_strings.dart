@@ -169,6 +169,10 @@ abstract final class CatalogStrings {
   static const String stocktakeUnchanged =
       'Sin diferencia: {name} sigue con {count} unidades.';
 
+  /// The refusal behind the hidden button: only active products are counted.
+  static const String stocktakeInactive =
+      'No se puede contar un producto inactivo.';
+
   // ------------------------------------------------------------ Product form
 
   static const String editProductTitle = 'Editar producto';
@@ -355,6 +359,9 @@ abstract final class CatalogStrings {
   /// longer has, which the UI never should — the list it acts on comes from
   /// the same stream this would contradict.
   static const String packagingNotFound = 'No se encontró la presentación.';
+
+  /// Defensive too: a product deleted, or never there, when it is counted.
+  static const String productNotFound = 'No se encontró el producto.';
 
   // ------------------------------------------------------------ Categories
 
