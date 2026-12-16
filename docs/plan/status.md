@@ -599,23 +599,23 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Sixteen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Seventeen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and five opened since: D21 (2026-12-12, "Olvidé mi
-PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14) and D27 (2026-12-14, by the
-second PR #30 audit). D18 and D19 were opened and closed on
+(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
+PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
+second PR #30 audit) and D29 (2026-12-16, by merchandise intake, a public method). D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
-had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed. D1 and
+had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -993,6 +993,22 @@ were read in the code: no screen reaches any of them today.
 | D28.2 | After a count is saved, `CatalogBloc._onStocktakeSubmitted` finds the product's name with `singleWhere` over the loaded list. If it is not there, it throws, and the dialog never gets its answer. | Taking the name from the event, or a lookup that cannot throw. |
 | D28.3 | `recordStocktake` reads the product with `getSingle()` and no `deletedAt` filter, so a deleted product could be counted. An unknown id throws inside the transaction; `guard` turns it into an unexpected `AppError`, with no message of its own. | Filtering `deletedAt`, and a refusal with its own message, with a test. |
 
+### D29 — `BaseLocalDataSource.mapSqliteException` is public and used only in its own file — opened 2026-12-16
+
+`/review-architecture` reports it as a blocker under "public declaration with no call site": the method is a
+public static (`lib/core/datasources/base_local_data_source.dart:121`), and its only callers are `guard` in the
+same file (lines 60 and 67) and its own test (`test/core/datasources/base_local_data_source_test.dart:34`). It has
+been public, and called only from its own file, since Phase 0 (`b2ebd10`); the backup (`40e2e4d`) added its second
+call there. It loses no data and shows no wrong text: the mapping is right and tested, only wider than it needs
+to be.
+
+It predates `phase-4/merchandise-intake` and is not changed there, decided by the owner on 2026-12-16 in the spec of
+merchandise intake: the change belongs to the data layer, not to the purchase, and is the one blocker that
+branch's check accepts.
+
+**Closes with:** making it private or library-private, and testing the mapping through `guard`, in a change of its
+own.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -1006,7 +1022,8 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 
 1. **Merchandise intake (F5)**, with the warning when a price falls below cost (BR-66). On
    `phase-4/merchandise-intake`, written, not yet merged. No schema change. Both of the phase's exit criteria fall
-   here; the timed one is the QA case "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`).
+   here; the timed one is the QA case "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`). Its
+   `/review-architecture` accepts one blocker that predates it, recorded as D29.
 2. **Suppliers.** Choosing one on a purchase comes with it; until then every purchase stores `supplier_id` NULL.
 3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63).
 4. **The restocking panel** by reorder level (BR-64).
