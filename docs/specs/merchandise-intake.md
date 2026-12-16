@@ -92,7 +92,7 @@ Every text is Spanish, as she reads it. The tab's name goes with the other tabs'
 | Inactive product | {product} está desactivado. Actívalo en Catálogo para comprarlo. |
 | No packaging can be bought | {product} no tiene un empaque de compra. Agrégalo en Catálogo. |
 | Empty purchase | Escanea una unidad del primer producto que llegó. |
-| Line columns | Producto · Empaque · Empaques · Costo por empaque · Unidades · Costo por unidad · Subtotal |
+| Line columns — each one labels its value on every line; "Producto" labels the product's name (*P23*) | Producto · Empaque · Empaques · Costo por empaque · Unidades · Costo por unidad · Subtotal |
 | Packaging choice | {packaging} ({factor} u.) |
 | Packaging not chosen | Elige el empaque. |
 | Packs empty or zero | Escribe cuántos empaques llegaron. |
@@ -151,6 +151,8 @@ decided the same day.
 | P20 | What does the "after" cost of R13, and the warning of R25, show while a line of the product is incomplete? | **The "after" counts only the product's valid lines.** With none valid, the line shows only the current cost ("Costo por unidad: S/ {before}") and no price-under-cost warning. | An invalid line cannot be recorded, so leaving it out is what would be written; the preview keeps up as she types. |
 | P21 | What does Compras show when it cannot read the products it can buy, or the active administrator? | **A text of its own: "No se pudo leer el catálogo. Sal de Compras y vuelve a entrar."**, in place of the purchase or of the authorization panel. | Every other feature has its own load-failed text, and the sale's reads the same way; the generic text is about saving, not reading. |
 | P22 | The PIN check moved to `core/` (Notes) takes its tests and the texts it raises. Do they count as "changed" under Done when 2? | **No.** Tests of moved code move to the mirrored path under `test/core/`, unchanged but for imports and the owner of a moved constant; every text the moved code raises (`wrongPin`, `pinLocked`, `userInactive`, `waitSeconds`, `waitMinutes`) moves to `AppStrings`, with no copy in `UsersStrings`. | `test/` mirrors `lib/` (CLAUDE.md), `core/` cannot import a feature's texts, and a copy kept in `UsersStrings` would be two literals of one text. A verifier read the earlier wording strictly and one round tried to undo the move. |
+| P23 | `PurchasesStrings.columnProduct` ("Producto") was defined but not shown: the line showed the product's name with no label. Is it shown, or removed? | **Shown**: it labels the product's name on every line, as the other columns label theirs. | The text table already lists it among the line's columns; a label nobody reads is a constant nobody uses (ADR-0034). |
+| P24 | `/review-architecture` reports a blocker that predates this branch: `BaseLocalDataSource.mapSqliteException` is public and used only in its own file and test (since `40e2e4d`, the backup). Is it fixed here? | **No.** It is recorded as debt in `status.md`, and it is the one blocker Done when 2 accepts. | It belongs to the backup's pull request; fixing it here would put a change unrelated to the purchase in this one. |
 
 ## Out of scope
 
@@ -174,7 +176,9 @@ decided the same day.
 1. Every requirement is met, and each one has a test that fails without it, or a QA case in
    `docs/qa/merchandise-intake.md`.
 2. The project's checks pass: those of `REVIEW.md` — `flutter analyze`, `tool/check_architecture.dart`,
-   `flutter test` — and `/review-architecture` reports no blockers. The sign-in and change-PIN tests pass
+   `flutter test` — and `/review-architecture` reports no blockers but one that predates this branch:
+   `BaseLocalDataSource.mapSqliteException`, public and used only in its own file and test since `40e2e4d`, which
+   is recorded as debt in `status.md` and not changed here (*P24*). The sign-in and change-PIN tests pass
    unchanged after the PIN check moves to `core/`: no test removed and no expectation changed. The only edit
    allowed in them is the owner of a moved constant (`UsersStrings.wrongPin` becomes `AppStrings.wrongPin`), and
    `UsersStrings` keeps no alias of it (*P19*). **The code that moves to `core/` takes its tests and its texts
@@ -197,7 +201,8 @@ decided the same day.
    - `docs/plan/status.md`: open question 12 moves to Decisions made with the date and the reason (*P1*); the
      partition of Phase 4 gains the empties handed to the supplier (*P2*); a new open question for Phase 5 —
      a sale of a product with no cost yet stores `base_unit_cost` 0 (BR-100), so the margin report would show
-     it at 100% margin, and every product starts that way; and the phase's progress.
+     it at 100% margin, and every product starts that way; a debt for `BaseLocalDataSource.mapSqliteException`
+     (*P24*); and the phase's progress.
    - `docs/qa/merchandise-intake.md`: the QA cases, including "Ten products in packs, timed" (R29).
 
 ## Notes for whoever builds it
@@ -273,3 +278,9 @@ decided the same day.
   mirrored path and every text it raises to `AppStrings`, with no copy in `UsersStrings`. The verifiers of the build
   (`/rr-dev:build-spec`, run `wf_9add5feb-c5a`) read the earlier wording as forbidding the moves, and one round
   began undoing them. Decided by the owner the same day.
+
+- **2026-12-16** — Added decisions P23 and P24. The line's "Producto" label is shown on every line, as the text
+  table already listed it. Done when 2 accepts one blocker of `/review-architecture` that predates this branch,
+  `BaseLocalDataSource.mapSqliteException`, recorded as debt in `status.md` instead (Done when 3 gains it). The
+  builder asked about the first, and found the second (`/rr-dev:build-spec`, run `wf_a48bdc71-fb5`). Decided by
+  the owner the same day.
