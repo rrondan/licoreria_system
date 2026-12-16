@@ -87,6 +87,28 @@ class PinCheckLocalDataSource extends BaseLocalDataSource {
     return _toUser(row);
   }, context: 'checkPin');
 
+  /// The active administrator, for the purchase's authorization panel to ask
+  /// for (BR-115). INV-24 always keeps one; with more than one, the first
+  /// created, so the panel names the same person every time.
+  Future<User> activeAdministrator() => guard(() async {
+    final row =
+        await (database.select(database.usersTable)
+              ..where(
+                (u) =>
+                    u.role.equals(UserRole.admin.name) &
+                    u.isActive.equals(true) &
+                    u.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (u) => OrderingTerm(expression: u.createdAt),
+                (u) => OrderingTerm(expression: u.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) throw _missing('activeAdministrator');
+    return _toUser(row);
+  }, context: 'activeAdministrator');
+
   Future<UsersTableData?> _liveRow(String userId) =>
       (database.select(database.usersTable)
             ..where((u) => u.id.equals(userId) & u.deletedAt.isNull()))
