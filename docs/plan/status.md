@@ -35,7 +35,8 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 (PR #31, `bc49e17`). **The stocktake (BR-65) was merged on 2026-12-15** (PR #32, `d9db652`): "Contar" in the
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
 suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
-follow-up to the second audit of PR #28 (D23.7, D23.8) is on `phase-3/backup-second-audit-follow-up`.
+follow-up to the second audit of PR #28 (D23.7, D23.8) is on `phase-3/backup-second-audit-follow-up` (PR #35). Its
+audit, on 2026-12-16, blocked on one finding, fixed on the same branch, and left D23.11.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -46,8 +47,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1965 passing, 0 failing**, across 231 test files (2026-12-15, on Windows, on
-  `phase-3/backup-second-audit-follow-up`; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
+- `flutter test`: **1967 passing, 0 failing**, across 231 test files (2026-12-16, on Windows, on
+  `phase-3/backup-second-audit-follow-up` with the audit of PR #35 answered; 1965 as it went up for review; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
   it; 1926 across 228 on
   `phase-3/installer-audit-follow-up` with PR #30 in it; 1920 across 226 on `catalog/pending-review` as it was merged; 1897 across 227 before that merge; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
@@ -891,7 +892,7 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 
 **D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. **D23.7
 and D23.8 closed 2026-12-15**, on `phase-3/backup-second-audit-follow-up`; see Decisions made. D23.3, D23.4, D23.6,
-D23.9 and D23.10 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
+D23.9 and D23.10 stay open, and so does D23.11, added 2026-12-16 by the audit of PR #35. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
 
 | # | What | Closes with |
 |---|---|---|
@@ -904,6 +905,7 @@ D23.9 and D23.10 stay open. The five of that audit held. None blocked, and the c
 | ~~D23.8~~, added 2026-12-14 by the second audit of PR #28, closed 2026-12-15 | After a check that could not read whether a copy is due, a "Copiar ahora" that works leaves the notice on the bar until the next check, an hour at most (`backup_repository_impl.dart`, `makeCopy`). | Clearing `_scheduleFailure` when a copy works, and a test. |
 | D23.9, added 2026-12-14 by the second audit of PR #28 | When the settings of the stick cannot be read for the status, the screen says so and the log has no reason. The folder and the cutoff are logged by the hourly check. | A log line where `watchStatus` throws the error again. |
 | D23.10, added 2026-12-14 by the second audit of PR #28 | An hourly retry that falls inside a "Copiar a USB" queues a second copy behind it. If she takes the stick out right after "Copiado", a failure shows until the next retry with the stick connected. | Asking `usbFailure()` after the running copy, and a test. |
+| D23.11, added 2026-12-16 by the audit of PR #35 | D23.7 does not cover a failure to read the cutoff: the retry to the stick reads it too, so nothing reaches the stick, and the reason kept for the stick ("stick full", say) is replaced by the database's (`backup_repository_impl.dart`, `copyToUsb` calls `_today()`). The bar does say a failure. It takes the database itself to fail. | A retry that does not need the cutoff, without naming the copies by calendar date (ADR-0030), and a test. |
 | ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
 
 **Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
@@ -975,8 +977,8 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/backup-second-audit-follow-up` (D23.7, D23.8), then take D28, before the first
-installation at the store.** What is installed there has to come from `main` since `d9db652`: before it there is no
+**Audit again and merge `phase-3/backup-second-audit-follow-up` (PR #35: D23.7, D23.8, and the answer to its first
+audit), then take D28, before the first installation at the store.** What is installed there has to come from `main` since `d9db652`: before it there is no
 way to type the opening quantities, and `main` since `bc49e17` refuses a newer database. With D26 merged, opening
 the app right after closing it no longer depends on how long the process takes to end once its window is gone,
 unless that takes more than 10 s. It
@@ -1187,6 +1189,30 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-16 — The audit of PR #35: a copy sent to the stick is dated when it was made
+
+**The audit of PR #35 blocked on one finding, B1, and it held: D23.7 opened it.** While no copy can be made on the
+PC, the retry D23.7 added sends the stick the newest copy there is, which can be days old, and `copyToUsb` saved it
+as a USB copy made now. "Respaldo" showed today under "Última copia en USB", and the 7 days of BR-125 counted again
+from today, while the stick held nothing newer than that old copy.
+
+**Decided: the old copy is still sent, since it is the newest there is, and what is saved is when it was made.**
+`BackupFilesDataSource.copyNewestTo` answers the `takenAt` of the copy it sent, and that is what
+`saveLastUsbCopy` keeps. After "Copiar a USB" or an automatic copy, the copy was just made, and nothing a person
+sees changes. Its test, in the repository, has a copy of 8 days ago: `lastUsbCopyAt` is that day and the notice is
+on. It failed before the fix, saving now.
+
+Its three suggestions held:
+
+1. **D23.7 does not cover a failure to read the cutoff**: the copy to the stick needs the business day to choose the
+   copy and to delete the old ones, and naming them by calendar date would go against ADR-0030. Recorded as D23.11
+   instead of redesigned. D23.7 holds for the other failures: the folder of copies, whether there is data, and the
+   last close.
+2. The comment in `makeCopy` gave a reason that is not so. It now gives BR-125's: a failure stays until a copy
+   works.
+3. Two tests of D23.7 set up something other than what they said: the retry while the copy here fails now has a
+   copy from yesterday, and the test that sends nothing to the stick says that no stick copy is missing there.
+
 ### 2026-12-15 — D23.7 and D23.8 closed: the first two suggestions of the second audit of PR #28
 
 **Closed, because the copies are what the store falls back on, and these two left a stick without its copy or the
@@ -1200,6 +1226,9 @@ gave:
    once instead of at the next check.
 
 D23.9 and D23.10, the other two suggestions of that audit, stay as debt.
+
+Amended 2026-12-16 by the audit of PR #35: the copy D23.7 sends is dated when it was made, and D23.7 does not cover a
+failure to read the cutoff (D23.11). See the entry of that day.
 
 ### 2026-12-15 — D26 closed: the four suggestions of the second audit of PR #31
 
