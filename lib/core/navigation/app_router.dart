@@ -21,6 +21,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_p
 import 'package:licoreria_system/features/customers/presentation/pages/customers_page.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/print_status_entry.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
+import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:licoreria_system/features/store/presentation/pages/store_settings_page.dart';
@@ -261,6 +262,19 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
               GoRoute(
                 path: '/customers',
                 builder: (context, state) => const CustomersPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              // F5. Both roles see the tab: the assistant records a purchase
+              // with the administrator's PIN (BR-115), and the page shows her
+              // only the authorization panel until then (BR-110). The page
+              // creates its bloc, so "Cambiar usuario", which leaves the
+              // shell, discards the purchase being written.
+              GoRoute(
+                path: '/purchases',
+                builder: (context, state) => const PurchasePage(),
               ),
             ],
           ),

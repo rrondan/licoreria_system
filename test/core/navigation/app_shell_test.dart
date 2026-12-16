@@ -48,7 +48,7 @@ void main() {
       return selected;
     }
 
-    testWidgets('should show the brand, the five tabs, the cash session and '
+    testWidgets('should show the brand, the six tabs, the cash session and '
         'the user, 56 px tall on n900', (tester) async {
       await pumpBar(tester);
 
@@ -69,6 +69,19 @@ void main() {
         ),
       );
       expect(material.color, AppColors.n900);
+    });
+
+    test('BR-115: Compras is the sixth tab, after Clientes, for both '
+        'roles', () {
+      expect(ShellBar.tabs, [
+        AppStrings.tabSale,
+        AppStrings.tabCatalog,
+        AppStrings.tabCash,
+        AppStrings.tabSales,
+        AppStrings.tabCustomers,
+        AppStrings.tabPurchases,
+      ]);
+      expect(AppStrings.tabPurchases, 'Compras');
     });
 
     testWidgets('the open tab is n0 and bold; the others n100', (tester) async {
