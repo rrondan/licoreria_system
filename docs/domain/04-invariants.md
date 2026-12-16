@@ -320,10 +320,13 @@ CHECK (type NOT IN ('shrinkage','adjustment','own_use','external_withdrawal') OR
 CHECK (average_cost >= 0)
 ```
 
-The code handles the negative-previous-stock case, where the weighted formula does not apply
-(BR-61).
+The code handles the zero-or-negative-previous-stock case **and the zero-cost case**, where the
+weighted formula does not apply (BR-61): with no stock, or with a previous cost of 0 (no cost yet),
+the new cost is the purchase's own. *Widened 2026-12-16 from "the negative-previous-stock case",
+when a cost of 0 came to mean no cost yet (BR-61).*
 
 **Test:** `INV-20: with negative previous stock, the cost becomes the purchase cost`
+(`test/features/purchases/data/datasources/purchases_local_data_source_test.dart`)
 **Phase:** 4
 
 ### INV-21 — `reference_type` is null or from the list

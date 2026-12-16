@@ -546,9 +546,23 @@ Returnables move through this same table: they are products.
 **Derivation rules**
 - `current_stock = SUM(base_quantity)` over the product's non-deleted movements.
 - A `recalculateStock()` command must exist that rebuilds the cache from the movements.
-- `average_cost` is recomputed **only** on movements of type `purchase`:
-  `new = (previous_stock × previous_cost + quantity × new_cost) / (previous_stock + quantity)`
-  If `previous_stock <= 0`, the new cost is simply `new_cost`.
+- `average_cost` is recomputed **only** by a purchase, once per product per purchase (BR-61):
+  `new = round((previous_stock × previous_cost + Σ subtotal) / (previous_stock + Σ base_quantity))`
+  The sums run over the product's lines in that purchase, using each line's exact `subtotal`
+  (packs × cost per pack) and its `base_quantity`. It is rounded **once**, half up, to the céntimo.
+  `previous_stock` and `previous_cost` are the product's `current_stock` and `average_cost` read
+  **before the purchase's first movement**, inside its transaction: each movement adds to
+  `current_stock`, so reading them later would average over the wrong stock.
+  If `previous_stock <= 0` **or `previous_cost = 0`** — no cost yet: counted stock, or only free
+  packs bought so far — `new = round(Σ subtotal / Σ base_quantity)`.
+  A line's `base_unit_cost` is the cost per pack ÷ the factor, rounded half up to the céntimo.
+  The cost per pack is not stored; it is `subtotal / packaging_quantity`, which is exact.
+  *Changed 2026-12-16, decided by the project owner (spec merchandise-intake). It used to read:
+  "`average_cost` is recomputed **only** on movements of type `purchase`:
+  `new = (previous_stock × previous_cost + quantity × new_cost) / (previous_stock + quantity)`.
+  If `previous_stock <= 0`, the new cost is simply `new_cost`." Averaging each line's rounded unit
+  cost carried a rounding error per unit, and an average with counted stock at cost 0 gave a cost
+  near 0.*
 
 **Indexes:** `product_id`, `occurred_at`, `(reference_type, reference_id)`.
 
