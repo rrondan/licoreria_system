@@ -116,6 +116,14 @@ abstract class CatalogRepository {
     returnableLinksByPackagingId,
   });
 
+  /// BR-65: records the count of [productId], leaving its stock at
+  /// [countedUnits], in one transaction (ADR-0024). Answers the difference
+  /// recorded, `0` when there was none and nothing was written.
+  Future<Result<int, AppError>> recordStocktake(
+    String productId,
+    int countedUnits,
+  );
+
   /// Toggles `products.is_active`. Reversible from the same screen — the
   /// shopkeeper's own decision (2026-08-16): deactivating hides the product
   /// from the POS grid and keeps its history, activating undoes exactly that.

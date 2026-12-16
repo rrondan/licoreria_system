@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
@@ -48,12 +50,35 @@ class CatalogPageBody extends StatelessWidget {
   const CatalogPageBody({required this.canEdit, super.key});
 
   /// `false` for the assistant: the catalog is read-only — list, stock and
-  /// prices, but not Nuevo producto, Editar, Carga masiva, Categorías or
-  /// Desactivar (decided 2026-12-09, BR-110, BR-113).
+  /// prices, but not Nuevo producto, Editar, Contar, Carga masiva, Categorías
+  /// or Desactivar (decided 2026-12-09, BR-110, BR-113).
   final bool canEdit;
 
   void _open(BuildContext context, String productId) {
     if (canEdit) context.go('/products/$productId/edit');
+  }
+
+  /// BR-65: the stocktake of [entry], in a dialog that stays open until the
+  /// count was recorded or refused.
+  void _count(
+    BuildContext context,
+    CatalogBloc bloc,
+    ProductWithPackagings entry,
+  ) {
+    showStocktakeDialog(
+      context,
+      productName: entry.product.name,
+      currentStock: entry.product.currentStock,
+      onSubmit: (units) async {
+        final settled = bloc.stream.settled(
+          (state) => state.isSavingCount,
+          orElse: () => bloc.state,
+        );
+        bloc.add(CatalogEvent.stocktakeSubmitted(entry.product.id, units));
+        final state = await settled;
+        return state == null ? AppStrings.notAnswered : state.countError;
+      },
+    );
   }
 
   @override
@@ -179,6 +204,13 @@ class CatalogPageBody extends StatelessWidget {
                       : () {
                           if (selected != null) {
                             _open(context, selected.product.id);
+                          }
+                        },
+                  onCount: !canEdit
+                      ? null
+                      : () {
+                          if (selected != null) {
+                            _count(context, bloc, selected);
                           }
                         },
                   onToggleActive: !canEdit

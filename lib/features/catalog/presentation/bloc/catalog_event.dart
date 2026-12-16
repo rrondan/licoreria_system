@@ -70,4 +70,11 @@ sealed class CatalogEvent with _$CatalogEvent {
     String productId,
     bool isActive,
   ) = CatalogProductActiveToggled;
+
+  /// She counted a product and saved: its stock is to become [countedUnits]
+  /// (BR-65).
+  const factory CatalogEvent.stocktakeSubmitted(
+    String productId,
+    int countedUnits,
+  ) = CatalogStocktakeSubmitted;
 }

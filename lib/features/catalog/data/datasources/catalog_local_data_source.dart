@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/search_text.dart';
@@ -22,13 +23,21 @@ import 'package:licoreria_system/features/catalog/domain/entities/product_with_p
 /// datasource broke while also abandoning the pattern entirely.
 @lazySingleton
 class CatalogLocalDataSource extends BaseLocalDataSource {
-  const CatalogLocalDataSource(super.database, this._clock, this._outbox);
+  const CatalogLocalDataSource(
+    super.database,
+    this._clock,
+    this._outbox,
+    this._inventory,
+  );
 
   /// What time it is; every timestamp written here comes from it.
   final Clock _clock;
 
   /// Each write's `sync_outbox` row, inside the same transaction (ADR-0029).
   final OutboxWriter _outbox;
+
+  /// The one writer of stock movements (BR-60, INV-18).
+  final InventoryLocalDataSource _inventory;
 
   /// Live products with their live packagings.
   ///
@@ -441,6 +450,45 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         payload: CatalogOutboxSerializer.returnableLink(link),
       );
     }
+  }
+
+  /// BR-65: brings the product's stock to [countedUnits] with one movement, and
+  /// answers the difference recorded.
+  ///
+  /// The difference is taken from the stock **inside this transaction**, so what
+  /// moved while she was counting does not leave the stock off her figure. With
+  /// none, nothing is written.
+  ///
+  /// The first count of a product is its `opening_stock`; a later one is an
+  /// `adjustment`, which carries a reason (INV-19). A deleted `opening_stock`
+  /// does not count.
+  Future<int> recordStocktake(String productId, int countedUnits) {
+    return transaction(() async {
+      final product = await (database.select(
+        database.productsTable,
+      )..where((row) => row.id.equals(productId))).getSingle();
+      final difference = countedUnits - product.currentStock;
+      if (difference == 0) return 0;
+
+      final openings =
+          await (database.select(database.stockMovementsTable)..where(
+                (row) =>
+                    row.productId.equals(productId) &
+                    row.type.equals('opening_stock') &
+                    row.deletedAt.isNull(),
+              ))
+              .get();
+      final isFirstCount = openings.isEmpty;
+
+      await _inventory.recordMovement(
+        productId: productId,
+        type: isFirstCount ? 'opening_stock' : 'adjustment',
+        baseQuantity: difference,
+        occurredAt: _now(),
+        reason: isFirstCount ? null : 'stocktake',
+      );
+      return difference;
+    }, context: 'recordStocktake');
   }
 
   /// Toggles `products.is_active`. No promotion logic: unlike a packaging, a

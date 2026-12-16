@@ -321,9 +321,13 @@ and the ones that lend themselves to covering shortfalls.
 **BR-64 — Reorder level alert.**
 An active product with `current_stock <= reorder_level` appears in the restocking panel.
 
-**BR-65 — A stocktake is recorded as an adjustment.**
-A count produces an `adjustment` movement for the difference, with reason "stocktake". Stock is
-never overwritten directly.
+**BR-65 — A stocktake is recorded as a movement.**
+A count produces a movement for the difference. Stock is never overwritten directly.
+Decided by the project owner on 2026-12-14:
+- **Only the administrator counts** (BR-110): a count can hide a shortfall, the reason BR-62 gives.
+- **A product's first count is `opening_stock`**, with no reason: the product has no `opening_stock`
+  movement yet. A later count is an `adjustment`, with reason "stocktake", so the first count is
+  never confused with a later correction.
 
 **BR-66 — Warning when price falls below cost.**
 If after a purchase any packaging's `price` ends up below the new `average_cost` scaled by the
@@ -525,7 +529,8 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
 - choose the receipt printer or print its test page (F10 steps 2 and 3, the "Impresora" screen).
   Decided by the developer on 2026-12-11: it is a setting of the PC, like the users;
 - correct the store's data (BR-121);
-- see the backups or make one by hand (BR-126).
+- see the backups or make one by hand (BR-126);
+- count a product's stock (BR-65). Decided by the project owner on 2026-12-14.
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on

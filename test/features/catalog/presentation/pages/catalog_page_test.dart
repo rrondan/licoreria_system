@@ -12,6 +12,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/catalog_page.dart';
@@ -20,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
 import '../../../../support/user_fixtures.dart';
+import '../../../../support/widget_host.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -64,6 +66,7 @@ void main() {
     final bloc = CatalogBloc(
       repository,
       SetProductActiveUseCase(repository, signedInAdmin()),
+      RecordStocktakeUseCase(repository, signedInAdmin()),
     )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
     await tester.pumpWidget(wrap(bloc, canEdit: canEdit));
@@ -587,6 +590,115 @@ void main() {
     // Assert
     expect(inTable(find.text('Por revisar')), findsOneWidget);
     expect(inPane(find.text('Por revisar')), findsOneWidget);
+  });
+
+  group('Contar (BR-65)', () {
+    void shows({bool isActive = true}) => when(() => repository.watchCatalog())
+        .thenAnswer(
+          (_) => Stream.value([
+            buildEntry(
+              product: buildProduct(currentStock: 8, isActive: isActive),
+            ),
+          ]),
+        );
+
+    final countButton = inPane(
+      find.widgetWithText(OutlinedButton, CatalogStrings.countProduct),
+    );
+
+    testWidgets('BR-110, BR-113: the administrator should see it between '
+        'Editar and Desactivar', (tester) async {
+      // Arrange
+      await loadAppFont(tester);
+      shows();
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert: an overflow at 1366×768 would have failed the pump.
+      final edit = tester.getRect(
+        inPane(find.widgetWithText(FilledButton, CatalogStrings.editProduct)),
+      );
+      final count = tester.getRect(countButton);
+      final deactivate = tester.getRect(
+        inPane(
+          find.widgetWithText(OutlinedButton, CatalogStrings.deactivateProduct),
+        ),
+      );
+      // Editar keeps what the other two leave: its label stays on one line.
+      expect(edit.height, count.height);
+      expect(
+        tester.getRect(inPane(find.text(CatalogStrings.editProduct))).width,
+        lessThan(edit.width),
+      );
+      expect(edit.right, lessThanOrEqualTo(count.left));
+      expect(count.right, lessThanOrEqualTo(deactivate.left));
+      expect(
+        deactivate.right,
+        lessThanOrEqualTo(tester.getRect(find.byType(CatalogDetailPane)).right),
+      );
+    });
+
+    testWidgets('BR-113: the assistant should not see it', (tester) async {
+      // Arrange
+      shows();
+
+      // Act
+      await pumpCatalog(tester, canEdit: false);
+
+      // Assert
+      expect(find.text(CatalogStrings.countProduct), findsNothing);
+    });
+
+    testWidgets('ADR-0038: an inactive product should not have it', (
+      tester,
+    ) async {
+      // Arrange
+      shows(isActive: false);
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert
+      expect(
+        inPane(find.text(CatalogStrings.reactivateProduct)),
+        findsOneWidget,
+      );
+      expect(find.text(CatalogStrings.countProduct), findsNothing);
+    });
+
+    testWidgets('ADR-0039: a failing save should keep the dialog open with the '
+        'error, and the stock as it was', (tester) async {
+      // Arrange
+      shows();
+      when(() => repository.recordStocktake(any(), any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(message: 'No se pudo.', code: null, context: 'x'),
+        ),
+      );
+      await pumpCatalog(tester);
+      await tester.tap(countButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        ),
+        '30',
+      );
+
+      // Act
+      await tester.tap(find.text(CatalogStrings.saveStocktake));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('No se pudo.'), findsOneWidget);
+      expect(
+        inPane(find.text('8 unidades', findRichText: true)),
+        findsOneWidget,
+      );
+    });
   });
 
   // Last on purpose: a loaded font stays loaded for the tests after it, and the

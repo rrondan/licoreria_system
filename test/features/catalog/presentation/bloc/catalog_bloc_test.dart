@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -39,6 +42,7 @@ void main() {
   CatalogBloc build() => CatalogBloc(
     repository,
     SetProductActiveUseCase(repository, signedInAdmin()),
+    RecordStocktakeUseCase(repository, signedInAdmin()),
   );
 
   /// Opens the BLoC and waits for the catalog to arrive, so each case below
@@ -799,6 +803,127 @@ void main() {
         await controller.close();
       },
     );
+  });
+
+  group('stocktakeSubmitted (BR-65)', () {
+    late StreamController<List<ProductWithPackagings>> catalog;
+
+    ProductWithPackagings pilsenWith(int stock) =>
+        pilsen.copyWith(product: pilsen.product.copyWith(currentStock: stock));
+
+    setUp(() {
+      catalog = StreamController<List<ProductWithPackagings>>();
+      addTearDown(catalog.close);
+      when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+    });
+
+    Future<void> tick() => Future<void>.delayed(Duration.zero);
+
+    Future<CatalogBloc> openWith(int stock) async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      await open(bloc);
+      catalog.add([pilsenWith(stock), cusquena]);
+      await tick();
+      return bloc;
+    }
+
+    void answers(Result<int, AppError> result) =>
+        when(() => repository.recordStocktake('p-pilsen', 30))
+            .thenAnswer((_) async => result);
+
+    Future<void> count(CatalogBloc bloc) async {
+      bloc.add(const CatalogEvent.stocktakeSubmitted('p-pilsen', 30));
+      await tick();
+    }
+
+    String? noticeOf(CatalogBloc bloc) => switch (bloc.state) {
+      CatalogReady(:final notice) => notice,
+      _ => null,
+    };
+
+    final saved = AppStrings.replace(CatalogStrings.stocktakeSaved, {
+      'name': 'Cerveza Pilsen 650ml',
+      'count': '30',
+    });
+
+    test('should keep the notice when the stream re-emits after it, until the '
+        'stock changes again', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      answers(const Success(22));
+
+      // Act
+      await count(bloc);
+      catalog.add([pilsenWith(30), cusquena]);
+      await tick();
+
+      // Assert
+      expect(noticeOf(bloc), saved);
+
+      // Act: a sale.
+      catalog.add([pilsenWith(29), cusquena]);
+      await tick();
+
+      // Assert
+      expect(noticeOf(bloc), isNull);
+    });
+
+    test('should say the new stock when the stream re-emitted first', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      final saving = Completer<Result<int, AppError>>();
+      when(() => repository.recordStocktake('p-pilsen', 30))
+          .thenAnswer((_) => saving.future);
+      await count(bloc);
+      expect(bloc.state.isSavingCount, isTrue);
+
+      // Act
+      catalog.add([pilsenWith(30), cusquena]);
+      await tick();
+      expect(bloc.state.isSavingCount, isTrue);
+      saving.complete(const Success(22));
+      await tick();
+
+      // Assert
+      expect(noticeOf(bloc), saved);
+      expect(bloc.state.isSavingCount, isFalse);
+    });
+
+    test('should say there was no difference', () async {
+      // Arrange
+      final bloc = await openWith(30);
+      answers(const Success(0));
+
+      // Act
+      await count(bloc);
+
+      // Assert
+      expect(
+        noticeOf(bloc),
+        'Sin diferencia: Cerveza Pilsen 650ml sigue con 30 unidades.',
+      );
+    });
+
+    test('should expose a refusal without blanking the list', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      answers(
+        const Error(
+          AppError.business(message: 'No se pudo.', code: null, context: 'x'),
+        ),
+      );
+
+      // Act
+      await count(bloc);
+
+      // Assert
+      expect(bloc.state, isA<CatalogReady>());
+      expect(bloc.state.countError, 'No se pudo.');
+      expect(bloc.state.isSavingCount, isFalse);
+      expect(bloc.state.allProducts, hasLength(2));
+      expect(noticeOf(bloc), isNull);
+    });
   });
 }
 

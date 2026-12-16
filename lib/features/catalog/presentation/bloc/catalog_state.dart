@@ -76,6 +76,16 @@ sealed class CatalogState with _$CatalogState {
     /// with it pre-filled, which needs the raw value, not the sentence built
     /// around it.
     @Default(null) String? notFoundBarcode,
+
+    /// Set with a count's [notice]: what it says, so that it goes once the
+    /// stock is something else (BR-65).
+    @Default(null) ({String productId, int units})? countedStock,
+
+    /// A count is being recorded.
+    @Default(false) bool isSavingCount,
+
+    /// Why the last count was refused. The stocktake's dialog says it.
+    @Default(null) String? countError,
   }) = CatalogReady;
 
   /// Something failed, **and the screen keeps what it had** — rule 5.
@@ -92,6 +102,8 @@ sealed class CatalogState with _$CatalogState {
     @Default('') String searchTerm,
     @Default(CatalogFilter.all()) CatalogFilter filter,
     @Default(null) String? selectedProductId,
+    @Default(false) bool isSavingCount,
+    @Default(null) String? countError,
   }) = CatalogFailure;
 
   const CatalogState._();
@@ -107,6 +119,18 @@ sealed class CatalogState with _$CatalogState {
     CatalogLoading() => const [],
     CatalogReady(:final categories) => categories,
     CatalogFailure(:final categories) => categories,
+  };
+
+  bool get isSavingCount => switch (this) {
+    CatalogLoading() => false,
+    CatalogReady(:final isSavingCount) => isSavingCount,
+    CatalogFailure(:final isSavingCount) => isSavingCount,
+  };
+
+  String? get countError => switch (this) {
+    CatalogLoading() => null,
+    CatalogReady(:final countError) => countError,
+    CatalogFailure(:final countError) => countError,
   };
 
   CatalogFilter get currentFilter => switch (this) {

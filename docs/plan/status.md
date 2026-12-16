@@ -31,8 +31,8 @@ and "Datos de la tienda" to correct them. No schema change. The follow-up to its
 day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e4d`, its two audits
 answered): automatic copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar (BR-123 to
 BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged on 2026-12-14 (PR #28,
-`3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and the follow-up to its audit is
-on `phase-3/installer-audit-follow-up`.
+`3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and so was the follow-up to its audit
+(PR #31, `bc49e17`).
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -531,6 +531,25 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
+### 12. What cost does counted stock have? — open since 2026-12-14, needed for Phase 4
+
+A stocktake (BR-65) adds stock with no cost, so `average_cost` stays 0. In Phase 4 the first purchase after a
+count would average the purchase cost with that 0 (BR-61): 100 units counted and 10 bought at S/ 3 give
+S/ 0.27. Today stock is 0 or less when a first purchase arrives, so BR-61 takes the purchase cost and this does
+not show. Deciding it needs: what cost the counted units carry, or how a purchase treats stock with no cost.
+
+### ~~11. How are the opening quantities entered?~~ — opened 2026-12-14, closed 2026-12-14
+
+**Decided by the project owner: the stocktake of F8 comes to Phase 3** — see Decisions made. Original text kept:
+
+Seen by the owner walking PR #30: there is nowhere to add stock. Intake (F5) and the stocktake (F8) are
+Phase 4, but Phase 3 asks for a second pass of `opening_stock` for the quantities, and no screen records it: only
+the demo seed does. Without it every product of the store starts at 0 and goes negative as it is sold. Selling
+still works (BR-23), and the drawer is not affected, but "Por reponer" lists every product, so it says nothing.
+
+**Proposed, not decided:** bring forward only the stocktake of F8 (type the counted quantity, record the
+difference), before the trip to the store from 2026-12-27, and leave purchases in Phase 4.
+
 ### ~~10. Should the app offer to open the cash session right after the first setup?~~ — opened 2026-12-12, closed 2026-12-13
 
 **Decided by the developer: no, only from the next sign-in on** — see Decisions made. Original text kept:
@@ -904,6 +923,29 @@ in its QA run; the discarding was read in the code, not tried with different dat
 **Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
 what was typed.
 
+### D26 — What the second audit of PR #31 suggested and was left — opened 2026-12-14
+
+It found nothing blocking, and the four hold. **To take in Phase 3**, decided by the developer on 2026-12-14. They
+were read in the code: none was seen failing.
+
+| # | What | Closes with |
+|---|---|---|
+| D26.1 | **The installer's test accepts an app that fails to start**: `Start-App` only looks for a window, and since PR #31 a failed start has one (`installer/test.ps1`). | Checking that `logs\app.log` has no `Uncaught error`, outside the comparison of the data. |
+| D26.2 | Opening the app again can still open nothing when the one closing takes more than 500 ms to end after its window was seen: the limit is not raised again when that window goes away (`windows/runner/main.cpp`, `IsOnlyInstance`). How long a close takes was not measured. | Going back to the 10 s limit once the window is gone, and reopening right after closing, many times. |
+| D26.3 | No test takes a newer database to the message she reads. The only failed start tested is a damaged file (`test/main_test.dart`). | A case with a `user_version` above the code's that expects a `NewerDatabaseException` in the window. |
+| D26.4 | A comment of the backup's test says that drift refuses to downgrade, and it does not. The same file holds a raw NUL byte, so Git takes it as binary and shows no diff (`test/core/database/database_backup_test.dart`). | Correcting the comment, and writing the byte as `\x00`. |
+
+### D27 — What the second audit of PR #30 suggested and was left — opened 2026-12-14
+
+It found nothing blocking, and the four hold. None was seen failing.
+
+| # | What | Closes with |
+|---|---|---|
+| D27.1 | After a failed operation, saving the selected product out of "Por revisar" does not move the selection, so "Todas" jumps back to it (`CatalogBloc._onCatalogUpdated`, the loading and failure branch). | Following the pane in that branch too, and a test that starts from a failure. |
+| D27.2 | The router test's fake save puts the default packaging back, so three products end up sharing one (`test/core/navigation/app_router_test.dart`). | Passing the product's own packagings. |
+| D27.3 | Other fixtures share the default packaging between products (`catalog_bloc_test.dart`, `catalog_filter_bar_test.dart`). It hides no bug today. | One packaging for each product. |
+| D27.4 | The note of ADR-0038 does not say that, when the view is left empty, the saved product stays selected. | One sentence in that note. |
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -913,9 +955,10 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/installer-audit-follow-up`, before the first installation at the store**: the version
-installed there has to be one that refuses a newer database. Then take D23.7 and D23.8. The developer's trip to the
-store is from 2026-12-27. The
+**Walk the stocktake of `phase-3/stocktake` in the running app with the demo seed, then its pull request, review and
+merge, and take D26, before the first installation at the store.** Then D23.7 and D23.8. What is installed there has
+to come from `main` with the stocktake merged: without it there is no way to type the opening quantities, and
+`main` since `bc49e17` refuses a newer database. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -927,7 +970,14 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-14:** the step this section asked for before, "finish, audit and merge the installer". PR #29 was
+**Done 2026-12-14:** the step this section asked for before, "decide how the opening quantities are entered (open
+question 11), and take D26", in part: the question is decided (see Decisions made); D26 is still to be taken.
+
+**Done 2026-12-14:** the step before that one, "audit and merge
+`phase-3/installer-audit-follow-up`, before the first installation at the store", in part. PR #31 was merged into
+`main` as `bc49e17`; D23.7 and D23.8 are still to be taken.
+
+**Done 2026-12-14:** the step before that one, "finish, audit and merge the installer". PR #29 was
 merged into `main` as `26784cf`.
 
 **Done 2026-12-14:** the step before that one, "audit and merge `phase-3/backup-audit-follow-up`,
@@ -1102,6 +1152,26 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-14 — The stocktake comes to Phase 3 (open question 11 closed)
+
+**Closed, because no screen added stock**: without one, every product of the store starts at 0 and goes negative
+as it is sold, and the second pass of `opening_stock` that Phase 3 asks for cannot be recorded. The stocktake of
+F8 is small and covers both needs until Phase 4: the first count when the store goes live, and a correction
+whenever the shelf and the screen disagree. The project owner decided, on `phase-3/stocktake`:
+
+1. **Only the administrator counts**, because a count can hide a shortfall (BR-62). It uses the catalog's
+   permission, `editCatalog`, rather than a new one.
+2. **A product's first count is `opening_stock`, later ones `adjustment`**, so the first count is never confused
+   with a later correction (BR-65).
+3. **A "Contar" button in the catalog's detail pane.** F8's screen of a whole category, one field per product,
+   is left out.
+4. **Only active products.** An inactive one is counted after reactivating it.
+5. **A limit of 99,999 units** for one count.
+6. **The roadmap moves the stocktake to Phase 3.** Intake, shrinkage, own use, external withdrawal and the
+   restocking panel stay in Phase 4.
+
+The cost of the counted stock is open question 12.
+
 ### 2026-12-14 — BR-114's review side in the catalog
 
 **Closed, because the administrator had no way to know which products the assistant had created**, and could
@@ -1109,7 +1179,8 @@ keep a wrong price or category. On `catalog/pending-review`: the "Por revisar" l
 and the "Por revisar" filter. A QA run in the app at 1366×768, with screenshots of the label and the filter bar,
 passed 9 of its 10 cases and failed none; C8, a saved product still in view, was not run as written, and a test
 covers it. The audit of PR #30 then changed what stays selected when a write hides a product, which that run did
-not see. The owner's walkthrough is still pending. While it was built, the owner decided:
+not see. The owner then walked the branch in the running app with the demo seed, the same day, and found nothing to fix;
+the missing way to add stock that the walkthrough brought up is open question 11. While it was built, the owner decided:
 
 1. **After a save, a product still in view stays selected.** The first one left is selected only when the saved
    product leaves the list.

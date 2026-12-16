@@ -8,8 +8,8 @@ import 'package:licoreria_system/core/auth/user_role.dart';
 /// permission to check.
 enum Permission {
   /// The catalog editor: products, packagings, prices, categories, bulk load,
-  /// deactivating. BR-114's mid-sale creation is the exception and is not gated by
-  /// this permission.
+  /// deactivating, and counting a product's stock (BR-65). BR-114's mid-sale
+  /// creation is the exception and is not gated by this permission.
   editCatalog,
 
   /// Reports, costs and margins.

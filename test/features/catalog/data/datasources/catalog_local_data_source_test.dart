@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
@@ -15,8 +16,15 @@ import '../../../../support/fake_clock.dart';
 import '../../../../support/test_database.dart';
 
 /// The datasource over [db], reading the time from [clock].
-CatalogLocalDataSource _dataSourceOn(AppDatabase db, Clock clock) =>
-    CatalogLocalDataSource(db, clock, OutboxWriter(db, clock));
+CatalogLocalDataSource _dataSourceOn(AppDatabase db, Clock clock) {
+  final outbox = OutboxWriter(db, clock);
+  return CatalogLocalDataSource(
+    db,
+    clock,
+    outbox,
+    InventoryLocalDataSource(db, clock, outbox),
+  );
+}
 
 /// The catalog datasource, against a real in-memory database.
 ///
@@ -1277,6 +1285,232 @@ void main() {
       expect(p1.isActive, isTrue);
       expect(p1.isDefault, isFalse);
       expect(p2.isDefault, isTrue);
+    });
+  });
+
+  group('recordStocktake', () {
+    const id = 'prod-1';
+    late FakeClock clock;
+    late CatalogLocalDataSource counting;
+    late InventoryLocalDataSource inventory;
+
+    /// A product as the app creates it: stock 0, with its factor-1 packaging.
+    Future<void> addProduct({
+      bool isReturnable = false,
+      bool pendingReview = false,
+    }) async {
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              currentStock: 0,
+              isReturnable: isReturnable,
+              isChillable: false,
+              pendingReview: pendingReview,
+            ).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(buildPackaging(chilledSurcharge: null).toInsertable());
+    }
+
+    /// Stock only ever moves through a movement (INV-18).
+    Future<void> move(String type, int quantity) => inventory.recordMovement(
+      productId: id,
+      type: type,
+      baseQuantity: quantity,
+      occurredAt: clock.now().millisecondsSinceEpoch,
+    );
+
+    Future<int> stock() async =>
+        (await db.select(db.productsTable).getSingle()).currentStock;
+
+    Future<List<StockMovementsTableData>> movements() =>
+        db.select(db.stockMovementsTable).get();
+
+    /// The movement [count] wrote.
+    Future<StockMovementsTableData> countedBy(
+      Future<int> Function() count,
+    ) async {
+      final before = (await movements()).map((m) => m.id).toSet();
+      await count();
+      return (await movements()).singleWhere((m) => !before.contains(m.id));
+    }
+
+    setUp(() {
+      clock = FakeClock();
+      counting = _dataSourceOn(db, clock);
+      inventory = InventoryLocalDataSource(db, clock, OutboxWriter(db, clock));
+    });
+
+    test('BR-65: should record the first count as opening_stock, with no '
+        'reason, packaging, cost or reference, and one outbox row', () async {
+      // Arrange
+      await addProduct();
+
+      // Act
+      final difference = await counting.recordStocktake(id, 12);
+
+      // Assert
+      expect(difference, 12);
+      expect(await stock(), 12);
+      final movement = (await movements()).single;
+      expect(movement.type, 'opening_stock');
+      expect(movement.baseQuantity, 12);
+      expect(movement.reason, isNull);
+      expect(movement.packagingId, isNull);
+      expect(movement.packagingQuantity, isNull);
+      expect(movement.baseUnitCost, isNull);
+      expect(movement.referenceType, isNull);
+      expect(movement.referenceId, isNull);
+      expect(movement.occurredAt, tenAm.millisecondsSinceEpoch);
+      final entry = await db.select(db.syncOutboxTable).getSingle();
+      expect(entry.entityId, movement.id);
+    });
+
+    test('BR-65, INV-19: should record a later count as an adjustment with '
+        'reason stocktake, up or down', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+
+      // Act
+      final up = await countedBy(() => counting.recordStocktake(id, 30));
+      final down = await countedBy(() => counting.recordStocktake(id, 10));
+
+      // Assert
+      expect(
+        (up.type, up.baseQuantity, up.reason),
+        ('adjustment', 22, 'stocktake'),
+      );
+      expect(
+        (down.type, down.baseQuantity, down.reason),
+        ('adjustment', -20, 'stocktake'),
+      );
+      expect(down.packagingId, isNull);
+      expect(down.packagingQuantity, isNull);
+      expect(down.baseUnitCost, isNull);
+      expect(down.referenceType, isNull);
+      expect(down.referenceId, isNull);
+      expect(await stock(), 10);
+    });
+
+    test('BR-65: should not count a deleted opening_stock, so the next count '
+        'is the opening_stock again', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await db
+          .update(db.stockMovementsTable)
+          .write(const StockMovementsTableCompanion(deletedAt: Value(2)));
+      await inventory.recalculateStock();
+
+      // Act
+      final movement = await countedBy(() => counting.recordStocktake(id, 5));
+
+      // Assert
+      expect(
+        (movement.type, movement.baseQuantity, movement.reason),
+        ('opening_stock', 5, null),
+      );
+    });
+
+    test('BR-65: should take the difference from the stock at the moment of '
+        'saving, and leave the stock at what was counted', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 20);
+      final shown = await stock();
+      await move('sale', -3);
+
+      // Act
+      final difference = await counting.recordStocktake(id, 18);
+
+      // Assert
+      expect(shown, 20);
+      expect(difference, 1);
+      expect(await stock(), 18);
+    });
+
+    test('BR-65: should record nothing when there is no difference, and the '
+        'next count with one is still the opening_stock', () async {
+      // Arrange
+      await addProduct();
+
+      // Act
+      final difference = await counting.recordStocktake(id, 0);
+
+      // Assert
+      expect(difference, 0);
+      expect(await movements(), isEmpty);
+      expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+      final next = await countedBy(() => counting.recordStocktake(id, 4));
+      expect(next.type, 'opening_stock');
+    });
+
+    test(
+      'BR-65, BR-32: should record a negative opening_stock for a returnable '
+      'whose stock came from the empties received',
+      () async {
+        // Arrange
+        await addProduct(isReturnable: true);
+        await move('sale', 6);
+
+        // Act
+        final movement = await countedBy(() => counting.recordStocktake(id, 2));
+
+        // Assert
+        expect((movement.type, movement.baseQuantity), ('opening_stock', -4));
+        expect(await stock(), 2);
+      },
+    );
+
+    test('BR-23: should count a negative stock up', () async {
+      // Arrange
+      await addProduct();
+      await move('sale', -5);
+
+      // Act
+      final difference = await counting.recordStocktake(id, 20);
+
+      // Assert
+      expect(difference, 25);
+      expect(await stock(), 20);
+    });
+
+    test('BR-114: should keep the pending review mark', () async {
+      // Arrange
+      await addProduct(pendingReview: true);
+
+      // Act
+      await counting.recordStocktake(id, 7);
+
+      // Assert
+      final product = await db.select(db.productsTable).getSingle();
+      expect(product.pendingReview, isTrue);
+    });
+
+    test('INV-18: after counts of every kind mixed with other movements, '
+        'current_stock equals the sum of the movements', () async {
+      // Arrange
+      await addProduct();
+
+      // Act
+      await move('sale', -3);
+      await counting.recordStocktake(id, 12);
+      await move('sale', -5);
+      await counting.recordStocktake(id, 30);
+      await counting.recordStocktake(id, 30);
+      await move('sale', -31);
+      await counting.recordStocktake(id, 0);
+      await move('sale', 4);
+      await counting.recordStocktake(id, 1);
+
+      // Assert
+      final sum = (await movements()).fold(0, (a, m) => a + m.baseQuantity);
+      expect(await stock(), 1);
+      expect(sum, 1);
+      expect(await inventory.recalculateStock(), 0);
     });
   });
 }

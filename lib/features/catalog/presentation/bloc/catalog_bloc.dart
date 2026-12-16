@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 
 part 'catalog_bloc.freezed.dart';
@@ -21,15 +23,16 @@ part 'catalog_state.dart';
 /// shortcut: ADR-0007 rule 4 and prohibition 8 say a use case has to validate,
 /// orchestrate or apply a business rule, and that a body reading
 /// `return _repository.x(params.y)` is not one. Listing and filtering do neither.
-/// Its one command, deactivating a product, goes through
-/// [SetProductActiveUseCase], which checks the role (BR-113, PR #5 review B1).
+/// Its commands, deactivating a product and counting its stock, go through
+/// [SetProductActiveUseCase] and [RecordStocktakeUseCase], which check the
+/// role (BR-113, PR #5 review B1).
 ///
 /// Registered as a **factory** (ADR-0005 rule 3), so reopening the screen never
 /// inherits the previous instance's state — the hardest bug to diagnose in a
 /// register app.
 @injectable
 class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
-  CatalogBloc(this._repository, this._setProductActive)
+  CatalogBloc(this._repository, this._setProductActive, this._recordStocktake)
     : super(const CatalogState.loading()) {
     // Typed handlers — ADR-0002 rule 3. A single `on<CatalogEvent>` with an
     // `event.when(...)` inside is forbidden; two BLoCs in the reference project did
@@ -44,10 +47,12 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     on<CatalogBarcodeSubmitted>(_onBarcodeSubmitted);
     on<CatalogSearchCleared>(_onSearchCleared);
     on<CatalogProductActiveToggled>(_onProductActiveToggled);
+    on<CatalogStocktakeSubmitted>(_onStocktakeSubmitted);
   }
 
   final CatalogRepository _repository;
   final SetProductActiveUseCase _setProductActive;
+  final RecordStocktakeUseCase _recordStocktake;
 
   StreamSubscription<List<ProductWithPackagings>>? _subscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
@@ -79,19 +84,35 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         searchTerm: state.currentSearchTerm,
         filter: state.currentFilter,
         selectedProductId: state.currentSelectedProductId,
+        isSavingCount: state.isSavingCount,
       ),
       // A write re-emitted the catalog: the chip and the term stay put, and
       // so does the selected row while it is still in view. A lookup's notice
       // does not — it described the catalog as it was before this emission,
-      // as it always has.
+      // as it always has. A count's notice stays while the stock it says is
+      // still the stock: the count's own write is one of these emissions.
       final CatalogReady ready => _followingPane(
-        ready.copyWith(
-          products: event.products,
-          notice: null,
-          notFoundBarcode: null,
-        ),
+        _withoutStaleNotice(ready.copyWith(products: event.products)),
       ),
     });
+  }
+
+  CatalogReady _withoutStaleNotice(CatalogReady next) {
+    final counted = next.countedStock;
+    final stillTrue =
+        counted != null &&
+        next.products.any(
+          (entry) =>
+              entry.product.id == counted.productId &&
+              entry.product.currentStock == counted.units,
+        );
+    return stillTrue
+        ? next
+        : next.copyWith(
+            notice: null,
+            notFoundBarcode: null,
+            countedStock: null,
+          );
   }
 
   /// A write can take the selected product out of the view, such as a save in
@@ -260,6 +281,62 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
       );
     }
   }
+
+  /// BR-65. The dialog that sent it waits for `isSavingCount` to end: a
+  /// refusal is its to show, so it stays off the screen behind.
+  Future<void> _onStocktakeSubmitted(
+    CatalogStocktakeSubmitted event,
+    Emitter<CatalogState> emit,
+  ) async {
+    emit(_counting(isSaving: true));
+    final result = await _recordStocktake(
+      RecordStocktakeParams(
+        productId: event.productId,
+        countedUnits: event.countedUnits,
+      ),
+    );
+    switch (result) {
+      case Success(:final data):
+        final name = state.allProducts
+            .singleWhere((entry) => entry.product.id == event.productId)
+            .product
+            .name;
+        emit(
+          CatalogState.ready(
+            products: state.allProducts,
+            categories: _latestCategories,
+            searchTerm: state.currentSearchTerm,
+            filter: state.currentFilter,
+            selectedProductId: state.currentSelectedProductId,
+            notice: AppStrings.replace(
+              data == 0
+                  ? CatalogStrings.stocktakeUnchanged
+                  : CatalogStrings.stocktakeSaved,
+              {'name': name, 'count': Money.formatQuantity(event.countedUnits)},
+            ),
+            countedStock: (
+              productId: event.productId,
+              units: event.countedUnits,
+            ),
+          ),
+        );
+      case Error(:final error):
+        emit(_counting(isSaving: false, error: error.message));
+    }
+  }
+
+  CatalogState _counting({required bool isSaving, String? error}) =>
+      switch (state) {
+        CatalogLoading() => const CatalogState.loading(),
+        final CatalogReady ready => ready.copyWith(
+          isSavingCount: isSaving,
+          countError: error,
+        ),
+        final CatalogFailure failure => failure.copyWith(
+          isSavingCount: isSaving,
+          countError: error,
+        ),
+      };
 
   /// Changes what she is looking at — the chip or the selected row — without
   /// touching the data, in whichever variant the screen is in.

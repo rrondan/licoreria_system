@@ -19,6 +19,7 @@ import 'package:licoreria_system/features/catalog/data/datasources/catalog_local
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
@@ -118,7 +119,12 @@ void main() {
     admin = signedIn(UserRole.admin);
     assistant = signedIn(UserRole.assistant);
     repository = CatalogRepositoryImpl(
-      CatalogLocalDataSource(db, clock, OutboxWriter(db, clock)),
+      CatalogLocalDataSource(
+        db,
+        clock,
+        OutboxWriter(db, clock),
+        InventoryLocalDataSource(db, clock, OutboxWriter(db, clock)),
+      ),
     );
     save = SaveProductUseCase(repository, admin);
     setProductActive = SetProductActiveUseCase(repository, admin);
@@ -128,8 +134,11 @@ void main() {
     productId = (await createPending('Ron nuevo', barcode)).product.id;
     otherId = (await createPending('Vino nuevo', '')).product.id;
 
-    bloc = CatalogBloc(repository, setProductActive)
-      ..add(const CatalogEvent.opened());
+    bloc = CatalogBloc(
+      repository,
+      setProductActive,
+      RecordStocktakeUseCase(repository, admin),
+    )..add(const CatalogEvent.opened());
     await until((state) => state.allProducts.isNotEmpty);
     bloc.add(const CatalogEvent.filterSelected(CatalogFilter.pendingReview()));
     await until(

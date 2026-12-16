@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 
@@ -47,4 +50,17 @@ bool isInSight(WidgetTester tester, Finder row) {
   );
   final rect = tester.getRect(row);
   return rect.top >= list.top && rect.bottom <= list.bottom;
+}
+
+/// The app's own font, for a test that measures what fits (ADR-0038): the test
+/// font is much wider. A loaded font stays loaded for the tests after it.
+Future<void> loadAppFont(WidgetTester tester) async {
+  for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    final bytes = await tester.runAsync(
+      File('assets/fonts/archivo/Archivo-$weight.ttf').readAsBytes,
+    );
+    await (FontLoader(
+      'Archivo',
+    )..addFont(Future.value(ByteData.sublistView(bytes!)))).load();
+  }
 }

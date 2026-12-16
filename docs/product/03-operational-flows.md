@@ -186,10 +186,13 @@ you discover a product is being sold at nearly cost.
 
 ### Stocktake
 
-1. Pick products or a category.
-2. Type the counted quantity for each.
-3. The system generates an `adjustment` movement for the difference, with reason "stocktake"
-   (BR-65). **It never overwrites stock directly.**
+Administrator only (BR-110), one active product at a time.
+
+1. In the catalog, scan or select the product and click "Contar".
+2. Type the units counted. The dialog shows the product's stock and the difference.
+3. Save. The system generates a movement for the difference: `opening_stock` on the product's
+   first count, then `adjustment` with reason "stocktake" (BR-65). With no difference, nothing is
+   recorded. **It never overwrites stock directly.**
 
 ### Shrinkage, own use, external withdrawal
 
