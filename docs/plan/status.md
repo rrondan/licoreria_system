@@ -36,7 +36,8 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
 suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
 follow-up to the second audit of PR #28 (D23.7, D23.8) is on `phase-3/backup-second-audit-follow-up` (PR #35). Its
-audit, on 2026-12-16, blocked on one finding, fixed on the same branch, and left D23.11.
+audit, on 2026-12-16, blocked on one finding, fixed on the same branch, and left D23.11. Its second found nothing
+blocking, and its three suggestions were taken on the same branch too.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -582,19 +583,22 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Eleven findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Seventeen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details). D18 and D19 were opened and closed on
-2026-12-12. D4 gained a row on 2026-12-11 (the sales widgets,
+(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
+PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the second
+PR #30 audit) and D28 (2026-12-15, by the PR #32 audit). D18 and D19 were opened and closed on
+2026-12-12, D22 on 2026-12-12 and 2026-12-13, and D26 on 2026-12-14 and 2026-12-15. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
-then seven, then eight, then nine, then ten, then eleven. D1 and
+then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
+had stayed at eleven while D21 to D28 were opened. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -892,7 +896,8 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 
 **D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. **D23.7
 and D23.8 closed 2026-12-15**, on `phase-3/backup-second-audit-follow-up`; see Decisions made. D23.3, D23.4, D23.6,
-D23.9 and D23.10 stay open, and so does D23.11, added 2026-12-16 by the audit of PR #35. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
+D23.9 and D23.10 stay open. The five of the audit of PR #27 held. None blocked, and the copy on the PC was made in
+all of them. D23.11, added 2026-12-16 by the audit of PR #35, is open too.
 
 | # | What | Closes with |
 |---|---|---|
@@ -905,7 +910,7 @@ D23.9 and D23.10 stay open, and so does D23.11, added 2026-12-16 by the audit of
 | ~~D23.8~~, added 2026-12-14 by the second audit of PR #28, closed 2026-12-15 | After a check that could not read whether a copy is due, a "Copiar ahora" that works leaves the notice on the bar until the next check, an hour at most (`backup_repository_impl.dart`, `makeCopy`). | Clearing `_scheduleFailure` when a copy works, and a test. |
 | D23.9, added 2026-12-14 by the second audit of PR #28 | When the settings of the stick cannot be read for the status, the screen says so and the log has no reason. The folder and the cutoff are logged by the hourly check. | A log line where `watchStatus` throws the error again. |
 | D23.10, added 2026-12-14 by the second audit of PR #28 | An hourly retry that falls inside a "Copiar a USB" queues a second copy behind it. If she takes the stick out right after "Copiado", a failure shows until the next retry with the stick connected. | Asking `usbFailure()` after the running copy, and a test. |
-| D23.11, added 2026-12-16 by the audit of PR #35 | D23.7 does not cover a failure to read the cutoff: the retry to the stick reads it too, so nothing reaches the stick, and the reason kept for the stick ("stick full", say) is replaced by the database's (`backup_repository_impl.dart`, `copyToUsb` calls `_today()`). The bar does say a failure. It takes the database itself to fail. | A retry that does not need the cutoff, without naming the copies by calendar date (ADR-0030), and a test. |
+| D23.11, added 2026-12-16 by the audit of PR #35, widened the same day by its second audit | D23.7 does not cover a failure to read the cutoff, nor one to list the folder of copies: the retry to the stick does both too, so nothing reaches the stick, and the reason kept for the stick ("stick full", say) is replaced by the new one (`backup_repository_impl.dart`, `copyToUsb` calls `_today()`; `backup_files_data_source.dart`, `_copyNewest` lists the folder). The bar does say a failure. It takes the database or the folder itself to fail. | A retry that does not need the cutoff, without naming the copies by calendar date (ADR-0030); with a folder that cannot be listed there is nothing to send, so keeping the stick's own reason; and a test of each. |
 | ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
 
 **Why not now:** the audit has to be repeated after any change, and these do not lose a copy without saying so,
@@ -1206,12 +1211,19 @@ Its three suggestions held:
 
 1. **D23.7 does not cover a failure to read the cutoff**: the copy to the stick needs the business day to choose the
    copy and to delete the old ones, and naming them by calendar date would go against ADR-0030. Recorded as D23.11
-   instead of redesigned. D23.7 holds for the other failures: the folder of copies, whether there is data, and the
-   last close.
+   instead of redesigned. D23.7 holds for the other failures: whether there is data, and the last close. Not for the
+   folder of copies, which this said too until the second audit of PR #35 found that the retry lists the same folder:
+   D23.11 holds it as well.
 2. The comment in `makeCopy` gave a reason that is not so. It now gives BR-125's: a failure stays until a copy
    works.
 3. Two tests of D23.7 set up something other than what they said: the retry while the copy here fails now has a
    copy from yesterday, and the test that sends nothing to the stick says that no stick copy is missing there.
+
+**The second audit of PR #35, on `53d1c01`, found nothing blocking.** Its three suggestions held and were taken on
+the same branch, as the developer decided, though they could have waited: D23.11 holds the folder of copies too; the
+D23 introduction names the audit of PR #27 where it reads "that audit"; and the old-copy test makes the stick fail
+first, so that it checks the failure is cleared. The count of open debt, which had stayed at eleven since D20, was
+corrected to seventeen in the same commit.
 
 ### 2026-12-15 — D23.7 and D23.8 closed: the first two suggestions of the second audit of PR #28
 
