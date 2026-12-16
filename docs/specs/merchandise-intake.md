@@ -64,6 +64,7 @@ What it builds on:
 | R29 | The phase's first exit criterion holds: a purchase of 10 products in packs is recorded in under 10 minutes, by keyboard and scanner, timed in the app. | roadmap, Phase 4 | QA case "Ten products in packs, timed" |
 | R30 | The assistant never sees a cost outside an authorized purchase and its summary: without an authorization, the tab shows only the authorization panel. | BR-110, BR-113 | widget test |
 | R31 | **A free purchase meets *P1*.** From zero stock, 12 units bought at S/ 0.00 leave the cost at 0; 12 more bought next at S/ 3.00 give a cost of S/ 3.00, not S/ 1.50. With a cost of S/ 3.00 and 12 units on hand, 12 more at S/ 0.00 give S/ 1.50. | BR-61, *P1*, *P9* | test against a real database |
+| R32 | **The authorization's PIN field** takes digits only, up to 4. "Autorizar" is disabled until there are 4, so a shorter PIN is never checked and never counts towards the BR-117 wait. It has no text of its own. | BR-111, BR-117, *P17* | widget test |
 
 ### Text on screen
 
@@ -141,6 +142,7 @@ decided the same day.
 | P14 | Does the authorized assistant see the summary, with its costs, after recording? | **Yes**: it is still the purchase that was authorized. "Nueva compra" then returns them to the authorization panel. | The costs of that purchase were already on screen while they wrote it; hiding them a moment later protects nothing. |
 | P15 | Does the authorization expire? | **No.** It ends when the purchase is discarded, when "Nueva compra" is taken after recording, and on "Cambiar usuario". | BR-115 speaks of "that one purchase", not of a time; a purchase is written calmly (F5). |
 | P16 | Does the purchase's search field take a quantity before a scan (`6*`, digits then a scan)? | **No.** The packs are typed on each line; what is typed before a scan is part of the search. | The quantity of a purchase is in packs, not units, and has its own field; only the scan-or-typing distinction moves to `core/`. |
+| P17 | What does the authorization panel do with a PIN shorter than 4 digits? | **"Autorizar" stays disabled until 4 digits are typed.** No text of its own; a shorter PIN is never checked and never counts towards BR-117. | As sign-in does: it checks the PIN only on the fourth digit. |
 
 ## Out of scope
 
@@ -168,7 +170,7 @@ decided the same day.
    unchanged after the PIN check moves to `core/`.
 3. These documents say what changed:
    - `docs/domain/02-business-rules.md`: BR-61 gains *P1* (with the free purchase of R31) and *P3*; BR-66 gains
-     *P4*; BR-115 gains *P5*, *P14*, *P15*, R3 and R5; BR-119 gains the document number's 20; "Rules not yet
+     *P4*; BR-115 gains *P5*, *P14*, *P15*, *P17*, R3 and R5; BR-119 gains the document number's 20; "Rules not yet
      decided" gains two: how a purchase recorded wrong is corrected (*P10*), and the empties handed to the
      supplier (*P2*).
    - `docs/domain/01-data-model.md`: §7's average-cost formula says it uses the lines' subtotals and how it
@@ -232,3 +234,8 @@ decided the same day.
   purchase gets its own copy, since the feature cannot import `SalesStrings`.
 
 ## Changes
+
+- **2026-12-16** — Added R32 and decision P17: the authorization panel's "Autorizar" stays disabled until the
+  PIN has 4 digits, and a shorter PIN is never checked nor counted towards BR-117. The build's plan found that
+  the spec had no behaviour for a short PIN (`/rr-dev:build-spec`, run `wf_82ee3b6d-12f`). Decided by the owner
+  the same day.
