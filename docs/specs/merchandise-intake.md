@@ -45,7 +45,7 @@ What it builds on:
 | R10 | Otherwise a line is added for the product. When the barcode belongs to an active packaging of type `purchase` or `both`, that packaging is chosen; otherwise — a name, or a barcode on an inactive or `sale`-only packaging — none is chosen. The line's picker lists the product's active packagings of type `purchase` or `both`, each with its factor, ordered by factor and then by name. With exactly one, it is chosen on its own. | BR-03, BR-01 | widget test |
 | R11 | Adding a product and packaging already on the purchase adds no second line: it takes her to that line's packs. Adding a product that already has a line with no packaging chosen, again with none chosen, takes her to that line's packaging. The same product in another packaging is a line of its own. **Choosing on a line's picker a packaging that another line of the same product already has is allowed**: the two lines stay apart, are recorded as two `purchase_lines` rows, and R21 averages them together. | *P12*, *P18* | bloc test |
 | R12 | Each line takes how many packs arrived — a whole number from 1 to 999,999 — and the cost **per pack**, read as BR-120 says, up to `Money.maxCentimos`. The cost may be S/ 0.00 if she types it; an empty cost is refused. The use case checks both again. | BR-01, BR-119, BR-120, *P9* | unit test, widget test |
-| R13 | Each line shows, as she types: the units that come in (`packs × factor`), the cost per unit (*P3*), the line's subtotal (`packs × cost per pack`, exact), and the product's **current cost per unit** and the one it will have after this purchase, from the figures on screen. | F5 2d, BR-61, *P11* | widget test |
+| R13 | Each line shows, as she types: the units that come in (`packs × factor`), the cost per unit (*P3*), the line's subtotal (`packs × cost per pack`, exact), and the product's **current cost per unit** and the one it will have after this purchase, from the figures on screen. **The "after" counts only the product's valid lines** — a packaging chosen, packs from 1 to 999,999 and a valid cost; with none valid it is not shown, only the current cost. | F5 2d, BR-61, *P11*, *P20* | widget test |
 | R14 | The purchase shows its total, the sum of the line subtotals, over "Compáralo con el documento del proveedor". A line subtotal, or the total, over `Money.maxCentimos` is refused with its message. | F5 3 | unit test |
 | R15 | The purchase takes, optionally, a document type — "Sin documento", "Factura", "Boleta", "Guía de remisión" — and a number of up to 20 characters (`TextLimits.documentNumber`, new), enabled only with a type other than "Sin documento". As BR-119 says for text, the field holds the limit and the use case does not. Stored as `document_type` `none`, `invoice`, `boleta`, `delivery_note`, and `document_number` trimmed, or NULL when empty. | F5 1, BR-119, *P6* | unit test |
 | R16 | A line can be removed. The purchase can be discarded, which asks first when it has a line. Leaving the tab keeps it as it was. | — | widget test |
@@ -57,7 +57,7 @@ What it builds on:
 | R22 | The test `INV-20: with negative previous stock, the cost becomes the purchase cost` exists and passes: stock −5 at S/ 3.00, a purchase of 12 at S/ 2.50, gives 7 units at S/ 2.50. | INV-20 | test against a real database |
 | R23 | Two purchases of the same product at different prices give the weighted cost: 24 units bought at S/ 2.50, then 24 more at S/ 3.10, from zero stock, give S/ 2.80; and with 10 sold in between — written as a `sale` movement of −10 through `recordMovement`, with no cash session — 14 at S/ 2.50 and 24 at S/ 3.10 give S/ 2.88. | BR-61, phase exit criterion 2 | test against a real database |
 | R24 | Inside the same transaction, the outbox gets an `insert` for the `purchases` row and for each `purchase_lines` row, and an `update` for each `products` row whose cost was written, with the payload the catalog writes for a product. The movements' rows come from `recordMovement`. | ADR-0029 | test against a real database |
-| R25 | **Price under cost.** A line warns, before confirming, for each active packaging of its product with a price whose `price` is less than the cost per unit it would have after this purchase × the packaging's factor. The ambient price counts; the chilled surcharge does not. The warning never blocks. | BR-66, *P4* | unit test, widget test |
+| R25 | **Price under cost.** A line warns, before confirming, for each active packaging of its product with a price whose `price` is less than the cost per unit it would have after this purchase × the packaging's factor. The ambient price counts; the chilled surcharge does not. The warning never blocks, and with no valid line of the product (R13) there is none. | BR-66, *P4*, *P20* | unit test, widget test |
 | R26 | After recording, the screen shows what changed, per product: units before → after and cost per unit before → after, from what was written; and lists again every packaging left priced under its new cost (R25). An authorized assistant sees this summary too: it is still the purchase that was authorized. "Nueva compra" starts an empty purchase for the administrator, and returns the assistant to the authorization panel. | F5, BR-66, BR-115, *P4*, *P11*, *P14* | widget test |
 | R27 | Recording needs no open cash session, and moves no cash. Paying the supplier from the drawer is a withdrawal of BR-73, recorded in Caja. | BR-73 | test against a real database |
 | R28 | A purchase with a returnable's packaging records the contents only: no stock of an empty moves. | *P2* | test against a real database |
@@ -99,6 +99,7 @@ Every text is Spanish, as she reads it. The tab's name goes with the other tabs'
 | Cost empty | Escribe el costo del empaque. |
 | Cost not an amount, or over the cap | Escribe un monto válido, por ejemplo 12.50 o 1,526.50. |
 | Line, current and new cost | Costo por unidad: S/ {before} → S/ {after} |
+| Line, current cost only (R13, no valid line) | Costo por unidad: S/ {before} |
 | Line, price under cost (R25) | {packaging}: precio S/ {price}, costo S/ {cost}. Se vende bajo el costo. |
 | Line subtotal over the cap | El subtotal pasa de S/ 999,999.99. |
 | Remove line | Quitar |
@@ -144,6 +145,8 @@ decided the same day.
 | P16 | Does the purchase's search field take a quantity before a scan (`6*`, digits then a scan)? | **No.** The packs are typed on each line; what is typed before a scan is part of the search. | The quantity of a purchase is in packs, not units, and has its own field; only the scan-or-typing distinction moves to `core/`. |
 | P17 | What does the authorization panel do with a PIN shorter than 4 digits? | **"Autorizar" stays disabled until 4 digits are typed.** No text of its own; a shorter PIN is never checked and never counts towards BR-117. | As sign-in does: it checks the PIN only on the fourth digit. |
 | P18 | R11 left two cases: a product added again while its line has no packaging chosen, and a packaging chosen on the picker that another line of the same product already has. | **The first goes to the existing line; the second is allowed**, and the two lines stay apart. | The first is P12 again. The second needs no text, R19, R21 and R24 still hold, and it lets her record a free pack (*bonificación*, *P9*) on a line of its own, apart from the paid ones. |
+| P19 | Done when 2 asks the sign-in and change-PIN tests to pass unchanged, and four of them name `UsersStrings.wrongPin`, which moves to `AppStrings`. | **They change only the constant's owner**, `AppStrings.wrongPin`; no test is removed and no expectation changes. `UsersStrings` keeps no alias. | An alias only tests use is an unconsumed declaration, a finding under ADR-0034. |
+| P20 | What does the "after" cost of R13, and the warning of R25, show while a line of the product is incomplete? | **The "after" counts only the product's valid lines.** With none valid, the line shows only the current cost ("Costo por unidad: S/ {before}") and no price-under-cost warning. | An invalid line cannot be recorded, so leaving it out is what would be written; the preview keeps up as she types. |
 
 ## Out of scope
 
@@ -168,7 +171,9 @@ decided the same day.
    `docs/qa/merchandise-intake.md`.
 2. The project's checks pass: those of `REVIEW.md` — `flutter analyze`, `tool/check_architecture.dart`,
    `flutter test` — and `/review-architecture` reports no blockers. The sign-in and change-PIN tests pass
-   unchanged after the PIN check moves to `core/`.
+   unchanged after the PIN check moves to `core/`: no test removed and no expectation changed. The only edit
+   allowed in them is the owner of a moved constant (`UsersStrings.wrongPin` becomes `AppStrings.wrongPin`), and
+   `UsersStrings` keeps no alias of it (*P19*).
 3. These documents say what changed:
    - `docs/domain/02-business-rules.md`: BR-61 gains *P1* (with the free purchase of R31) and *P3*; BR-66 gains
      *P4*; BR-115 gains *P5*, *P14*, *P15*, *P17*, R3 and R5; BR-119 gains the document number's 20; "Rules not yet
@@ -245,3 +250,9 @@ decided the same day.
   chosen goes to that line, and choosing on the picker a packaging another line of the same product already has
   is allowed, the two lines kept apart. The build's plan found R11 silent on both (`/rr-dev:build-spec`, run
   `wf_568bc1a8-d4f`). Decided by the owner the same day.
+
+- **2026-12-16** — Added decisions P19 and P20. Done when 2 now says what "unchanged" allows: only the owner of
+  a moved constant changes in the sign-in and change-PIN tests, with no alias left in `UsersStrings` (ADR-0034).
+  R13 and R25 now count only the product's valid lines for the "after" cost and the warning, with a new text for
+  the current cost alone. The build's plan found both silent (`/rr-dev:build-spec`, run `wf_a4be0367-7de`).
+  Decided by the owner the same day.
