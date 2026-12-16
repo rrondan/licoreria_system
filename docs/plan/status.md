@@ -1282,7 +1282,11 @@ reasons. The ones that change a rule are written into BR-61, BR-66, BR-115 and B
 and 10 of "Rules not yet decided". A sale of a product with no cost yet is open question 13. The count said
 twenty-two until the "Producto" label and D29 were decided the same day, while it was built, then twenty-four until
 the QA run's three were decided the same day, before it was merged. The QA run found the "Empaques" error drawn cut
-as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the error reads in two lines.
+as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the error reads in two lines. It also
+found the two keyboard gaps. Enter in a line's "Empaques" now asks for that line's "Costo por empaque" itself,
+since `TextInputAction.next` alone left the keyboard nowhere on Windows; and after a wrong PIN the authorization's
+field takes the keyboard back once it is enabled again, after the frame, where before it asked while still disabled
+and was refused. A page test pins each.
 
 ### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
 
