@@ -1260,7 +1260,7 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
-### 2026-12-16 — Merchandise intake: twenty-four questions answered (open question 12 closed)
+### 2026-12-16 — Merchandise intake: twenty-seven questions answered (open question 12 closed)
 
 **Closed, because a purchase after a stocktake would have averaged its cost with the counted stock's 0**: 100 units
 counted and 10 bought at S/ 3.00 give S/ 0.27, and every product of the store starts with counted stock. The project
@@ -1272,13 +1272,17 @@ owner decided, on `phase-4/merchandise-intake`, every question as recommended:
    free purchase over a cost above 0 is averaged and lowers it. The alternatives added work on go-live day (a cost
    on the first count) or a column. Written into BR-61, §7 of `01-data-model.md` and INV-20.
 
-The other twenty-three — the rounding, the warning before and after, the Compras tab and the assistant's
+The other twenty-six — the rounding, the warning before and after, the Compras tab and the assistant's
 authorization, the document, what a purchase refuses, the empties handed to the supplier, correcting a purchase
 recorded wrong, the "Producto" label over each line's name, the one earlier blocker of `/review-architecture` the
-branch accepts (D29), and the rest — are in `docs/specs/merchandise-intake.md`, "Decisions", with their reasons. The
-ones that change a rule are written into BR-61, BR-66, BR-115 and BR-119; the two left open are items 9 and 10 of
-"Rules not yet decided". A sale of a product with no cost yet is open question 13. The count said twenty-two until the
-last two were decided the same day, while it was built.
+branch accepts (D29), the three gaps its first QA run found (Enter in a line's "Empaques" goes to its "Costo por
+empaque", a wrong PIN leaves the authorization's field empty with the keyboard still in it, and every error on a
+line is read whole at 1366×768), and the rest — are in `docs/specs/merchandise-intake.md`, "Decisions", with their
+reasons. The ones that change a rule are written into BR-61, BR-66, BR-115 and BR-119; the two left open are items 9
+and 10 of "Rules not yet decided". A sale of a product with no cost yet is open question 13. The count said
+twenty-two until the "Producto" label and D29 were decided the same day, while it was built, then twenty-four until
+the QA run's three were decided the same day, before it was merged. The QA run found the "Empaques" error drawn cut
+as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the error reads in two lines.
 
 ### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
 
