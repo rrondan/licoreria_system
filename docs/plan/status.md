@@ -32,7 +32,9 @@ day (PR #26, `507a7f9`). **The backup was merged on 2026-12-13** (PR #27, `40e2e
 answered): automatic copies, "Respaldo" with the copy to a USB stick, and the notice on the dark bar (BR-123 to
 BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged on 2026-12-14 (PR #28,
 `3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and so was the follow-up to its audit
-(PR #31, `bc49e17`).
+(PR #31, `bc49e17`). **The stocktake (BR-65) was merged on 2026-12-15** (PR #32, `d9db652`): "Contar" in the
+catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
+suggestions, D28. The follow-up to the second audit of PR #31 (D26) is on `phase-3/installer-second-audit-follow-up`.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -43,7 +45,8 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1926 passing, 0 failing**, across 228 test files (2026-12-14, on Windows, on
+- `flutter test`: **1962 passing, 0 failing**, across 231 test files (2026-12-15, on Windows, on
+  `phase-3/installer-second-audit-follow-up`, which has PR #32 in it; 1926 across 228 on
   `phase-3/installer-audit-follow-up` with PR #30 in it; 1920 across 226 on `catalog/pending-review` as it was merged; 1897 across 227 before that merge; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
@@ -923,7 +926,10 @@ in its QA run; the discarding was read in the code, not tried with different dat
 **Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
 what was typed.
 
-### D26 — What the second audit of PR #31 suggested and was left — opened 2026-12-14
+### ~~D26 — What the second audit of PR #31 suggested and was left~~ — opened 2026-12-14, closed 2026-12-15
+
+**Closed 2026-12-15** on `phase-3/installer-second-audit-follow-up`, the four of them; see Decisions made. The
+record as it was opened:
 
 It found nothing blocking, and the four hold. **To take in Phase 3**, decided by the developer on 2026-12-14. They
 were read in the code: none was seen failing.
@@ -966,9 +972,12 @@ governs it directly.
 
 ## Next concrete step
 
-**Take D26, before the first installation at the store.** Then D23.7, D23.8 and D28. What is installed there has
-to come from `main` since `d9db652`: before it there is no way to type the opening quantities, and `main` since
-`bc49e17` refuses a newer database. The developer's trip to the store is from 2026-12-27. The
+**Audit and merge `phase-3/installer-second-audit-follow-up` (D26), before the first installation at the store.**
+Then D23.7, D23.8 and D28. What is installed there has to come from `main` since `d9db652`: before it there is no
+way to type the opening quantities, and `main` since `bc49e17` refuses a newer database. With D26 merged, opening
+the app right after closing it no longer depends on how long the process takes to end once its window is gone. It
+still does on the window going away within 500 ms of being seen; how long a real close keeps it up on the store's
+PC was not measured. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -980,7 +989,10 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-15:** the step this section asked for before, "walk the stocktake of `phase-3/stocktake`, then its
+**Done 2026-12-15:** the step this section asked for before, "take D26, before the first installation at the
+store", in part: D26 is closed on `phase-3/installer-second-audit-follow-up`, which is still to audit and merge.
+
+**Done 2026-12-15:** the step before that one, "walk the stocktake of `phase-3/stocktake`, then its
 pull request, review and merge, and take D26", in part. PR #32 was merged into `main` as `d9db652`; D26 is still to
 be taken.
 
@@ -1165,6 +1177,27 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-15 — D26 closed: the four suggestions of the second audit of PR #31
+
+**Closed, because what is installed at the store on the trip of 2026-12-27 has to open every time, and its test has
+to notice when it does not.** Taken in Phase 3, as the developer decided on 2026-12-14, on
+`phase-3/installer-second-audit-follow-up`, one commit each:
+
+1. **D26.1**: `Stop-App` in `installer/test.ps1` fails when a `logs\app.log*` holds `Uncaught error`, apart from
+   the comparison of the data. Checked by running the script's own functions against a fake log, with and without
+   that line: two of four cases failed before, none after. The whole script runs in CI, on the real installer.
+2. **D26.2**: when the window a start saw goes away within its 500 ms, `IsOnlyInstance` waits up to 10 s again
+   for the process to end. A window that stays up longer than that still ends the start, as before.
+   It has no unit test: it is the C++ runner. Checked with release builds on a throwaway data folder, closing and
+   opening again at once: with a delay of 1.5 s added at exit, and never committed, 10 of 10 reopenings were lost
+   before and 0 of 30 after; without it, 0 of 30. A second start with the app open still ends by itself, in about
+   0.6 s, and leaves the first one open (10 of 10).
+3. **D26.3**: `test/main_test.dart` takes a database with a `user_version` above the code's through `launch()`, and
+   expects a `NewerDatabaseException` in the window. It passes today; with the refusal in `database_opener.dart`
+   taken out, it fails.
+4. **D26.4**: the backup test's comment says that drift does not refuse to downgrade, and its NUL byte is written
+   as `\x00`, so Git shows its diffs again.
 
 ### 2026-12-15 — The audit of PR #32: nothing blocking, three suggestions left as debt
 

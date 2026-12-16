@@ -59,9 +59,20 @@ function Start-App {
     return $process
 }
 
+# A start that fails opens a window too, the one that says so, so a window is not
+# enough: such a start leaves "Uncaught error" in the log (ADR-0020 rule 4).
+# Checked on its own, apart from "the data is the same", which a failure logged
+# before both of its readings would not change.
+function Assert-StartedWell {
+    $logs = Get-ChildItem "$data\logs" -Filter 'app.log*' -File -ErrorAction SilentlyContinue
+    $failure = $logs | Select-String -SimpleMatch 'Uncaught error' | Select-Object -First 1
+    if ($failure) { throw "FAILED: the app logged a failure: $($failure.Line)" }
+}
+
 function Stop-App($process) {
     [void] $process.CloseMainWindow()
     if (-not $process.WaitForExit(30000)) { throw 'FAILED: the app did not close' }
+    Assert-StartedWell
 }
 
 if ((Test-Path $data) -or (Test-Path $preferences) -or (Test-Path $app) -or (Get-Installed)) {
