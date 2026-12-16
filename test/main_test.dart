@@ -104,5 +104,9 @@ void main() {
         isA<NewerDatabaseException>(),
       ),
     );
+    // installer/test.ps1 looks for these words to tell a failed start from a
+    // good one, since both open a window: change them in both places.
+    final log = File('${documents.path}/LicoreriaSystem/logs/app.log');
+    expect(log.readAsStringSync(), contains('Uncaught error'));
   });
 }
