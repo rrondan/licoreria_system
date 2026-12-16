@@ -14,7 +14,9 @@ constexpr const wchar_t kWindowTitle[] = L"Licorer\u00EDa";
 // before an update: change both.
 constexpr const wchar_t kInstanceMutex[] = L"LicoreriaSystem.Instance";
 
-// How long a start waits for another one whose window is not on the screen.
+// How long a start waits for another one whose window is not on the screen,
+// also once a window it saw goes away: that one is closing, and may take more
+// than a moment to end.
 constexpr ULONGLONG kOtherTimeoutMs = 10000;
 
 // And for one whose window is, in case it has just been closed: it stays a
@@ -39,15 +41,20 @@ bool IsOnlyInstance() {
   // window shows.
   ULONGLONG limit = ::GetTickCount64() + kOtherTimeoutMs;
   bool shown = false;
+  bool gone = false;
   do {
     HWND window = ::FindWindowW(Win32Window::kClassName, kWindowTitle);
-    if (!shown && window != nullptr && ::IsWindowVisible(window)) {
+    bool visible = window != nullptr && ::IsWindowVisible(window);
+    if (!shown && visible) {
       if (::IsIconic(window)) {
         ::ShowWindow(window, SW_RESTORE);
       }
       ::SetForegroundWindow(window);
       shown = true;
       limit = ::GetTickCount64() + kOtherShownMs;
+    } else if (shown && !visible && !gone) {
+      gone = true;
+      limit = ::GetTickCount64() + kOtherTimeoutMs;
     }
     if (::WaitForSingleObject(mutex, kOtherPollMs) != WAIT_TIMEOUT) {
       return true;
