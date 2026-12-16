@@ -1,9 +1,12 @@
+import 'package:licoreria_system/core/utils/search_query.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart_line.dart';
 
 /// What the search field holds: a code or a name — BR-08.
 ///
 /// A term made of digits only is a barcode and is looked up on Enter; anything
-/// with a letter filters by name as she types.
+/// with a letter filters by name as she types. That distinction is core's
+/// [SearchQuery], which the purchase shares; the quantity typed in front is the
+/// sale's own.
 abstract final class SaleQuery {
   static final RegExp _digits = RegExp(r'^\d+$');
 
@@ -18,16 +21,14 @@ abstract final class SaleQuery {
   /// quantity typed as `6*` in front is not part of the name.
   static String? nameTerm(String query) {
     final star = query.indexOf(separator);
-    final term =
-        (star > 0 && isNumberLike(query.substring(0, star))
-                ? query.substring(star + 1)
-                : query)
-            .trim();
-    if (term.isEmpty || isBarcode(term)) return null;
-    return term;
+    return SearchQuery.nameTerm(
+      star > 0 && isNumberLike(query.substring(0, star))
+          ? query.substring(star + 1)
+          : query,
+    );
   }
 
-  static bool isBarcode(String term) => _digits.hasMatch(term);
+  static bool isBarcode(String term) => SearchQuery.isBarcode(term);
 
   /// Whether [text] was meant as a number, valid or not.
   static bool isNumberLike(String text) => _numberLike.hasMatch(text.trim());
