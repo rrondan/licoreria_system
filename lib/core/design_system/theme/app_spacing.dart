@@ -222,6 +222,17 @@ abstract final class AppSpacing {
   /// The number field between − and + in the empties dialog.
   static const double stepperFieldWidth = 80;
 
+  // ---------------------------------------------------------- Purchase screen
+
+  /// A purchase line's packaging picker: "Caja x24 (24 u.)" in full.
+  static const double purchasePackagingWidth = 220;
+
+  /// Its packs, up to 999,999, with the error under it on three lines.
+  static const double purchasePacksWidth = 120;
+
+  /// Its cost per pack, up to "999,999.99".
+  static const double purchaseCostWidth = 160;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;

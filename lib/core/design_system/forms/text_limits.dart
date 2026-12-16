@@ -29,6 +29,10 @@ abstract final class TextLimits {
   /// rest is room for a store's own codes.
   static const int barcode = 32;
 
+  /// The number of a supplier's document on a purchase: a series and a
+  /// correlative, such as `F001-00012345`, with room to spare.
+  static const int documentNumber = 20;
+
   /// The most digits a whole-number field takes (a factor, a reorder level, a
   /// quantity): up to 999,999. Not a business limit, a guard against a held
   /// key, the same as `Money.maxCentimos` for amounts (BR-119; PR #8 review,

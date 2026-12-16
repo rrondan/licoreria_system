@@ -1,0 +1,635 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/administrator_pin.dart';
+import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
+import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../support/purchases_fixtures.dart';
+import '../../../../support/purchases_mocks.dart';
+import '../../../../support/user_fixtures.dart';
+import '../../../../support/widget_host.dart';
+
+/// The Compras tab — F5. A real bloc and use case over a mocked repository,
+/// so each press goes all the way to what is recorded.
+void main() {
+  late MockPurchasesRepository repository;
+  late MockAdministratorPin administratorPin;
+  Map<Symbol, Object?>? recordedWith;
+
+  // 14 bottles on hand at S/ 2.50; the bottle sells at S/ 3.00.
+  final pilsen = buildPurchasableProduct(
+    id: 'pilsen',
+    name: 'Cerveza Pilsen 650ml',
+    currentStock: 14,
+    averageCost: 250,
+    packagings: [
+      buildPurchasablePackaging(
+        id: 'pilsen-unit',
+        name: 'Botella',
+        barcode: '7750182000123',
+        price: 300,
+      ),
+      buildPurchasablePackaging(
+        id: 'pilsen-crate',
+        name: 'Jaba x12',
+        factor: 12,
+        barcode: null,
+        price: 4500,
+      ),
+    ],
+  );
+  final rum = buildPurchasableProduct(
+    id: 'rum',
+    name: 'Ron Cartavio 750ml',
+    packagings: [
+      buildPurchasablePackaging(
+        id: 'rum-unit',
+        name: 'Botella',
+        barcode: '7751234000011',
+      ),
+    ],
+  );
+  final gone = buildPurchasableProduct(
+    id: 'gone',
+    name: 'Anís Najar',
+    isActive: false,
+    packagings: [
+      buildPurchasablePackaging(id: 'gone-unit', barcode: '7759999000011'),
+    ],
+  );
+  final saleOnly = buildPurchasableProduct(
+    id: 'bottle',
+    name: 'Envase de vidrio',
+    packagings: [
+      buildPurchasablePackaging(
+        id: 'bottle-unit',
+        barcode: '7750000000001',
+        isPurchaseType: false,
+      ),
+    ],
+  );
+  final catalog = <PurchasableProduct>[pilsen, rum, gone, saleOnly];
+
+  const recorded = RecordedPurchase(
+    purchaseId: 'purchase-1',
+    total: 7440,
+    products: [
+      PurchasedProduct(
+        productId: 'pilsen',
+        name: 'Cerveza Pilsen 650ml',
+        stockBefore: 14,
+        stockAfter: 38,
+        costBefore: 250,
+        costAfter: 288,
+        underCost: [
+          PriceUnderCost(packagingName: 'Botella', price: 280, cost: 288),
+        ],
+      ),
+    ],
+  );
+
+  setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));
+
+  setUp(() {
+    repository = MockPurchasesRepository();
+    administratorPin = MockAdministratorPin();
+    recordedWith = null;
+    when(repository.watchPurchasableProducts)
+        .thenAnswer((_) => Stream.value(catalog));
+    when(administratorPin.activeAdministrator)
+        .thenAnswer((_) async => Success(buildUser()));
+    when(
+      () => administratorPin.authorize(
+        administratorId: any(named: 'administratorId'),
+        pin: any(named: 'pin'),
+      ),
+    ).thenAnswer(
+      (_) async => const Error(
+        AppError.business(
+          message: AppStrings.wrongPin,
+          code: 'BR-111',
+          context: 'checkPin',
+        ),
+      ),
+    );
+    when(
+      () => administratorPin.authorize(
+        administratorId: 'user-admin',
+        pin: '1234',
+      ),
+    ).thenAnswer((_) async => Success(AdministratorAuthorization.forTesting()));
+    when(
+      () => repository.recordPurchase(
+        lines: any(named: 'lines'),
+        documentType: any(named: 'documentType'),
+        documentNumber: any(named: 'documentNumber'),
+        userId: any(named: 'userId'),
+        authorizedByUserId: any(named: 'authorizedByUserId'),
+      ),
+    ).thenAnswer((invocation) async {
+      recordedWith = invocation.namedArguments;
+      return const Success(recorded);
+    });
+  });
+
+  Future<void> pumpPage(WidgetTester tester, {CurrentUser? user}) async {
+    final who = user ?? signedInAdmin();
+    final bloc = PurchaseBloc(
+      repository,
+      who,
+      administratorPin,
+      RecordPurchaseUseCase(repository, who),
+    )..add(const PurchaseEvent.started());
+    addTearDown(bloc.close);
+    await pumpHosted(
+      tester,
+      BlocProvider.value(value: bloc, child: const PurchasePageBody()),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder searchField() =>
+      find.widgetWithText(TextField, PurchasesStrings.searchHint);
+
+  /// A code scanned or typed into the search field, then Enter.
+  Future<void> scan(WidgetTester tester, String code) async {
+    await tester.enterText(searchField(), code);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  Finder lineField(String label) => find.widgetWithText(TextFormField, label);
+
+  Future<void> typeLine(
+    WidgetTester tester, {
+    required String packs,
+    required String cost,
+    int index = 0,
+  }) async {
+    await tester.enterText(
+      lineField(PurchasesStrings.columnPacks).at(index),
+      packs,
+    );
+    await tester.enterText(
+      lineField(PurchasesStrings.columnCostPerPack).at(index),
+      cost,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  Finder recordButton() =>
+      find.widgetWithText(FilledButton, PurchasesStrings.record);
+
+  group('BR-115: the assistant and the authorization panel', () {
+    testWidgets('BR-110: without an authorization, the tab shows only the '
+        'panel: no search, no cost', (tester) async {
+      await pumpPage(tester, user: signedInAssistant());
+
+      expect(find.text(PurchasesStrings.authorizationPanel), findsOneWidget);
+      expect(
+        find.text(AppStrings.replace(PurchasesStrings.pinOf, {'name': 'Rosa'})),
+        findsOneWidget,
+      );
+      expect(searchField(), findsNothing);
+      expect(find.text(PurchasesStrings.total), findsNothing);
+    });
+
+    testWidgets('BR-117: "Autorizar" stays disabled until the PIN has 4 '
+        'digits, and takes digits only', (tester) async {
+      await pumpPage(tester, user: signedInAssistant());
+      final button = find.widgetWithText(
+        FilledButton,
+        PurchasesStrings.authorize,
+      );
+
+      await tester.enterText(find.byType(TextField), '12a3');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '1234',
+      );
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    });
+
+    testWidgets('BR-111: a wrong PIN says so, and empties the field', (
+      tester,
+    ) async {
+      await pumpPage(tester, user: signedInAssistant());
+
+      await tester.enterText(find.byType(TextField), '9999');
+      await tester.pump();
+      await tapText(tester, PurchasesStrings.authorize);
+
+      expect(find.text(AppStrings.wrongPin), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(searchField(), findsNothing);
+    });
+
+    testWidgets('a right PIN opens the purchase, authorized by her', (
+      tester,
+    ) async {
+      await pumpPage(tester, user: signedInAssistant());
+
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(searchField(), findsOneWidget);
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.authorizedBy, {'name': 'Rosa'}),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('BR-03: what a scan or a name adds', () {
+    testWidgets('a code bought in adds its line, its packaging chosen', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await scan(tester, '7750182000123');
+
+      expect(find.text('Cerveza Pilsen 650ml'), findsOneWidget);
+      expect(find.text('Botella (1 u.)'), findsOneWidget);
+      expect(tester.widget<TextField>(searchField()).controller!.text, isEmpty);
+    });
+
+    testWidgets('an unknown code adds nothing; the field keeps it and says '
+        'so', (tester) async {
+      await pumpPage(tester);
+
+      await scan(tester, '7750000999999');
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.barcodeUnknown, {
+            'barcode': '7750000999999',
+          }),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(searchField()).controller!.text,
+        '7750000999999',
+      );
+      expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('an inactive product adds nothing, with its message', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await scan(tester, '7759999000011');
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.productInactive, {
+            'product': 'Anís Najar',
+          }),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a product with no packaging to buy adds nothing, with its '
+        'message', (tester) async {
+      await pumpPage(tester);
+
+      await scan(tester, '7750000000001');
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.noPurchasePackaging, {
+            'product': 'Envase de vidrio',
+          }),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-08: a name lists the active products as she types, and '
+        'Enter adds the highlighted one', (tester) async {
+      await pumpPage(tester);
+
+      await tester.enterText(searchField(), 'cartavio');
+      await tester.pumpAndSettle();
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(find.text('Botella (1 u.)'), findsOneWidget);
+    });
+
+    testWidgets('digits typed before a scan are part of the code, not a '
+        'quantity', (tester) async {
+      await pumpPage(tester);
+
+      await scan(tester, '67751234000011');
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.barcodeUnknown, {
+            'barcode': '67751234000011',
+          }),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('with no packaging chosen, the picker lists those bought in, '
+        'with their factor', (tester) async {
+      await pumpPage(tester);
+      await tester.enterText(searchField(), 'pilsen');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Botella (1 u.)'), findsOneWidget);
+      expect(find.text('Jaba x12 (12 u.)'), findsOneWidget);
+
+      await tapText(tester, 'Jaba x12 (12 u.)');
+      expect(find.text('Jaba x12 (12 u.)'), findsOneWidget);
+    });
+  });
+
+  group('BR-61, BR-66: what a line shows as she types', () {
+    testWidgets('the units, the cost per unit, the subtotal, and the cost '
+        'now and after', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+
+      // No valid line yet: the current cost alone.
+      expect(find.text('Costo por unidad: S/ 2.50'), findsOneWidget);
+
+      await typeLine(tester, packs: '24', cost: '3.10');
+
+      expect(find.text('24'), findsWidgets);
+      expect(find.text('S/ 3.10'), findsOneWidget);
+      expect(find.text('S/ 74.40'), findsWidgets);
+      // (14 × 2.50 + 24 × 3.10) / 38 = 2.879
+      expect(find.text('Costo por unidad: S/ 2.50 → S/ 2.88'), findsOneWidget);
+      expect(find.text('S/ 74.40'), findsWidgets);
+      expect(find.text(PurchasesStrings.compareWithDocument), findsOneWidget);
+    });
+
+    testWidgets('BR-66: a price under the cost after is warned of, and does '
+        'not block', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+
+      await typeLine(tester, packs: '24', cost: '4');
+
+      // (14 × 2.50 + 24 × 4.00) / 38 = 3.447
+      expect(
+        find.text(
+          'Botella: precio S/ 3.00, costo S/ 3.45. Se vende bajo el costo.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(recordButton()).onPressed, isNotNull);
+    });
+  });
+
+  group('ADR-0039: recording', () {
+    testWidgets('"Registrar compra" is disabled with no line', (tester) async {
+      await pumpPage(tester);
+
+      expect(tester.widget<FilledButton>(recordButton()).onPressed, isNull);
+    });
+
+    testWidgets('a wrong line records nothing and shows its errors, which '
+        'then follow what she types', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+
+      expect(find.text(PurchasesStrings.packsRequired), findsNothing);
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(find.text(PurchasesStrings.packsRequired), findsOneWidget);
+      expect(find.text(PurchasesStrings.costRequired), findsOneWidget);
+      expect(recordedWith, isNull);
+
+      await typeLine(tester, packs: '2', cost: '12.5.0');
+      expect(find.text(PurchasesStrings.packsRequired), findsNothing);
+      expect(find.text(PurchasesStrings.amountInvalid), findsOneWidget);
+    });
+
+    testWidgets('records the lines and the document, and shows what '
+        'changed', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+      await typeLine(tester, packs: '24', cost: '3.10');
+      await tester.tap(
+        find.widgetWithText(ChoiceButton, PurchasesStrings.documentInvoice),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, PurchasesStrings.documentNumber),
+        ' F001-123 ',
+      );
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(recordedWith![#documentType], PurchaseDocumentType.invoice);
+      expect(recordedWith![#documentNumber], 'F001-123');
+      expect(recordedWith![#authorizedByUserId], isNull);
+      final line = (recordedWith![#lines]! as List<PurchaseLine>).single;
+      expect(line.packagingId, 'pilsen-unit');
+      expect(line.packs, 24);
+      expect(line.costPerPack, 310);
+
+      expect(find.text('Compra registrada · S/ 74.40'), findsOneWidget);
+      expect(
+        find.text(
+          'Cerveza Pilsen 650ml: 14 → 38 unidades · costo por unidad '
+          'S/ 2.50 → S/ 2.88',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(PurchasesStrings.recordedUnderCost), findsOneWidget);
+      expect(
+        find.text(
+          'Botella: precio S/ 2.80, costo S/ 2.88. Se vende bajo el costo.',
+        ),
+        findsOneWidget,
+      );
+
+      await tapText(tester, PurchasesStrings.newPurchase);
+      expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('an authorized assistant records with the administrator '
+        'as who authorized, and goes back to the panel after', (tester) async {
+      await pumpPage(tester, user: signedInAssistant());
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tapText(tester, PurchasesStrings.authorize);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(recordedWith![#userId], 'user-assistant');
+      expect(recordedWith![#authorizedByUserId], 'user-admin');
+      expect(find.text('Compra registrada · S/ 74.40'), findsOneWidget);
+
+      await tapText(tester, PurchasesStrings.newPurchase);
+      expect(find.text(PurchasesStrings.authorizationPanel), findsOneWidget);
+    });
+
+    testWidgets('BR-06: a refused purchase stays on screen with the reason', (
+      tester,
+    ) async {
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+        ),
+      ).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: 'Ron Cartavio 750ml: el empaque Botella cambió.',
+            code: 'BR-06',
+            context: 'recordPurchase',
+          ),
+        ),
+      );
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(
+        find.text('Ron Cartavio 750ml: el empaque Botella cambió.'),
+        findsOneWidget,
+      );
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+  });
+
+  group('the document — BR-119', () {
+    testWidgets('the number is enabled only with a type, and holds 20 '
+        'characters', (tester) async {
+      await pumpPage(tester);
+      final number = find.widgetWithText(
+        TextField,
+        PurchasesStrings.documentNumber,
+      );
+      expect(tester.widget<TextField>(number).enabled, isFalse);
+
+      await tester.tap(
+        find.widgetWithText(ChoiceButton, PurchasesStrings.documentBoleta),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(number).enabled, isTrue);
+      expect(
+        tester.widget<TextField>(number).maxLength,
+        TextLimits.documentNumber,
+      );
+    });
+  });
+
+  group('removing and discarding', () {
+    testWidgets('a line can be removed', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+
+      await tapText(tester, PurchasesStrings.removeLine);
+
+      expect(find.text('Ron Cartavio 750ml'), findsNothing);
+    });
+
+    testWidgets('discarding a purchase with lines asks first', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+
+      await tapText(tester, PurchasesStrings.discard);
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
+        ),
+        findsOneWidget,
+      );
+      await tapText(tester, PurchasesStrings.discardBack);
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+
+      await tapText(tester, PurchasesStrings.discard);
+      await tapText(tester, PurchasesStrings.discardConfirm);
+      expect(find.text('Ron Cartavio 750ml'), findsNothing);
+      expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('leaving the tab keeps the purchase as it was', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await setTabShown(tester, shown: false);
+      await setTabShown(tester, shown: true);
+
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(find.text('S/ 144.00'), findsWidgets);
+    });
+  });
+
+  testWidgets('ten lines fit the store screen', (tester) async {
+    final many = [
+      for (var i = 0; i < 10; i++)
+        buildPurchasableProduct(
+          id: 'p$i',
+          name: 'Producto con un nombre bastante largo número $i',
+          packagings: [
+            buildPurchasablePackaging(id: 'u$i', barcode: '77500000000$i'),
+          ],
+        ),
+    ];
+    when(repository.watchPurchasableProducts)
+        .thenAnswer((_) => Stream.value(many));
+    await pumpPage(tester);
+
+    for (var i = 0; i < 10; i++) {
+      await scan(tester, '77500000000$i');
+    }
+
+    expect(tester.takeException(), isNull);
+  });
+}

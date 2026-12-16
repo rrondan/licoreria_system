@@ -10,6 +10,7 @@ class AmountField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.validator,
+    this.autovalidateMode,
     this.autofocus = false,
     this.onChanged,
     this.onSubmitted,
@@ -19,6 +20,10 @@ class AmountField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final FormFieldValidator<String>? validator;
+
+  /// [AutovalidateMode.always] when the screen decides when its message
+  /// shows (ADR-0039), as the purchase's lines do.
+  final AutovalidateMode? autovalidateMode;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -32,6 +37,7 @@ class AmountField extends StatelessWidget {
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
       decoration: InputDecoration(labelText: label),
       validator: validator,
+      autovalidateMode: autovalidateMode,
       onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
     );
