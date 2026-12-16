@@ -34,7 +34,8 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 `3b94f5d`). The installer (ADR-0031) was merged the same day (PR #29, `26784cf`), and so was the follow-up to its audit
 (PR #31, `bc49e17`). **The stocktake (BR-65) was merged on 2026-12-15** (PR #32, `d9db652`): "Contar" in the
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
-suggestions, D28. The follow-up to the second audit of PR #31 (D26) is on `phase-3/installer-second-audit-follow-up`.
+suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
+follow-up to the second audit of PR #28 (D23.7, D23.8) is on `phase-3/backup-second-audit-follow-up`.
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -45,8 +46,9 @@ session, which will probably have no context at all.
 ## Health
 
 - `flutter analyze`: **No issues found!**
-- `flutter test`: **1962 passing, 0 failing**, across 231 test files (2026-12-15, on Windows, on
-  `phase-3/installer-second-audit-follow-up`, which has PR #32 in it; 1926 across 228 on
+- `flutter test`: **1965 passing, 0 failing**, across 231 test files (2026-12-15, on Windows, on
+  `phase-3/backup-second-audit-follow-up`; 1962 on `phase-3/installer-second-audit-follow-up`, which has PR #32 in
+  it; 1926 across 228 on
   `phase-3/installer-audit-follow-up` with PR #30 in it; 1920 across 226 on `catalog/pending-review` as it was merged; 1897 across 227 before that merge; 1891 across 225 on `phase-3/backup-audit-follow-up` as it was merged; 1879 on `phase-3/backup` as it was merged; 1871 before its first audit; 1783 across 208 on `phase-3/setup-audit-follow-up` as it was merged; 1772 across 206 on `phase-3/first-run-wizard` as it was merged; 1720 across 197 on `phase-2/close-out` as it was merged; 1711 across 196 on `phase-2/tab-audit-follow-up` as it was merged; 1694 across 194 on `phase-2/tab` as it was merged; 1684 with what its two QA runs found fixed; 1681 after the first; 1668 across 192 with D18 closed; 1662 across 191 with PR #21 in it; 1655 before it; 1540 across 174 on `phase-2/pre-tab-fixes` as it
   was merged; 1528 on `phase-2/boleta-audit-follow-up` as it was merged; 1521 on
   `phase-2/boleta` as it was merged; 1384 across 167 on
@@ -887,8 +889,9 @@ it was; and relying on the size Windows returns instead of on the error. Look at
 
 ### D23 — What the audit of PR #27 suggested for the backup and was left — opened 2026-12-13
 
-**D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. D23.3,
-D23.4 and D23.6 to D23.10 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
+**D23.1, D23.2 and D23.5 closed the same day**, on `phase-3/backup-audit-follow-up`; see Decisions made. **D23.7
+and D23.8 closed 2026-12-15**, on `phase-3/backup-second-audit-follow-up`; see Decisions made. D23.3, D23.4, D23.6,
+D23.9 and D23.10 stay open. The five of that audit held. None blocked, and the copy on the PC was made in all of them.
 
 | # | What | Closes with |
 |---|---|---|
@@ -897,8 +900,8 @@ D23.4 and D23.6 to D23.10 stay open. The five of that audit held. None blocked, 
 | D23.3 | A full stick does not free space by itself: the old copies are deleted only after the new one is in place. The screen says to free space. | A decision: deleting first leaves one copy less if the new one fails. |
 | D23.4 | Anyone can make the `LicoreriaSystem\backups` folder on a stick of their own and receive the data. | A note in ADR-0041, or another way to recognize the stick. |
 | D23.6, added 2026-12-14 by the audit of PR #28 | With two known sticks connected, if the first fails and the second works, the failure is removed: the notice goes away, and the first is not tried again until the next copy that is due (`automatic_backup.dart`). One stick did receive the copy. | Keeping the failure when any stick of the same pass failed, and a test with two sticks. |
-| D23.7, added 2026-12-14 by the second audit of PR #28 | While the copy on the PC is failing, or whether one is due cannot be read, the copy a stick is missing is not tried again (`automatic_backup.dart`, the two early returns of `_copyIfDue`). It takes two failures at once, and the bar says the one on the PC. The first one to do, with D23.8. | `_retryUsb()` on both exits, and a test of each. |
-| D23.8, added 2026-12-14 by the second audit of PR #28 | After a check that could not read whether a copy is due, a "Copiar ahora" that works leaves the notice on the bar until the next check, an hour at most (`backup_repository_impl.dart`, `makeCopy`). | Clearing `_scheduleFailure` when a copy works, and a test. |
+| ~~D23.7~~, added 2026-12-14 by the second audit of PR #28, closed 2026-12-15 | While the copy on the PC is failing, or whether one is due cannot be read, the copy a stick is missing is not tried again (`automatic_backup.dart`, the two early returns of `_copyIfDue`). It takes two failures at once, and the bar says the one on the PC. The first one to do, with D23.8. | `_retryUsb()` on both exits, and a test of each. |
+| ~~D23.8~~, added 2026-12-14 by the second audit of PR #28, closed 2026-12-15 | After a check that could not read whether a copy is due, a "Copiar ahora" that works leaves the notice on the bar until the next check, an hour at most (`backup_repository_impl.dart`, `makeCopy`). | Clearing `_scheduleFailure` when a copy works, and a test. |
 | D23.9, added 2026-12-14 by the second audit of PR #28 | When the settings of the stick cannot be read for the status, the screen says so and the log has no reason. The folder and the cutoff are logged by the hourly check. | A log line where `watchStatus` throws the error again. |
 | D23.10, added 2026-12-14 by the second audit of PR #28 | An hourly retry that falls inside a "Copiar a USB" queues a second copy behind it. If she takes the stick out right after "Copiado", a failure shows until the next retry with the stick connected. | Asking `usbFailure()` after the running copy, and a test. |
 | ~~D23.5~~, closed 2026-12-13 | A database error while reading the cutoff, the last close or the users shows the general message, not SQLite's (`backup_local_data_source.dart`). | `guard` on the three reads, and a test. |
@@ -972,10 +975,11 @@ governs it directly.
 
 ## Next concrete step
 
-**Audit and merge `phase-3/installer-second-audit-follow-up` (D26), before the first installation at the store.**
-Then D23.7, D23.8 and D28. What is installed there has to come from `main` since `d9db652`: before it there is no
+**Audit and merge `phase-3/backup-second-audit-follow-up` (D23.7, D23.8), then take D28, before the first
+installation at the store.** What is installed there has to come from `main` since `d9db652`: before it there is no
 way to type the opening quantities, and `main` since `bc49e17` refuses a newer database. With D26 merged, opening
-the app right after closing it no longer depends on how long the process takes to end once its window is gone. It
+the app right after closing it no longer depends on how long the process takes to end once its window is gone,
+unless that takes more than 10 s. It
 still does on the window going away within 500 ms of being seen; how long a real close keeps it up on the store's
 PC was not measured. The developer's trip to the store is from 2026-12-27. The
 store's real data
@@ -989,7 +993,12 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-15:** the step this section asked for before, "take D26, before the first installation at the
+**Done 2026-12-15:** the step this section asked for before, "audit and merge
+`phase-3/installer-second-audit-follow-up` (D26), before the first installation at the store. Then D23.7, D23.8 and
+D28", in part. PR #34 was merged into `main` as `e5def83`; D23.7 and D23.8 are closed on
+`phase-3/backup-second-audit-follow-up`, still to audit and merge, and D28 is still to be taken.
+
+**Done 2026-12-15:** the step before that one, "take D26, before the first installation at the
 store", in part: D26 is closed on `phase-3/installer-second-audit-follow-up`, which is still to audit and merge.
 
 **Done 2026-12-15:** the step before that one, "walk the stocktake of `phase-3/stocktake`, then its
@@ -1177,6 +1186,20 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-15 — D23.7 and D23.8 closed: the first two suggestions of the second audit of PR #28
+
+**Closed, because the copies are what the store falls back on, and these two left a stick without its copy or the
+dark bar saying a failure that was over.** Taken before the first installation at the store, on
+`phase-3/backup-second-audit-follow-up`, one commit each. Each test failed before its fix, for the reason the audit
+gave:
+
+1. **D23.7**: `AutomaticBackup._copyIfDue` tries the stick again also when whether a copy is due cannot be read, and
+   when the copy on the PC fails. The stick gets the newest copy there is, as BR-124's hourly retry asks.
+2. **D23.8**: a copy that works clears `_scheduleFailure` too, so "Copiar ahora" takes the notice off the dark bar at
+   once instead of at the next check.
+
+D23.9 and D23.10, the other two suggestions of that audit, stay as debt.
 
 ### 2026-12-15 — D26 closed: the four suggestions of the second audit of PR #31
 
