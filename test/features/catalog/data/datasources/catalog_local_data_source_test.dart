@@ -1517,6 +1517,32 @@ void main() {
       expect(await movements(), isEmpty);
     });
 
+    group('should refuse with a message of its own, and write nothing,', () {
+      final notFound = throwsA(
+        isA<BusinessError>().having(
+          (e) => e.message,
+          'message',
+          CatalogStrings.productNotFound,
+        ),
+      );
+
+      test('a deleted product', () async {
+        // Arrange
+        await addProduct(deletedAt: 2);
+
+        // Act & Assert
+        await expectLater(counting.recordStocktake(id, 12), notFound);
+        expect(await stock(), 0);
+        expect(await movements(), isEmpty);
+      });
+
+      test('a product the catalog does not have', () async {
+        // Act & Assert
+        await expectLater(counting.recordStocktake('missing', 12), notFound);
+        expect(await movements(), isEmpty);
+      });
+    });
+
     test('INV-18: after counts of every kind mixed with other movements, '
         'current_stock equals the sum of the movements', () async {
       // Arrange

@@ -360,6 +360,9 @@ abstract final class CatalogStrings {
   /// the same stream this would contradict.
   static const String packagingNotFound = 'No se encontró la presentación.';
 
+  /// Defensive too: a product deleted, or never there, when it is counted.
+  static const String productNotFound = 'No se encontró el producto.';
+
   // ------------------------------------------------------------ Categories
 
   static const String categoriesTitle = 'Categorías';

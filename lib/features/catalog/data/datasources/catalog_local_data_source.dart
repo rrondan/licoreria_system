@@ -464,9 +464,18 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
   /// does not count.
   Future<int> recordStocktake(String productId, int countedUnits) {
     return transaction(() async {
-      final product = await (database.select(
-        database.productsTable,
-      )..where((row) => row.id.equals(productId))).getSingle();
+      final product =
+          await (database.select(database.productsTable)..where(
+                (row) => row.id.equals(productId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (product == null) {
+        throw const AppError.business(
+          message: CatalogStrings.productNotFound,
+          code: null,
+          context: 'recordStocktake',
+        );
+      }
       // Only active products are counted: the button is hidden for the others,
       // and this is the line behind it.
       if (!product.isActive) {
