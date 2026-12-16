@@ -975,7 +975,9 @@ governs it directly.
 **Audit and merge `phase-3/installer-second-audit-follow-up` (D26), before the first installation at the store.**
 Then D23.7, D23.8 and D28. What is installed there has to come from `main` since `d9db652`: before it there is no
 way to type the opening quantities, and `main` since `bc49e17` refuses a newer database. With D26 merged, opening
-the app right after closing it no longer depends on how fast the close is. The developer's trip to the store is from 2026-12-27. The
+the app right after closing it no longer depends on how long the process takes to end once its window is gone. It
+still does on the window going away within 500 ms of being seen; how long a real close keeps it up on the store's
+PC was not measured. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -1185,7 +1187,8 @@ to notice when it does not.** Taken in Phase 3, as the developer decided on 2026
 1. **D26.1**: `Stop-App` in `installer/test.ps1` fails when a `logs\app.log*` holds `Uncaught error`, apart from
    the comparison of the data. Checked by running the script's own functions against a fake log, with and without
    that line: two of four cases failed before, none after. The whole script runs in CI, on the real installer.
-2. **D26.2**: once the window a start saw goes away, `IsOnlyInstance` waits up to 10 s again instead of 500 ms.
+2. **D26.2**: when the window a start saw goes away within its 500 ms, `IsOnlyInstance` waits up to 10 s again
+   for the process to end. A window that stays up longer than that still ends the start, as before.
    It has no unit test: it is the C++ runner. Checked with release builds on a throwaway data folder, closing and
    opening again at once: with a delay of 1.5 s added at exit, and never committed, 10 of 10 reopenings were lost
    before and 0 of 30 after; without it, 0 of 30. A second start with the app open still ends by itself, in about
