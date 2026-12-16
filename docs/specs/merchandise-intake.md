@@ -150,6 +150,7 @@ decided the same day.
 | P19 | Done when 2 asks the sign-in and change-PIN tests to pass unchanged, and four of them name `UsersStrings.wrongPin`, which moves to `AppStrings`. | **They change only the constant's owner**, `AppStrings.wrongPin`; no test is removed and no expectation changes. `UsersStrings` keeps no alias. | An alias only tests use is an unconsumed declaration, a finding under ADR-0034. |
 | P20 | What does the "after" cost of R13, and the warning of R25, show while a line of the product is incomplete? | **The "after" counts only the product's valid lines.** With none valid, the line shows only the current cost ("Costo por unidad: S/ {before}") and no price-under-cost warning. | An invalid line cannot be recorded, so leaving it out is what would be written; the preview keeps up as she types. |
 | P21 | What does Compras show when it cannot read the products it can buy, or the active administrator? | **A text of its own: "No se pudo leer el catálogo. Sal de Compras y vuelve a entrar."**, in place of the purchase or of the authorization panel. | Every other feature has its own load-failed text, and the sale's reads the same way; the generic text is about saving, not reading. |
+| P22 | The PIN check moved to `core/` (Notes) takes its tests and the texts it raises. Do they count as "changed" under Done when 2? | **No.** Tests of moved code move to the mirrored path under `test/core/`, unchanged but for imports and the owner of a moved constant; every text the moved code raises (`wrongPin`, `pinLocked`, `userInactive`, `waitSeconds`, `waitMinutes`) moves to `AppStrings`, with no copy in `UsersStrings`. | `test/` mirrors `lib/` (CLAUDE.md), `core/` cannot import a feature's texts, and a copy kept in `UsersStrings` would be two literals of one text. A verifier read the earlier wording strictly and one round tried to undo the move. |
 
 ## Out of scope
 
@@ -176,7 +177,10 @@ decided the same day.
    `flutter test` — and `/review-architecture` reports no blockers. The sign-in and change-PIN tests pass
    unchanged after the PIN check moves to `core/`: no test removed and no expectation changed. The only edit
    allowed in them is the owner of a moved constant (`UsersStrings.wrongPin` becomes `AppStrings.wrongPin`), and
-   `UsersStrings` keeps no alias of it (*P19*).
+   `UsersStrings` keeps no alias of it (*P19*). **The code that moves to `core/` takes its tests and its texts
+   with it** (*P22*): its tests move to the mirrored path under `test/core/` (`test/` mirrors `lib/`), unchanged
+   but for imports and the owner of a moved constant, and every text it raises — `wrongPin`, `pinLocked`,
+   `userInactive`, `waitSeconds`, `waitMinutes` — moves to `AppStrings`, with no copy left in `UsersStrings`.
 3. These documents say what changed:
    - `docs/domain/02-business-rules.md`: BR-61 gains *P1* (with the free purchase of R31) and *P3*; BR-66 gains
      *P4*; BR-115 gains *P5*, *P14*, *P15*, *P17*, R3 and R5; BR-119 gains the document number's 20; "Rules not yet
@@ -264,3 +268,8 @@ decided the same day.
   `PurchasesStrings.loadFailed`, when it cannot read the products it can buy or the active administrator. The
   builder found no text for it (`/rr-dev:build-spec`, run `wf_d653dabe-937`, round 1). Decided by the owner the
   same day.
+
+- **2026-12-16** — Added decision P22 and widened Done when 2: the code moved to `core/` takes its tests to the
+  mirrored path and every text it raises to `AppStrings`, with no copy in `UsersStrings`. The verifiers of the build
+  (`/rr-dev:build-spec`, run `wf_9add5feb-c5a`) read the earlier wording as forbidding the moves, and one round
+  began undoing them. Decided by the owner the same day.
