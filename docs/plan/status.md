@@ -36,8 +36,13 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
 suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
 follow-up to the second audit of PR #28 (D23.7, D23.8) was merged on 2026-12-16 (PR #35, `d124fcd`), its three
-audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 is closed on
-`phase-3/stocktake-audit-follow-up`.
+audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 was closed on
+`phase-3/stocktake-audit-follow-up`, merged on 2026-12-16 (PR #36, `314f60f`). **Phase 4 started 2026-12-16 with
+merchandise intake (F5)** on `phase-4/merchandise-intake`, not yet merged: a purchase by pack in a sixth tab,
+Compras, which brings the stock in as movements and recomputes the weighted average cost, with the assistant
+recording one only with the administrator's PIN typed on the spot (BR-115). No schema change. Open question 12 is
+closed with it. Its next step is to audit and merge it, then walk its QA cases, the timed one included; see "Phase
+4, in steps" and "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -538,7 +543,18 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
-### 12. What cost does counted stock have? — open since 2026-12-14, needed for Phase 4
+### 13. What margin does a sale of a product with no cost yet show? — open since 2026-12-16, needed for Phase 5
+
+A sale's line keeps the product's `average_cost` at that moment as its `base_unit_cost`, the snapshot the reports
+read (BR-100). A product with no cost yet —
+counted stock, or nothing bought but free packs — has cost 0, so its sale stores 0, and the margin report would show
+it at 100% margin. **Every product starts that way**: the opening quantities are typed with the stocktake, which
+carries no cost, and only a purchase sets one (BR-61, decided 2026-12-16). Deciding it needs: whether the report
+leaves those lines out, marks them, or something else, before Phase 5 writes the margin report.
+
+### ~~12. What cost does counted stock have?~~ — opened 2026-12-14, closed 2026-12-16
+
+**Decided by the project owner: an average cost of 0 means no cost yet** — see Decisions made. Original text kept:
 
 A stocktake (BR-65) adds stock with no cost, so `average_cost` stays 0. In Phase 4 the first purchase after a
 count would average the purchase cost with that 0 (BR-61): 100 units counted and 10 bought at S/ 3 give
@@ -984,7 +1000,31 @@ governs it directly.
 
 ---
 
+## Phase 4, in steps
+
+Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.md`, Phase 4.
+
+1. **Merchandise intake (F5)**, with the warning when a price falls below cost (BR-66). On
+   `phase-4/merchandise-intake`, written, not yet merged. No schema change. Both of the phase's exit criteria fall
+   here; the timed one is the QA case "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`).
+2. **Suppliers.** Choosing one on a purchase comes with it; until then every purchase stores `supplier_id` NULL.
+3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63).
+4. **The restocking panel** by reorder level (BR-64).
+
+**Still to place: the empties handed to the supplier.** A purchase records the contents only, and nothing makes the
+stock of empties go down (item 10 of "Rules not yet decided"). It becomes a step of its own, or part of step 3.
+
 ## Next concrete step
+
+**Audit and merge `phase-4/merchandise-intake`, then walk its QA cases (`docs/qa/merchandise-intake.md`), the timed
+one included.** It is step 1 of Phase 4, see above: recording a purchase by pack with the weighted average cost,
+in a sixth tab, Compras. No schema change. The timed case is Phase 4's first exit criterion, and a person times it.
+
+**Done 2026-12-16:** the step this section asked for before, "audit and merge `phase-3/stocktake-audit-follow-up`
+(D28), before the first installation at the store". PR #36 was merged into `main` as `314f60f`. Phase 4 started
+the same day with merchandise intake on `phase-4/merchandise-intake`. That step's text is kept below: what it says
+about the first installation, the trip to the store from 2026-12-27, the checks by hand of Phase 2's exit criteria
+and what to ask at the store still holds.
 
 **Audit and merge `phase-3/stocktake-audit-follow-up` (D28), before the first installation at the store.** With it,
 nothing that was planned in code is left before the trip. What is installed there has to come from `main` since `d9db652`: before it there is no
@@ -1202,6 +1242,24 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-16 — Merchandise intake: twenty-two questions answered before writing it (open question 12 closed)
+
+**Closed, because a purchase after a stocktake would have averaged its cost with the counted stock's 0**: 100 units
+counted and 10 bought at S/ 3.00 give S/ 0.27, and every product of the store starts with counted stock. The project
+owner decided, on `phase-4/merchandise-intake`, every question as recommended:
+
+1. **An average cost of 0 means "no cost yet"** (open question 12). The purchase sets its own cost, as BR-61 already
+   does for stock of zero or less. No migration. A product whose cost is 0 because everything bought so far came
+   free (a *bonificación*, typed as S/ 0.00) falls in the same case, so the next paid purchase takes its own cost; a
+   free purchase over a cost above 0 is averaged and lowers it. The alternatives added work on go-live day (a cost
+   on the first count) or a column. Written into BR-61, §7 of `01-data-model.md` and INV-20.
+
+The other twenty-one — the rounding, the warning before and after, the Compras tab and the assistant's
+authorization, the document, what a purchase refuses, the empties handed to the supplier, correcting a purchase
+recorded wrong, and the rest — are in `docs/specs/merchandise-intake.md`, "Decisions", with their reasons. The ones
+that change a rule are written into BR-61, BR-66, BR-115 and BR-119; the two left open are items 9 and 10 of
+"Rules not yet decided". A sale of a product with no cost yet is open question 13.
 
 ### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
 
