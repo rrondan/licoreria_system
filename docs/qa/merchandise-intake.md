@@ -52,9 +52,10 @@ Expected:
 
 ### C1: Both roles see Compras, the sixth tab; the administrator gets an empty purchase
 
-Rule: BR-115, F5
+Rule: BR-115, F5, and the spec: an empty purchase is discarded without asking
 
 1. As Dueña Demo, take a screenshot of the dark bar. Open "Compras". Take a screenshot.
+2. Press "Descartar compra". Take a screenshot.
 
 Expected:
 - The tabs are, from left to right: "Venta", "Catálogo", "Caja", "Ventas", "Clientes", "Compras". The six are
@@ -63,6 +64,7 @@ Expected:
   remisión", a "Número" field that cannot be typed in, the search field with "Escanea una unidad o escribe el
   nombre", "Escanea una unidad del primer producto que llegó.", "Total" with S/ 0.00, "Compáralo con el documento
   del proveedor.", "Descartar compra", and "Registrar compra" disabled. No authorization panel.
+- Step 2: no question is asked, and the purchase is still empty, as in step 1.
 
 ### C2: The assistant sees only the panel; a wrong PIN, then the right one
 
@@ -159,17 +161,18 @@ Expected:
 
 ### C7: A second scan, a second line, a wrong line, and leaving the tab
 
-Rule: BR-03, F5, ADR-0039
+Rule: BR-03, F5, ADR-0039, and the spec: a product added again goes to its line
 
 1. Scan 7750182002016 again. Take a screenshot.
 2. Scan 7750182002016 once more. Take a screenshot.
 3. Press "Quitar" on the line added in step 1.
 4. Empty the search field, type Guaraná and press Enter. Open its "Empaque" picker and take a screenshot; close
    it with Esc.
-5. Press "Registrar compra". Take a screenshot.
-6. Choose "Paquete x6 (6 u.)", type 0 in "Empaques". Take a screenshot.
-7. Type 2 in "Empaques" and 12.00 in "Costo por empaque".
-8. Open "Venta", then "Compras" again. Take a screenshot.
+5. Empty the search field, type Guaraná and press Enter again. Take a screenshot.
+6. Press "Registrar compra". Take a screenshot.
+7. Choose "Paquete x6 (6 u.)", type 0 in "Empaques". Take a screenshot.
+8. Type 2 in "Empaques" and 12.00 in "Costo por empaque".
+9. Open "Venta", then "Compras" again. Take a screenshot.
 
 Expected:
 - Step 1: a second line of Cerveza Pilsen 355ml lata, with "Unidad (1 u.)": the six-pack line is another
@@ -178,12 +181,14 @@ Expected:
 - Step 3: that line goes; the six-pack line stays as it was.
 - Step 4: a line "Gaseosa Guaraná 1.5L" with no packaging chosen. The picker lists "Unidad (1 u.)" then "Paquete
   x6 (6 u.)".
-- Step 5: nothing is recorded. Under the Guaraná line's fields: "Elige el empaque.", "Escribe cuántos empaques
+- Step 5: no second Guaraná line: the keyboard goes to the "Empaque" of the Guaraná line, which still has no
+  packaging chosen.
+- Step 6: nothing is recorded. Under the Guaraná line's fields: "Elige el empaque.", "Escribe cuántos empaques
   llegaron." and "Escribe el costo del empaque.". The Pilsen line shows no error.
-- Step 6: "Elige el empaque." is gone at once, and "Escribe cuántos empaques llegaron." stays for 0.
-- After step 7 the errors are gone, the Guaraná line shows "Costo por unidad: S/ 0.00 → S/ 2.00", and the total
+- Step 7: "Elige el empaque." is gone at once, and "Escribe cuántos empaques llegaron." stays for 0.
+- After step 8 the errors are gone, the Guaraná line shows "Costo por unidad: S/ 0.00 → S/ 2.00", and the total
   is S/ 108.00.
-- Step 8: the purchase is as it was: "Factura", F001-000123, both lines and their figures.
+- Step 9: the purchase is as it was: "Factura", F001-000123, both lines and their figures.
 
 ### C8: Recording needs no cash session and moves no cash; the summary
 
