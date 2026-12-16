@@ -133,7 +133,9 @@ Rule: BR-61, BR-66, F5
 
 Expected:
 - Step 1: a line "Cerveza Pilsen 355ml lata" with "Unidad (1 u.)" chosen: the code scanned is on a packaging
-  that can be bought. Under it "Costo por unidad: S/ 0.00", with no arrow.
+  that can be bought. Under it "Costo por unidad: S/ 0.00", with no arrow. Each value on the line has its label:
+  "Producto" above the name, then "Empaque", "Empaques", "Costo por empaque", "Unidades", "Costo por unidad" and
+  "Subtotal".
 - Step 2: "Unidades" 24, "Costo por unidad" S/ 3.50, "Subtotal" S/ 84.00, and "Costo por unidad: S/ 0.00 →
   S/ 3.50": the product's 72 units have no cost yet, so the purchase sets it. One warning: "Six-pack: precio
   S/ 20.00, costo S/ 21.00. Se vende bajo el costo." The Unidad, at S/ 3.50, is not under it. The total is
