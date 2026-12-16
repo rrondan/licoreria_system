@@ -89,6 +89,9 @@ void main() {
 
     // Act
     final app = await launch();
+    // The failure is still being written: on Windows the temporary folder
+    // cannot be deleted while the log is open.
+    await getIt<AppLogger>().pendingWrites;
 
     // Assert
     // The window picks its message by the type of the error: another one would
