@@ -65,6 +65,7 @@ What it builds on:
 | R30 | The assistant never sees a cost outside an authorized purchase and its summary: without an authorization, the tab shows only the authorization panel. | BR-110, BR-113 | widget test |
 | R31 | **A free purchase meets *P1*.** From zero stock, 12 units bought at S/ 0.00 leave the cost at 0; 12 more bought next at S/ 3.00 give a cost of S/ 3.00, not S/ 1.50. With a cost of S/ 3.00 and 12 units on hand, 12 more at S/ 0.00 give S/ 1.50. | BR-61, *P1*, *P9* | test against a real database |
 | R32 | **The authorization's PIN field** takes digits only, up to 4. "Autorizar" is disabled until there are 4, so a shorter PIN is never checked and never counts towards the BR-117 wait. It has no text of its own. | BR-111, BR-117, *P17* | widget test |
+| R33 | When Compras cannot read the products it can buy, or the active administrator, it shows "No se pudo leer el catálogo. Sal de Compras y vuelve a entrar." in place of the purchase or of the authorization panel, and records nothing. | *P21* | bloc test |
 
 ### Text on screen
 
@@ -112,6 +113,7 @@ Every text is Spanish, as she reads it. The tab's name goes with the other tabs'
 | Confirm | Registrar compra |
 | Factor changed (R20) | {product}: el empaque {packaging} cambió mientras escribías. Revisa la línea. |
 | Packaging no longer bought (R20) | {product}: el empaque {packaging} ya no se puede comprar. Revisa la línea. |
+| Reading failed (R33) | No se pudo leer el catálogo. Sal de Compras y vuelve a entrar. (`PurchasesStrings.loadFailed`) |
 | Recording failed | No se pudo guardar la información. Vuelve a intentar; si continúa, avisa al técnico. (`AppStrings.persistenceUnexpected`) |
 | Recorded, title | Compra registrada · S/ {total} |
 | Recorded, per product | {product}: {before} → {after} unidades · costo por unidad S/ {before} → S/ {after} |
@@ -147,6 +149,7 @@ decided the same day.
 | P18 | R11 left two cases: a product added again while its line has no packaging chosen, and a packaging chosen on the picker that another line of the same product already has. | **The first goes to the existing line; the second is allowed**, and the two lines stay apart. | The first is P12 again. The second needs no text, R19, R21 and R24 still hold, and it lets her record a free pack (*bonificación*, *P9*) on a line of its own, apart from the paid ones. |
 | P19 | Done when 2 asks the sign-in and change-PIN tests to pass unchanged, and four of them name `UsersStrings.wrongPin`, which moves to `AppStrings`. | **They change only the constant's owner**, `AppStrings.wrongPin`; no test is removed and no expectation changes. `UsersStrings` keeps no alias. | An alias only tests use is an unconsumed declaration, a finding under ADR-0034. |
 | P20 | What does the "after" cost of R13, and the warning of R25, show while a line of the product is incomplete? | **The "after" counts only the product's valid lines.** With none valid, the line shows only the current cost ("Costo por unidad: S/ {before}") and no price-under-cost warning. | An invalid line cannot be recorded, so leaving it out is what would be written; the preview keeps up as she types. |
+| P21 | What does Compras show when it cannot read the products it can buy, or the active administrator? | **A text of its own: "No se pudo leer el catálogo. Sal de Compras y vuelve a entrar."**, in place of the purchase or of the authorization panel. | Every other feature has its own load-failed text, and the sale's reads the same way; the generic text is about saving, not reading. |
 
 ## Out of scope
 
@@ -256,3 +259,8 @@ decided the same day.
   R13 and R25 now count only the product's valid lines for the "after" cost and the warning, with a new text for
   the current cost alone. The build's plan found both silent (`/rr-dev:build-spec`, run `wf_a4be0367-7de`).
   Decided by the owner the same day.
+
+- **2026-12-16** — Added R33 and decision P21: Compras shows a text of its own,
+  `PurchasesStrings.loadFailed`, when it cannot read the products it can buy or the active administrator. The
+  builder found no text for it (`/rr-dev:build-spec`, run `wf_d653dabe-937`, round 1). Decided by the owner the
+  same day.
