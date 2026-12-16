@@ -370,6 +370,26 @@ void main() {
     expect(seen.last.failure, isNull);
   });
 
+  test('BR-125: a copy that works should clear not knowing whether one is '
+      'due, as it clears a copy that failed', () async {
+    // Arrange
+    final seen = await listen();
+    when(database.lastCloseAt).thenAnswer((_) async => null);
+    when(database.hasData).thenThrow(failure);
+    await repository.readSchedule();
+    repository.refresh();
+    await pumpEventQueue();
+    expect(seen.last.failure, 'lleno');
+
+    // Act — "Copiar ahora", before the next check.
+    final copy = await repository.makeCopy();
+    await pumpEventQueue();
+
+    // Assert
+    expect(copy.errorOrNull, isNull);
+    expect(seen.last.failure, isNull);
+  });
+
   test(
     'BR-125: a copy that failed should still be said when whether one is due '
     'can be read',

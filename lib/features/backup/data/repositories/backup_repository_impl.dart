@@ -120,6 +120,9 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
       );
     });
     _failure = _reported(result, 'The backup failed');
+    // A copy that works read what the schedule could not: it is not still
+    // unknown whether one is due.
+    if (result is Success) _scheduleFailure = null;
     return result;
   });
 
