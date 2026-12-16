@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
-import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
@@ -110,16 +109,7 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpacing.md,
             children: [
-              Expanded(
-                child: Padding(
-                  padding: AppSpacing.verticalPaddingMd,
-                  child: Text(
-                    line.product.name,
-                    style: AppTextStyles.bodyStrong,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
+              Expanded(child: LineProductName(name: line.product.name)),
               SizedBox(
                 width: AppSpacing.purchasePackagingWidth,
                 child: InputDecorator(

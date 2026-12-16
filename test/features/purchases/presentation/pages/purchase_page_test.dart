@@ -19,6 +19,7 @@ import 'package:licoreria_system/features/purchases/domain/entities/recorded_pur
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
+import 'package:licoreria_system/features/purchases/presentation/widgets/organisms.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/purchases_fixtures.dart';
@@ -406,6 +407,32 @@ void main() {
   });
 
   group('BR-61, BR-66: what a line shows as she types', () {
+    testWidgets('each line labels its product\'s name with "Producto"', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      expect(find.text(PurchasesStrings.columnProduct), findsNothing);
+
+      await scan(tester, '7750182000123');
+      await scan(tester, '7751234000011');
+
+      expect(find.text(PurchasesStrings.columnProduct), findsNWidgets(2));
+      for (final name in ['Cerveza Pilsen 650ml', 'Ron Cartavio 750ml']) {
+        final row = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(PurchaseLineRow),
+        );
+        expect(row, findsOneWidget);
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(PurchasesStrings.columnProduct),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+
     testWidgets('the units, the cost per unit, the subtotal, and the cost '
         'now and after', (tester) async {
       await pumpPage(tester);

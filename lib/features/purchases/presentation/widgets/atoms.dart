@@ -2,3 +2,4 @@
 library;
 
 export 'atoms/line_figure.dart';
+export 'atoms/line_product_name.dart';
