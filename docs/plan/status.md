@@ -204,8 +204,10 @@ Genuinely finished, not merely created:
     `pending_review`, and an administrator's save clears the mark, but the catalog list does not
     show the mark yet and there is no "pending review" filter.~~ **Closed 2026-12-14**, see
     Decisions made.
-  - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
-    spot.
+  - ~~**BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
+    spot.~~ **Written 2026-12-16** on `phase-4/merchandise-intake`, not yet merged: in Compras the
+    assistant sees an authorization panel, and the administrator's PIN typed there lets them record
+    that one purchase. See Decisions made, 2026-12-16.
   - ~~**The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
     assistant in the UI, and the route guard covers the other screens, but no use case checks
     the role on that one command.~~ **Closed 2026-12-09** (PR #5 review B1): six catalog commands,
@@ -1287,6 +1289,10 @@ found the two keyboard gaps. Enter in a line's "Empaques" now asks for that line
 since `TextInputAction.next` alone left the keyboard nowhere on Windows; and after a wrong PIN the authorization's
 field takes the keyboard back once it is enabled again, after the frame, where before it asked while still disabled
 and was refused. A page test pins each.
+
+With the assistant's authorization written, the BR-115 item that the users and PIN slice left under "What is
+half-finished" — "Purchases do not exist yet, so neither does the administrator's PIN typed on the spot." — is
+closed there, struck through with its text kept.
 
 ### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
 
