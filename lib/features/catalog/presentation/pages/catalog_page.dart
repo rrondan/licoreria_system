@@ -74,7 +74,13 @@ class CatalogPageBody extends StatelessWidget {
           (state) => state.isSavingCount,
           orElse: () => bloc.state,
         );
-        bloc.add(CatalogEvent.stocktakeSubmitted(entry.product.id, units));
+        bloc.add(
+          CatalogEvent.stocktakeSubmitted(
+            entry.product.id,
+            entry.product.name,
+            units,
+          ),
+        );
         final state = await settled;
         return state == null ? AppStrings.notAnswered : state.countError;
       },

@@ -297,10 +297,6 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     );
     switch (result) {
       case Success(:final data):
-        final name = state.allProducts
-            .singleWhere((entry) => entry.product.id == event.productId)
-            .product
-            .name;
         emit(
           CatalogState.ready(
             products: state.allProducts,
@@ -312,7 +308,10 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
               data == 0
                   ? CatalogStrings.stocktakeUnchanged
                   : CatalogStrings.stocktakeSaved,
-              {'name': name, 'count': Money.formatQuantity(event.countedUnits)},
+              {
+                'name': event.productName,
+                'count': Money.formatQuantity(event.countedUnits),
+              },
             ),
             countedStock: (
               productId: event.productId,
