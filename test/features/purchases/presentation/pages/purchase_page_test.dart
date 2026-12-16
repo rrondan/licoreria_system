@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
@@ -492,6 +493,42 @@ void main() {
       await typeLine(tester, packs: '2', cost: '12.5.0');
       expect(find.text(PurchasesStrings.packsRequired), findsNothing);
       expect(find.text(PurchasesStrings.amountInvalid), findsOneWidget);
+    });
+
+    testWidgets('ADR-0038: every error on a line is read whole at '
+        '1366×768', (tester) async {
+      void expectWhole(String message) {
+        expect(find.text(message), findsOneWidget, reason: message);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(message),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: message);
+      }
+
+      await loadAppFont(tester);
+      await pumpPage(tester);
+      // Two packagings are bought in, so none is chosen.
+      await tester.enterText(searchField(), 'pilsen');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      await tapText(tester, PurchasesStrings.record);
+      expectWhole(PurchasesStrings.packagingRequired);
+      expectWhole(PurchasesStrings.packsRequired);
+      expectWhole(PurchasesStrings.costRequired);
+
+      await typeLine(tester, packs: '999999', cost: '12.5.0');
+      expectWhole(PurchasesStrings.amountInvalid);
+
+      await tester.enterText(
+        lineField(PurchasesStrings.columnCostPerPack),
+        '101',
+      );
+      await tester.pumpAndSettle();
+      expectWhole(PurchasesStrings.subtotalTooLarge);
     });
 
     testWidgets('records the lines and the document, and shows what '
