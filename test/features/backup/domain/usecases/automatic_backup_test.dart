@@ -123,8 +123,8 @@ void main() {
     verifyNever(() => repository.copyToUsb(newStick));
   });
 
-  test('BR-124: should send nothing to the stick when the copy failed or was '
-      'not due', () async {
+  test('BR-124: with no copy missing from the stick, should send it nothing '
+      'when the copy failed or was not due', () async {
     await backup.check();
     schedule = buildSchedule();
     when(repository.makeCopy).thenAnswer((_) async => const Error(failure));
@@ -150,6 +150,46 @@ void main() {
     await backup.check();
     verifyNever(() => repository.copyToUsb(knownStick));
   });
+
+  group(
+    'BR-124: the copy that did not reach the stick should be tried again',
+    () {
+      setUp(() {
+        when(repository.usbFailure)
+            .thenAnswer((_) async => const Success('lleno'));
+      });
+
+      test('while the copy here fails', () async {
+        // Arrange — the last copy here is from yesterday, today's is due, and
+        // the disk here is full.
+        schedule = buildSchedule(
+          lastCopyAt: tenAm.subtract(const Duration(days: 1)),
+        );
+        when(repository.makeCopy).thenAnswer((_) async => const Error(failure));
+
+        // Act
+        await backup.check();
+
+        // Assert — the newest copy here, yesterday's, goes to the stick.
+        verify(repository.makeCopy).called(1);
+        verify(() => repository.copyToUsb(knownStick)).called(1);
+        verifyNever(() => repository.copyToUsb(newStick));
+      });
+
+      test('while whether a copy is due cannot be read', () async {
+        // Arrange
+        when(repository.readSchedule)
+            .thenAnswer((_) async => const Error(failure));
+
+        // Act
+        await backup.check();
+
+        // Assert
+        verifyNever(repository.makeCopy);
+        verify(() => repository.copyToUsb(knownStick)).called(1);
+      });
+    },
+  );
 
   test('BR-123: not knowing whether the stick failed should only be '
       'logged', () async {

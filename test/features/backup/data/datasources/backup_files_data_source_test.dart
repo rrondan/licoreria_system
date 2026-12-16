@@ -175,7 +175,7 @@ void main() {
     try {
       problems = [
         await store(day),
-        await files.copyNewestTo(stick, today: day),
+        (await files.copyNewestTo(stick, today: day)).problem,
       ];
     } finally {
       for (final file in held) {
@@ -300,6 +300,19 @@ void main() {
     expect(BackupFilesDataSource(onStick).copyTimes(today: day), [
       DateTime(2026, 12, 10, 22),
     ]);
+  });
+
+  test('BR-124: should answer when the copy it put on the stick was made, days '
+      'ago if no newer one could be made', () async {
+    // Arrange — the last copy here is from three days ago.
+    await store(DateTime(2026, 12, 7));
+
+    // Act
+    final copy = await files.copyNewestTo(stick, today: day);
+
+    // Assert
+    expect(copy.takenAt, DateTime(2026, 12, 7, 22));
+    expect(copy.problem, isNull);
   });
 
   test(

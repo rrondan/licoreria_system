@@ -120,6 +120,9 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
       );
     });
     _failure = _reported(result, 'The backup failed');
+    // BR-125: a failure stays until a copy works, and not being able to read
+    // whether one is due is said like a copy that failed.
+    if (result is Success) _scheduleFailure = null;
     return result;
   });
 
@@ -128,22 +131,24 @@ class BackupRepositoryImpl extends BaseRepository implements BackupRepository {
       guard(_usbDrives.connectedDrives);
 
   @override
-  Future<Result<void, AppError>> copyToUsb(UsbDrive drive) => _oneAtATime(
-    () async {
-      final result = await guard(() async {
-        _logOldCopies(await _files.copyNewestTo(drive, today: await _today()));
-        await _settings.saveLastUsbCopy(_clock.now());
+  Future<Result<void, AppError>> copyToUsb(UsbDrive drive) =>
+      _oneAtATime(() async {
+        final result = await guard(() async {
+          final copy = await _files.copyNewestTo(drive, today: await _today());
+          _logOldCopies(copy.problem);
+          // What the stick holds, not when it got it: while no copy can be made
+          // here, the retry sends one that can be days old (BR-125).
+          await _settings.saveLastUsbCopy(copy.takenAt);
+        });
+        _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
+        if (_usbFailure case final message?) {
+          _reported(
+            await guard(() => _settings.saveUsbFailure(message)),
+            'The failure of the USB copy could not be kept',
+          );
+        }
+        return result;
       });
-      _usbFailure = _reported(result, 'The copy to ${drive.root} failed');
-      if (_usbFailure case final message?) {
-        _reported(
-          await guard(() => _settings.saveUsbFailure(message)),
-          'The failure of the USB copy could not be kept',
-        );
-      }
-      return result;
-    },
-  );
 
   @override
   Future<Result<String?, AppError>> usbFailure() => guard(_readUsbFailure);
