@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -946,6 +946,17 @@ It found nothing blocking, and the four hold. None was seen failing.
 | D27.3 | Other fixtures share the default packaging between products (`catalog_bloc_test.dart`, `catalog_filter_bar_test.dart`). It hides no bug today. | One packaging for each product. |
 | D27.4 | The note of ADR-0038 does not say that, when the view is left empty, the saved product stays selected. | One sentence in that note. |
 
+### D28 — What the audit of PR #32 suggested and was left — opened 2026-12-15
+
+It found nothing blocking, and the three hold. **To take in Phase 3**, decided by the developer on 2026-12-15. They
+were read in the code: no screen reaches any of them today.
+
+| # | What | Closes with |
+|---|---|---|
+| D28.1 | "Only active products are counted" is kept only by hiding the "Contar" button: neither `RecordStocktakeUseCase` nor `CatalogLocalDataSource.recordStocktake` refuses an inactive product. | Checking `isActive` inside the transaction, answering `AppError.business`, with a test. |
+| D28.2 | After a count is saved, `CatalogBloc._onStocktakeSubmitted` finds the product's name with `singleWhere` over the loaded list. If it is not there, it throws, and the dialog never gets its answer. | Taking the name from the event, or a lookup that cannot throw. |
+| D28.3 | `recordStocktake` reads the product with `getSingle()` and no `deletedAt` filter, so a deleted product could be counted. An unknown id throws inside the transaction; `guard` turns it into an unexpected `AppError`, with no message of its own. | Filtering `deletedAt`, and a refusal with its own message, with a test. |
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -955,10 +966,9 @@ governs it directly.
 
 ## Next concrete step
 
-**Walk the stocktake of `phase-3/stocktake` in the running app with the demo seed, then its pull request, review and
-merge, and take D26, before the first installation at the store.** Then D23.7 and D23.8. What is installed there has
-to come from `main` with the stocktake merged: without it there is no way to type the opening quantities, and
-`main` since `bc49e17` refuses a newer database. The developer's trip to the store is from 2026-12-27. The
+**Take D26, before the first installation at the store.** Then D23.7, D23.8 and D28. What is installed there has
+to come from `main` since `d9db652`: before it there is no way to type the opening quantities, and `main` since
+`bc49e17` refuses a newer database. The developer's trip to the store is from 2026-12-27. The
 store's real data
 (trade name, RUC, address, NRUS category) is typed there, on the store's PC, and never in this repository.
 Two of Phase 2's exit criteria
@@ -970,7 +980,11 @@ only sales of up to S/ 5 are consolidated, and that deposits stay off the Boleta
 **To ask at the store before the trip**: whether its PC has Windows 10 or 11 and is 64 bits, whether "Control
 inteligente de aplicaciones" is on, and whether `Documentos` is in OneDrive (`docs/product/05-installing.md`).
 
-**Done 2026-12-14:** the step this section asked for before, "decide how the opening quantities are entered (open
+**Done 2026-12-15:** the step this section asked for before, "walk the stocktake of `phase-3/stocktake`, then its
+pull request, review and merge, and take D26", in part. PR #32 was merged into `main` as `d9db652`; D26 is still to
+be taken.
+
+**Done 2026-12-14:** the step before that one, "decide how the opening quantities are entered (open
 question 11), and take D26", in part: the question is decided (see Decisions made); D26 is still to be taken.
 
 **Done 2026-12-14:** the step before that one, "audit and merge
@@ -1151,6 +1165,11 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-15 — The audit of PR #32: nothing blocking, three suggestions left as debt
+
+The three hold, and no screen reaches any of them today. They are D28, to take in Phase 3. The stocktake's 13 QA
+cases (`docs/qa/stocktake.md`) passed on the app before the audit.
 
 ### 2026-12-14 — The stocktake comes to Phase 3 (open question 11 closed)
 
