@@ -114,43 +114,55 @@ class _PurchaseLineRowState extends State<PurchaseLineRow> {
               Expanded(child: LineProductName(name: line.product.name)),
               SizedBox(
                 width: AppSpacing.purchasePackagingWidth,
-                child: InputDecorator(
-                  isEmpty: packaging == null,
-                  decoration: InputDecoration(
-                    labelText: PurchasesStrings.columnPackaging,
-                    errorText: widget.errors.packaging,
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      focusNode: _packagingFocus,
-                      value: packaging?.id,
-                      isDense: true,
-                      isExpanded: true,
-                      items: [
-                        // The one chosen stays listed even if the catalog
-                        // stopped offering it: recording says why (BR-06).
-                        if (packaging != null &&
-                            !line.product.purchasePackagings.any(
-                              (p) => p.id == packaging.id,
-                            ))
-                          DropdownMenuItem(
-                            value: packaging.id,
-                            child: Text(
-                              PurchaseLabels.packagingChoice(packaging),
-                            ),
-                          ),
-                        for (final choice in line.product.purchasePackagings)
-                          DropdownMenuItem(
-                            value: choice.id,
-                            child: Text(
-                              PurchaseLabels.packagingChoice(choice),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (id) {
-                        if (id != null) widget.onPackagingChosen(id);
-                      },
+                // The picker draws the theme's focus border, as the line's
+                // text fields do, so she sees where the keyboard is
+                // (ADR-0038). DropdownButtonFormField reads its focus the
+                // same way.
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  child: Builder(
+                    builder: (context) => InputDecorator(
+                      isFocused: Focus.of(context).hasFocus,
+                      isEmpty: packaging == null,
+                      decoration: InputDecoration(
+                        labelText: PurchasesStrings.columnPackaging,
+                        errorText: widget.errors.packaging,
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          focusNode: _packagingFocus,
+                          value: packaging?.id,
+                          isDense: true,
+                          isExpanded: true,
+                          items: [
+                            // The one chosen stays listed even if the catalog
+                            // stopped offering it: recording says why (BR-06).
+                            if (packaging != null &&
+                                !line.product.purchasePackagings.any(
+                                  (p) => p.id == packaging.id,
+                                ))
+                              DropdownMenuItem(
+                                value: packaging.id,
+                                child: Text(
+                                  PurchaseLabels.packagingChoice(packaging),
+                                ),
+                              ),
+                            for (final choice
+                                in line.product.purchasePackagings)
+                              DropdownMenuItem(
+                                value: choice.id,
+                                child: Text(
+                                  PurchaseLabels.packagingChoice(choice),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (id) {
+                            if (id != null) widget.onPackagingChosen(id);
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),

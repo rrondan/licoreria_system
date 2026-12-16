@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
+import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -548,6 +549,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(focusOf(searchField()).hasFocus, isTrue);
+  });
+
+  testWidgets('ADR-0038: the packaging picker shows the focus border when it '
+      'has the keyboard', (tester) async {
+    final picker = find.ancestor(
+      of: find.byType(DropdownButton<String>),
+      matching: find.byType(InputDecorator),
+    );
+    bool pickerFocused() => tester.widget<InputDecorator>(picker).isFocused;
+    bool pickerHasKeyboard() => tester
+        .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+        .focusNode!
+        .hasFocus;
+
+    await pumpPage(tester);
+    // Two packagings are bought in, so none is chosen and the keyboard goes
+    // to the picker.
+    await tester.enterText(searchField(), 'pilsen');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(pickerHasKeyboard(), isTrue);
+    expect(pickerFocused(), isTrue);
+    expect(
+      tester.renderObject(picker),
+      paints..path(color: AppColors.focus, strokeWidth: 2),
+    );
+
+    // Added again with none chosen: no second line, back to its picker.
+    await tester.tap(searchField());
+    await tester.pumpAndSettle();
+    expect(pickerFocused(), isFalse);
+    await tester.enterText(searchField(), 'pilsen');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    expect(pickerFocused(), isTrue);
+
+    await tester.tap(searchField());
+    await tester.pumpAndSettle();
+    expect(pickerFocused(), isFalse);
   });
 
   group('ADR-0039: recording', () {
