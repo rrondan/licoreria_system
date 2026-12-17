@@ -1049,8 +1049,13 @@ It is what the spec of the suppliers asks for, in its notes ("choosing a supplie
 search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
 "Empaques", since the QA of merchandise intake.
 
+**The catalog has the same gap**, noticed by the QA of the stock exits the same day. After "Registrar salida" or "Contar",
+opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
+scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
+
 **Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
-keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is.
+keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is. The same
+decision covers the catalog's two dialogs.
 
 ### D32 — What the audit of PR #38 suggested and was left — opened 2026-12-17
 
@@ -1064,6 +1069,15 @@ seen failing, and the owner left them for after the merge.
 | D32.2 | **The supplier's outbox payload does not carry `deletedAt`** (`purchases_outbox_serializer.dart`, `supplier`), though the class promises every column and the other two payloads of the file have it. It follows `docs/specs/suppliers.md`, which lists seven fields, and loses nothing today. Once a supplier can be deleted, its payload would not say so. | Adding it before anything deletes a supplier, with that requirement of the spec amended and the payload's tests. |
 | D32.3 | **The supplier dialog closes as if it had saved when a read fails during the save.** The bloc leaves `SuppliersReady`, the page answers `null` (`suppliers_page.dart`, `_send`), and a refusal that arrives later is dropped (`suppliers_bloc.dart`, `_onSupplierSubmitted`). "Nuevo proveedor" on the purchase has the same gap when the catalog fails to read (`purchase_page.dart`, `_sendSupplier`). It needs a local read to fail in that short moment. | Keeping the screen when a read fails, as the cash and customers blocs do, and a test of each. |
 | D32.4 | **Test data that cannot exist.** `suppliers_bloc_test.dart` saves "Bebidas Ándinas" with the RUC that another supplier of the same list has, which INV-26 refuses. `suppliers_local_data_source_test.dart` inserts a purchase with no lines and a total of 0, which the app does not record. Neither hides a bug that was found. | A RUC of its own, and a purchase with a line and its total. |
+
+### D33 — Discarding a purchase of one line says "Se pierden sus 1 líneas." — opened 2026-12-17
+
+The QA run of the stock exits noticed it; the question was the same in merchandise intake. `docs/specs/merchandise-intake.md`
+approved one text with `{n}`, so it is not a defect of the build
+(`lib/features/purchases/constants/purchases_strings.dart:195`). It only reads wrong in Spanish.
+
+**Closes with:** a singular text, with the spec's table and C10 of `docs/qa/merchandise-intake.md` amended, in the next
+change to Compras.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1092,8 +1106,8 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    `supplier_id` NULL."*
 3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63). **Written on
    `phase-4/stock-adjustments`**, not yet merged. No schema change. The adjustment is the count, merged in Phase 3
-   (BR-65), so the step adds the other three. Its QA cases are in `docs/qa/stock-adjustments.md`,
-   not yet run.
+   (BR-65), so the step adds the other three. Its 13 QA cases, in
+   `docs/qa/stock-adjustments.md`, passed on 2026-12-17.
 4. **The empties handed to the supplier**, on the purchase. A purchase records the contents only, and nothing makes
    the stock of empties go down (item 10 of "Rules not yet decided").
    *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
@@ -1102,8 +1116,9 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 
 ## Next concrete step
 
-**Run the QA cases of `phase-4/stock-adjustments` (`docs/qa/stock-adjustments.md`, written on 2026-12-17), then audit
-and merge it.** It is step 3 of Phase 4, see above: the stock exits (BR-62, BR-63), recorded by the administrator with
+**Audit and merge `phase-4/stock-adjustments`.** Its 13 QA cases (`docs/qa/stock-adjustments.md`) passed on 2026-12-17, at
+`a499431`, across two runs of the same code: in the first, the app did not get the keys of three cases, which were run again
+on new data. It is step 3 of Phase 4, see above: the stock exits (BR-62, BR-63), recorded by the administrator with
 "Registrar salida" in the catalog's detail pane. No schema change. Step 4, the empties handed to the supplier, comes
 after it. **Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner
 arrives, on 2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
