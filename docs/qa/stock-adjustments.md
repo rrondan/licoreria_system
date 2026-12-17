@@ -30,7 +30,12 @@ with leaves out what cannot be tapped; use a screenshot to show what is on scree
 To "select" a product: in the catalog type its barcode (or name) in the search field and, for a barcode, press
 Enter. To "open the exit": press "Registrar salida" in the pane. To "choose" a type: open "Tipo de salida" and press
 the option in the list. "Registrar salida" is both the pane's button and the dialog's title, and the type shown in
-the field is also in its open list: press the button, and the option in the list.
+the field is also in its open list: press the button, and the option in the list. "The amount" is the field "Cobrado
+en efectivo (S/, opcional)": the driver needs its whole label. The driver cuts the spaces a command ends with: to type a
+value that ends in spaces, add `~.` after it, as in `type~Motivo~   ~.`.
+
+No rule says how the app writes the minus of a "Retiros" total, whether a printed amount separates its thousands, or
+in which order the printed summary lists two reasons of one total. Note what it does; a case does not fail for it.
 
 ### C1: The pane offers "Registrar salida" on an active product, beside "Contar"
 
@@ -83,8 +88,8 @@ Rule: BR-62, BR-63, BR-01, BR-120, ADR-0039
 
 1. Open the exit of the Cusqueña, press in "Motivo" and press "Guardar". Take a screenshot.
 2. Choose "Merma". Type 0 in "Unidades que salen" and three spaces in "Motivo". Press "Guardar". Take a screenshot.
-3. Replace the units with 100000. Take a screenshot. Then try -5, and then 2.5. Note what the field holds after
-   each.
+3. Replace the units with 100000. Take a screenshot. Replace them with 99999. Take a screenshot. Then try -5, and then
+   2.5. Note what the field holds after each.
 4. Choose "Salida externa". Type 3 in the units, Prueba in "Motivo" and 0 in "Cobrado en efectivo". Press
    "Guardar". Take a screenshot.
 5. Replace the amount with 1.526 and press "Guardar". Take a screenshot.
@@ -94,8 +99,9 @@ Expected:
 - Step 1: three errors at once: "Elige el tipo de salida." under the type, "Escribe cuántas unidades salen, de 1 a
   99,999." under the units and "Escribe el motivo de la salida." under the reason. The type has the keyboard.
 - Step 2: the type's error went when it was chosen. The other two stay, and the units have the keyboard.
-- Step 3: with 100000 the same error, and no stock after. The field never holds a minus sign or a decimal point: it
-  holds 5, then 25.
+- Step 3: with 100000 the same error, and no stock after. 99999 is the most it takes: the error goes and it says "Sale
+  más de lo que hay: el stock quedará en -99951.", with or without a thousands separator. The field never holds a
+  minus sign or a decimal point: it holds 5, then 25.
 - Step 4: "Escribe cuánto te pagaron, o deja el monto vacío." under the amount, which has the keyboard.
 - Step 5: "Escribe un monto válido, por ejemplo 12.50 o 1,526.50." under the amount.
 - The dialog stays open in steps 1 to 5. After step 6 the Cusqueña still has stock 48.
