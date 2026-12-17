@@ -24,5 +24,9 @@ Gotchas:
 - `*` (focused field) fails while another window is in front: name the field, `type~Código o nombre~…`.
 - A dialog whose button repeats its title needs `~1` (`tap~Cerrar caja~1`).
 - `key~tab` scrolls a dialog to what is below.
+- Enter, Esc, Tab and the arrows do nothing in any dialog: the app may still hold a modifier as pressed after someone
+  switched windows (Alt+Tab). Release them with `key~alt left`, `key~alt right`, and the same for `control`, `shift` and
+  `meta`, then send the key again. The window does not need to be in front.
+- A command loses the spaces at its end: to type them, close the value with `~.`, as in `type~Motivo~   ~.`.
 - The "Zone mismatch" in the log comes from the driver, not from the app.
 - Only one instance runs: with the app already open, installed or not, the driver shows that one and ends.
