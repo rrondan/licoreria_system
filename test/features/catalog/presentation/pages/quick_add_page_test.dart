@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
@@ -205,4 +209,124 @@ void main() {
     expect(returned, isFalse);
     expect(find.text('sale'), findsOneWidget);
   });
+
+  for (final returnsToSale in [false, true]) {
+    final origin = returnsToSale ? 'sale' : 'catalog';
+    testWidgets('opened from the $origin, a save that answers while she is in '
+        'another tab should close this screen and leave that tab alone', (
+      tester,
+    ) async {
+      // Arrange: she saves, and opens a screen of another tab.
+      repository = _MockCatalogRepository();
+      when(() => repository.watchCategories())
+          .thenAnswer((_) => Stream.value([buildCategory()]));
+      registerFallbackValue(
+        const QuickAddProductParams(
+          barcode: '',
+          name: '',
+          categoryId: '',
+          price: 0,
+          isChillable: false,
+        ),
+      );
+      final saving = Completer<Result<ProductWithPackagings, AppError>>();
+      final quickAdd = _MockQuickAddProductUseCase();
+      when(() => quickAdd(any())).thenAnswer((_) => saving.future);
+      final bloc = QuickAddBloc(
+        repository,
+        quickAdd,
+        SetProductActiveUseCase(repository, signedInAdmin()),
+      )..add(const QuickAddEvent.opened(barcode: null, chained: false));
+      addTearDown(bloc.close);
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final returned = <Object?>[];
+      late StatefulNavigationShell tabs;
+      final router = GoRouter(
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) =>
+                tabs = navigationShell,
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) => Scaffold(
+                      body: TextButton(
+                        onPressed: () async =>
+                            returned.add(await context.push<Object>('/new')),
+                        child: Text(origin),
+                      ),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => BlocProvider.value(
+                          value: bloc,
+                          child: QuickAddPageBody(returnsToSale: returnsToSale),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/purchases',
+                    builder: (context, state) => const Text('purchases'),
+                    routes: [
+                      GoRoute(
+                        path: 'suppliers',
+                        builder: (context, state) => const Text('suppliers'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.tap(find.text(origin));
+      await tester.pumpAndSettle();
+      bloc
+        ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.priceChanged('6.00'))
+        ..add(const QuickAddEvent.submitted());
+      await tester.pumpAndSettle();
+      router.go('/purchases/suppliers');
+      await tester.pumpAndSettle();
+
+      // Act
+      saving.complete(
+        Success(
+          buildEntry(
+            product: buildProduct(id: 'p-new', name: 'Nuevo'),
+            packagings: [buildPackaging(productId: 'p-new', barcode: null)],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('suppliers'), findsOneWidget);
+      expect(returned, [if (returnsToSale) true else 'p-new']);
+
+      // Act: back in her tab, the form is gone.
+      tabs.goBranch(0);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(QuickAddForm), findsNothing);
+      expect(find.text(origin), findsOneWidget);
+    });
+  }
 }

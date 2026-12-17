@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
@@ -52,11 +51,15 @@ class QuickAddPageBody extends StatelessWidget {
 
   /// Back to where she came from: the sale, saying whether a product was
   /// saved, or the catalog, saying which.
+  ///
+  /// With its own navigator: `context.pop` acts on the open tab, and she may
+  /// have gone to another one while it saved.
   void _leave(BuildContext context, {String? savedId}) {
+    final navigator = Navigator.of(context);
     if (returnsToSale) {
-      context.pop(savedId != null);
+      navigator.pop(savedId != null);
     } else {
-      context.pop(savedId);
+      navigator.pop(savedId);
     }
   }
 
