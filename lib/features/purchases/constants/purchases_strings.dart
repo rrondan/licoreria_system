@@ -43,6 +43,22 @@ abstract final class PurchasesStrings {
 
   // --------------------------------------------------------------- Suppliers
 
+  /// The button beside the picker and on the sub-screen, and the dialog's
+  /// title for a new one.
+  static const String newSupplier = 'Nuevo proveedor';
+  static const String editSupplier = 'Editar proveedor';
+
+  static const String supplierNameLabel = 'Nombre';
+  static const String supplierRucLabel = 'RUC (opcional)';
+
+  /// The store's form has its own: a feature does not import another.
+  static const String rucHint = '11 dígitos';
+  static const String supplierPhoneLabel = 'Teléfono (opcional)';
+  static const String supplierNotesLabel = 'Nota (opcional)';
+  static const String supplierNotesHint = 'Por ejemplo: trae los martes';
+  static const String supplierSave = 'Guardar';
+  static const String supplierSaving = 'Guardando…';
+
   /// BR-127.
   static const String supplierNameRequired = 'Escribe el nombre del proveedor.';
 

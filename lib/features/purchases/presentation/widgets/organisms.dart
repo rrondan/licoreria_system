@@ -7,3 +7,4 @@ export 'organisms/document_fields.dart';
 export 'organisms/purchase_line_row.dart';
 export 'organisms/purchase_summary.dart';
 export 'organisms/purchase_total_bar.dart';
+export 'organisms/supplier_dialog.dart';
