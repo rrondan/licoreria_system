@@ -184,9 +184,10 @@ services, which have no equivalent and would lose precision if translated:
 `Boleta` stays because it is a tax document regulated by SUNAT with its own legal requirements.
 Translating it to `Receipt` would merge it with the internal slip, which *is* a `Receipt`.
 
-Two more categories stay in Spanish, and both are content rather than code: the **receipt
-template** in `docs/hardware/escpos-printer.md`, which the customer reads at the counter, and the
-**seeded data** in `docs/domain/03-test-data.md` (product, category and customer names).
+Three more categories stay in Spanish, and all are content rather than code: the **receipt
+template** in `docs/hardware/escpos-printer.md`, which the customer reads at the counter, the
+**seeded data** in `docs/domain/03-test-data.md` (product, category and customer names), and the
+**user manual** in `docs/manual/`, which the administrator and the assistant read.
 
 `docs/product/02-glossary.md` is the naming authority, and it is **bidirectional**: each entry
 gives the English term, its code identifier, and the Spanish word the shopkeeper uses. Requirements
