@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
@@ -38,6 +39,7 @@ import 'package:licoreria_system/features/purchases/constants/purchases_strings.
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
+import 'package:licoreria_system/features/purchases/presentation/bloc/suppliers_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
@@ -109,6 +111,15 @@ void main() {
     expect(paths, ['/sale', 'new-product']);
   });
 
+  test('should stack Proveedores on top of the purchase, in its tab, so it '
+      'pops back to the purchase (BR-127)', () {
+    // Act
+    final paths = matchedPaths('/purchases/suppliers');
+
+    // Assert
+    expect(paths, ['/purchases', 'suppliers']);
+  });
+
   _redirectTests();
   _restrictedTests();
   _catalogViewTests();
@@ -134,6 +145,7 @@ void main() {
       '/sales',
       '/customers',
       '/purchases',
+      '/purchases/suppliers',
       '/categories',
     ]) {
       final matches = router.configuration
@@ -328,7 +340,7 @@ void _redirectTests() {
 }
 
 void _purchaseTests() {
-  group('BR-115: "Cambiar usuario" discards the purchase being written', () {
+  group('Compras in the whole app', () {
     late CurrentUser currentUser;
     late GoRouter router;
     late _CatalogInMemory catalog;
@@ -358,7 +370,8 @@ void _purchaseTests() {
         ]),
       );
       final suppliers = MockSuppliersRepository();
-      when(suppliers.watchSuppliers).thenAnswer((_) => Stream.value(const []));
+      when(suppliers.watchSuppliers)
+          .thenAnswer((_) => Stream.value([buildSupplier(ruc: '20000000001')]));
       final administratorPin = MockAdministratorPin();
       when(administratorPin.activeAdministrator)
           .thenAnswer((_) async => Success(buildUser()));
@@ -392,6 +405,12 @@ void _purchaseTests() {
             suppliers,
             SaveSupplierUseCase(suppliers, currentUser),
           ),
+        )
+        ..registerFactory(
+          () => SuppliersBloc(
+            suppliers,
+            SaveSupplierUseCase(suppliers, currentUser),
+          ),
         );
     });
 
@@ -402,6 +421,7 @@ void _purchaseTests() {
       await getIt.unregister<CashSessionBloc>();
       await getIt.unregister<SignInBloc>();
       await getIt.unregister<PurchaseBloc>();
+      await getIt.unregister<SuppliersBloc>();
       router.dispose();
       await catalog.close();
     });
@@ -411,7 +431,127 @@ void _purchaseTests() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a purchase half written by the assistant is gone when the '
+    /// The whole app at the store PC's size, open on Compras.
+    Future<void> openPurchases(WidgetTester tester) async {
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(AppStrings.tabPurchases));
+    }
+
+    Future<void> scanRum(WidgetTester tester) async {
+      await tester.enterText(
+        find.widgetWithText(TextField, PurchasesStrings.searchHint),
+        '7751234000011',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseDemo(WidgetTester tester) async {
+      await tap(tester, find.byType(DropdownButton<String?>));
+      await tap(
+        tester,
+        find.text('Distribuidora Demo SAC · RUC 20000000001').last,
+      );
+    }
+
+    String? chosenSupplier(WidgetTester tester) => tester
+        .widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>))
+        .value;
+
+    testWidgets('BR-127: back from "Proveedores", the purchase is as she left '
+        'it: its lines, its document and its supplier', (tester) async {
+      // Arrange — the administrator, with a purchase half written.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      await tap(
+        tester,
+        find.widgetWithText(ChoiceButton, PurchasesStrings.documentInvoice),
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, PurchasesStrings.documentNumber),
+        'F001-123',
+      );
+      await chooseDemo(tester);
+
+      // Act — "Proveedores", and back.
+      await tap(
+        tester,
+        find.widgetWithText(OutlinedButton, PurchasesStrings.suppliers),
+      );
+      expect(
+        find.widgetWithText(AppBar, PurchasesStrings.suppliers),
+        findsOneWidget,
+      );
+      expect(find.text('20000000001'), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+
+      // Assert
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(find.text('F001-123'), findsOneWidget);
+      expect(chosenSupplier(tester), 'supplier-1');
+    });
+
+    testWidgets('BR-113: the authorized assistant reaching "Proveedores" by a '
+        'stale route sees it needs the administrator, and back, she is still '
+        'authorized with her lines', (tester) async {
+      // Arrange — the assistant, authorized, with a line written.
+      await openPurchases(tester);
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tap(tester, find.text(PurchasesStrings.authorize));
+      await scanRum(tester);
+
+      // Act
+      router.go('/purchases/suppliers');
+      await tester.pumpAndSettle();
+
+      // Assert — not the list.
+      expect(find.text(AppStrings.needsAdministrator), findsOneWidget);
+      expect(find.text('20000000001'), findsNothing);
+
+      // Act
+      await tap(tester, find.byType(BackButton));
+
+      // Assert
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.authorizedBy, {'name': 'Rosa'}),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-127: after "Cambiar usuario" the next purchase starts with '
+        '"Sin proveedor"', (tester) async {
+      // Arrange — the administrator chose a supplier.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await chooseDemo(tester);
+      expect(chosenSupplier(tester), 'supplier-1');
+
+      // Act — "Cambiar usuario", and she signs in again.
+      await tap(tester, find.byType(UserMenu));
+      await tap(tester, find.text(AppStrings.switchUser));
+      currentUser.signIn(buildUser());
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(AppStrings.tabPurchases));
+
+      // Assert
+      expect(chosenSupplier(tester), isNull);
+      expect(find.text(PurchasesStrings.noSupplier), findsOneWidget);
+    });
+
+    testWidgets('BR-115: a purchase half written by the assistant is gone when '
+        'the '
         'administrator signs in, and so is its authorization', (tester) async {
       // Arrange — the assistant, authorized, with a line written.
       tester.view
@@ -491,6 +631,7 @@ void _restrictedTests() {
       '/printer',
       '/store',
       '/backup',
+      '/purchases/suppliers',
     ];
 
     // The route's own builder, called directly: mounting the stack would

@@ -65,6 +65,28 @@ abstract final class PurchasesStrings {
   /// Under the summary's title. `{name}`: as the transaction read it.
   static const String recordedSupplier = 'Proveedor: {name}';
 
+  /// The sub-screen's count: of every supplier, not of those the search
+  /// leaves.
+  static const String supplierCountOne = '1 proveedor';
+  static const String supplierCountMany = '{count} proveedores';
+
+  /// The sub-screen's search, over the name only.
+  static const String supplierSearchLabel = 'Buscar por nombre';
+
+  /// The sub-screen, with no supplier yet.
+  static const String noSuppliers =
+      'Todavía no hay proveedores. Registra a quien te vende.';
+
+  /// `{query}`: what she typed, trimmed.
+  static const String noSupplierMatches =
+      'Ningún proveedor coincide con «{query}».';
+
+  /// A row's action: opens the supplier dialog on it.
+  static const String editSupplierAction = 'Editar';
+
+  /// A row's RUC or phone, when it has none.
+  static const String noValue = '—';
+
   /// The button beside the picker and on the sub-screen, and the dialog's
   /// title for a new one.
   static const String newSupplier = 'Nuevo proveedor';

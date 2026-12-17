@@ -22,6 +22,7 @@ import 'package:licoreria_system/features/customers/presentation/pages/customers
 import 'package:licoreria_system/features/printing/presentation/pages/print_status_entry.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
+import 'package:licoreria_system/features/purchases/presentation/pages/suppliers_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:licoreria_system/features/store/presentation/pages/store_settings_page.dart';
@@ -41,8 +42,10 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 ///
 /// **The persistent shell (Phase 2, 2026-12-10).** The `StatefulShellRoute` the
 /// ADR deferred to Phase 2 arrived with the third section: Venta, Catálogo,
-/// Caja, Ventas (F7, 2026-12-11) and Clientes (F9, 2026-12-12) are its
-/// branches, under [AppShell]'s dark bar. Each branch keeps its own stack and state, so leaving a half-built
+/// Caja, Ventas (F7, 2026-12-11), Clientes (F9, 2026-12-12) and Compras (F5,
+/// 2026-12-16) are its branches, under [AppShell]'s dark bar. Compras has one
+/// sub-screen, "Proveedores" (`/purchases/suppliers`), its child as the
+/// catalog's sub-screens are children of `/`. Each branch keeps its own stack and state, so leaving a half-built
 /// sale for the catalog and coming back finds the cart as it was. The catalog
 /// is still the home screen (`/`). Sign-in, setup and recovery stay outside
 /// the shell: nobody is at the counter yet.
@@ -275,6 +278,17 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
               GoRoute(
                 path: '/purchases',
                 builder: (context, state) => const PurchasePage(),
+                routes: [
+                  // BR-127: a child, so its back arrow pops to the purchase,
+                  // which the branch keeps as she left it.
+                  GoRoute(
+                    path: 'suppliers',
+                    builder: (context, state) => restricted(
+                      Permission.manageSuppliers,
+                      const SuppliersPage(),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
