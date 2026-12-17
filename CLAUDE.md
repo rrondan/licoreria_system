@@ -187,7 +187,8 @@ Translating it to `Receipt` would merge it with the internal slip, which *is* a 
 Three more categories stay in Spanish, and all are content rather than code: the **receipt
 template** in `docs/hardware/escpos-printer.md`, which the customer reads at the counter, the
 **seeded data** in `docs/domain/03-test-data.md` (product, category and customer names), and the
-**user manual** in `docs/manual/`, which the administrator and the assistant read.
+**user manual** in `docs/manual/`, with the sheet of tasks to try it in `docs/qa/user-manual.md`, which the
+administrator and the assistant read.
 
 `docs/product/02-glossary.md` is the naming authority, and it is **bidirectional**: each entry
 gives the English term, its code identifier, and the Spanish word the shopkeeper uses. Requirements

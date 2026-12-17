@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../tool/src/manual.dart';
 
 void main() {
-  // A PNG up to its width, 300 pixels.
-  final image = [...List.filled(18, 0), 1, 44];
+  // A PNG up to its size, 300 by 600 pixels.
+  final image = [...List.filled(18, 0), 1, 44, 0, 0, 2, 88];
 
   String html(String markdown) =>
       manualHtml([(name: '01-page', markdown: markdown)], (path) => image);
@@ -36,7 +36,7 @@ void main() {
     expect(
       result,
       contains(
-        '<img alt="" width="200" '
+        '<img alt="" width="200" style="--ratio:0.5" '
         'src="data:image/png;base64,${base64Encode(image)}">',
       ),
     );
@@ -66,6 +66,17 @@ void main() {
       'Texto.\n1. Lista pegada.',
       '[web](https://example.com)',
       '<b>html</b>',
+      '---',
+      'Un título\n---',
+      'Un título\n===',
+      '+ Uno.',
+      '1) Uno.',
+      'Un _texto_.',
+      'Un ~~texto~~.',
+      '> - Uno.\n> - Dos.',
+      '> 1. Uno.',
+      '> Uno.\n>\n> Dos.',
+      '> ## Título',
     ]) {
       expect(
         () => html('# A\n\n$markdown'),

@@ -32,7 +32,7 @@ Cuando llega mercadería, regístrala en «Compras». El programa suma lo que ll
 - Una compra registrada no se puede cambiar ni borrar.
 - Si te equivocaste en la cantidad, el administrador corrige el stock en «Catálogo»: elige el producto, presiona «Contar» y escribe cuántas unidades hay en total en la tienda. El costo no se corrige ahí.
 - Si presionas «Descartar compra» y confirmas con «Descartar», la compra se pierde.
-- Si usas «Cambiar usuario» o cierras el programa con una compra a medias, se pierde sin aviso. Si solo abres otra pestaña, la compra te espera.
+- Con «Cambiar usuario», una compra a medias se pierde sin aviso. Si cierras el programa, te pregunta antes. Si solo abres otra pestaña, te espera.
 
 > **El dinero va aparte:** registrar una compra no saca dinero de la caja. Si pagaste con dinero del cajón, anótalo en «Caja» con «Retiro».
 
@@ -119,20 +119,22 @@ Al presionar «Nueva compra», el resumen se cierra y no se puede volver a abrir
 
 ### El código no está en el catálogo
 
-Sale «El código … no está en el catálogo. Dalo de alta en Catálogo y vuelve a escanearlo.» El producto es nuevo y hay que crearlo.
+Sale «El código … no está en el catálogo. Dalo de alta en Catálogo y vuelve a escanearlo.» Puede ser nuevo, o estar en el catálogo sin ese código. Búscalo antes de crearlo: un producto repetido no se puede borrar.
 
-**Quién puede:** solo el administrador. Si eres el asistente, mira el recuadro de [Problemas comunes](#problemas-comunes).
+**Quién puede:** los dos lo buscan. Solo el administrador lo crea o le pone el código.
 
-1. Sin cerrar la compra, abre «Catálogo» y presiona «Nuevo producto».
-2. Llena «Código escaneado», «Nombre», «Categoría» y «Precio», y presiona «Guardar».
-3. Si llegó en caja o paquete, agrega ese empaque como se explica en [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
-4. Vuelve a «Compras» y escanea el producto otra vez.
+1. En la misma compra, borra el código y escribe el nombre del producto.
+2. Si sale en la lista, haz clic en él y sigue con la compra. Después, el administrador le pone el «Código de barras», con los pasos de [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
+3. Si no sale, es nuevo: abre «Catálogo» y presiona «Nuevo producto».
+4. Llena «Código escaneado», «Nombre», «Categoría» y «Precio», y presiona «Guardar».
+5. Si llegó en caja o paquete, agrega ese empaque como se explica en [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
+6. Vuelve a «Compras» y escanea el producto otra vez.
 
 **Al final:** el producto aparece como una línea más de la compra.
 
 ### Elegiste un empaque equivocado
 
-Se nota porque «Unidades» no es lo que llegó, o porque sale un aviso de costo muy alto. Solo se puede arreglar antes de registrar la compra.
+Se nota porque «Unidades» no es lo que llegó, o porque sale «… Se vende bajo el costo.» Solo se puede arreglar antes de registrar la compra.
 
 **Quién puede:** quien está escribiendo la compra.
 

@@ -106,22 +106,28 @@ class _Page {
     final image = RegExp(r'^!\[(.+)\]\((.+\.png)\)$').firstMatch(block);
     if (image != null) {
       final bytes = Uint8List.fromList(readImage(image[2]!));
-      // The PNG header holds the width. The screenshots have 1.5 pixels for each
+      // The PNG header holds the size. The screenshots have 1.5 pixels for each
       // one of the app, and more than that on paper would look blurred.
-      final width = ByteData.sublistView(bytes).getUint32(16) * 2 ~/ 3;
+      final header = ByteData.sublistView(bytes);
+      final width = header.getUint32(16) * 2 ~/ 3;
+      final ratio = header.getUint32(16) / header.getUint32(20);
       final caption = _inline(image[1]!);
-      return '<figure><img alt="" width="$width" '
+      return '<figure><img alt="" width="$width" style="--ratio:$ratio" '
           'src="data:image/png;base64,${base64Encode(bytes)}">'
           '<figcaption>$caption</figcaption></figure>';
     }
 
     if (block.startsWith('> ')) {
       final text = block.replaceAll(RegExp('^> ?', multiLine: true), '');
+      if (RegExp(r'^$', multiLine: true).hasMatch(text) ||
+          _markup.hasMatch(text)) {
+        _fail('a quote takes one paragraph, not "$block"');
+      }
       return '<aside><p>${_inline(text)}</p></aside>';
     }
     if (block.startsWith('1. ')) return _list('ol', RegExp(r'^\d+\. '), block);
     if (block.startsWith('- ')) return _list('ul', RegExp('^- '), block);
-    if (RegExp(r'^(#|>|- |\d+\. |!\[)', multiLine: true).hasMatch(block)) {
+    if (_markup.hasMatch(block)) {
       _fail('unsupported Markdown in "$block"');
     }
     return '<p>${_inline(block)}</p>';
@@ -183,11 +189,18 @@ class _Page {
           RegExp('«[^»]+»'),
           (match) => '<b class="screen">${match[0]}</b>',
         );
-    if (RegExp(r'[*`|\[\]]|&lt;').hasMatch(html)) {
+    if (RegExp(r'[*`|\[\]]|&lt;').hasMatch(html) ||
+        RegExp('[_~]').hasMatch(text)) {
       _fail('unsupported Markdown in "$text"');
     }
     return html;
   }
+
+  /// What starts a block, so it cannot be inside a paragraph.
+  static final _markup = RegExp(
+    r'^ *(#|>|[-+] |\d+[.)] |!\[|-{3}|={3})',
+    multiLine: true,
+  );
 
   /// Unique in the document: two pages can have the same heading.
   String _id(String anchor) => '${page.name}--$anchor';
@@ -246,7 +259,7 @@ aside {
 }
 figure { margin: 1.5rem 0; }
 img {
-  display: block; max-width: 100%; max-height: 36rem;
+  display: block; max-width: min(100%, 36rem * var(--ratio));
   border: 1px solid #948b7a; border-radius: 8px;
 }
 figcaption { margin-top: .5rem; font-size: 1.05rem; color: #55584f; }
@@ -299,7 +312,7 @@ nav span { display: none; }
   h1, h2, h3 { break-after: avoid; }
   li, figure, aside { break-inside: avoid; }
   p { orphans: 3; widows: 3; }
-  img { max-height: 105mm; }
+  img { max-width: min(100%, 105mm * var(--ratio)); }
   figcaption { font-size: 11pt; }
 }
 ''';
