@@ -23,7 +23,8 @@ To "scan" a code: in the Compras search field type the code and press Enter. To 
 "Cambiar usuario", then sign in as the user the case names, and press "Ahora no" if it asks for the opening
 float. To "add one Kola Real": scan 7751271005017, then type 1 in "Empaques" and 6.00 in "Costo por empaque";
 "Unidad (1 u.)" is chosen by itself. To "choose" a supplier: open the "Proveedor" picker and press the option.
-"Nuevo proveedor" is both a button and the dialog's title: the button is the one to press.
+"Nuevo proveedor" is both a button and the dialog's title: the button is the one to press. The picker opens by
+pressing the supplier it shows; while it is open, that text is on screen twice: press the one in the list.
 
 ### C1: The administrator sees "Proveedor", "Nuevo proveedor" and "Proveedores"
 
@@ -45,7 +46,7 @@ Expected:
 
 Rule: BR-127
 
-1. Choose "Proveedor Sin RUC". Press "Descartar compra". Take a screenshot.
+1. Choose "Proveedor Sin RUC". Take a screenshot. Press "Descartar compra". Take a screenshot.
 2. Press "Factura" and type F001-1 in "Número". Add one Kola Real. Choose "Distribuidora Demo SAC · RUC
    20000000001". Take a screenshot.
 3. Choose "Sin proveedor", then "Distribuidora Demo SAC · RUC 20000000001" again. Take a screenshot.
@@ -53,8 +54,8 @@ Rule: BR-127
 5. Press "Nueva compra". Take a screenshot.
 
 Expected:
-- Step 1: no question is asked: a purchase with a supplier and no lines is still empty. The picker shows "Sin
-  proveedor" again.
+- Step 1: with a supplier and no lines, "Registrar compra" is disabled: the purchase is still empty. Discarding it
+  asks no question, and the picker shows "Sin proveedor" again.
 - Step 2 and step 3: the line "Gaseosa Kola Real 3L", "Factura" with F001-1, and the total S/ 6.00 are as they were
   before choosing, each time.
 - Step 4: "Compra registrada · S/ 6.00" with "Proveedor: Distribuidora Demo SAC" under it, and "Gaseosa Kola Real
@@ -67,23 +68,24 @@ Rule: BR-127, BR-122, BR-119, ADR-0039
 
 1. Press "Nuevo proveedor". Take a screenshot.
 2. Press "Guardar". Take a screenshot.
-3. In "Nombre" type `  distribuidora demo sac  `. In "RUC (opcional)" type abc123. Take a screenshot. Press
-   "Guardar". Take a screenshot.
+3. In "Nombre" type `  distribuidora demo sac`, with the two spaces before it. In "RUC (opcional)" type
+   abc2010000000. Take a screenshot. Press "Guardar". Take a screenshot.
 4. Empty "RUC (opcional)" and type 201000000081. Take a screenshot.
 5. Empty it and type 20100000009. Take a screenshot. Press "Guardar". Take a screenshot.
 6. Empty "Nombre" and type Álvarez Distribuciones. Empty "RUC (opcional)" and type 20000000001. Press "Guardar".
    Take a screenshot.
 7. Empty "RUC (opcional)" and type 20100000009. In "Teléfono (opcional)" type 984 000 111. In "Nota (opcional)"
-   type `  trae los martes  `. Press "Guardar". Take a screenshot.
+   type `  trae los martes`, with the two spaces before it. Press "Guardar". Take a screenshot.
 8. Open the "Proveedor" picker. Take a screenshot. Press "Álvarez Distribuciones · RUC 20100000009".
-9. Press "Nuevo proveedor", type Otro in "Nombre", and press "Cancelar". Take a screenshot.
+9. Press "Nuevo proveedor". Type 61 times the letter N in "Nombre", 21 times the digit 9 in "Teléfono (opcional)"
+   and 201 times the letter T in "Nota (opcional)". Take a screenshot. Press "Cancelar". Take a screenshot.
 
 Expected:
 - Step 1: the dialog "Nuevo proveedor" with "Nombre", "RUC (opcional)" with the hint "11 dígitos", "Teléfono
   (opcional)", "Nota (opcional)" with the hint "Por ejemplo: trae los martes", "Cancelar" and "Guardar".
 - Step 2: "Escribe el nombre del proveedor." under "Nombre", and no other error. The dialog stays.
-- Step 3: the name's error went as soon as the name was typed. The RUC field holds only 123. After "Guardar": "El
-  RUC tiene 11 dígitos." under it.
+- Step 3: the name's error went as soon as the name was typed. The RUC field holds only 2010000000, ten digits.
+  After "Guardar": "El RUC tiene 11 dígitos." under it.
 - Step 4: the field holds 20100000008, never a twelfth digit, and reads "Ese RUC no es válido. Revisa cada número."
   under it with no press of "Guardar".
 - Step 5: the RUC's error went as soon as the RUC was right. After "Guardar": "Ya hay un proveedor llamado
@@ -93,7 +95,9 @@ Expected:
   Distribuciones · RUC 20100000009" chosen.
 - Step 8: four options, in this order: "Sin proveedor", "Álvarez Distribuciones · RUC 20100000009", "Distribuidora
   Demo SAC · RUC 20000000001", "Proveedor Sin RUC". The accent does not put Álvarez last.
-- Step 9: the dialog closed, nothing was saved, and "Álvarez Distribuciones · RUC 20100000009" is still chosen.
+- Step 9: the name stops at 60 characters, the phone at 20 and the note at 200, with the counters "60/60", "20/20"
+  and "200/200". "Cancelar" closes the dialog, nothing is saved, and "Álvarez Distribuciones · RUC 20100000009" is
+  still chosen.
 
 ### C4: "Proveedores" lists, searches and edits, and going back keeps the purchase
 
@@ -106,9 +110,13 @@ Rule: BR-127, BR-122, ADR-0013, ADR-0022
 5. Press "Editar" on the row of Álvarez Distribuciones. Empty "Nombre" and type Álvarez Distribuciones Sur. Press
    "Guardar".
 6. Press "Nuevo proveedor". In "Nombre" type Bodega Mayorista Demo and press "Guardar". Take a screenshot.
-7. Press the back arrow. Take a screenshot.
-8. Open the "Proveedor" picker. Take a screenshot. Press "Álvarez Distribuciones Sur · RUC 20100000009".
-9. Press "Registrar compra". Take a screenshot. Press "Nueva compra".
+7. Press "Nuevo proveedor". In "Nombre" type alvarez distribuciones sur, with no accent, and press "Guardar". Take a
+   screenshot. Press "Cancelar".
+8. Press "Editar" on the row of Proveedor Sin RUC. In "RUC (opcional)" type 20000000001 and press "Guardar". Take a
+   screenshot. Press "Cancelar". Take a screenshot.
+9. Press the back arrow. Take a screenshot.
+10. Open the "Proveedor" picker. Take a screenshot. Press "Álvarez Distribuciones Sur · RUC 20100000009".
+11. Press "Registrar compra". Take a screenshot. Press "Nueva compra".
 
 Expected:
 - Step 1: the title "Proveedores" with a back arrow, "3 proveedores", "Nuevo proveedor", and "Buscar por nombre"
@@ -120,11 +128,15 @@ Expected:
   "Guardar" closes it with "Proveedor Distribuidora Demo SAC guardado.": the supplier is not a duplicate of itself.
 - Step 5: the row now reads "Álvarez Distribuciones Sur".
 - Step 6: "Proveedor Bodega Mayorista Demo guardado.", "4 proveedores", and its row with "—", "—".
-- Step 7: the purchase as it was left: the line "Gaseosa Kola Real 3L", "Boleta", the total S/ 6.00, and the picker
+- Step 7: "Ya hay un proveedor llamado Álvarez Distribuciones Sur." above the buttons: the accents and the capitals
+  do not make another name.
+- Step 8: "Ese RUC ya es de Distribuidora Demo SAC." above the buttons: an edit is checked too. After "Cancelar", the
+  row of Proveedor Sin RUC still reads "—", "—", and the count still says "4 proveedores".
+- Step 9: the purchase as it was left: the line "Gaseosa Kola Real 3L", "Boleta", the total S/ 6.00, and the picker
   showing "Álvarez Distribuciones Sur · RUC 20100000009", the new name, still chosen.
-- Step 8: five options, in this order: "Sin proveedor", "Álvarez Distribuciones Sur · RUC 20100000009", "Bodega
+- Step 10: five options, in this order: "Sin proveedor", "Álvarez Distribuciones Sur · RUC 20100000009", "Bodega
   Mayorista Demo", "Distribuidora Demo SAC · RUC 20000000001", "Proveedor Sin RUC".
-- Step 9: "Compra registrada · S/ 6.00" with "Proveedor: Álvarez Distribuciones Sur" under it.
+- Step 11: "Compra registrada · S/ 6.00" with "Proveedor: Álvarez Distribuciones Sur" under it.
 
 ### C5: The assistant chooses a supplier and registers none; "Cambiar usuario" starts again
 
@@ -172,7 +184,7 @@ Expected, when run here, after C5:
 - Query C, four rows in this order: `insert` naming Álvarez Distribuciones, `update` naming Distribuidora Demo SAC,
   `update` naming Álvarez Distribuciones Sur, and `insert` naming Bodega Mayorista Demo. Each payload has `id`,
   `name`, `ruc`, `phone`, `notes`, `createdAt` and `updatedAt`, and no row was written for a save that was refused
-  or cancelled in C3.
+  or cancelled in C3 and C4.
 
 ## Not covered
 
