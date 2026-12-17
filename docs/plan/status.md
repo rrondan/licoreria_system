@@ -1079,6 +1079,52 @@ approved one text with `{n}`, so it is not a defect of the build
 **Closes with:** a singular text, with the spec's table and C10 of `docs/qa/merchandise-intake.md` amended, in the next
 change to Compras.
 
+### D34 — Suggestions of the PR #39 audit not taken in that pull request — opened 2026-12-17
+
+The audit of the stock exits found nothing blocking. The owner left the pull request as it was, because a new commit
+would have needed another CI run and another audit, and the app is not installed at the store yet.
+
+| # | Suggestion | Closes with |
+|---|---|---|
+| D34.1 | **The stock exit dialog can get stuck.** "Tipo de salida" stays enabled while the exit saves (`stock_exit_dialog.dart:202`). If its list is open when the save answers, the list closes instead of the dialog. **To fix before the app is installed at the store.** | `onChanged: _isSaving ? null : _typeChosen`, and the open list, by mouse and by keyboard, in the test "should not close nor save again while it saves". |
+| D34.2 | **The count at the top of "Debt taken on purpose" is behind.** It says nineteen and leaves out D33; with D34 to D37 it leaves out five. | Counting again, and naming D33 to D37 there. |
+| D34.3 | **`docs/domain/04-invariants.md:475` names a test that says "all 23 invariants".** The test says 26. | The test's name as it is. |
+
+### D35 — Closing the window loses a half-written purchase without asking — opened 2026-12-17
+
+Found while checking the user manual in the app. The purchase lives only in its bloc, so closing the program drops it,
+its lines included, with no question. `docs/specs/merchandise-intake.md` says that "Cambiar usuario" discards it
+without asking and says nothing of closing the window, so it is not a defect of the build. The manual warns about it.
+
+**Closes with:** the owner deciding whether the program asks before closing, keeps the purchase, or stays as it is,
+and the spec saying so.
+
+### D36 — The "Nombre" label is cut in "Editar presentación" at 1366×768 — opened 2026-12-17
+
+Found while taking the manual's screenshots. The dialog's content scrolls at that size, and the scroll view cuts the
+upper half of the first field's label, which floats over its border
+(`lib/features/catalog/presentation/widgets/organisms/packaging_dialog.dart:181`). 1366×768 is the size the
+screens are laid out for (ADR-0038). It shows in `docs/manual/images/editar-presentacion.png`.
+
+**Closes with:** room above the first field inside the scroll view, a widget test at 1366×768, the other dialogs that
+scroll checked for the same, and the manual's screenshot taken again.
+
+### D37 — What the first-day try of the user manual noticed in the app — opened 2026-12-17
+
+An agent with only the manual and the demo app did four tasks of a first day (`docs/qa/user-manual.md`). None of these
+stopped it, and none goes against a spec: they are screen details that made it doubt.
+
+| # | What happens |
+|---|---|
+| D37.1 | **The refusal outlives its cause.** After creating the missing product in Catálogo, Compras still shows "El código … no está en el catálogo…" in red, until the code is searched again. |
+| D37.2 | **The black notice at the bottom covers buttons for a few seconds**: "Descartar compra" and "Registrar compra" in Compras, "Editar" and "Desactivar" in Catálogo. |
+| D37.3 | **A product just created is not the one selected.** Catálogo goes back with the first of the list in the detail pane, so "Editar" would open another product. |
+| D37.4 | **"Precio" is offered for a "Solo compra" packaging**, with nothing saying that it can stay empty. |
+| D37.5 | **The summary of a purchase does not show its document**, so the type and number cannot be checked after recording. |
+| D37.6 | **"Nuevo producto" opens a screen titled "Alta rápida".** |
+
+**Closes with:** the owner deciding which ones to take, with the next change to each screen.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
