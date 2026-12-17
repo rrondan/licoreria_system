@@ -144,7 +144,8 @@ abstract final class CatalogStrings {
 
   static const String stocktakeTitle = 'Contar stock';
 
-  /// `{name}` is the product, `{count}` its stock in units (BR-01).
+  /// `{name}` is the product, `{count}` its stock in units (BR-01). The stock
+  /// exit's dialog says it too.
   static const String stocktakeSubtitle =
       '{name} · Stock actual: {count} unidades';
 
@@ -174,6 +175,56 @@ abstract final class CatalogStrings {
       'No se puede contar un producto inactivo.';
 
   // ------------------------------------------------------------ Stock exit
+
+  /// The detail pane's button and the dialog's title (BR-62).
+  static const String recordStockExit = 'Registrar salida';
+
+  static const String stockExitTypeLabel = 'Tipo de salida';
+
+  static const String stockExitShrinkage = 'Merma';
+
+  static const String stockExitOwnUse = 'Autoconsumo';
+
+  static const String stockExitExternalWithdrawal = 'Salida externa';
+
+  // Under the type: what the chosen one means.
+
+  static const String stockExitShrinkageHelp =
+      'Se rompió, venció o lo robaron.';
+
+  static const String stockExitOwnUseHelp =
+      'Lo consumiste tú o tu familia. No entra dinero.';
+
+  static const String stockExitExternalWithdrawalHelp =
+      'Se lo llevó otra persona, fuera del mostrador.';
+
+  static const String stockExitUnitsLabel = 'Unidades que salen';
+
+  /// `{count}` is the stock the exit leaves.
+  static const String stockExitStockAfter = 'Stock después: {count} unidades';
+
+  /// BR-23: it warns, and never blocks. `{count}` is negative.
+  static const String stockExitOverStock =
+      'Sale más de lo que hay: el stock quedará en {count}.';
+
+  static const String stockExitReasonLabel = 'Motivo';
+
+  static const String stockExitShrinkageReasonHint =
+      'Por ejemplo: se rompió al acomodar';
+
+  static const String stockExitOwnUseReasonHint =
+      'Por ejemplo: almuerzo familiar';
+
+  static const String stockExitExternalWithdrawalReasonHint =
+      'Por ejemplo: para la fiesta del vecino';
+
+  /// BR-63: only cash enters the drawer.
+  static const String stockExitAmountLabel =
+      'Cobrado en efectivo (S/, opcional)';
+
+  static const String cancelStockExit = 'Cancelar';
+
+  static const String saveStockExit = 'Guardar';
 
   /// The notice after an exit: `{name}` is the product, `{count}` its stock.
   static const String stockExitSaved =
