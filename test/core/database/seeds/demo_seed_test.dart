@@ -4,6 +4,7 @@ import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/ruc/ruc_rules.dart';
+import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
 import '../../../support/test_database.dart';
@@ -11,11 +12,11 @@ import '../../../support/test_database.dart';
 /// The demo seed, and the net that stands in for the write path until Phase 1.
 ///
 /// The seed writes with **raw drift companions**, without passing through any
-/// repository, so nothing enforces the eleven invariants whose declared mechanism is
+/// repository, so nothing enforces the invariants whose declared mechanism is
 /// code. Today that means nothing stops it from seeding a product without its
 /// factor-1 packaging (INV-02) or a returnable whose deposit is null (INV-07).
 ///
-/// The second group below therefore asserts the seeded dataset against **all 25
+/// The second group below therefore asserts the seeded dataset against **all 26
 /// invariants**, including the ones with no enforcing code yet. It is a temporary net
 /// with a permanent second use: it exercises the real indexes and `CHECK`s against
 /// realistic data instead of against hand-built cases.
@@ -299,7 +300,7 @@ void main() {
     });
   });
 
-  group('seeded demo data satisfies all 25 invariants', () {
+  group('seeded demo data satisfies all 26 invariants', () {
     test('INV-01: exactly one default packaging per active product', () async {
       // Arrange & Act
       final packagings = await db.select(db.packagingsTable).get();
@@ -680,6 +681,22 @@ void main() {
 
       // Assert
       expect(violations, isEmpty);
+    });
+
+    test('INV-26: no two suppliers share a name or a RUC', () async {
+      // Arrange & Act
+      final suppliers = (await db.select(db.suppliersTable).get())
+          .where((s) => s.deletedAt == null)
+          .toList();
+
+      // Assert — the name as the save compares it (BR-127).
+      expect(suppliers, isNotEmpty);
+      final names = {
+        for (final s in suppliers) SearchText.normalize(s.name.trim()),
+      };
+      expect(names, hasLength(suppliers.length));
+      final rucs = suppliers.map((s) => s.ruc).whereType<String>().toList();
+      expect(rucs.toSet(), hasLength(rucs.length));
     });
   });
 }

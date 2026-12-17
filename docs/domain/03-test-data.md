@@ -34,8 +34,9 @@ in Phase 0 reads a sale. `catalog` lists products.
 transactional methods — never through raw drift companions. That way the invariants that exist by
 then protect the seeded history, and seeding doubles as an exercise of the path that records a sale.
 
-**What the Phase 0 seed owes in the meantime.** Its output must satisfy **all 25 invariants** of
-`04-invariants.md` (23 when this was written; INV-24 and INV-25 came with `users` in schema v3),
+**What the Phase 0 seed owes in the meantime.** Its output must satisfy **all 26 invariants** of
+`04-invariants.md` (23 when this was written; INV-24 and INV-25 came with `users` in schema v3, and
+INV-26 with the suppliers in Phase 4),
 including the ones with no enforcing code yet, and there is a test that asserts exactly that. Phase 0 seeds *do* write with raw companions, so nothing else would stop a seeded
 product from lacking its factor-1 packaging.
 

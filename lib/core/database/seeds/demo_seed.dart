@@ -38,7 +38,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 ///
 /// Because it writes with raw companions, nothing stops it from seeding a product
 /// without its factor-1 packaging — INV-02 is Phase 1 and has no enforcing code yet.
-/// `test/core/database/seeds/demo_seed_test.dart` asserts the output against **all 25
+/// `test/core/database/seeds/demo_seed_test.dart` asserts the output against **all 26
 /// invariants**, including the ones with no code behind them. That is the only net
 /// until Phase 1 brings the write path.
 ///

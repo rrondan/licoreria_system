@@ -142,8 +142,8 @@ void main() {
       });
     });
 
-    test('BR-127: a name already used, ignoring case, accents and the spaces '
-        'around it, is refused naming the stored one, and nothing is '
+    test('INV-26, BR-127: a name already used, ignoring case, accents and the '
+        'spaces around it, is refused naming the stored one, and nothing is '
         'written', () async {
       // Arrange
       await save(name: 'Distribuidora Ñuñoa');
@@ -162,8 +162,8 @@ void main() {
       expect(await outbox(), before);
     });
 
-    test('BR-127: a RUC already used is refused naming whose it is, and '
-        'nothing is written', () async {
+    test('INV-26, BR-127: a RUC already used is refused naming whose it is, '
+        'and nothing is written', () async {
       // Arrange
       await save(ruc: '20000000001');
       final before = await outbox();
