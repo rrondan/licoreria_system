@@ -62,9 +62,11 @@ void main() {
     ),
   );
 
+  /// With [quickAdd] in the place of the quick add screen, when given.
   Future<CatalogBloc> pumpCatalog(
     WidgetTester tester, {
     bool canEdit = true,
+    GoRouterWidgetBuilder? quickAdd,
   }) async {
     tester.view
       ..physicalSize = const Size(1366, 768)
@@ -77,7 +79,26 @@ void main() {
       RecordStockExitUseCase(repository, signedInAdmin()),
     )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
-    await tester.pumpWidget(wrap(bloc, canEdit: canEdit));
+    if (quickAdd == null) {
+      await tester.pumpWidget(wrap(bloc, canEdit: canEdit));
+    } else {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => BlocProvider.value(
+              value: bloc,
+              child: CatalogPageBody(canEdit: canEdit),
+            ),
+            routes: [GoRoute(path: 'products/new', builder: quickAdd)],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+    }
     await tester.pumpAndSettle();
     return bloc;
   }
@@ -405,11 +426,60 @@ void main() {
     },
   );
 
+  testWidgets('BR-93: both notices about an unknown barcode should open quick '
+      'add with that barcode, and "Nuevo producto" with none', (tester) async {
+    // Arrange
+    const unknown = '7750000000001';
+    when(() => repository.watchCatalog())
+        .thenAnswer((_) => Stream.value([buildEntry()]));
+    when(() => repository.findByBarcode(unknown))
+        .thenAnswer((_) async => const Success(null));
+    final opened = <String?>[];
+    await pumpCatalog(
+      tester,
+      quickAdd: (context, state) => Scaffold(
+        body: TextButton(
+          onPressed: () {
+            opened.add(state.uri.queryParameters['barcode']);
+            context.pop();
+          },
+          child: const Text('back'),
+        ),
+      ),
+    );
+    Future<void> press(Finder button) async {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('back'));
+      await tester.pumpAndSettle();
+    }
+
+    final inNotice = find.descendant(
+      of: find.byType(CatalogNotice),
+      matching: find.text(CatalogStrings.newProduct),
+    );
+
+    // Act: nothing typed, then typed by hand, then scanned.
+    await press(find.text(CatalogStrings.newProduct));
+    await tester.enterText(find.byType(TextField), unknown);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Si $unknown es un código'), findsOneWidget);
+    await press(inNotice);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Si $unknown es un código'), findsNothing);
+    await press(inNotice);
+
+    // Assert
+    expect(opened, [null, unknown, unknown]);
+  });
+
   testWidgets('a product just created should be the one selected, with the '
       'search and the chip that would hide it cleared', (tester) async {
     // Arrange: "Nuevo" comes after the first row, in another category.
     final beer = buildEntry(
       product: buildProduct(id: 'p-beer', name: 'Cerveza', categoryId: 'c-1'),
+      packagings: [buildPackaging(id: 'k-beer', productId: 'p-beer')],
     );
     final created = buildEntry(
       product: buildProduct(id: 'p-new', name: 'Nuevo', categoryId: 'c-2'),
@@ -426,42 +496,14 @@ void main() {
         buildCategory(id: 'c-2', name: 'Gaseosas'),
       ]),
     );
-    tester.view
-      ..physicalSize = storeScreen
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final bloc = CatalogBloc(
-      repository,
-      SetProductActiveUseCase(repository, signedInAdmin()),
-      RecordStocktakeUseCase(repository, signedInAdmin()),
-      RecordStockExitUseCase(repository, signedInAdmin()),
-    )..add(const CatalogEvent.opened());
-    addTearDown(bloc.close);
-    final router = GoRouter(
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => BlocProvider.value(
-            value: bloc,
-            child: const CatalogPageBody(canEdit: true),
-          ),
-          routes: [
-            GoRoute(
-              path: 'products/new',
-              builder: (context, state) => Scaffold(
-                body: TextButton(
-                  onPressed: () => context.pop('p-new'),
-                  child: const Text('save'),
-                ),
-              ),
-            ),
-          ],
+    final bloc = await pumpCatalog(
+      tester,
+      quickAdd: (context, state) => Scaffold(
+        body: TextButton(
+          onPressed: () => context.pop('p-new'),
+          child: const Text('save'),
         ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      ),
     );
     catalog.add([beer]);
     await tester.pumpAndSettle();

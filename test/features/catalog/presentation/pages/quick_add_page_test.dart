@@ -89,6 +89,7 @@ void main() {
       (_) async => Success(
         buildEntry(
           product: buildProduct(id: 'p-new', name: 'Nuevo'),
+          packagings: [buildPackaging(productId: 'p-new', barcode: null)],
         ),
       ),
     );
