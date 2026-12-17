@@ -121,7 +121,7 @@ Al presionar «Nueva compra», el resumen se cierra y no se puede volver a abrir
 
 Sale «El código … no está en el catálogo. Dalo de alta en Catálogo y vuelve a escanearlo.» Puede ser nuevo, o estar en el catálogo sin ese código. Búscalo antes de crearlo: un producto repetido no se puede borrar.
 
-**Quién puede:** los dos lo buscan. Solo el administrador lo crea o le pone el código.
+**Quién puede:** los dos lo buscan. Solo el administrador lo reactiva, lo crea o le pone el código.
 
 1. En la misma compra, borra el código y escribe el nombre del producto.
 2. Si sale en la lista, haz clic en él y sigue con la compra. Después, el administrador le pone el «Código de barras», con los pasos de [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
