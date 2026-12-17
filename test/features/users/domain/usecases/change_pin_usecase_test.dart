@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
@@ -110,7 +111,7 @@ void main() {
           .thenAnswer(
             (_) async => const Error(
               AppError.business(
-                message: UsersStrings.wrongPin,
+                message: AppStrings.wrongPin,
                 code: 'BR-111',
                 context: 'checkPin',
               ),
@@ -129,7 +130,7 @@ void main() {
       // Assert
       // The repository's verification is BR-117's counter too: a wrong current
       // PIN here counts like one at sign-in.
-      expect(result.errorOrNull?.message, UsersStrings.wrongPin);
+      expect(result.errorOrNull?.message, AppStrings.wrongPin);
       verifyNever(
         () => repository.changePin(
           userId: any(named: 'userId'),

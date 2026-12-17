@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/auth/pin_format.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/users/constants/users_strings.dart';
 
@@ -7,9 +8,8 @@ import 'package:licoreria_system/features/users/constants/users_strings.dart';
 /// Returned as `AppError?` — `null` when the input is fine — so a use case can
 /// chain them and return the first failure.
 abstract final class UserInputRules {
-  /// Every PIN is this long — BR-111. The pad, the dots, the fields and the
-  /// forms all read it from here (PR #5 review S6).
-  static const int pinLength = 4;
+  /// Every PIN is this long — BR-111, from [PinFormat].
+  static const int pinLength = PinFormat.length;
 
   static final RegExp _pin = RegExp('^\\d{$pinLength}\$');
 

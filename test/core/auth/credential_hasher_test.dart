@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 
 String _hex(List<int> bytes) =>
     bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();

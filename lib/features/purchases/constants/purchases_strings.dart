@@ -1,0 +1,149 @@
+/// Every user-facing string of the `purchases` feature — prohibition 7.
+///
+/// Spanish, because the shopkeeper reads it (CLAUDE.md, Language). The tab's
+/// name lives in `AppStrings` with the other tabs'. A few texts mirror the
+/// sale's or the cash session's on purpose — the amount, the duplicate code —
+/// and are copied here, since a feature does not import another one.
+abstract final class PurchasesStrings {
+  // ------------------------------------------------------------------ Screen
+
+  static const String title = 'Nueva compra';
+
+  /// The products it can buy, or the active administrator, could not be read.
+  /// Shown in place of the purchase or of the authorization panel.
+  static const String loadFailed =
+      'No se pudo leer el catálogo. Sal de Compras y vuelve a entrar.';
+
+  /// Under the title, for an assistant the administrator authorized. `{name}`.
+  static const String authorizedBy = 'Autorizada por {name}';
+
+  // ----------------------------------------------------------- Authorization
+
+  static const String authorizationPanel =
+      'Registrar una compra necesita al administrador. Que escriba su PIN para '
+      'autorizar esta compra.';
+
+  /// `{name}`: the administrator's.
+  static const String pinOf = 'PIN de {name}';
+
+  static const String authorize = 'Autorizar';
+
+  /// BR-115, refused by the use case or the transaction.
+  static const String needsAdministrator =
+      'Registrar una compra necesita al administrador.';
+
+  // ---------------------------------------------------------------- Document
+
+  static const String document = 'Documento';
+  static const String documentNone = 'Sin documento';
+  static const String documentInvoice = 'Factura';
+  static const String documentBoleta = 'Boleta';
+  static const String documentDeliveryNote = 'Guía de remisión';
+  static const String documentNumber = 'Número';
+
+  // ------------------------------------------------------------------ Search
+
+  static const String searchHint = 'Escanea una unidad o escribe el nombre';
+
+  /// `{barcode}`.
+  static const String barcodeUnknown =
+      'El código {barcode} no está en el catálogo. Dalo de alta en Catálogo y '
+      'vuelve a escanearlo.';
+
+  /// BR-04. `{barcode}`.
+  static const String barcodeDuplicated =
+      'El código {barcode} está en más de un producto. Corrígelo en Catálogo.';
+
+  /// `{product}`.
+  static const String productInactive =
+      '{product} está desactivado. Actívalo en Catálogo para comprarlo.';
+
+  /// `{product}`.
+  static const String noPurchasePackaging =
+      '{product} no tiene un empaque de compra. Agrégalo en Catálogo.';
+
+  static const String emptyPurchase =
+      'Escanea una unidad del primer producto que llegó.';
+
+  // ------------------------------------------------------------------- Lines
+
+  static const String columnProduct = 'Producto';
+  static const String columnPackaging = 'Empaque';
+  static const String columnPacks = 'Empaques';
+  static const String columnCostPerPack = 'Costo por empaque';
+  static const String columnUnits = 'Unidades';
+  static const String columnCostPerUnit = 'Costo por unidad';
+  static const String columnSubtotal = 'Subtotal';
+
+  /// A choice of the picker. `{packaging}`, `{factor}`.
+  static const String packagingChoice = '{packaging} ({factor} u.)';
+
+  static const String packagingRequired = 'Elige el empaque.';
+  static const String packsRequired = 'Escribe cuántos empaques llegaron.';
+  static const String packsTooMany = 'Hasta 999,999.';
+  static const String costRequired = 'Escribe el costo del empaque.';
+
+  /// BR-120. The same text the cash session and the sale show.
+  static const String amountInvalid =
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
+
+  /// BR-61, before → after. `{before}`, `{after}`: amounts as
+  /// `Money.format` writes them, S/ included.
+  static const String costChange = 'Costo por unidad: {before} → {after}';
+
+  /// With no valid line of the product: the current cost alone. `{before}`.
+  static const String costNow = 'Costo por unidad: {before}';
+
+  /// BR-66. `{packaging}`; `{price}` and `{cost}` as `Money.format` writes
+  /// them.
+  static const String priceUnderCost =
+      '{packaging}: precio {price}, costo {cost}. Se vende bajo el costo.';
+
+  static const String subtotalTooLarge = 'El subtotal pasa de S/ 999,999.99.';
+
+  static const String removeLine = 'Quitar';
+
+  // ------------------------------------------------------------------- Total
+
+  static const String total = 'Total';
+  static const String compareWithDocument =
+      'Compáralo con el documento del proveedor.';
+  static const String totalTooLarge = 'El total pasa de S/ 999,999.99.';
+
+  // ----------------------------------------------------------------- Actions
+
+  static const String discard = 'Descartar compra';
+
+  /// `{n}`: how many lines.
+  static const String discardQuestion =
+      '¿Descartar esta compra? Se pierden sus {n} líneas.';
+  static const String discardConfirm = 'Descartar';
+  static const String discardBack = 'Volver';
+
+  static const String record = 'Registrar compra';
+
+  /// BR-06, refused in the transaction. `{product}`, `{packaging}`.
+  static const String packagingChanged =
+      '{product}: el empaque {packaging} cambió mientras escribías. Revisa la '
+      'línea.';
+
+  /// `{product}`, `{packaging}`.
+  static const String packagingNotBought =
+      '{product}: el empaque {packaging} ya no se puede comprar. Revisa la '
+      'línea.';
+
+  // ----------------------------------------------------------------- Summary
+
+  /// `{total}`: an amount as Money.format writes it.
+  static const String recorded = 'Compra registrada · {total}';
+
+  /// `{product}`, `{before}`/`{after}` units, `{costBefore}`/`{costAfter}`
+  /// as `Money.format` writes them.
+  static const String recordedProduct =
+      '{product}: {before} → {after} unidades · costo por unidad '
+      '{costBefore} → {costAfter}';
+
+  static const String recordedUnderCost = 'Se venden bajo el costo:';
+
+  static const String newPurchase = 'Nueva compra';
+}

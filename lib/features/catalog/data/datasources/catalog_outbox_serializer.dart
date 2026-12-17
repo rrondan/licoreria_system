@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/database/product_outbox_payload.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
@@ -11,22 +12,10 @@ import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 /// shape, so it stays a plain field-by-field map rather than a format this
 /// phase has any way to verify round-trips correctly.
 abstract final class CatalogOutboxSerializer {
-  static Map<String, Object?> product(Product product) => {
-    'id': product.id,
-    'name': product.name,
-    'categoryId': product.categoryId,
-    'currentStock': product.currentStock,
-    'reorderLevel': product.reorderLevel,
-    'averageCost': product.averageCost,
-    'isReturnable': product.isReturnable,
-    'isChillable': product.isChillable,
-    'isActive': product.isActive,
-    'pendingReview': product.pendingReview,
-    'createdByUserId': product.createdByUserId,
-    'createdAt': product.createdAt,
-    'updatedAt': product.updatedAt,
-    'deletedAt': product.deletedAt,
-  };
+  /// The shape is core's, which the purchase writes too: one source, so the
+  /// two can never drift apart.
+  static Map<String, Object?> product(Product product) =>
+      ProductOutboxPayload.of(product);
 
   static Map<String, Object?> packaging(Packaging packaging) => {
     'id': packaging.id,

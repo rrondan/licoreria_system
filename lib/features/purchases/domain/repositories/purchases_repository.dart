@@ -1,0 +1,33 @@
+import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+
+/// Merchandise intake — F5; BR-60, BR-61, BR-66, BR-115.
+abstract interface class PurchasesRepository {
+  /// Every product not deleted, active or not, with its packagings not
+  /// deleted. Re-emits when the catalog or a stock or cost changes, so the
+  /// preview of the new cost follows a sale made a moment ago in another tab.
+  /// The searches run over this list in memory (BR-08).
+  Stream<List<PurchasableProduct>> watchPurchasableProducts();
+
+  /// Records the purchase in one transaction (ADR-0024): the purchase, its
+  /// lines, one `purchase` movement each, every product's new average cost
+  /// (BR-61), and each row's outbox entry (ADR-0029). Needs no cash session
+  /// and moves no cash (BR-73).
+  ///
+  /// [authorizedByUserId] is the administrator who typed her PIN for an
+  /// assistant (BR-115), or null for the administrator herself. Refused when
+  /// she is no longer an active administrator, when a packaging can no longer
+  /// be bought, or when its factor changed since the line was written
+  /// (BR-06); nothing is written then.
+  Future<Result<RecordedPurchase, AppError>> recordPurchase({
+    required List<PurchaseLine> lines,
+    required PurchaseDocumentType documentType,
+    required String? documentNumber,
+    required String userId,
+    required String? authorizedByUserId,
+  });
+}

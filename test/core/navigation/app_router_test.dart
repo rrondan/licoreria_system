@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
@@ -12,6 +13,7 @@ import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
+import 'package:licoreria_system/core/navigation/user_menu.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/backup/presentation/bloc/backup_bloc.dart';
@@ -32,6 +34,9 @@ import 'package:licoreria_system/features/catalog/presentation/pages/product_for
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 import 'package:licoreria_system/features/printing/presentation/bloc/print_queue_bloc.dart';
+import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
@@ -43,6 +48,8 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../support/cash_mocks.dart';
 import '../../support/catalog_fixtures.dart';
+import '../../support/purchases_fixtures.dart';
+import '../../support/purchases_mocks.dart';
 import '../../support/store_fixtures.dart';
 import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
@@ -104,16 +111,18 @@ void main() {
   _redirectTests();
   _restrictedTests();
   _catalogViewTests();
+  _purchaseTests();
 
-  // ADR-0013: Venta, Caja, Ventas (2026-12-11) and Clientes (2026-12-12) are
-  // tabs of the shell, not screens over the catalog, so each is the root of
-  // its own stack.
+  // ADR-0013: Venta, Caja, Ventas (2026-12-11), Clientes (2026-12-12) and
+  // Compras (2026-12-16) are tabs of the shell, not screens over the catalog,
+  // so each is the root of its own stack.
   test('should put each tab but the catalog at the root of its own '
       'stack', () {
     expect(matchedPaths('/sale'), ['/sale']);
     expect(matchedPaths('/cash'), ['/cash']);
     expect(matchedPaths('/sales'), ['/sales']);
     expect(matchedPaths('/customers'), ['/customers']);
+    expect(matchedPaths('/purchases'), ['/purchases']);
   });
 
   test('should put every signed-in screen inside the shell', () {
@@ -123,6 +132,7 @@ void main() {
       '/cash',
       '/sales',
       '/customers',
+      '/purchases',
       '/categories',
     ]) {
       final matches = router.configuration
@@ -312,6 +322,129 @@ void _redirectTests() {
       // Assert
       expect(location, '/printer');
       expect(appRedirect(currentUser, presence, location), isNull);
+    });
+  });
+}
+
+void _purchaseTests() {
+  group('BR-115: "Cambiar usuario" discards the purchase being written', () {
+    late CurrentUser currentUser;
+    late GoRouter router;
+    late _CatalogInMemory catalog;
+
+    setUp(() {
+      currentUser = signedInAssistant();
+      router = buildAppRouter(currentUser, StorePresence(isSetUp: true));
+      catalog = _CatalogInMemory([]);
+      final repository = catalog.repository;
+
+      final backup = _MockBackupBloc();
+      when(() => backup.state).thenReturn(const BackupState.loading());
+      final prints = _MockPrintQueueBloc();
+      when(() => prints.state).thenReturn(const PrintQueueState.loading());
+      final cash = MockCashSessionBloc();
+      when(() => cash.state).thenReturn(const CashSessionState.loading());
+      final users = MockUsersRepository();
+      when(users.watchUsers).thenAnswer((_) => Stream.value([buildUser()]));
+
+      final purchases = MockPurchasesRepository();
+      when(purchases.watchPurchasableProducts).thenAnswer(
+        (_) => Stream.value([
+          buildPurchasableProduct(
+            name: 'Ron Cartavio 750ml',
+            packagings: [buildPurchasablePackaging(barcode: '7751234000011')],
+          ),
+        ]),
+      );
+      final administratorPin = MockAdministratorPin();
+      when(administratorPin.activeAdministrator)
+          .thenAnswer((_) async => Success(buildUser()));
+      when(
+        () => administratorPin.authorize(
+          administratorId: 'user-admin',
+          pin: '1234',
+        ),
+      ).thenAnswer(
+        (_) async => Success(AdministratorAuthorization.forTesting()),
+      );
+
+      getIt
+        ..registerFactory(
+          () => CatalogBloc(
+            repository,
+            SetProductActiveUseCase(repository, currentUser),
+            RecordStocktakeUseCase(repository, currentUser),
+          ),
+        )
+        ..registerFactory<BackupBloc>(() => backup)
+        ..registerFactory<PrintQueueBloc>(() => prints)
+        ..registerFactory<CashSessionBloc>(() => cash)
+        ..registerFactory(() => SignInBloc(users, MockSignInUseCase()))
+        ..registerFactory(
+          () => PurchaseBloc(
+            purchases,
+            currentUser,
+            administratorPin,
+            RecordPurchaseUseCase(purchases, currentUser),
+          ),
+        );
+    });
+
+    tearDown(() async {
+      await getIt.unregister<CatalogBloc>();
+      await getIt.unregister<BackupBloc>();
+      await getIt.unregister<PrintQueueBloc>();
+      await getIt.unregister<CashSessionBloc>();
+      await getIt.unregister<SignInBloc>();
+      await getIt.unregister<PurchaseBloc>();
+      router.dispose();
+      await catalog.close();
+    });
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a purchase half written by the assistant is gone when the '
+        'administrator signs in, and so is its authorization', (tester) async {
+      // Arrange — the assistant, authorized, with a line written.
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tap(tester, find.text(PurchasesStrings.authorize));
+      await tester.enterText(
+        find.widgetWithText(TextField, PurchasesStrings.searchHint),
+        '7751234000011',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+
+      // Act — "Cambiar usuario", and the administrator signs in.
+      await tap(tester, find.byType(UserMenu));
+      await tap(tester, find.text(AppStrings.switchUser));
+      currentUser.signIn(buildUser());
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(AppStrings.tabPurchases));
+
+      // Assert — an empty purchase, hers, with no authorization.
+      expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+      expect(find.text('Ron Cartavio 750ml'), findsNothing);
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.authorizedBy, {'name': 'Rosa'}),
+        ),
+        findsNothing,
+      );
     });
   });
 }

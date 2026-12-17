@@ -1,10 +1,10 @@
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/result.dart';
-import 'package:licoreria_system/features/users/constants/users_strings.dart';
 
 /// Makes [User] the one at the counter — the **only** way into [CurrentUser]
 /// (PR #5 review S5).
@@ -28,7 +28,7 @@ class StartSessionUseCase implements UseCase<User, User> {
     if (!user.isActive) {
       return const Error(
         AppError.business(
-          message: UsersStrings.userInactive,
+          message: AppStrings.userInactive,
           code: 'BR-111',
           context: 'StartSessionUseCase',
         ),

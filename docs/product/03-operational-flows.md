@@ -108,20 +108,67 @@ It is not a sale and generates no sale receipt. It is not a discrepancy.
 
 The supplier arrives. This flow is done calmly, not with customers waiting.
 
-1. New purchase. Optionally supplier and document number.
+1. She opens the **Compras** tab, the sixth, after Clientes. It shows "Nueva compra". Under
+   "Documento" she chooses "Sin documento", "Factura", "Boleta" or "Guía de remisión", and with a
+   type other than "Sin documento" she may type its "Número" (up to 20 characters, BR-119). The
+   supplier is chosen from Phase 4's step 2, suppliers; until then every purchase stores
+   `supplier_id` NULL.
+   *Until 2026-12-16 this step read "New purchase. Optionally supplier and document number."
+   Decided by the project owner on 2026-12-16 (spec merchandise-intake).*
 2. For each product that arrived:
-   a. Scan **one unit** from the pack (BR-03) — the shrink-wrap has no barcode.
-   b. Pick the purchase packaging: paquete x15, jaba x12, caja x24.
-   c. Type how many packs arrived.
-   d. Type the cost per pack. The system computes the cost per base unit.
-3. The system shows the total and she compares it with the supplier's invoice.
-4. On confirm, in a single transaction:
-   - The purchase and its lines are created, with `applied_factor` as a snapshot
-   - Stock comes in: `pack_quantity × factor`
-   - Each product's `average_cost` is recomputed (BR-61)
+   a. Scan **one unit** from the pack (BR-03) — the shrink-wrap has no barcode — or type part of
+      its name ("Escanea una unidad o escribe el nombre"). Digits typed before a scan are not a
+      quantity here: the packs have a field of their own.
+   b. Pick the purchase packaging: paquete x15, jaba x12, caja x24. The picker lists the product's
+      active packagings of type `purchase` or `both`, each as "{packaging} ({factor} u.)". A scan
+      of a packaging she can buy chooses it, and a product with only one chooses it by itself.
+      Adding a product and packaging already on the purchase takes her to that line.
+   c. Type how many packs arrived ("Empaques").
+   d. Type the cost per pack ("Costo por empaque"). S/ 0.00 is accepted for free packs.
+   The line shows, as she types, the units that come in, the cost per unit, the line's subtotal,
+   and the product's cost per unit before → after this purchase ("Costo por unidad: S/ {before} →
+   S/ {after}"). Only the product's complete lines count for the "after"; with none complete it
+   shows the current cost alone.
+   A code not in the catalog, an inactive product, or a product with no packaging she can buy adds
+   nothing and says what to fix in Catálogo; there is no quick add inside a purchase.
+3. The system shows the total, over "Compáralo con el documento del proveedor.", and she compares
+   it with the supplier's invoice.
+4. On "Registrar compra", in a single transaction (BR-60, ADR-0024):
+   - The purchase and its lines are created, with `applied_factor` as a snapshot. The factor is
+     read from the packaging **inside the transaction**, not from the line on screen.
+   - Stock comes in: `pack_quantity × factor`, one `purchase` movement per line.
+   - Each product's `average_cost` is recomputed once (BR-61).
+   - The outbox gets a row for the purchase, each line, each movement and each product whose cost
+     was written (ADR-0029).
+   - **No cash moves**, and no open cash session is needed. Paying the supplier from the drawer is
+     a withdrawal recorded in Caja (BR-73).
+   - If a packaging changed while she was writing — a different factor, or one that can no longer
+     be bought — **the whole purchase is refused** and nothing is written. It stays on screen, and
+     the message names the line to review (BR-06).
+5. The screen shows what changed, "Compra registrada · S/ {total}", per product: "{product}:
+   {before} → {after} unidades · costo por unidad S/ {before} → S/ {after}", from what was written,
+   and under "Se venden bajo el costo:" the packagings still priced under the new cost.
+   "Nueva compra" starts the next one.
 
 **If the sale price ended up below the new cost**, the system warns. This is the exact moment when
-you discover a product is being sold at nearly cost.
+you discover a product is being sold at nearly cost. It warns twice (BR-66): on the line, before
+confirming — "{packaging}: precio S/ {price}, costo S/ {cost}. Se vende bajo el costo." — where a
+mistyped cost gets caught, and again in the summary after recording. It compares each active
+packaging's ambient price with the new cost per unit × its factor, and never blocks.
+
+### Variant: the assistant records the purchase
+
+Recording a purchase shows the cost, so the assistant cannot do it alone (BR-115). In Compras they
+see only the authorization panel: "Registrar una compra necesita al administrador. Que escriba su
+PIN para autorizar esta compra." The administrator types her PIN in "PIN de {name}" and presses
+"Autorizar", enabled once the PIN has 4 digits. A wrong PIN counts towards her wait (BR-117), as at
+sign-in. A right one opens the purchase, marked "Autorizada por {name}", and stores her as the
+administrator who authorized it.
+
+The authorization is good for **one purchase**, with no time limit. The assistant sees its summary
+after recording; "Nueva compra" returns them to the panel. Discarding the purchase also ends it.
+**"Cambiar usuario" discards the purchase being written** without asking, so its costs do not stay
+on screen for the next person.
 
 ---
 

@@ -134,6 +134,8 @@ how they land in the code without losing anything.
 | Inventario inicial | Opening stock | `openingStock` |
 | Conteo físico | Stocktake | `stocktake` |
 | Compra | Purchase | `Purchase` |
+| Costo por empaque | Cost per pack | `costPerPack` |
+| Autorización | Authorization | `AdministratorAuthorization` |
 | Proveedor | Supplier | `Supplier` |
 | Motivo | Reason | `reason` |
 

@@ -1,13 +1,13 @@
 import 'dart:math';
 
 import 'package:licoreria_system/core/constants/app_strings.dart';
-import 'package:licoreria_system/features/users/constants/users_strings.dart';
 
 /// BR-117: how long a user waits after wrong PINs. Decided by the shopkeeper on
 /// 2026-12-09, from the PR #5 review.
 ///
 /// Pure, so the rule is tested on its own and the datasource only stores what it
-/// says.
+/// says. In `core/` because the wait is the same whether the PIN was typed to
+/// sign in or to authorize a purchase (BR-115).
 abstract final class PinAttemptRules {
   /// Wrong PINs in a row that are free; the next one starts the wait.
   static const int freeAttempts = 5;
@@ -31,11 +31,11 @@ abstract final class PinAttemptRules {
   static String describe(Duration remaining) {
     final seconds = (remaining.inMilliseconds / 1000).ceil();
     if (seconds < 120) {
-      return AppStrings.replace(UsersStrings.waitSeconds, {
+      return AppStrings.replace(AppStrings.waitSeconds, {
         'seconds': '$seconds',
       });
     }
-    return AppStrings.replace(UsersStrings.waitMinutes, {
+    return AppStrings.replace(AppStrings.waitMinutes, {
       'minutes': '${(seconds / 60).ceil()}',
     });
   }

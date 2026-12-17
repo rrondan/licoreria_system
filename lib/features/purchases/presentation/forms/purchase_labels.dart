@@ -1,0 +1,61 @@
+import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/utils/money.dart';
+import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+
+/// The words the purchase screen builds from its data.
+abstract final class PurchaseLabels {
+  static String documentType(PurchaseDocumentType type) => switch (type) {
+    PurchaseDocumentType.none => PurchasesStrings.documentNone,
+    PurchaseDocumentType.invoice => PurchasesStrings.documentInvoice,
+    PurchaseDocumentType.boleta => PurchasesStrings.documentBoleta,
+    PurchaseDocumentType.deliveryNote => PurchasesStrings.documentDeliveryNote,
+  };
+
+  /// A choice of a line's picker: "Jaba x12 (12 u.)" (BR-03).
+  static String packagingChoice(PurchasablePackaging packaging) =>
+      AppStrings.replace(PurchasesStrings.packagingChoice, {
+        'packaging': packaging.name,
+        'factor': Money.formatQuantity(packaging.factor),
+      });
+
+  /// The product's cost per unit now and after this purchase, or now alone
+  /// while none of its lines is valid (BR-61).
+  static String cost({required int before, required int? after}) =>
+      after == null
+      ? AppStrings.replace(PurchasesStrings.costNow, {
+          'before': Money.format(before),
+        })
+      : AppStrings.replace(PurchasesStrings.costChange, {
+          'before': Money.format(before),
+          'after': Money.format(after),
+        });
+
+  /// BR-66: "Botella: precio S/ 4.50, costo S/ 4.60. Se vende bajo el costo."
+  static String underCost(PriceUnderCost warning) =>
+      AppStrings.replace(PurchasesStrings.priceUnderCost, {
+        'packaging': warning.packagingName,
+        'price': Money.format(warning.price),
+        'cost': Money.format(warning.cost),
+      });
+
+  /// "Compra registrada · S/ 144.00".
+  static String recorded(RecordedPurchase purchase) => AppStrings.replace(
+    PurchasesStrings.recorded,
+    {'total': Money.format(purchase.total)},
+  );
+
+  /// What the purchase did to one product: its units and its cost per unit,
+  /// before and after.
+  static String recordedProduct(PurchasedProduct product) =>
+      AppStrings.replace(PurchasesStrings.recordedProduct, {
+        'product': product.name,
+        'before': Money.formatQuantity(product.stockBefore),
+        'after': Money.formatQuantity(product.stockAfter),
+        'costBefore': Money.format(product.costBefore),
+        'costAfter': Money.format(product.costAfter),
+      });
+}

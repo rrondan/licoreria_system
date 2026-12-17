@@ -1,10 +1,11 @@
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/auth/user.dart';
+import 'package:licoreria_system/core/datasources/pin_check_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/repositories/users_repository.dart';
 
@@ -17,9 +18,13 @@ import 'package:licoreria_system/features/users/domain/repositories/users_reposi
 /// hash never sit in the same layer above `data/`.
 @LazySingleton(as: UsersRepository)
 class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
-  const UsersRepositoryImpl(this._dataSource, this._hasher);
+  const UsersRepositoryImpl(this._dataSource, this._pinCheck, this._hasher);
 
   final UsersLocalDataSource _dataSource;
+
+  /// The PIN check sign-in shares with the purchase's authorization (BR-115).
+  final PinCheckLocalDataSource _pinCheck;
+
   final CredentialHasher _hasher;
 
   @override
@@ -34,7 +39,7 @@ class UsersRepositoryImpl extends BaseRepository implements UsersRepository {
     required String userId,
     required String pin,
   }) => guard(
-    () => _dataSource.checkPin(
+    () => _pinCheck.checkPin(
       userId,
       matches: (stored) => _hasher.verify(pin, stored),
     ),

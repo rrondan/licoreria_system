@@ -434,6 +434,17 @@ restocks what the store stopped selling.
 Merchandise intake from a supplier.
 → `Purchase`
 
+**Cost per pack** — *"costo por empaque"*
+What the supplier charges for one pack, typed on the purchase line. It is not stored:
+`purchase_lines` keeps `base_unit_cost` (rounded) and `subtotal` (exact), and the cost per pack is
+`subtotal / packaging_quantity`.
+→ `costPerPack`
+
+**Authorization** — *"autorización"*
+The administrator's PIN typed on the spot so the assistant can record one purchase (BR-115). Only
+the core PIN check creates one.
+→ `AdministratorAuthorization`
+
 ---
 
 ## Tax regime

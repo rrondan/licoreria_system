@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 
 import '../../../support/test_database.dart';
 

@@ -1,0 +1,67 @@
+part of 'purchase_bloc.dart';
+
+@freezed
+sealed class PurchaseEvent with _$PurchaseEvent {
+  /// The tab opened: read the catalog, and who may authorize.
+  const factory PurchaseEvent.started() = PurchaseStarted;
+
+  const factory PurchaseEvent.catalogUpdated(List<PurchasableProduct> catalog) =
+      PurchaseCatalogUpdated;
+
+  /// The catalog could not be read. The bloc chooses the text.
+  const factory PurchaseEvent.loadFailed() = PurchaseLoadFailed;
+
+  /// The administrator typed on the authorization panel (BR-115).
+  const factory PurchaseEvent.pinChanged(String pin) = PurchasePinChanged;
+
+  /// "Autorizar".
+  const factory PurchaseEvent.authorizationRequested() =
+      PurchaseAuthorizationRequested;
+
+  /// The text in the search field changed (BR-08).
+  const factory PurchaseEvent.queryChanged(String query) = PurchaseQueryChanged;
+
+  /// Up or down in the name results.
+  const factory PurchaseEvent.resultHighlightMoved(int delta) =
+      PurchaseResultHighlightMoved;
+
+  /// Enter in the search field, or a scan: a code is looked up, a name adds
+  /// the highlighted result (BR-03).
+  const factory PurchaseEvent.querySubmitted() = PurchaseQuerySubmitted;
+
+  /// A product clicked in the name results.
+  const factory PurchaseEvent.resultPicked(String productId) =
+      PurchaseResultPicked;
+
+  const factory PurchaseEvent.linePackagingChosen({
+    required int key,
+    required String packagingId,
+  }) = PurchaseLinePackagingChosen;
+
+  const factory PurchaseEvent.linePacksChanged({
+    required int key,
+    required String text,
+  }) = PurchaseLinePacksChanged;
+
+  const factory PurchaseEvent.lineCostChanged({
+    required int key,
+    required String text,
+  }) = PurchaseLineCostChanged;
+
+  const factory PurchaseEvent.lineRemoved(int key) = PurchaseLineRemoved;
+
+  const factory PurchaseEvent.documentTypeChanged(PurchaseDocumentType type) =
+      PurchaseDocumentTypeChanged;
+
+  const factory PurchaseEvent.documentNumberChanged(String number) =
+      PurchaseDocumentNumberChanged;
+
+  /// "Registrar compra".
+  const factory PurchaseEvent.recordRequested() = PurchaseRecordRequested;
+
+  /// "Descartar compra", confirmed when it had lines.
+  const factory PurchaseEvent.discarded() = PurchaseDiscarded;
+
+  /// "Nueva compra", on the summary.
+  const factory PurchaseEvent.newPurchaseStarted() = PurchaseNewPurchaseStarted;
+}

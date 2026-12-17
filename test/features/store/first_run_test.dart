@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
+import 'package:licoreria_system/core/datasources/pin_check_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
@@ -13,7 +15,6 @@ import 'package:licoreria_system/features/store/data/repositories/store_reposito
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
 import 'package:licoreria_system/features/users/data/datasources/users_local_data_source.dart';
 import 'package:licoreria_system/features/users/data/repositories/users_repository_impl.dart';
-import 'package:licoreria_system/features/users/data/security/credential_hasher.dart';
 import 'package:licoreria_system/features/users/domain/entities/admin_with_recovery_code.dart';
 import 'package:licoreria_system/features/users/domain/entities/first_admin_draft.dart';
 import 'package:licoreria_system/features/users/domain/usecases/create_first_admin_usecase.dart';
@@ -77,6 +78,7 @@ class _App {
     final clock = FakeClock();
     _users = UsersRepositoryImpl(
       UsersLocalDataSource(db, clock, OutboxWriter(db, clock)),
+      PinCheckLocalDataSource(db, clock),
       CredentialHasher(),
     );
     saveStore = SaveStoreUseCase(

@@ -36,8 +36,13 @@ BR-126, ADR-0041). No schema change. The follow-up to its last audit was merged 
 catalog's detail pane, which is how the opening quantities are typed. No schema change. Its audit left three
 suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged the same day (PR #34, `e5def83`). The
 follow-up to the second audit of PR #28 (D23.7, D23.8) was merged on 2026-12-16 (PR #35, `d124fcd`), its three
-audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 is closed on
-`phase-3/stocktake-audit-follow-up`.
+audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 was closed on
+`phase-3/stocktake-audit-follow-up`, merged on 2026-12-16 (PR #36, `314f60f`). **Phase 4 started 2026-12-16 with
+merchandise intake (F5)** on `phase-4/merchandise-intake`, not yet merged: a purchase by pack in a sixth tab,
+Compras, which brings the stock in as movements and recomputes the weighted average cost, with the assistant
+recording one only with the administrator's PIN typed on the spot (BR-115). No schema change. Open question 12 is
+closed with it. Its next step is to audit and merge it, then walk its QA cases, the timed one included; see "Phase
+4, in steps" and "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -199,8 +204,10 @@ Genuinely finished, not merely created:
     `pending_review`, and an administrator's save clears the mark, but the catalog list does not
     show the mark yet and there is no "pending review" filter.~~ **Closed 2026-12-14**, see
     Decisions made.
-  - **BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
-    spot.
+  - ~~**BR-115.** Purchases do not exist yet, so neither does the administrator's PIN typed on the
+    spot.~~ **Written 2026-12-16** on `phase-4/merchandise-intake`, not yet merged: in Compras the
+    assistant sees an authorization panel, and the administrator's PIN typed there lets them record
+    that one purchase. See Decisions made, 2026-12-16.
   - ~~**The catalog's activate/deactivate goes straight to the repository.** It is hidden from the
     assistant in the UI, and the route guard covers the other screens, but no use case checks
     the role on that one command.~~ **Closed 2026-12-09** (PR #5 review B1): six catalog commands,
@@ -538,7 +545,18 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
-### 12. What cost does counted stock have? — open since 2026-12-14, needed for Phase 4
+### 13. What margin does a sale of a product with no cost yet show? — open since 2026-12-16, needed for Phase 5
+
+A sale's line keeps the product's `average_cost` at that moment as its `base_unit_cost`, the snapshot the reports
+read (BR-100). A product with no cost yet —
+counted stock, or nothing bought but free packs — has cost 0, so its sale stores 0, and the margin report would show
+it at 100% margin. **Every product starts that way**: the opening quantities are typed with the stocktake, which
+carries no cost, and only a purchase sets one (BR-61, decided 2026-12-16). Deciding it needs: whether the report
+leaves those lines out, marks them, or something else, before Phase 5 writes the margin report.
+
+### ~~12. What cost does counted stock have?~~ — opened 2026-12-14, closed 2026-12-16
+
+**Decided by the project owner: an average cost of 0 means no cost yet** — see Decisions made. Original text kept:
 
 A stocktake (BR-65) adds stock with no cost, so `average_cost` stays 0. In Phase 4 the first purchase after a
 count would average the purchase cost with that 0 (BR-61): 100 units counted and 10 bought at S/ 3 give
@@ -583,23 +601,23 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Sixteen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Seventeen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and five opened since: D21 (2026-12-12, "Olvidé mi
-PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14) and D27 (2026-12-14, by the
-second PR #30 audit). D18 and D19 were opened and closed on
+(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
+PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
+second PR #30 audit) and D29 (2026-12-16, by merchandise intake, a public method). D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
-had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed. D1 and
+had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -977,6 +995,22 @@ were read in the code: no screen reaches any of them today.
 | D28.2 | After a count is saved, `CatalogBloc._onStocktakeSubmitted` finds the product's name with `singleWhere` over the loaded list. If it is not there, it throws, and the dialog never gets its answer. | Taking the name from the event, or a lookup that cannot throw. |
 | D28.3 | `recordStocktake` reads the product with `getSingle()` and no `deletedAt` filter, so a deleted product could be counted. An unknown id throws inside the transaction; `guard` turns it into an unexpected `AppError`, with no message of its own. | Filtering `deletedAt`, and a refusal with its own message, with a test. |
 
+### D29 — `BaseLocalDataSource.mapSqliteException` is public and used only in its own file — opened 2026-12-16
+
+`/review-architecture` reports it as a blocker under "public declaration with no call site": the method is a
+public static (`lib/core/datasources/base_local_data_source.dart:121`), and its only callers are `guard` in the
+same file (lines 60 and 67) and its own test (`test/core/datasources/base_local_data_source_test.dart:34`). It has
+been public, and called only from its own file, since Phase 0 (`b2ebd10`); the backup (`40e2e4d`) added its second
+call there. It loses no data and shows no wrong text: the mapping is right and tested, only wider than it needs
+to be.
+
+It predates `phase-4/merchandise-intake` and is not changed there, decided by the owner on 2026-12-16 in the spec of
+merchandise intake: the change belongs to the data layer, not to the purchase, and is the one blocker that
+branch's check accepts.
+
+**Closes with:** making it private or library-private, and testing the mapping through `guard`, in a change of its
+own.
+
 ### D3 — `suppliers` is the only table without a business rule of its own
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
@@ -984,7 +1018,32 @@ governs it directly.
 
 ---
 
+## Phase 4, in steps
+
+Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.md`, Phase 4.
+
+1. **Merchandise intake (F5)**, with the warning when a price falls below cost (BR-66). On
+   `phase-4/merchandise-intake`, written, not yet merged. No schema change. Both of the phase's exit criteria fall
+   here; the timed one is the QA case "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`). Its
+   `/review-architecture` accepts one blocker that predates it, recorded as D29.
+2. **Suppliers.** Choosing one on a purchase comes with it; until then every purchase stores `supplier_id` NULL.
+3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63).
+4. **The restocking panel** by reorder level (BR-64).
+
+**Still to place: the empties handed to the supplier.** A purchase records the contents only, and nothing makes the
+stock of empties go down (item 10 of "Rules not yet decided"). It becomes a step of its own, or part of step 3.
+
 ## Next concrete step
+
+**Audit and merge `phase-4/merchandise-intake`, then walk its QA cases (`docs/qa/merchandise-intake.md`), the timed
+one included.** It is step 1 of Phase 4, see above: recording a purchase by pack with the weighted average cost,
+in a sixth tab, Compras. No schema change. The timed case is Phase 4's first exit criterion, and a person times it.
+
+**Done 2026-12-16:** the step this section asked for before, "audit and merge `phase-3/stocktake-audit-follow-up`
+(D28), before the first installation at the store". PR #36 was merged into `main` as `314f60f`. Phase 4 started
+the same day with merchandise intake on `phase-4/merchandise-intake`. That step's text is kept below: what it says
+about the first installation, the trip to the store from 2026-12-27, the checks by hand of Phase 2's exit criteria
+and what to ask at the store still holds.
 
 **Audit and merge `phase-3/stocktake-audit-follow-up` (D28), before the first installation at the store.** With it,
 nothing that was planned in code is left before the trip. What is installed there has to come from `main` since `d9db652`: before it there is no
@@ -1202,6 +1261,45 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-16 — Merchandise intake: twenty-nine questions answered (open question 12 closed)
+
+**Closed, because a purchase after a stocktake would have averaged its cost with the counted stock's 0**: 100 units
+counted and 10 bought at S/ 3.00 give S/ 0.27, and every product of the store starts with counted stock. The project
+owner decided, on `phase-4/merchandise-intake`, every question as recommended:
+
+1. **An average cost of 0 means "no cost yet"** (open question 12). The purchase sets its own cost, as BR-61 already
+   does for stock of zero or less. No migration. A product whose cost is 0 because everything bought so far came
+   free (a *bonificación*, typed as S/ 0.00) falls in the same case, so the next paid purchase takes its own cost; a
+   free purchase over a cost above 0 is averaged and lowers it. The alternatives added work on go-live day (a cost
+   on the first count) or a column. Written into BR-61, §7 of `01-data-model.md` and INV-20.
+
+The other twenty-eight — the rounding, the warning before and after, the Compras tab and the assistant's
+authorization, the document, what a purchase refuses, the empties handed to the supplier, correcting a purchase
+recorded wrong, the "Producto" label over each line's name, the one earlier blocker of `/review-architecture` the
+branch accepts (D29), the three gaps its first QA run found (Enter in a line's "Empaques" goes to its "Costo por
+empaque", a wrong PIN leaves the authorization's field empty with the keyboard still in it, and every error on a
+line is read whole at 1366×768), the two its second QA run found (the packaging picker shows when it has the
+keyboard, and choosing a packaging takes the keyboard to that line's "Empaques"), and the rest — are in
+`docs/specs/merchandise-intake.md`, "Decisions", with their reasons. The ones that change a rule are written into
+BR-61, BR-66, BR-115 and BR-119; the two left open are items 9 and 10 of "Rules not yet decided". A sale of a
+product with no cost yet is open question 13. The count said twenty-two until the "Producto" label and D29 were
+decided the same day, while it was built, then twenty-four until the first QA run's three were decided the same day,
+before it was merged, then twenty-seven until the second QA run's two were decided the same day. The first QA run
+found the "Empaques" error drawn cut as "Escribe cuántos empaques l…"; the field is now as wide as the cost, so the
+error reads in two lines. It also found the two keyboard gaps. Enter in a line's "Empaques" now asks for that line's
+"Costo por empaque" itself, since `TextInputAction.next` alone left the keyboard nowhere on Windows; and after a
+wrong PIN the authorization's field takes the keyboard back once it is enabled again, after the frame, where before
+it asked while still disabled and was refused. A page test pins each. The second QA run found that the packaging
+picker showed no sign of the keyboard, so adding a product again with no packaging chosen sent the keyboard there
+unseen, and that choosing a packaging left the keyboard on the picker. The picker's decorator now takes the picker's
+focus state, as `DropdownButtonFormField` does, so it draws the theme's focus border; and choosing a packaging, by
+mouse or by keyboard, asks for that line's "Empaques" after the frame, keeping the packs already typed. A page test
+pins each.
+
+With the assistant's authorization written, the BR-115 item that the users and PIN slice left under "What is
+half-finished" — "Purchases do not exist yet, so neither does the administrator's PIN typed on the spot." — is
+closed there, struck through with its text kept.
 
 ### 2026-12-16 — D28 closed: the three suggestions of the audit of PR #32
 
