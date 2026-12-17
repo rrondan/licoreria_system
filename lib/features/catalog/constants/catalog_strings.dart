@@ -173,6 +173,22 @@ abstract final class CatalogStrings {
   static const String stocktakeInactive =
       'No se puede contar un producto inactivo.';
 
+  // ------------------------------------------------------------ Stock exit
+
+  /// BR-20: what was paid needs a session to go into.
+  static const String stockExitNoOpenSession =
+      'No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto '
+      'vacío.';
+
+  /// BR-76.
+  static const String stockExitEarlierDaySession =
+      'La caja abierta es de un día anterior. Ciérrala primero, o deja el '
+      'monto vacío.';
+
+  /// Only active products have exits, as only those are counted.
+  static const String stockExitInactive =
+      'No se puede registrar una salida de un producto inactivo.';
+
   // ------------------------------------------------------------ Product form
 
   static const String editProductTitle = 'Editar producto';
@@ -323,6 +339,10 @@ abstract final class CatalogStrings {
   static const String validationCountInvalid =
       'Escribe cuántas unidades hay, de 0 a 99,999.';
 
+  /// BR-62: the exit's field, the use case and the transaction.
+  static const String validationExitReasonRequired =
+      'Escribe el motivo de la salida.';
+
   static const String validationPriceRequiredForSale =
       'Las presentaciones de venta necesitan un precio.';
 
@@ -360,7 +380,8 @@ abstract final class CatalogStrings {
   /// the same stream this would contradict.
   static const String packagingNotFound = 'No se encontró la presentación.';
 
-  /// Defensive too: a product deleted, or never there, when it is counted.
+  /// Defensive too: a product deleted, or never there, when it is counted or an
+  /// exit of it is recorded.
   static const String productNotFound = 'No se encontró el producto.';
 
   // ------------------------------------------------------------ Categories

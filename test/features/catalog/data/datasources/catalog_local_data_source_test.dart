@@ -1,19 +1,29 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
+import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 
+import '../../../../support/cash_fixtures.dart';
 import '../../../../support/catalog_fixtures.dart';
 import '../../../../support/fake_clock.dart';
+import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
 
 /// The datasource over [db], reading the time from [clock].
@@ -24,7 +34,16 @@ CatalogLocalDataSource _dataSourceOn(AppDatabase db, Clock clock) {
     clock,
     outbox,
     InventoryLocalDataSource(db, clock, outbox),
+    CashSessionLocalDataSource(db, clock, outbox),
   );
+}
+
+/// A clock that moves on each reading, so two readings never agree.
+class _TickingClock implements Clock {
+  DateTime _last = tenAm;
+
+  @override
+  DateTime now() => _last = _last.add(const Duration(seconds: 1));
 }
 
 /// The catalog datasource, against a real in-memory database.
@@ -1563,6 +1582,426 @@ void main() {
       final sum = (await movements()).fold(0, (a, m) => a + m.baseQuantity);
       expect(await stock(), 1);
       expect(sum, 1);
+      expect(await inventory.recalculateStock(), 0);
+    });
+  });
+
+  group('recordStockExit', () {
+    const id = 'prod-1';
+    late FakeClock clock;
+    late CatalogLocalDataSource exits;
+    late InventoryLocalDataSource inventory;
+    late PurchasesLocalDataSource purchases;
+
+    /// A product as the app creates it: no stock and no cost yet.
+    Future<void> addProduct({
+      bool pendingReview = false,
+      bool isActive = true,
+      int? deletedAt,
+    }) async {
+      await db
+          .into(db.productsTable)
+          .insert(
+            buildProduct(
+              currentStock: 0,
+              averageCost: 0,
+              pendingReview: pendingReview,
+              isActive: isActive,
+              deletedAt: deletedAt,
+            ).toInsertable(),
+          );
+      await db.into(db.packagingsTable).insert(buildPackaging().toInsertable());
+    }
+
+    /// Stock only ever moves through a movement (INV-18).
+    Future<void> move(String type, int quantity) => inventory.recordMovement(
+      productId: id,
+      type: type,
+      baseQuantity: quantity,
+      occurredAt: clock.now().millisecondsSinceEpoch,
+    );
+
+    /// [units] bought at [unitCost] each: the only thing that sets a cost
+    /// (BR-61).
+    Future<void> buy(int units, int unitCost) => purchases.recordPurchase(
+      lines: [
+        PurchaseLine(
+          productId: id,
+          packagingId: 'pack-1',
+          factor: 1,
+          packs: units,
+          costPerPack: unitCost,
+        ),
+      ],
+      documentType: PurchaseDocumentType.none,
+      documentNumber: null,
+      userId: 'user-admin',
+      authorizedByUserId: null,
+      supplierId: null,
+    );
+
+    Future<int> exit(
+      StockExitType type,
+      int units, {
+      String productId = id,
+      String reason = 'Se rompió',
+      int? amount,
+      String userId = 'user-admin',
+      CatalogLocalDataSource? on,
+    }) => (on ?? exits).recordStockExit(
+      productId: productId,
+      type: type,
+      units: units,
+      reason: reason,
+      amount: amount,
+      userId: userId,
+    );
+
+    Future<({int stock, int cost})> figures() async {
+      final product = await db.select(db.productsTable).getSingle();
+      return (stock: product.currentStock, cost: product.averageCost);
+    }
+
+    Future<List<StockMovementsTableData>> movements() =>
+        db.select(db.stockMovementsTable).get();
+
+    Future<List<SyncOutboxTableData>> outbox() =>
+        db.select(db.syncOutboxTable).get();
+
+    /// Runs [act], which must fail as [refusal] says, and checks that it left
+    /// no movement, no cash, no outbox row and the stock as it was.
+    Future<void> expectNothingWritten(
+      Future<int> Function() act,
+      Matcher refusal,
+    ) async {
+      final product = await db.select(db.productsTable).getSingleOrNull();
+      final movementsBefore = (await movements()).length;
+      final outboxBefore = (await outbox()).length;
+      await expectLater(act(), throwsA(refusal));
+      expect(await db.select(db.productsTable).getSingleOrNull(), product);
+      expect(await movements(), hasLength(movementsBefore));
+      expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+      expect(await outbox(), hasLength(outboxBefore));
+    }
+
+    Matcher business(String message) =>
+        isA<BusinessError>().having((e) => e.message, 'message', message);
+
+    setUp(() async {
+      clock = FakeClock();
+      exits = _dataSourceOn(db, clock);
+      final writer = OutboxWriter(db, clock);
+      inventory = InventoryLocalDataSource(db, clock, writer);
+      purchases = PurchasesLocalDataSource(db, clock, writer, inventory);
+      await insertTestUser(db);
+    });
+
+    for (final (type, stored) in [
+      (StockExitType.shrinkage, 'shrinkage'),
+      (StockExitType.ownUse, 'own_use'),
+      (StockExitType.externalWithdrawal, 'external_withdrawal'),
+    ]) {
+      test('BR-60, INV-18: should record $stored as one movement out, with '
+          'its reason and the cost of that moment', () async {
+        // Arrange
+        await addProduct();
+        await buy(10, 310);
+        final outboxBefore = (await outbox()).length;
+
+        // Act
+        final left = await exit(type, 3, reason: '  Se rompió al acomodar ');
+
+        // Assert
+        expect(left, 7);
+        expect((await figures()).stock, 7);
+        final movement = (await movements()).last;
+        expect(movement.type, stored);
+        expect(movement.baseQuantity, -3);
+        expect(movement.reason, 'Se rompió al acomodar');
+        expect(movement.baseUnitCost, 310);
+        expect(movement.occurredAt, tenAm.millisecondsSinceEpoch);
+        expect(movement.packagingId, isNull);
+        expect(movement.packagingQuantity, isNull);
+        expect(movement.referenceType, isNull);
+        expect(movement.referenceId, isNull);
+        final entries = (await outbox()).skip(outboxBefore);
+        expect(entries.single.entity, 'stock_movements');
+        expect(entries.single.entityId, movement.id);
+        expect(
+          jsonDecode(entries.single.payload),
+          allOf(
+            containsPair('type', stored),
+            containsPair('baseQuantity', -3),
+            containsPair('baseUnitCost', 310),
+            containsPair('reason', 'Se rompió al acomodar'),
+          ),
+        );
+        expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+      });
+
+      test('BR-61: should leave the average cost alone with $stored, also '
+          'when the stock ends at 0 or below', () async {
+        // Arrange
+        await addProduct();
+        await buy(5, 310);
+
+        // Act
+        final atZero = await exit(type, 5);
+        final below = await exit(type, 2);
+
+        // Assert
+        expect((atZero, below), (0, -2));
+        expect(await figures(), (stock: -2, cost: 310));
+      });
+    }
+
+    test('BR-23, BR-61: should take the stock and the cost inside the '
+        'transaction, not the ones that were on screen', () async {
+      // Arrange
+      await addProduct();
+      await buy(10, 300);
+      final shown = await figures();
+      await move('sale', -4);
+      await buy(6, 500);
+
+      // Act
+      final left = await exit(StockExitType.shrinkage, 2);
+
+      // Assert: (6 × 300 + 6 × 500) / 12.
+      expect(shown, (stock: 10, cost: 300));
+      expect(left, 10);
+      expect((await movements()).last.baseUnitCost, 400);
+    });
+
+    test('BR-61: should store a cost of 0, which means no cost yet, as it '
+        'is', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 4);
+
+      // Act
+      await exit(StockExitType.ownUse, 1);
+
+      // Assert
+      expect((await movements()).last.baseUnitCost, 0);
+    });
+
+    test('BR-63, INV-16: should record what was paid as cash of the open '
+        'session, with the same reason and at the same time', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await openSalesSession(db);
+      final outboxBefore = (await outbox()).length;
+
+      // Act
+      final left = await exit(
+        StockExitType.externalWithdrawal,
+        3,
+        reason: ' Para la fiesta del vecino ',
+        amount: 1250,
+        on: _dataSourceOn(db, _TickingClock()),
+      );
+
+      // Assert
+      expect(left, 5);
+      final out = (await movements()).last;
+      final cash = await db.select(db.cashMovementsTable).getSingle();
+      expect(cash.type, CashMovementType.externalWithdrawal);
+      expect(cash.cashSessionId, 'session-1');
+      expect(cash.amount, 1250);
+      expect(cash.reason, 'Para la fiesta del vecino');
+      expect(cash.reason, out.reason);
+      expect(cash.occurredAt, out.occurredAt);
+      expect(cash.userId, 'user-admin');
+      expect(
+        (await outbox()).skip(outboxBefore).map((e) => (e.entity, e.entityId)),
+        [('stock_movements', out.id), ('cash_movements', cash.id)],
+      );
+    });
+
+    test('BR-63: should record no cash for another type, even when given an '
+        'amount', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await openSalesSession(db);
+
+      // Act
+      await exit(StockExitType.shrinkage, 1, amount: 1250);
+      await exit(StockExitType.ownUse, 1, amount: 1250);
+
+      // Assert
+      expect((await figures()).stock, 6);
+      expect(await db.select(db.cashMovementsTable).get(), isEmpty);
+    });
+
+    test('ADR-0024: should write nothing when the cash cannot be '
+        'written', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await openSalesSession(db);
+
+      // Act & Assert: the foreign key refuses a user who is not there.
+      await expectNothingWritten(
+        () => exit(
+          StockExitType.externalWithdrawal,
+          3,
+          amount: 1250,
+          userId: 'missing',
+        ),
+        isA<PersistenceError>(),
+      );
+    });
+
+    test('ADR-0024: should write nothing when the stock cannot be '
+        'written', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await openSalesSession(db);
+      await db.customStatement(
+        'CREATE TRIGGER refuse_exit BEFORE INSERT ON stock_movements '
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+
+      // Act & Assert
+      await expectNothingWritten(
+        () => exit(StockExitType.externalWithdrawal, 3, amount: 1250),
+        isA<PersistenceError>(),
+      );
+    });
+
+    test('BR-20: should refuse an amount with no open session, and save the '
+        'three types without one', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+
+      // Act & Assert
+      await expectNothingWritten(
+        () => exit(StockExitType.externalWithdrawal, 3, amount: 1250),
+        business(CatalogStrings.stockExitNoOpenSession),
+      );
+      for (final type in StockExitType.values) {
+        await exit(type, 1);
+      }
+      expect((await figures()).stock, 5);
+    });
+
+    test('BR-76: should refuse an amount with the session of an earlier day, '
+        'and save the three types without one', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+      await openSalesSession(
+        db,
+        openedAt: DateTime(2026, 12, 9, 10).millisecondsSinceEpoch,
+      );
+
+      // Act & Assert
+      await expectNothingWritten(
+        () => exit(StockExitType.externalWithdrawal, 3, amount: 1250),
+        business(CatalogStrings.stockExitEarlierDaySession),
+      );
+      for (final type in StockExitType.values) {
+        await exit(type, 1);
+      }
+      expect((await figures()).stock, 5);
+    });
+
+    test('INV-19: a blank reason is refused, whatever the caller '
+        'checked', () async {
+      // Arrange
+      await addProduct();
+      await move('opening_stock', 8);
+
+      // Act & Assert
+      for (final reason in ['', '   ']) {
+        await expectNothingWritten(
+          () => exit(StockExitType.shrinkage, 3, reason: reason),
+          isA<ValidationError>().having(
+            (e) => e.message,
+            'message',
+            CatalogStrings.validationExitReasonRequired,
+          ),
+        );
+      }
+    });
+
+    test('BR-62: should refuse an exit of an inactive product', () async {
+      // Arrange
+      await addProduct(isActive: false);
+
+      // Act & Assert
+      await expectNothingWritten(
+        () => exit(StockExitType.shrinkage, 3),
+        business(CatalogStrings.stockExitInactive),
+      );
+    });
+
+    test('BR-62: should refuse an exit of a deleted product, or of one the '
+        'catalog does not have', () async {
+      // Arrange
+      await addProduct(deletedAt: 2);
+
+      // Act & Assert
+      for (final productId in [id, 'missing']) {
+        await expectNothingWritten(
+          () => exit(StockExitType.shrinkage, 3, productId: productId),
+          business(CatalogStrings.productNotFound),
+        );
+      }
+    });
+
+    test('BR-65: should leave the first count as the opening_stock, and the '
+        'stock at what was counted', () async {
+      // Arrange
+      await addProduct();
+      await exit(StockExitType.shrinkage, 2);
+      await exit(StockExitType.ownUse, 1);
+
+      // Act
+      final difference = await exits.recordStocktake(id, 12);
+
+      // Assert
+      expect(difference, 15);
+      expect((await figures()).stock, 12);
+      final count = (await movements()).last;
+      expect((count.type, count.baseQuantity), ('opening_stock', 15));
+    });
+
+    test('BR-114: should keep the pending review mark', () async {
+      // Arrange
+      await addProduct(pendingReview: true);
+
+      // Act
+      await exit(StockExitType.shrinkage, 1);
+
+      // Assert
+      final product = await db.select(db.productsTable).getSingle();
+      expect(product.pendingReview, isTrue);
+    });
+
+    test('INV-18: after exits mixed with counts and sales, current_stock '
+        'equals the sum of the movements', () async {
+      // Arrange
+      await addProduct();
+
+      // Act
+      await exits.recordStocktake(id, 30);
+      await exit(StockExitType.shrinkage, 2);
+      await move('sale', -5);
+      await exit(StockExitType.ownUse, 1);
+      await exits.recordStocktake(id, 20);
+      await exit(StockExitType.externalWithdrawal, 24);
+      await move('sale', -1);
+
+      // Assert
+      final sum = (await movements()).fold(0, (a, m) => a + m.baseQuantity);
+      expect((await figures()).stock, -5);
+      expect(sum, -5);
       expect(await inventory.recalculateStock(), 0);
     });
   });

@@ -14,12 +14,14 @@ import 'package:licoreria_system/core/utils/id_generator.dart';
 /// INV-18 calls this the most important invariant in the system and the least
 /// verifiable, because it is an aggregation and no constraint reaches it.
 ///
-/// **Why this sits in `core/` and not in a feature.** Two callers write movements
-/// today: the Phase 0 demo seed, which records `opening_stock`, and the sales
-/// datasource, which records each sale's movements inside the sale's transaction
-/// (BR-21). A feature cannot import another feature (CLAUDE.md, Architecture), so
-/// the one writer of movements has to be shared. When Phase 4 builds the
-/// `inventory` slice, its screens read from here too rather than moving it.
+/// **Why this sits in `core/` and not in a feature.** Four callers write movements
+/// today, each inside its own transaction: the demo seed, which records
+/// `opening_stock`; the sales datasource, each sale's movements and its void's
+/// (BR-21, BR-24); the purchases one, what comes in (BR-60); and the catalog one,
+/// the counts and the exits without a sale (BR-65, BR-62). A feature cannot import
+/// another feature (CLAUDE.md, Architecture), so the one writer of movements has to
+/// be shared. When Phase 4 builds the `inventory` slice, its screens read from here
+/// too rather than moving it.
 ///
 /// **Every movement leaves its `sync_outbox` row** (ADR-0029 rule 3: movements
 /// travel, `current_stock` does not), written by [OutboxWriter] inside the same

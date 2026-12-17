@@ -5,6 +5,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 
 /// The catalog's contract — ADR-0006.
 ///
@@ -123,6 +124,25 @@ abstract class CatalogRepository {
     String productId,
     int countedUnits,
   );
+
+  /// BR-62: records that [units] of [productId] left without a sale, and why,
+  /// in one transaction (ADR-0024). The movement keeps the product's average
+  /// cost of that moment, which none of the three types changes (BR-61).
+  ///
+  /// [amount], in céntimos, is what was paid in cash for an external
+  /// withdrawal, or `null` for nothing (BR-63). It enters the open session in
+  /// the same transaction, so without one of today's business day the whole
+  /// exit is refused (BR-20, BR-76). With another type it is not recorded.
+  ///
+  /// Answers the product's stock after the exit. It may be negative (BR-23).
+  Future<Result<int, AppError>> recordStockExit({
+    required String productId,
+    required StockExitType type,
+    required int units,
+    required String reason,
+    required int? amount,
+    required String userId,
+  });
 
   /// Toggles `products.is_active`. Reversible from the same screen — the
   /// shopkeeper's own decision (2026-08-16): deactivating hides the product

@@ -124,6 +124,7 @@ void main() {
         clock,
         OutboxWriter(db, clock),
         InventoryLocalDataSource(db, clock, OutboxWriter(db, clock)),
+        CashSessionLocalDataSource(db, clock, OutboxWriter(db, clock)),
       ),
     );
     save = SaveProductUseCase(repository, admin);
