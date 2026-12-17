@@ -110,11 +110,18 @@ The supplier arrives. This flow is done calmly, not with customers waiting.
 
 1. She opens the **Compras** tab, the sixth, after Clientes. It shows "Nueva compra". Under
    "Documento" she chooses "Sin documento", "Factura", "Boleta" or "Guía de remisión", and with a
-   type other than "Sin documento" she may type its "Número" (up to 20 characters, BR-119). The
-   supplier is chosen from Phase 4's step 2, suppliers; until then every purchase stores
-   `supplier_id` NULL.
+   type other than "Sin documento" she may type its "Número" (up to 20 characters, BR-119). Under
+   it, in "Proveedor", she may choose who sold it, each supplier as "{name}" or "{name} · RUC
+   {ruc}". It is optional: every purchase starts with "Sin proveedor", and a supplier chosen is
+   never carried to the next purchase (BR-127). The administrator registers a new one with "Nuevo
+   proveedor" beside it, which chooses it, and lists and edits them in "Proveedores", at the end of
+   the "Nueva compra" row; going back finds the purchase as she left it. The assistant chooses
+   among the suppliers there are.
    *Until 2026-12-16 this step read "New purchase. Optionally supplier and document number."
    Decided by the project owner on 2026-12-16 (spec merchandise-intake).*
+   *Until 2026-12-16 its last sentence read "The supplier is chosen from Phase 4's step 2,
+   suppliers; until then every purchase stores `supplier_id` NULL." Decided by the project owner
+   on 2026-12-16 (spec suppliers).*
 2. For each product that arrived:
    a. Scan **one unit** from the pack (BR-03) — the shrink-wrap has no barcode — or type part of
       its name ("Escanea una unidad o escribe el nombre"). Digits typed before a scan are not a

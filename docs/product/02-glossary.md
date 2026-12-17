@@ -256,7 +256,7 @@ session (ADR-0036 rule 3).
 **Permission** — *"permiso"*
 Something only some roles may do. A fixed list in code, derived from the role alone (ADR-0036
 rule 2). Not a table and not configurable.
-→ `Permission` (`editCatalog`, `viewReports`, `recordPurchases`, `manageUsers`)
+→ `Permission` (`editCatalog`, `viewReports`, `recordPurchases`, `manageUsers`, `manageSuppliers`)
 
 **Supplier** — *"proveedor"*
 Who supplies the merchandise.
