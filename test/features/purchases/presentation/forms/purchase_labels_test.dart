@@ -17,6 +17,18 @@ void main() {
     ]);
   });
 
+  test('BR-127: a supplier is offered by name, with its RUC when it has '
+      'one', () {
+    expect(
+      PurchaseLabels.supplierChoice(buildSupplier(ruc: '20000000001')),
+      'Distribuidora Demo SAC · RUC 20000000001',
+    );
+    expect(
+      PurchaseLabels.supplierChoice(buildSupplier(name: 'Proveedor Sin RUC')),
+      'Proveedor Sin RUC',
+    );
+  });
+
   test('BR-03: a choice of the picker carries its factor', () {
     expect(
       PurchaseLabels.packagingChoice(

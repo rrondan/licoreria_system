@@ -5,6 +5,7 @@ import 'package:licoreria_system/features/purchases/domain/entities/price_under_
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
 /// The words the purchase screen builds from its data.
 abstract final class PurchaseLabels {
@@ -13,6 +14,16 @@ abstract final class PurchaseLabels {
     PurchaseDocumentType.invoice => PurchasesStrings.documentInvoice,
     PurchaseDocumentType.boleta => PurchasesStrings.documentBoleta,
     PurchaseDocumentType.deliveryNote => PurchasesStrings.documentDeliveryNote,
+  };
+
+  /// A choice of the supplier picker: "Distribuidora Demo SAC · RUC
+  /// 20000000001", or the name alone with no RUC (BR-127).
+  static String supplierChoice(Supplier supplier) => switch (supplier.ruc) {
+    null => supplier.name,
+    final ruc => AppStrings.replace(PurchasesStrings.supplierWithRuc, {
+      'name': supplier.name,
+      'ruc': ruc,
+    }),
   };
 
   /// A choice of a line's picker: "Jaba x12 (12 u.)" (BR-03).

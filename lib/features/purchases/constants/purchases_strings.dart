@@ -43,6 +43,28 @@ abstract final class PurchasesStrings {
 
   // --------------------------------------------------------------- Suppliers
 
+  /// The picker's label on the purchase (BR-127).
+  static const String supplier = 'Proveedor';
+
+  /// The picker's first choice, how every purchase starts.
+  static const String noSupplier = 'Sin proveedor';
+
+  /// A choice of the picker for a supplier with a RUC. `{name}`, `{ruc}`.
+  static const String supplierWithRuc = '{name} · RUC {ruc}';
+
+  /// The button at the end of the title row, and the sub-screen's title.
+  static const String suppliers = 'Proveedores';
+
+  /// Beside the picker, or in place of the sub-screen's list.
+  static const String suppliersLoadFailed =
+      'No se pudieron leer los proveedores.';
+
+  /// `{name}`: the supplier's.
+  static const String supplierSaved = 'Proveedor {name} guardado.';
+
+  /// Under the summary's title. `{name}`: as the transaction read it.
+  static const String recordedSupplier = 'Proveedor: {name}';
+
   /// The button beside the picker and on the sub-screen, and the dialog's
   /// title for a new one.
   static const String newSupplier = 'Nuevo proveedor';
