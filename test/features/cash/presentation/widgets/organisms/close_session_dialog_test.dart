@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/boleta/undocumented_sales.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
 import 'package:licoreria_system/features/cash/presentation/widgets/organisms/close_session_dialog.dart';
 
 import '../../../../../support/boleta_fixtures.dart';
@@ -27,6 +28,7 @@ void main() {
 
   Future<CashCountInput? Function()> show(
     WidgetTester tester, {
+    OpenCashSession? of,
     UndocumentedSales undocumented = noUndocumentedSales,
     String? refusal,
     Future<String?>? answer,
@@ -38,7 +40,7 @@ void main() {
         builder: (context) => TextButton(
           onPressed: () => showCloseSessionDialog(
             context,
-            session: session.copyWith(undocumented: undocumented),
+            session: (of ?? session).copyWith(undocumented: undocumented),
             onSubmit: (count) async {
               result = count;
               return answer ?? refusal;
@@ -65,6 +67,30 @@ void main() {
     // Assert
     expect(find.text(CashStrings.expectedAmount), findsOneWidget);
     expect(find.text('S/ 60.00'), findsOneWidget);
+  });
+
+  testWidgets('BR-71, BR-63: should show what was paid for external '
+      'withdrawals', (tester) async {
+    // Act
+    await show(
+      tester,
+      of: buildOpenSession(
+        movements: [
+          ...movements,
+          buildCashMovement(
+            id: 'm3',
+            type: CashMovementType.externalWithdrawal,
+            amount: 1250,
+            reason: 'Para el vecino',
+          ),
+        ],
+      ),
+    );
+
+    // Assert
+    expect(find.text('Salidas externas'), findsOneWidget);
+    expect(find.text('S/ 12.50'), findsOneWidget);
+    expect(find.text('S/ 72.50'), findsOneWidget);
   });
 
   testWidgets('should show the variance as she types, and "Cuadra" at '

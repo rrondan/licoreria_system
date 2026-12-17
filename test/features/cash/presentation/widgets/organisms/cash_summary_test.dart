@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
+import 'package:licoreria_system/features/cash/domain/entities/cash_movement.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
+import 'package:licoreria_system/features/cash/presentation/widgets/molecules.dart';
 import 'package:licoreria_system/features/cash/presentation/widgets/organisms/cash_summary.dart';
 
 import '../../../../../support/cash_fixtures.dart';
@@ -53,6 +55,94 @@ void main() {
     // Assert
     expect(find.text(CashStrings.otherMovements), findsOneWidget);
     expect(find.text('-S/ 2.00'), findsOneWidget);
+  });
+
+  group('BR-71, BR-63: what was paid for external withdrawals', () {
+    List<CashMovement> movements({
+      bool withExits = true,
+      bool withRefund = false,
+    }) => [
+      buildCashMovement(id: 'm1', amount: 1000),
+      if (withExits) ...[
+        buildCashMovement(
+          id: 'm2',
+          type: CashMovementType.externalWithdrawal,
+          amount: 1250,
+          reason: 'Para el vecino',
+        ),
+        buildCashMovement(
+          id: 'm3',
+          type: CashMovementType.externalWithdrawal,
+          amount: 750,
+          reason: 'Para la vecina',
+        ),
+      ],
+      buildCashMovement(
+        id: 'm4',
+        type: CashMovementType.withdrawal,
+        amount: -300,
+      ),
+      if (withRefund)
+        buildCashMovement(
+          id: 'm5',
+          type: CashMovementType.returnableRefund,
+          amount: -200,
+          reason: null,
+        ),
+    ];
+
+    /// Every line, top to bottom. The last one is the expected cash.
+    Future<List<(String, int)>> linesOf(
+      WidgetTester tester,
+      List<CashMovement> movements,
+    ) async {
+      await pumpHosted(
+        tester,
+        CashSummary(session: buildOpenSession(movements: movements)),
+      );
+      return [
+        for (final row in tester.widgetList<CashTotalRow>(
+          find.byType(CashTotalRow),
+        ))
+          (row.label, row.amount),
+      ];
+    }
+
+    testWidgets('should have their own line, between the deposits and the '
+        'withdrawals', (tester) async {
+      expect(await linesOf(tester, movements()), [
+        ('Monto inicial', 5000),
+        ('Ventas en efectivo (0)', 0),
+        ('Ingresos', 1000),
+        ('Salidas externas', 2000),
+        ('Retiros', -300),
+        ('Monto esperado', 7700),
+      ]);
+    });
+
+    testWidgets('should have no line when there are none', (tester) async {
+      final lines = await linesOf(tester, movements(withExits: false));
+      expect(
+        lines.map((line) => line.$1),
+        isNot(
+          anyOf(contains('Salidas externas'), contains('Otros movimientos')),
+        ),
+      );
+    });
+
+    testWidgets('should stay out of "Otros movimientos", and the lines should '
+        'add up to the expected cash', (tester) async {
+      // Act
+      final lines = await linesOf(tester, movements(withRefund: true));
+
+      // Assert
+      expect(lines, contains(('Salidas externas', 2000)));
+      expect(lines, contains(('Otros movimientos', -200)));
+      expect(
+        lines.take(lines.length - 1).fold(0, (sum, line) => sum + line.$2),
+        lines.last.$2,
+      );
+    });
   });
 
   testWidgets('BR-24: a voided sale\'s cash has its own line, out of the '
