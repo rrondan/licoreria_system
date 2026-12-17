@@ -170,6 +170,23 @@ void main() {
     }
   });
 
+  testWidgets('a question opened over it while it saves should stay, and the '
+      'dialog close itself', (tester) async {
+    // Arrange
+    final saving = Completer<String?>();
+    answer = (_) => saving.future;
+    await open(tester);
+    await type(tester, '30');
+    await save(tester);
+
+    // Act, Assert
+    await expectClosesUnderQuestion(
+      tester,
+      dialog: find.byType(AlertDialog),
+      answerSave: () => saving.complete(null),
+    );
+  });
+
   testWidgets('ADR-0039: Cancelar and Esc should close with nothing saved', (
     tester,
   ) async {

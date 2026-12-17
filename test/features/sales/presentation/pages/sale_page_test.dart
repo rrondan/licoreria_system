@@ -935,6 +935,24 @@ void main() {
       expect(find.byType(SalePageBody), findsOneWidget);
     });
 
+    testWidgets('a question opened over it while it saves stays, and the '
+        'dialog closes itself', (tester) async {
+      // Arrange
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await checkout(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Act, Assert
+      await expectClosesUnderQuestion(
+        tester,
+        dialog: find.byType(Dialog),
+        answerSave: () => answer.complete(const Success(recorded)),
+      );
+      expect(state().lastSale, recorded);
+    });
+
     testWidgets('Esc in the same instant as Enter closes the dialog alone, '
         'not the page behind', (tester) async {
       // Arrange

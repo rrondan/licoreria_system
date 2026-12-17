@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
+import 'package:licoreria_system/core/design_system/widgets/close_own_dialog.dart';
 import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
@@ -353,7 +354,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     // Already on its way out: closing it again would close the page behind.
     if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
-      Navigator.of(context).pop();
+      closeOwnDialog(context);
       return;
     }
     setState(() {

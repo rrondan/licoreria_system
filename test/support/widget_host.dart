@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,6 +42,38 @@ Future<void> setTabShown(WidgetTester tester, {required bool shown}) async {
   addTearDown(() => _isTabShown.value = true);
   _isTabShown.value = shown;
   await tester.pumpAndSettle();
+}
+
+/// Opens a question over [dialog] while it saves, as closing the window does
+/// with a purchase half written, and lets the save answer with [answerSave].
+/// The dialog closes itself, and the question stays for her to answer.
+Future<void> expectClosesUnderQuestion(
+  WidgetTester tester, {
+  required Finder dialog,
+  required VoidCallback answerSave,
+}) async {
+  expect(dialog, findsOneWidget);
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+  final question = find.text('question');
+  bool? answer;
+  unawaited(
+    showDialog<bool>(
+      context: navigator.context,
+      builder: (_) => const Center(child: Text('question')),
+    ).then((value) => answer = value),
+  );
+  await tester.pumpAndSettle();
+  expect(question, findsOneWidget);
+
+  answerSave();
+  await tester.pumpAndSettle();
+  expect(dialog, findsNothing);
+  expect(question, findsOneWidget);
+
+  navigator.pop(true);
+  await tester.pumpAndSettle();
+  expect(question, findsNothing);
+  expect(answer, isTrue);
 }
 
 /// Whether [row] is whole inside the list that scrolls it.

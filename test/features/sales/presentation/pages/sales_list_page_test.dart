@@ -604,6 +604,25 @@ void main() {
       expect(find.byType(SalesListPageBody), findsOneWidget);
     });
 
+    testWidgets('a question opened over it while it saves stays, and the '
+        'dialog closes itself', (tester) async {
+      // Arrange
+      final answer = Completer<Result<void, AppError>>();
+      when(() => saveBoleta(any())).thenAnswer((_) => answer.future);
+      await pumpPage(tester);
+      await tester.tap(find.text(SalesStrings.boletaRecord));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SalesStrings.boletaSave));
+      await tester.pump();
+
+      // Act, Assert
+      await expectClosesUnderQuestion(
+        tester,
+        dialog: find.byType(AlertDialog),
+        answerSave: () => answer.complete(const Success(null)),
+      );
+    });
+
     testWidgets('Cancelar in the same instant as Guardar closes the dialog '
         'alone, not the page behind', (tester) async {
       // Arrange
