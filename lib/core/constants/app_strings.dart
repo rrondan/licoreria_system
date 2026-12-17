@@ -71,6 +71,14 @@ abstract final class AppStrings {
   static const String waitSeconds = '{seconds} s';
   static const String waitMinutes = '{minutes} min';
 
+  // --------------------------------------------------------------------- RUC
+  //
+  // The RUC check lives in core/ruc, because the store and its suppliers
+  // (BR-127) both take one, so its texts live here too (BR-122).
+
+  static const String rucLength = 'El RUC tiene 11 dígitos.';
+  static const String rucInvalid = 'Ese RUC no es válido. Revisa cada número.';
+
   // ------------------------------------------------------------------- Shell
   //
   // The dark bar every signed-in screen sits under (ADR-0013, 2026-12-10).

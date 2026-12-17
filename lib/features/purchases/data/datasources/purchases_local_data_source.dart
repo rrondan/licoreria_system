@@ -104,15 +104,21 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
   ///
   /// Each product's stock and cost are read **once, before the first
   /// movement** (BR-61): a movement adds to the stock, so a product with two
-  /// lines read after the first would be averaged over the wrong stock.
+  /// lines read after the first would be averaged over the wrong stock. The
+  /// supplier chosen is read inside it too, before anything is written
+  /// (BR-127).
   Future<RecordedPurchase> recordPurchase({
     required List<PurchaseLine> lines,
     required PurchaseDocumentType documentType,
     required String? documentNumber,
     required String userId,
     required String? authorizedByUserId,
+    required String? supplierId,
   }) => transaction(() async {
     await _requireMayRecord(userId, authorizedByUserId);
+    final supplierName = supplierId == null
+        ? null
+        : await _requireSupplier(supplierId);
 
     // Every line checked, and every figure read, before anything is written.
     final before = <String, ({int stock, int cost})>{};
@@ -139,6 +145,7 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
         .insertReturning(
           PurchasesTableCompanion.insert(
             id: Value(IdGenerator.newId()),
+            supplierId: Value(supplierId),
             occurredAt: now,
             documentType: Value(documentType.stored),
             documentNumber: Value(documentNumber),
@@ -262,8 +269,25 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
             ),
           ),
       ],
+      supplierName: supplierName,
     );
   }, context: 'recordPurchase');
+
+  /// BR-127: the supplier chosen, as it is now. Refused when it was deleted
+  /// meanwhile — by a later sync, say — or is not in the table at all.
+  /// Returns its name, as the summary shows it.
+  Future<String> _requireSupplier(String supplierId) async {
+    final supplier =
+        await (database.select(database.suppliersTable)
+              ..where((s) => s.id.equals(supplierId) & s.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (supplier != null) return supplier.name;
+    throw const AppError.business(
+      message: PurchasesStrings.supplierGone,
+      code: 'BR-127',
+      context: 'recordPurchase',
+    );
+  }
 
   /// BR-115, behind the use case: the administrator records on her own; an
   /// assistant only with the authorization of an administrator who is still

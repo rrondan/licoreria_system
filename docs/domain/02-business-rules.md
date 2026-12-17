@@ -663,6 +663,8 @@ paste could store a name that breaks every list and receipt it appears in.
 - A **purchase's document number** takes up to **20** (`TextLimits.documentNumber`). It is a limit
   of its own, not a phone's 20. Decided by the project owner on 2026-12-16 (spec
   merchandise-intake).
+- A **supplier's** name is a name (**60**), its **phone** takes **20**, like a customer's, and its
+  **note** is a note (**200**). Decided by the project owner on 2026-12-16 (spec suppliers, BR-127).
 - The field stops accepting characters at the limit. A counter (`48/60`) appears only from 80% of
   the limit, so a short field shows nothing extra.
 - The limit lives in the form field (`TextLimits`). Neither the use cases nor the database check
@@ -711,6 +713,9 @@ Decided by the developer on 2026-12-12, with the plan of the first-run wizard (F
 **BR-122 — A RUC has 11 digits, and the last one checks the others.**
 The check digit catches nearly every slip while typing it. What the first two digits say about the
 taxpayer is not checked.
+- It checks the store's RUC (BR-121) and **a supplier's, when one is typed** (BR-127). A supplier
+  with no RUC is accepted. Decided by the project owner on 2026-12-16 (spec suppliers): a RUC is a
+  RUC, and the check digit catches a slip while typing it.
 
 ---
 
@@ -758,6 +763,33 @@ put a copy back, in `docs/product/04-restoring-a-backup.md`.
 - **The copy is not encrypted.** Whoever has the stick can read the sales and the customers' data, and the
   screen says to keep it somewhere safe.
 - A copy is put back by hand, with the app closed. There is no button for it yet.
+
+---
+
+## 17. Suppliers
+
+Decided by the project owner on 2026-12-16 (spec suppliers). Until then `suppliers` was the one table
+with no rule of its own.
+
+**BR-127 — The administrator registers the suppliers, and a purchase may name one.**
+- **Only the administrator registers and edits a supplier** (BR-110): in "Proveedores", a sub-screen
+  of Compras, or with "Nuevo proveedor" beside the purchase's "Proveedor". The assistant sees
+  neither (BR-113). An assistant authorized for a purchase (BR-115) chooses among the suppliers
+  there are.
+- **Its fields**: a name, required; a RUC, optional, checked by BR-122 when one is typed; a phone and
+  a note, both optional. Their limits are BR-119's: 60, 20 and 200. Text is trimmed, and an
+  optional field left empty is stored empty.
+- **No two suppliers not deleted share a name or a RUC.** Names are compared ignoring case, accents
+  and the spaces around them. Editing a supplier without changing its name or RUC is not a
+  duplicate of itself. Two equal names cannot be told apart in the picker, and one RUC is one
+  taxpayer.
+- **The supplier is optional on a purchase, and never carried to the next.** Every purchase starts
+  with "Sin proveedor": the first one, the one after "Nueva compra", after a discard and after
+  "Cambiar usuario". A supplier that is no longer there when the purchase is recorded (deleted
+  meanwhile, for example by a later sync) refuses the whole purchase, and nothing is written.
+  Purchases recorded before keep no supplier.
+- **A supplier is not deleted or deactivated yet.** A misspelled one is corrected with "Editar". The
+  table has no `is_active`, and no rule says what a deleted supplier's purchases show.
 
 ---
 

@@ -1,3 +1,4 @@
+import 'package:licoreria_system/core/ruc/ruc_rules.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/entities/nrus_category.dart';
 import 'package:licoreria_system/features/store/domain/usecases/store_input_rules.dart';
@@ -11,7 +12,7 @@ abstract final class StoreFieldValidators {
       StoreInputRules.tradeName(text ?? '', context: _context)?.message;
 
   static String? ruc(String? text) =>
-      StoreInputRules.ruc(text ?? '', context: _context)?.message;
+      RucRules.ruc(text ?? '', context: _context)?.message;
 
   static String? address(String? text) =>
       StoreInputRules.address(text ?? '', context: _context)?.message;

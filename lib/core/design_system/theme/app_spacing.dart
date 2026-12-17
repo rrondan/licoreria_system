@@ -235,6 +235,10 @@ abstract final class AppSpacing {
   /// Its cost per pack, up to "999,999.99".
   static const double purchaseCostWidth = 160;
 
+  /// The purchase's supplier picker: "Distribuidora Demo SAC · RUC
+  /// 20000000001" with room to spare; a longer name ends in "…".
+  static const double purchaseSupplierWidth = 400;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;

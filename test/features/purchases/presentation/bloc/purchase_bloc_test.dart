@@ -12,7 +12,9 @@ import 'package:licoreria_system/features/purchases/constants/purchases_strings.
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,6 +26,8 @@ void main() {
   late MockPurchasesRepository repository;
   late MockAdministratorPin administratorPin;
   late MockRecordPurchaseUseCase recordPurchase;
+  late MockSuppliersRepository suppliersRepository;
+  late MockSaveSupplierUseCase saveSupplier;
 
   // 14 bottles on hand at S/ 2.50.
   final pilsen = buildPurchasableProduct(
@@ -60,11 +64,16 @@ void main() {
     packagings: [buildPurchasablePackaging(id: 'rum-unit', barcode: '222222')],
   );
   final catalog = [pilsen, rum];
+  final suppliers = [
+    buildSupplier(ruc: '20000000001'),
+    buildSupplier(id: 'supplier-2', name: 'Proveedor Sin RUC'),
+  ];
   final authorization = AdministratorAuthorization.forTesting();
   const recorded = RecordedPurchase(
     purchaseId: 'purchase-1',
     total: 14400,
     products: [],
+    supplierName: null,
   );
   const panel = PurchaseState.authorizing(
     administratorId: 'user-admin',
@@ -74,21 +83,35 @@ void main() {
     errorMessage: null,
   );
 
-  setUpAll(
-    () => registerFallbackValue(
+  setUpAll(() {
+    registerFallbackValue(
       const RecordPurchaseParams(
         lines: [],
         documentType: PurchaseDocumentType.none,
         documentNumber: '',
         authorization: null,
+        supplierId: null,
       ),
-    ),
-  );
+    );
+    registerFallbackValue(
+      const SaveSupplierParams(
+        id: null,
+        name: '',
+        ruc: '',
+        phone: '',
+        notes: '',
+      ),
+    );
+  });
 
   setUp(() {
     repository = MockPurchasesRepository();
     administratorPin = MockAdministratorPin();
     recordPurchase = MockRecordPurchaseUseCase();
+    suppliersRepository = MockSuppliersRepository();
+    saveSupplier = MockSaveSupplierUseCase();
+    when(suppliersRepository.watchSuppliers)
+        .thenAnswer((_) => Stream.value(suppliers));
     when(repository.watchPurchasableProducts)
         .thenAnswer((_) => Stream.value(catalog));
     when(administratorPin.activeAdministrator)
@@ -103,8 +126,14 @@ void main() {
         .thenAnswer((_) async => const Success(recorded));
   });
 
-  PurchaseBloc build(CurrentUser user) =>
-      PurchaseBloc(repository, user, administratorPin, recordPurchase);
+  PurchaseBloc build(CurrentUser user) => PurchaseBloc(
+    repository,
+    user,
+    administratorPin,
+    recordPurchase,
+    suppliersRepository,
+    saveSupplier,
+  );
 
   PurchaseBloc admin() => build(signedInAdmin());
   PurchaseBloc assistant() => build(signedInAssistant());
@@ -808,6 +837,391 @@ void main() {
       verify: (bloc) {
         expect(bloc.state, failed);
         verifyNever(() => recordPurchase(any()));
+      },
+    );
+  });
+
+  group('BR-127: the supplier', () {
+    final demo = buildSupplier(ruc: '20000000001');
+    final noRuc = buildSupplier(id: 'supplier-2', name: 'Proveedor Sin RUC');
+    final saved = buildSupplier(id: 'supplier-3', name: 'Bebidas Andinas');
+    late StreamController<List<Supplier>> listed;
+
+    /// The suppliers as a stream the test feeds, or fails.
+    void controlledSuppliers() {
+      listed = StreamController<List<Supplier>>();
+      when(suppliersRepository.watchSuppliers).thenAnswer((_) => listed.stream);
+    }
+
+    void choose(PurchaseBloc bloc, String? id) =>
+        bloc.add(PurchaseEvent.supplierChosen(id));
+
+    void submit(PurchaseBloc bloc) => bloc.add(
+      const PurchaseEvent.supplierSubmitted(
+        name: 'Bebidas Andinas',
+        ruc: '',
+        phone: '',
+        notes: '',
+      ),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a new purchase starts with "Sin proveedor", and lists the suppliers '
+      'there are',
+      build: admin,
+      act: open,
+      verify: (bloc) {
+        final state = writing(bloc);
+        expect(state.supplier, isNull);
+        expect(state.suppliers, suppliers);
+        expect(state.suppliersFailed, isFalse);
+        expect(state.mayManageSuppliers, isTrue);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-113: the authorized assistant chooses among the suppliers, and may '
+      'not register one',
+      build: assistant,
+      act: authorize,
+      verify: (bloc) {
+        final state = writing(bloc);
+        expect(state.supplier, isNull);
+        expect(state.suppliers, suppliers);
+        expect(state.mayManageSuppliers, isFalse);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a supplier chosen is not carried past a discard',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-1');
+        await settle();
+        expect(writing(bloc).supplier, demo);
+        bloc.add(const PurchaseEvent.discarded());
+      },
+      verify: (bloc) => expect(writing(bloc).supplier, isNull),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a supplier chosen is not carried to the purchase after "Nueva '
+      'compra"',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-1');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        bloc.add(const PurchaseEvent.newPurchaseStarted());
+      },
+      verify: (bloc) {
+        final state = writing(bloc);
+        expect(state.supplier, isNull);
+        expect(state.suppliers, suppliers);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'the authorized assistant\'s next purchase starts with "Sin '
+      'proveedor" too',
+      build: assistant,
+      act: (bloc) async {
+        await authorize(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-1');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        bloc.add(const PurchaseEvent.newPurchaseStarted());
+        await settle();
+        bloc
+          ..add(const PurchaseEvent.pinChanged('1234'))
+          ..add(const PurchaseEvent.authorizationRequested());
+        await settle();
+      },
+      verify: (bloc) => expect(writing(bloc).supplier, isNull),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'choosing a supplier, then "Sin proveedor", changes nothing else on '
+      'the purchase',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        bloc
+          ..add(
+            const PurchaseEvent.documentTypeChanged(
+              PurchaseDocumentType.invoice,
+            ),
+          )
+          ..add(const PurchaseEvent.documentNumberChanged('F001-9'));
+        await settle();
+        final before = writing(bloc);
+        choose(bloc, 'supplier-1');
+        await settle();
+        final chosen = writing(bloc);
+        choose(bloc, null);
+        await settle();
+        final none = writing(bloc);
+        for (final state in [chosen, none]) {
+          expect(state.lines, before.lines);
+          expect(state.documentType, before.documentType);
+          expect(state.documentNumber, before.documentNumber);
+          expect(state.total, before.total);
+        }
+        expect(before.total, 14400);
+        expect(chosen.supplier, demo);
+        expect(none.supplier, isNull);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'the supplier cannot be changed while the purchase is being recorded',
+      build: admin,
+      setUp: () {
+        final pending = Completer<Result<RecordedPurchase, AppError>>();
+        when(() => recordPurchase(any())).thenAnswer((_) => pending.future);
+      },
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-1');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        choose(bloc, 'supplier-2');
+        choose(bloc, null);
+        await settle();
+      },
+      verify: (bloc) {
+        expect(writing(bloc).recording, isTrue);
+        expect(writing(bloc).supplier, demo);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'recording sends the supplier chosen',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-2');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        final params =
+            verify(() => recordPurchase(captureAny())).captured.single
+                as RecordPurchaseParams;
+        expect(params.supplierId, 'supplier-2');
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'recording with "Sin proveedor" sends none',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-2');
+        choose(bloc, null);
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        final params =
+            verify(() => recordPurchase(captureAny())).captured.single
+                as RecordPurchaseParams;
+        expect(params.supplierId, isNull);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'ADR-0022: a supplier chosen and renamed stays chosen with its new '
+      'name; one that leaves the list clears to "Sin proveedor"',
+      build: admin,
+      setUp: controlledSuppliers,
+      act: (bloc) async {
+        await open(bloc);
+        listed.add([demo, noRuc]);
+        await settle();
+        choose(bloc, 'supplier-1');
+        await settle();
+        listed.add([demo.copyWith(name: 'Distribuidora Andina'), noRuc]);
+        await settle();
+        expect(
+          writing(bloc).supplier,
+          demo.copyWith(name: 'Distribuidora Andina'),
+        );
+        listed.add([noRuc]);
+        await settle();
+      },
+      tearDown: () => listed.close(),
+      verify: (bloc) {
+        expect(writing(bloc).supplier, isNull);
+        expect(writing(bloc).suppliers, [noRuc]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a supplier the administrator registers on the purchase is chosen '
+      'before the list holds it, stays chosen through a list that does not '
+      'hold it yet, and then follows the list',
+      build: admin,
+      setUp: () {
+        controlledSuppliers();
+        when(() => saveSupplier(any())).thenAnswer((_) async => Success(saved));
+      },
+      act: (bloc) async {
+        await open(bloc);
+        listed.add([demo, noRuc]);
+        await settle();
+        submit(bloc);
+        await settle();
+        expect(writing(bloc).supplier, saved);
+        expect(writing(bloc).savingSupplier, isFalse);
+        expect(writing(bloc).supplierError, isNull);
+        // A list read before the save committed.
+        listed.add([demo, noRuc]);
+        await settle();
+        expect(writing(bloc).supplier, saved);
+        listed.add([saved.copyWith(name: 'Bebidas Andinas SAC'), demo, noRuc]);
+        await settle();
+        expect(
+          writing(bloc).supplier,
+          saved.copyWith(name: 'Bebidas Andinas SAC'),
+        );
+        listed.add([demo, noRuc]);
+        await settle();
+      },
+      tearDown: () => listed.close(),
+      verify: (bloc) {
+        expect(writing(bloc).supplier, isNull);
+        final params =
+            verify(() => saveSupplier(captureAny())).captured.single
+                as SaveSupplierParams;
+        expect(
+          params,
+          const SaveSupplierParams(
+            id: null,
+            name: 'Bebidas Andinas',
+            ruc: '',
+            phone: '',
+            notes: '',
+          ),
+        );
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-127: a supplier refused says why, and chooses nothing',
+      build: admin,
+      setUp: () => when(() => saveSupplier(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: 'Ya hay un proveedor llamado Bebidas Andinas.',
+            code: 'BR-127',
+            context: 'saveSupplier',
+          ),
+        ),
+      ),
+      act: (bloc) async {
+        await open(bloc);
+        choose(bloc, 'supplier-1');
+        submit(bloc);
+        await settle();
+      },
+      verify: (bloc) {
+        final state = writing(bloc);
+        expect(
+          state.supplierError,
+          'Ya hay un proveedor llamado Bebidas Andinas.',
+        );
+        expect(state.savingSupplier, isFalse);
+        expect(state.supplier, demo);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'no supplier is registered while the purchase is being recorded',
+      build: admin,
+      setUp: () {
+        final pending = Completer<Result<RecordedPurchase, AppError>>();
+        when(() => recordPurchase(any())).thenAnswer((_) => pending.future);
+      },
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        submit(bloc);
+        await settle();
+      },
+      verify: (bloc) => verifyNever(() => saveSupplier(any())),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-113: the assistant registers no supplier',
+      build: assistant,
+      act: (bloc) async {
+        await authorize(bloc);
+        submit(bloc);
+        await settle();
+      },
+      verify: (bloc) => verifyNever(() => saveSupplier(any())),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'suppliers that cannot be read leave the purchase as it is, with only '
+      '"Sin proveedor", and it still records with none',
+      build: admin,
+      setUp: controlledSuppliers,
+      act: (bloc) async {
+        await open(bloc);
+        listed.add([demo, noRuc]);
+        await settle();
+        addRum(bloc, key: 0);
+        choose(bloc, 'supplier-1');
+        await settle();
+        listed.addError(Exception('disk'));
+        await settle();
+        final state = writing(bloc);
+        expect(state.suppliersFailed, isTrue);
+        expect(state.suppliers, isEmpty);
+        expect(state.supplier, isNull);
+        expect(state.lines, hasLength(1));
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      tearDown: () => listed.close(),
+      verify: (bloc) {
+        final params =
+            verify(() => recordPurchase(captureAny())).captured.single
+                as RecordPurchaseParams;
+        expect(params.supplierId, isNull);
+        expect(bloc.state, const PurchaseState.recorded(recorded));
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'suppliers read again after a failure are listed, and the failure '
+      'is no longer shown',
+      build: admin,
+      setUp: controlledSuppliers,
+      act: (bloc) async {
+        await open(bloc);
+        listed.addError(Exception('disk'));
+        await settle();
+        listed.add([demo]);
+        await settle();
+      },
+      tearDown: () => listed.close(),
+      verify: (bloc) {
+        expect(writing(bloc).suppliersFailed, isFalse);
+        expect(writing(bloc).suppliers, [demo]);
       },
     );
   });

@@ -24,6 +24,7 @@ void main() {
     purchaseId: 'purchase-1',
     total: 6000,
     products: [],
+    supplierName: null,
   );
 
   setUp(() {
@@ -36,6 +37,7 @@ void main() {
         documentNumber: any(named: 'documentNumber'),
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: any(named: 'supplierId'),
       ),
     ).thenAnswer((invocation) async {
       lastCall = invocation.namedArguments;
@@ -53,11 +55,13 @@ void main() {
     PurchaseDocumentType documentType = PurchaseDocumentType.none,
     String documentNumber = '',
     AdministratorAuthorization? authorization,
+    String? supplierId,
   }) => RecordPurchaseParams(
     lines: lines ?? [buildLineDraft()],
     documentType: documentType,
     documentNumber: documentNumber,
     authorization: authorization,
+    supplierId: supplierId,
   );
 
   /// What reached the repository, by argument name.
@@ -72,6 +76,7 @@ void main() {
         documentNumber: any(named: 'documentNumber'),
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: any(named: 'supplierId'),
       ),
     );
     return result.errorOrNull!;
@@ -119,6 +124,25 @@ void main() {
         params(authorization: AdministratorAuthorization.forTesting()),
       );
       expect(error.message, PurchasesStrings.needsAdministrator);
+    });
+  });
+
+  group('the supplier — BR-127', () {
+    test('the supplier chosen reaches the repository as it is', () async {
+      // Act
+      await build(signedInAdmin())(params(supplierId: 'supplier-1'));
+
+      // Assert
+      expect(sent()[#supplierId], 'supplier-1');
+    });
+
+    test('with none chosen, none reaches the repository', () async {
+      // Act
+      await build(signedInAdmin())(params());
+
+      // Assert
+      expect(sent().containsKey(#supplierId), isTrue);
+      expect(sent()[#supplierId], isNull);
     });
   });
 

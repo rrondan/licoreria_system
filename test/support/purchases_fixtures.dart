@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line_draft.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
 import 'cash_fixtures.dart';
 
@@ -135,3 +136,22 @@ Future<void> seedPurchasesCatalog(AppDatabase db) async {
     await db.customStatement(sql);
   }
 }
+
+/// A supplier as the table holds it. By default the demo's distributor, with
+/// no RUC, phone or note.
+Supplier buildSupplier({
+  String id = 'supplier-1',
+  String name = 'Distribuidora Demo SAC',
+  String? ruc,
+  String? phone,
+  String? notes,
+}) => Supplier(
+  id: id,
+  name: name,
+  ruc: ruc,
+  phone: phone,
+  notes: notes,
+  createdAt: 1,
+  updatedAt: 1,
+  deletedAt: null,
+);

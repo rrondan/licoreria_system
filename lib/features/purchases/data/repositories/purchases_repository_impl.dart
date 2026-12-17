@@ -29,6 +29,7 @@ class PurchasesRepositoryImpl extends BaseRepository
     required String? documentNumber,
     required String userId,
     required String? authorizedByUserId,
+    required String? supplierId,
   }) => guard(
     () => _dataSource.recordPurchase(
       lines: lines,
@@ -36,6 +37,7 @@ class PurchasesRepositoryImpl extends BaseRepository
       documentNumber: documentNumber,
       userId: userId,
       authorizedByUserId: authorizedByUserId,
+      supplierId: supplierId,
     ),
   );
 }

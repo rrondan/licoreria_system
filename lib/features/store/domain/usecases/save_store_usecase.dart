@@ -2,6 +2,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/ruc/ruc_rules.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -32,7 +33,7 @@ class SaveStoreUseCase implements UseCase<void, Store> {
             ? null
             : _currentUser.deny(Permission.editStore, context: _context)) ??
         StoreInputRules.tradeName(store.tradeName, context: _context) ??
-        StoreInputRules.ruc(store.ruc, context: _context) ??
+        RucRules.ruc(store.ruc, context: _context) ??
         StoreInputRules.address(store.address, context: _context) ??
         StoreInputRules.cutoff(store.cutoffHour, context: _context);
     if (refusal != null) return Error(refusal);

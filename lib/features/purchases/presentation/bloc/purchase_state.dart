@@ -52,6 +52,29 @@ sealed class PurchaseState with _$PurchaseState {
     /// What the search found wrong, or why the purchase was refused.
     String? message,
     LineFocus? focus,
+
+    /// Every supplier not deleted, alphabetically, as the picker lists them.
+    @Default(<Supplier>[]) List<Supplier> suppliers,
+
+    /// The supplier chosen; null is "Sin proveedor", how every purchase
+    /// starts (BR-127).
+    Supplier? supplier,
+
+    /// The one just registered on the purchase, chosen before the list holds
+    /// it: kept until a list holding it arrives, so a list read before the
+    /// save does not clear it.
+    @Default(false) bool supplierUnlisted,
+
+    /// The suppliers could not be read: the picker offers only "Sin
+    /// proveedor", and the purchase still records.
+    @Default(false) bool suppliersFailed,
+
+    /// Whether whoever writes it may register a supplier (BR-127).
+    @Default(false) bool mayManageSuppliers,
+    @Default(false) bool savingSupplier,
+
+    /// Why the supplier of the "Nuevo proveedor" dialog was refused.
+    String? supplierError,
   }) = PurchaseWriting;
 
   /// What was written — F5 step 5.

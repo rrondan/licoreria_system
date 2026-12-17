@@ -89,6 +89,25 @@ The developer chose it on 2026-12-12. Both roles open it, because both take tab 
 registering and editing customers is the administrator's, so the page hides those buttons and the
 use cases check who (BR-113).
 
+### Amendment 2026-12-16 — a sixth tab, Compras, and its sub-screen
+
+Merchandise intake (F5) is the sixth branch, after Clientes: **Compras (`/purchases`)**. The project
+owner decided it on 2026-12-16 (spec merchandise-intake). Both roles open it: the assistant records
+a purchase only with the administrator's PIN typed on the spot (BR-115), so the page shows them the
+authorization panel until then, and the route needs no restriction. The page creates its own bloc,
+so "Cambiar usuario", which leaves the shell, discards the purchase being written.
+
+Compras has one sub-screen, **"Proveedores" (`/purchases/suppliers`)**, decided by the project owner
+the same day (spec suppliers). It is a **child of `/purchases`**, as the catalog's sub-screens are
+children of `/`, and the administrator opens it from a button at the end of the purchase's title
+row. Its back arrow goes to `/purchases`, and the branch keeps the purchase being written as she
+left it: its lines, its document and its supplier. It is the
+administrator's alone: the route shows anyone else that it needs the administrator (BR-113). It is
+not a seventh tab, because only a purchase uses suppliers and the bar holds six tabs at 1366×768
+(ADR-0038).
+
+Everything else in the 2026-12-10 amendment holds for six tabs as for three.
+
 ## Alternatives considered
 
 **`Navigator` 1.0 with named routes and imperative `push`/`pop`.**

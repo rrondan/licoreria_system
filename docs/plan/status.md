@@ -38,11 +38,13 @@ suggestions, D28. The follow-up to the second audit of PR #31 (D26) was merged t
 follow-up to the second audit of PR #28 (D23.7, D23.8) was merged on 2026-12-16 (PR #35, `d124fcd`), its three
 audits answered. Its first blocked on one finding, fixed on the same branch, and left D23.11. D28 was closed on
 `phase-3/stocktake-audit-follow-up`, merged on 2026-12-16 (PR #36, `314f60f`). **Phase 4 started 2026-12-16 with
-merchandise intake (F5)** on `phase-4/merchandise-intake`, not yet merged: a purchase by pack in a sixth tab,
+merchandise intake (F5)**, merged on 2026-12-16 (PR #37, `f0443fb`): a purchase by pack in a sixth tab,
 Compras, which brings the stock in as movements and recomputes the weighted average cost, with the assistant
 recording one only with the administrator's PIN typed on the spot (BR-115). No schema change. Open question 12 is
-closed with it. Its next step is to audit and merge it, then walk its QA cases, the timed one included; see "Phase
-4, in steps" and "Next concrete step".
+closed with it. Its timed QA case waits for the barcode scanner, which arrives 2026-12-27. **Step 2, the suppliers
+(BR-127)**, is written on `phase-4/suppliers`, not yet merged: registered and edited by the administrator in
+"Proveedores", a sub-screen of Compras, and chosen, optionally, on the purchase. No schema change. D3 is closed
+with it. See "Phase 4, in steps" and "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -601,23 +603,27 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Seventeen findings are open: D3 (unchanged since Phase 0), D4 (partially closed this session), D6
+Eighteen findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and six opened since: D21 (2026-12-12, "Olvidé mi
+(opened the same day by the tab's QA, two screen details), and eight opened since: D21 (2026-12-12, "Olvidé mi
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
-second PR #30 audit) and D29 (2026-12-16, by merchandise intake, a public method). D18 and D19 were opened and closed on
+second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), D30 (2026-12-16, by the PR #37
+audit, a constructor for tests in `lib/`) and D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
+supplier). D3, open since Phase 0, was closed on 2026-12-16 by BR-127, on
+`phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
 by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10 by the sales
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
-had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29. D1 and
+had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
+sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1011,7 +1017,40 @@ branch's check accepts.
 **Closes with:** making it private or library-private, and testing the mapping through `guard`, in a change of its
 own.
 
-### D3 — `suppliers` is the only table without a business rule of its own
+### D30 — `AdministratorAuthorization.forTesting` is public in `lib/` — opened 2026-12-16
+
+Suggestion 1 of the audit of PR #37. The factory that builds an authorization without a PIN, for tests, lives in
+`lib/core/auth/administrator_pin.dart` (line 39), marked `@visibleForTesting`. Only the core PIN check is meant to
+create an authorization (BR-115), and nothing in `lib/` calls this factory today: the annotation is what keeps it
+out, and it is a lint, not a wall. Its callers are tests: `app_router_test.dart`, `record_purchase_usecase_test.dart`,
+`purchase_bloc_test.dart` and `purchase_page_test.dart`.
+
+It is not changed on `phase-4/suppliers`, which does not touch that file; decided by the owner on 2026-12-16 in the
+spec of the suppliers. It builds the value through the private `_granted`, so moving it needs another way to
+build one from `test/`.
+
+**Closes with:** moving it to `test/support`, with the next change to `lib/core/auth/administrator_pin.dart`.
+
+### D31 — Choosing a supplier leaves the keyboard on the picker — opened 2026-12-17
+
+The QA run of the suppliers on 2026-12-17 noticed it; no case asks about it. After a supplier is chosen on a
+purchase, the keyboard stays on the "Proveedor" picker
+(`lib/features/purchases/presentation/widgets/organisms/supplier_picker.dart:97`), not in the search field. A
+product scanned next would be lost: the digits go to no field, and the Enter that ends a scan opens the picker
+again. Checked with the keys of the QA driver, not with a scanner. After "Descartar compra" the keyboard does not go
+back to the search either, and after "Nuevo proveedor" saves one the search shows no cursor. It loses no data: she
+clicks on the search field and scans again.
+
+It is what the spec of the suppliers asks for, in its notes ("choosing a supplier does not move the keyboard to the
+search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
+"Empaques", since the QA of merchandise intake.
+
+**Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
+keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is.
+
+### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
+
+**Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
 
 Unchanged since Phase 0. It appears in F5 and in Phase 4, so it is not redundant, but no `BR-XX`
 governs it directly.
@@ -1022,11 +1061,16 @@ governs it directly.
 
 Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.md`, Phase 4.
 
-1. **Merchandise intake (F5)**, with the warning when a price falls below cost (BR-66). On
-   `phase-4/merchandise-intake`, written, not yet merged. No schema change. Both of the phase's exit criteria fall
-   here; the timed one is the QA case "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`). Its
-   `/review-architecture` accepts one blocker that predates it, recorded as D29.
-2. **Suppliers.** Choosing one on a purchase comes with it; until then every purchase stores `supplier_id` NULL.
+1. **Merchandise intake (F5)**, with the warning when a price falls below cost (BR-66). **Merged on 2026-12-16**
+   (PR #37, `f0443fb`). No schema change. Both of the phase's exit criteria fall here; the timed one is the QA case
+   "Ten products in packs, timed" (`docs/qa/merchandise-intake.md`). Its `/review-architecture` accepts one blocker
+   that predates it, recorded as D29. **That timed case waits for the barcode scanner, which arrives 2026-12-27;
+   until it is timed, the exit criterion is not met.**
+   *Until 2026-12-16 this step read "On `phase-4/merchandise-intake`, written, not yet merged."*
+2. **Suppliers** (BR-127). Choosing one on a purchase comes with it. **Written on `phase-4/suppliers`**, not yet
+   merged. No schema change. QA cases in `docs/qa/suppliers.md`. It closes D3.
+   *Until 2026-12-16 this step read "Choosing one on a purchase comes with it; until then every purchase stores
+   `supplier_id` NULL."*
 3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63).
 4. **The restocking panel** by reorder level (BR-64).
 
@@ -1034,6 +1078,18 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 stock of empties go down (item 10 of "Rules not yet decided"). It becomes a step of its own, or part of step 3.
 
 ## Next concrete step
+
+**Audit and merge `phase-4/suppliers`, then walk its QA cases (`docs/qa/suppliers.md`).** It is step 2 of Phase 4,
+see above: the suppliers (BR-127), registered and edited by the administrator in "Proveedores", a sub-screen of
+Compras, and chosen, optionally, on the purchase. No schema change. **Then time the QA case "Ten products in packs,
+timed" of merchandise intake once the barcode scanner arrives, on 2026-12-27**: until then Phase 4's first exit
+criterion is not met.
+
+**Done 2026-12-16:** the step this section asked for before, "audit and merge `phase-4/merchandise-intake`, then
+walk its QA cases, the timed one included", in part. PR #37 was merged into `main` as `f0443fb`. Its QA cases were
+run twice before the merge (`docs/specs/merchandise-intake.md`, "Changes"); the timed one, driven that way, proves
+only that every step can be done, and a person times it with the scanner. Step 2, the suppliers, was written the
+same day on `phase-4/suppliers`. That step's text is kept below.
 
 **Audit and merge `phase-4/merchandise-intake`, then walk its QA cases (`docs/qa/merchandise-intake.md`), the timed
 one included.** It is step 1 of Phase 4, see above: recording a purchase by pack with the weighted average cost,
@@ -1259,8 +1315,46 @@ All design-phase decisions are recorded as ADRs. Of the 41, two are superseded (
 ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
-36, then 37, then 38, then 39. Modelling decisions worth revisiting
+36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
+took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-16 — The suppliers: seven questions answered (D3 closed)
+
+**Closed, because a purchase did not say who sold it**: every purchase stored `supplier_id` NULL, since nothing
+created a supplier, and `suppliers` was the one table with no rule of its own (D3). The project owner approved
+`docs/specs/suppliers.md` on 2026-12-16, step 2 of Phase 4, written on `phase-4/suppliers`. No migration: the
+table exists since v1, and no store database holds a row of it.
+
+1. **BR-127 is the rule D3 asked for**: the administrator registers and edits the suppliers, no two not deleted
+   share a name or a RUC, the supplier is optional on a purchase and never carried to the next, and none is deleted
+   yet. Written into `docs/domain/02-business-rules.md` §17; BR-119 gains the supplier's name, phone and note, and
+   `01-data-model.md` §3 points to BR-127. D3 is closed under "Debt taken on purpose", struck through with its text
+   kept.
+2. **Where they are kept: inside Compras.** The picker "Proveedor" on the purchase, "Nuevo proveedor" beside it, and
+   "Proveedores" in the purchase's title row, which opens the sub-screen `/purchases/suppliers`. Not a seventh tab,
+   since only a purchase uses them and the bar holds six at 1366×768 (ADR-0038), and not the user menu. Written
+   into ADR-0013 as a dated amendment for the sixth tab, Compras, and its sub-screen, which takes suggestion 4 of
+   the audit of PR #37.
+3. **Who: the administrator only creates and edits**; the authorized assistant chooses among the suppliers there
+   are; **the supplier is optional**, and every purchase starts with "Sin proveedor", so a missing supplier never
+   holds up the assistant's authorized purchase (BR-113, BR-115).
+4. **BR-122 checks a supplier's RUC when one is typed**; an empty RUC is accepted. The demo's `00000000000`, which
+   fails the check digit, became `20000000001`, fictional and valid (`docs/domain/03-test-data.md`); a demo database
+   created before keeps the old one until it is created again. The store's seeded RUC, which fails it too, is the
+   store's and was left.
+5. **Two suppliers with the same name or RUC are both refused**, among those not deleted, the name compared
+   ignoring case, accents and the spaces around it: two equal names cannot be told apart in the picker, and one RUC
+   is one taxpayer.
+6. **No deleting or deactivating a supplier in this step**: the table has no `is_active`, and no rule says what a
+   deleted supplier's purchases show. A misspelled one is corrected with "Editar".
+7. **A screen detail the spec does not decide** follows a design, or the closest screen of the app, and the builder
+   lists every such choice as an assumption for the owner to check; one that changes what a user can do, the data
+   or a business rule is a question for the owner.
+
+The same step brought this file up to date after step 1 was merged (PR #37, `f0443fb`), recorded that step's timed
+QA case as waiting for the barcode scanner, and opened D30 for the factory for tests that the audit of PR #37 found
+public in `lib/`.
 
 ### 2026-12-16 — Merchandise intake: twenty-nine questions answered (open question 12 closed)
 

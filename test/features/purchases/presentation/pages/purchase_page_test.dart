@@ -20,6 +20,7 @@ import 'package:licoreria_system/features/purchases/domain/entities/purchase_doc
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/widgets/organisms.dart';
@@ -35,6 +36,7 @@ import '../../../../support/widget_host.dart';
 void main() {
   late MockPurchasesRepository repository;
   late MockAdministratorPin administratorPin;
+  late MockSuppliersRepository suppliersRepository;
   Map<Symbol, Object?>? recordedWith;
 
   // 14 bottles on hand at S/ 2.50; the bottle sells at S/ 3.00.
@@ -107,6 +109,7 @@ void main() {
         ],
       ),
     ],
+    supplierName: null,
   );
 
   setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));
@@ -114,6 +117,9 @@ void main() {
   setUp(() {
     repository = MockPurchasesRepository();
     administratorPin = MockAdministratorPin();
+    suppliersRepository = MockSuppliersRepository();
+    when(suppliersRepository.watchSuppliers)
+        .thenAnswer((_) => Stream.value(const []));
     recordedWith = null;
     when(repository.watchPurchasableProducts)
         .thenAnswer((_) => Stream.value(catalog));
@@ -146,6 +152,7 @@ void main() {
         documentNumber: any(named: 'documentNumber'),
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: any(named: 'supplierId'),
       ),
     ).thenAnswer((invocation) async {
       recordedWith = invocation.namedArguments;
@@ -160,6 +167,8 @@ void main() {
       who,
       administratorPin,
       RecordPurchaseUseCase(repository, who),
+      suppliersRepository,
+      SaveSupplierUseCase(suppliersRepository, who),
     )..add(const PurchaseEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
@@ -804,6 +813,7 @@ void main() {
           documentNumber: any(named: 'documentNumber'),
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
         ),
       ).thenAnswer(
         (_) async => const Error(
@@ -913,5 +923,385 @@ void main() {
     }
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('BR-127: the supplier', () {
+    final demo = buildSupplier(ruc: '20000000001');
+    final noRuc = buildSupplier(id: 'supplier-2', name: 'Proveedor Sin RUC');
+    const demoChoice = 'Distribuidora Demo SAC · RUC 20000000001';
+
+    setUp(() {
+      when(suppliersRepository.watchSuppliers)
+          .thenAnswer((_) => Stream.value([demo, noRuc]));
+    });
+
+    Finder picker() => find.byType(DropdownButton<String?>);
+    Finder pickerRow() => find.byType(SupplierPicker);
+    Finder newSupplierButton() =>
+        find.widgetWithText(OutlinedButton, PurchasesStrings.newSupplier);
+    Finder suppliersButton() =>
+        find.widgetWithText(OutlinedButton, PurchasesStrings.suppliers);
+
+    FocusNode focusOf(WidgetTester tester, Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+
+    String? chosenId(WidgetTester tester) =>
+        tester.widget<DropdownButton<String?>>(picker()).value;
+
+    Future<void> choose(WidgetTester tester, String label) async {
+      await tester.tap(picker());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ADR-0038: at 1366×768 the supplier row sits between the '
+        'document and the search, no taller than the document row, and a '
+        'line still shows whole', (tester) async {
+      await loadAppFont(tester);
+      await pumpPage(tester);
+
+      final document = tester.getRect(find.byType(DocumentFields));
+      final supplier = tester.getRect(pickerRow());
+      final search = tester.getRect(searchField());
+      expect(supplier.top, greaterThanOrEqualTo(document.bottom));
+      expect(supplier.bottom, lessThanOrEqualTo(search.top));
+      expect(supplier.height, lessThanOrEqualTo(document.height));
+
+      await scan(tester, '7750182000123');
+      expect(isInSight(tester, find.byType(PurchaseLineRow).first), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the picker offers "Sin proveedor" first, then the '
+        'suppliers in order, with the RUC of those that have one', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      expect(find.text(PurchasesStrings.supplier), findsOneWidget);
+      expect(chosenId(tester), isNull);
+      expect(find.text(PurchasesStrings.noSupplier), findsOneWidget);
+
+      await tester.tap(picker());
+      await tester.pumpAndSettle();
+
+      final items = tester
+          .widgetList<DropdownMenuItem<String?>>(
+            find.byType(DropdownMenuItem<String?>),
+          )
+          .map((item) => (item.child as Text).data)
+          .toSet()
+          .toList();
+      expect(items, [
+        PurchasesStrings.noSupplier,
+        demoChoice,
+        'Proveedor Sin RUC',
+      ]);
+    });
+
+    testWidgets('BR-92: the search keeps the keyboard on opening; the picker '
+        'is reached with the keyboard, and choosing there leaves it on the '
+        'picker', (tester) async {
+      await pumpPage(tester);
+      expect(focusOf(tester, searchField()).hasFocus, isTrue);
+      final pickerFocus = tester
+          .widget<DropdownButton<String?>>(picker())
+          .focusNode!;
+
+      // Shift+Tab from the search: past "Nuevo proveedor", to the picker.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pumpAndSettle();
+      expect(pickerFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(chosenId(tester), 'supplier-1');
+      expect(pickerFocus.hasFocus, isTrue);
+      expect(focusOf(tester, searchField()).hasFocus, isFalse);
+    });
+
+    testWidgets('choosing a supplier, or "Sin proveedor", keeps the lines and '
+        'the total', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await choose(tester, demoChoice);
+      expect(chosenId(tester), 'supplier-1');
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(find.text('S/ 144.00'), findsWidgets);
+
+      await choose(tester, PurchasesStrings.noSupplier);
+      expect(chosenId(tester), isNull);
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+      expect(find.text('S/ 144.00'), findsWidgets);
+    });
+
+    testWidgets('BR-127: "Registrar compra" records the supplier chosen', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+      await choose(tester, 'Proveedor Sin RUC');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(recordedWith![#supplierId], 'supplier-2');
+    });
+
+    testWidgets('BR-113: the administrator sees "Nuevo proveedor" and '
+        '"Proveedores"', (tester) async {
+      await pumpPage(tester);
+
+      expect(newSupplierButton(), findsOneWidget);
+      expect(suppliersButton(), findsOneWidget);
+    });
+
+    testWidgets('BR-113: the authorized assistant chooses a supplier, and '
+        'sees neither button', (tester) async {
+      await pumpPage(tester, user: signedInAssistant());
+      expect(suppliersButton(), findsNothing);
+
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(picker(), findsOneWidget);
+      expect(newSupplierButton(), findsNothing);
+      expect(suppliersButton(), findsNothing);
+      await choose(tester, demoChoice);
+      expect(chosenId(tester), 'supplier-1');
+    });
+
+    testWidgets('"Proveedores" is not on the loading, the failed or the '
+        'summary screens', (tester) async {
+      final products = StreamController<List<PurchasableProduct>>();
+      addTearDown(products.close);
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => products.stream);
+      final who = signedInAdmin();
+      final bloc = PurchaseBloc(
+        repository,
+        who,
+        administratorPin,
+        RecordPurchaseUseCase(repository, who),
+        suppliersRepository,
+        SaveSupplierUseCase(suppliersRepository, who),
+      )..add(const PurchaseEvent.started());
+      addTearDown(bloc.close);
+      // The spinner never settles: pumped by hand.
+      await pumpHosted(
+        tester,
+        BlocProvider.value(value: bloc, child: const PurchasePageBody()),
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text(PurchasesStrings.suppliers), findsNothing);
+
+      products.add(catalog);
+      await tester.pumpAndSettle();
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+      await tapText(tester, PurchasesStrings.record);
+      expect(find.text(PurchasesStrings.newPurchase), findsOneWidget);
+      expect(find.text(PurchasesStrings.suppliers), findsNothing);
+
+      products.addError(Exception('disk'));
+      await tester.pumpAndSettle();
+      expect(find.text(PurchasesStrings.loadFailed), findsOneWidget);
+      expect(find.text(PurchasesStrings.suppliers), findsNothing);
+    });
+
+    testWidgets('BR-127: "Nuevo proveedor" saves one, chooses it before the '
+        'list holds it, and says so', (tester) async {
+      final saved = buildSupplier(id: 'supplier-3', name: 'Bebidas Andinas');
+      when(
+        () => suppliersRepository.saveSupplier(
+          id: null,
+          name: 'Bebidas Andinas',
+          ruc: null,
+          phone: null,
+          notes: null,
+        ),
+      ).thenAnswer((_) async => Success(saved));
+      await pumpPage(tester);
+
+      await tapText(tester, PurchasesStrings.newSupplier);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, PurchasesStrings.supplierNameLabel),
+        'Bebidas Andinas',
+      );
+      await tapText(tester, PurchasesStrings.supplierSave);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(chosenId(tester), 'supplier-3');
+      expect(find.text('Bebidas Andinas'), findsOneWidget);
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.supplierSaved, {
+            'name': 'Bebidas Andinas',
+          }),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('BR-127: a duplicate is told inside the dialog', (
+      tester,
+    ) async {
+      when(
+        () => suppliersRepository.saveSupplier(
+          id: any(named: 'id'),
+          name: any(named: 'name'),
+          ruc: any(named: 'ruc'),
+          phone: any(named: 'phone'),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: 'Ya hay un proveedor llamado Distribuidora Demo SAC.',
+            code: 'BR-127',
+            context: 'saveSupplier',
+          ),
+        ),
+      );
+      await pumpPage(tester);
+
+      await tapText(tester, PurchasesStrings.newSupplier);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, PurchasesStrings.supplierNameLabel),
+        'distribuidora demo sac',
+      );
+      await tapText(tester, PurchasesStrings.supplierSave);
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text('Ya hay un proveedor llamado Distribuidora Demo SAC.'),
+        findsOneWidget,
+      );
+      expect(chosenId(tester), isNull);
+    });
+
+    testWidgets('the picker, "Nuevo proveedor" and "Proveedores" are disabled '
+        'while the purchase is being recorded', (tester) async {
+      final pending = Completer<Result<RecordedPurchase, AppError>>();
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
+        ),
+      ).thenAnswer((_) => pending.future);
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await tester.tap(recordButton());
+      await tester.pump();
+
+      expect(
+        tester.widget<DropdownButton<String?>>(picker()).onChanged,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(newSupplierButton()).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<OutlinedButton>(suppliersButton()).onPressed,
+        isNull,
+      );
+
+      pending.complete(const Success(recorded));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('suppliers that cannot be read leave only "Sin proveedor", '
+        'say so beside it, and the purchase records with none', (tester) async {
+      when(suppliersRepository.watchSuppliers)
+          .thenAnswer((_) => Stream.error(Exception('disk')));
+      await pumpPage(tester);
+
+      expect(find.text(PurchasesStrings.suppliersLoadFailed), findsOneWidget);
+      await tester.tap(picker());
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownMenuItem<String?>), findsWidgets);
+      expect(find.text(demoChoice), findsNothing);
+      await tester.tap(find.text(PurchasesStrings.noSupplier).last);
+      await tester.pumpAndSettle();
+
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(recordedWith, isNotNull);
+      expect(recordedWith![#supplierId], isNull);
+    });
+
+    testWidgets('a purchase with a supplier and no lines discards without '
+        'asking', (tester) async {
+      await pumpPage(tester);
+      await choose(tester, demoChoice);
+
+      await tapText(tester, PurchasesStrings.discard);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(chosenId(tester), isNull);
+    });
+
+    testWidgets('BR-127: the summary names the supplier the transaction '
+        'read', (tester) async {
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            Success(recorded.copyWith(supplierName: 'Distribuidora Demo SAC')),
+      );
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+      await choose(tester, demoChoice);
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(find.text('Proveedor: Distribuidora Demo SAC'), findsOneWidget);
+    });
+
+    testWidgets('the summary of a purchase with no supplier names none', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await typeLine(tester, packs: '6', cost: '24');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(find.text(PurchasesStrings.newPurchase), findsOneWidget);
+      expect(find.textContaining('Proveedor:'), findsNothing);
+    });
   });
 }

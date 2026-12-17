@@ -123,7 +123,7 @@ void main() {
 
     // Assert
     expect(find.text(StoreStrings.tradeNameRequired), findsOneWidget);
-    expect(find.text(StoreStrings.rucInvalid), findsOneWidget);
+    expect(find.text(AppStrings.rucInvalid), findsOneWidget);
     expect(find.text(StoreStrings.addressRequired), findsOneWidget);
     expect(find.text(StoreStrings.categoryRequired), findsOneWidget);
     expect(timesSaved, 0);

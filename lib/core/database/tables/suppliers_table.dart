@@ -1,15 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:licoreria_system/core/database/table_mixins.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
-/// Who supplies the merchandise.
-///
-/// Purely descriptive: it is the one table in the schema with no `BR-XX` of its own
-/// (debt D3 in `docs/plan/status.md`). That may be correct for a table that only
-/// records names, and it is noted rather than fixed in case the missing rule shows
-/// up while building Phase 4.
+/// Who supplies the merchandise — BR-127: the administrator registers and edits
+/// them, no two not deleted share a name or a RUC, and a purchase may name one.
 ///
 /// `ruc` is nullable because the store buys from suppliers who do not give one —
 /// the seeded `Proveedor Sin RUC` exists to keep that path exercised.
+@UseRowClass(Supplier, generateInsertable: true)
 class SuppliersTable extends Table with AuditedTable {
   @override
   String get tableName => 'suppliers';

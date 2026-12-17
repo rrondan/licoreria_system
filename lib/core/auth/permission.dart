@@ -44,6 +44,10 @@ enum Permission {
   /// Copying the database by hand and to a USB stick, which takes the business's
   /// data away (BR-126, decided 2026-12-13). The automatic copies need nobody.
   manageBackups,
+
+  /// Registering and editing suppliers (BR-127, decided 2026-12-16). The
+  /// authorized assistant still chooses one on the purchase.
+  manageSuppliers,
 }
 
 /// The whole permission model, as a pure function of the role.
@@ -61,6 +65,7 @@ extension RolePermissions on UserRole {
       Permission.configurePrinter => false,
       Permission.editStore => false,
       Permission.manageBackups => false,
+      Permission.manageSuppliers => false,
     },
   };
 }

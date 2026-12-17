@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/entities/store.dart';
 import 'package:licoreria_system/features/store/domain/entities/store_settings.dart';
@@ -73,7 +74,7 @@ void main() {
     // Assert
     expect(submitted, isEmpty);
     expect(find.text(StoreStrings.tradeNameRequired), findsOneWidget);
-    expect(find.text(StoreStrings.rucLength), findsOneWidget);
+    expect(find.text(AppStrings.rucLength), findsOneWidget);
     expect(find.text(StoreStrings.addressRequired), findsOneWidget);
     expect(find.text(StoreStrings.categoryRequired), findsOneWidget);
   });

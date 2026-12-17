@@ -222,6 +222,12 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `phone` | TEXT NULL |
 | `notes` | TEXT NULL |
 
+**Governed by BR-127** (2026-12-16): the administrator registers and edits them; no two not deleted
+share a name, compared ignoring case, accents and the spaces around it, or a RUC; a RUC typed passes
+BR-122; and a purchase may name one in `purchases.supplier_id`, NULL with "Sin proveedor". None is
+deleted yet. Until then it was the one table with no rule of its own (debt D3 in
+`docs/plan/status.md`).
+
 ### `purchases`
 
 | Column | Type | Notes |

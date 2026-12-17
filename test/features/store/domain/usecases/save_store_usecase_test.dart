@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -68,7 +69,7 @@ void main() {
   test('BR-121: refuses what is missing or wrong without writing', () async {
     for (final (store, message) in [
       (buildStore(tradeName: ' '), StoreStrings.tradeNameRequired),
-      (buildStore(ruc: '123'), StoreStrings.rucLength),
+      (buildStore(ruc: '123'), AppStrings.rucLength),
       (buildStore(address: ''), StoreStrings.addressRequired),
       (buildStore(cutoffHour: 0), StoreStrings.cutoffInvalid),
     ]) {

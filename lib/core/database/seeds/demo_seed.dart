@@ -612,7 +612,7 @@ abstract final class DemoSeed {
       batch.insertAll(database.suppliersTable, [
         SuppliersTableCompanion.insert(
           name: 'Distribuidora Demo SAC',
-          ruc: const Value('00000000000'),
+          ruc: const Value('20000000001'),
           createdAt: now,
           updatedAt: now,
         ),

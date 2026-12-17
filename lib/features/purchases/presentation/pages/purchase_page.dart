@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
@@ -8,6 +9,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/utils/search_query.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/widgets/widgets.dart';
@@ -156,6 +158,39 @@ class _WritingState extends State<_Writing> {
     if (mounted) _bloc.add(const PurchaseEvent.discarded());
   }
 
+  /// BR-127: the bloc saves it and chooses it; the dialog stays open with a
+  /// refusal until it is saved.
+  Future<void> _newSupplier() async {
+    final name = await showSupplierDialog(context, onSubmit: _sendSupplier);
+    if (name == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppStrings.replace(PurchasesStrings.supplierSaved, {'name': name}),
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _sendSupplier(SupplierInput input) async {
+    final bloc = _bloc;
+    final settled = bloc.stream.settled(
+      (state) => state is PurchaseWriting && state.savingSupplier,
+      orElse: () => bloc.state,
+    );
+    bloc.add(
+      PurchaseEvent.supplierSubmitted(
+        name: input.name,
+        ruc: input.ruc,
+        phone: input.phone,
+        notes: input.notes,
+      ),
+    );
+    final state = await settled;
+    if (state == null) return AppStrings.notAnswered;
+    return state is PurchaseWriting ? state.supplierError : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -182,6 +217,23 @@ class _WritingState extends State<_Writing> {
                   }),
                   style: AppTextStyles.bodySecondary,
                 ),
+              // BR-127: the suppliers, for the administrator. A child of
+              // this route, so going back keeps the purchase (ADR-0013).
+              if (state.mayManageSuppliers) ...[
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: state.recording
+                      ? null
+                      : () => context.go('/purchases/suppliers'),
+                  // Compact, so the title row grows as little as it can
+                  // (ADR-0038).
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.local_shipping_outlined),
+                  label: const Text(PurchasesStrings.suppliers),
+                ),
+              ],
             ],
           ),
           DocumentFields(
@@ -191,6 +243,18 @@ class _WritingState extends State<_Writing> {
                 _bloc.add(PurchaseEvent.documentTypeChanged(type)),
             onNumberChanged: (number) =>
                 _bloc.add(PurchaseEvent.documentNumberChanged(number)),
+          ),
+          SupplierPicker(
+            suppliers: state.suppliers,
+            supplier: state.supplier,
+            failed: state.suppliersFailed,
+            onChosen: state.recording
+                ? null
+                : (id) => _bloc.add(PurchaseEvent.supplierChosen(id)),
+            mayCreate: state.mayManageSuppliers,
+            onCreate: state.recording || state.savingSupplier
+                ? null
+                : _newSupplier,
           ),
           TextField(
             controller: _search,

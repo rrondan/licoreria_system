@@ -41,6 +41,82 @@ abstract final class PurchasesStrings {
   static const String documentDeliveryNote = 'Guía de remisión';
   static const String documentNumber = 'Número';
 
+  // --------------------------------------------------------------- Suppliers
+
+  /// The picker's label on the purchase (BR-127).
+  static const String supplier = 'Proveedor';
+
+  /// The picker's first choice, how every purchase starts.
+  static const String noSupplier = 'Sin proveedor';
+
+  /// A choice of the picker for a supplier with a RUC. `{name}`, `{ruc}`.
+  static const String supplierWithRuc = '{name} · RUC {ruc}';
+
+  /// The button at the end of the title row, and the sub-screen's title.
+  static const String suppliers = 'Proveedores';
+
+  /// Beside the picker, or in place of the sub-screen's list.
+  static const String suppliersLoadFailed =
+      'No se pudieron leer los proveedores.';
+
+  /// `{name}`: the supplier's.
+  static const String supplierSaved = 'Proveedor {name} guardado.';
+
+  /// Under the summary's title. `{name}`: as the transaction read it.
+  static const String recordedSupplier = 'Proveedor: {name}';
+
+  /// The sub-screen's count: of every supplier, not of those the search
+  /// leaves.
+  static const String supplierCountOne = '1 proveedor';
+  static const String supplierCountMany = '{count} proveedores';
+
+  /// The sub-screen's search, over the name only.
+  static const String supplierSearchLabel = 'Buscar por nombre';
+
+  /// The sub-screen, with no supplier yet.
+  static const String noSuppliers =
+      'Todavía no hay proveedores. Registra a quien te vende.';
+
+  /// `{query}`: what she typed, trimmed.
+  static const String noSupplierMatches =
+      'Ningún proveedor coincide con «{query}».';
+
+  /// A row's action: opens the supplier dialog on it.
+  static const String editSupplierAction = 'Editar';
+
+  /// A row's RUC or phone, when it has none.
+  static const String noValue = '—';
+
+  /// The button beside the picker and on the sub-screen, and the dialog's
+  /// title for a new one.
+  static const String newSupplier = 'Nuevo proveedor';
+  static const String editSupplier = 'Editar proveedor';
+
+  static const String supplierNameLabel = 'Nombre';
+  static const String supplierRucLabel = 'RUC (opcional)';
+
+  /// The store's form has its own: a feature does not import another.
+  static const String rucHint = '11 dígitos';
+  static const String supplierPhoneLabel = 'Teléfono (opcional)';
+  static const String supplierNotesLabel = 'Nota (opcional)';
+  static const String supplierNotesHint = 'Por ejemplo: trae los martes';
+  static const String supplierSave = 'Guardar';
+  static const String supplierSaving = 'Guardando…';
+
+  /// BR-127.
+  static const String supplierNameRequired = 'Escribe el nombre del proveedor.';
+
+  /// BR-127. `{name}`: the other supplier's, as stored.
+  static const String supplierNameTaken = 'Ya hay un proveedor llamado {name}.';
+
+  /// BR-127. `{name}`: the other supplier's, as stored.
+  static const String supplierRucTaken = 'Ese RUC ya es de {name}.';
+
+  /// BR-127: the supplier chosen was deleted, or is not there, when the
+  /// purchase records.
+  static const String supplierGone =
+      'Ese proveedor ya no está. Elige otro o «Sin proveedor».';
+
   // ------------------------------------------------------------------ Search
 
   static const String searchHint = 'Escanea una unidad o escribe el nombre';

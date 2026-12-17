@@ -5,6 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
+import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/auth/pin_format.dart';
 import 'package:licoreria_system/core/auth/user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
@@ -18,10 +19,13 @@ import 'package:licoreria_system/features/purchases/domain/entities/purchasable_
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line_draft.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 import 'package:licoreria_system/features/purchases/domain/repositories/purchases_repository.dart';
+import 'package:licoreria_system/features/purchases/domain/repositories/suppliers_repository.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_cost_rules.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_search.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/forms/purchase_line_input.dart';
 
 part 'purchase_bloc.freezed.dart';
@@ -38,6 +42,10 @@ part 'purchase_state.dart';
 /// Created by its page and closed with it, never a singleton: "Cambiar
 /// usuario" leaves the shell, and the purchase and its authorization go with
 /// it (BR-115).
+///
+/// Every purchase starts with "Sin proveedor", and a supplier chosen is never
+/// carried to the next (BR-127). The suppliers follow the table live
+/// (ADR-0022); when they cannot be read, the purchase goes on without one.
 @injectable
 class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   PurchaseBloc(
@@ -45,6 +53,8 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     this._currentUser,
     this._administratorPin,
     this._recordPurchase,
+    this._suppliersRepository,
+    this._saveSupplier,
   ) : super(const PurchaseState.loading()) {
     on<PurchaseStarted>(_onStarted);
     on<PurchaseCatalogUpdated>(_onCatalogUpdated);
@@ -61,6 +71,10 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     on<PurchaseLineRemoved>(_onLineRemoved);
     on<PurchaseDocumentTypeChanged>(_onDocumentTypeChanged);
     on<PurchaseDocumentNumberChanged>(_onDocumentNumberChanged);
+    on<PurchaseSuppliersUpdated>(_onSuppliersUpdated);
+    on<PurchaseSuppliersLoadFailed>(_onSuppliersLoadFailed);
+    on<PurchaseSupplierChosen>(_onSupplierChosen);
+    on<PurchaseSupplierSubmitted>(_onSupplierSubmitted);
     on<PurchaseRecordRequested>(_onRecordRequested);
     on<PurchaseDiscarded>(_onDiscarded);
     on<PurchaseNewPurchaseStarted>(_onNewPurchaseStarted);
@@ -70,11 +84,18 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   final CurrentUser _currentUser;
   final AdministratorPin _administratorPin;
   final RecordPurchaseUseCase _recordPurchase;
+  final SuppliersRepository _suppliersRepository;
+  final SaveSupplierUseCase _saveSupplier;
 
   StreamSubscription<List<PurchasableProduct>>? _subscription;
+  StreamSubscription<List<Supplier>>? _suppliersSubscription;
 
   /// The last catalog read, kept while the panel or the summary is shown.
   List<PurchasableProduct>? _catalog;
+
+  /// The last suppliers read, kept like [_catalog] for the next purchase.
+  List<Supplier> _suppliers = const [];
+  bool _suppliersFailed = false;
 
   /// The administrator the assistant's panel asks for.
   User? _administrator;
@@ -93,6 +114,12 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     _subscription = _repository.watchPurchasableProducts().listen(
       (catalog) => add(PurchaseEvent.catalogUpdated(catalog)),
       onError: (Object _) => add(const PurchaseEvent.loadFailed()),
+    );
+    await _suppliersSubscription?.cancel();
+    // Shown beside the picker, not in place of the purchase.
+    _suppliersSubscription = _suppliersRepository.watchSuppliers().listen(
+      (suppliers) => add(PurchaseEvent.suppliersUpdated(suppliers)),
+      onError: (Object _) => add(const PurchaseEvent.suppliersLoadFailed()),
     );
     if (_isAdmin) return;
     final result = await _administratorPin.activeAdministrator();
@@ -281,6 +308,108 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     Emitter<PurchaseState> emit,
   ) => _update(emit, (s) => s.copyWith(documentNumber: event.number));
 
+  /// ADR-0022: a supplier chosen and renamed shows its new name; one that
+  /// left the list — deleted by a later sync — clears to "Sin proveedor",
+  /// unless it was just registered and this list was read before it.
+  void _onSuppliersUpdated(
+    PurchaseSuppliersUpdated event,
+    Emitter<PurchaseState> emit,
+  ) {
+    _suppliers = event.suppliers;
+    _suppliersFailed = false;
+    final current = state;
+    if (current is! PurchaseWriting) return;
+    final chosen = current.supplier;
+    final listed = chosen == null
+        ? null
+        : event.suppliers.where((s) => s.id == chosen.id).firstOrNull;
+    final keep = listed == null && current.supplierUnlisted;
+    emit(
+      current.copyWith(
+        suppliers: event.suppliers,
+        suppliersFailed: false,
+        supplier: keep ? chosen : listed,
+        supplierUnlisted: keep,
+      ),
+    );
+  }
+
+  /// The picker offers only "Sin proveedor"; the rest of the purchase stays,
+  /// and it records without one.
+  void _onSuppliersLoadFailed(
+    PurchaseSuppliersLoadFailed event,
+    Emitter<PurchaseState> emit,
+  ) {
+    _suppliers = const [];
+    _suppliersFailed = true;
+    final current = state;
+    if (current is! PurchaseWriting) return;
+    emit(
+      current.copyWith(
+        suppliers: const [],
+        suppliersFailed: true,
+        supplier: null,
+        supplierUnlisted: false,
+      ),
+    );
+  }
+
+  /// BR-127: nothing else on the purchase changes.
+  void _onSupplierChosen(
+    PurchaseSupplierChosen event,
+    Emitter<PurchaseState> emit,
+  ) => _update(emit, (s) {
+    final id = event.supplierId;
+    if (id == s.supplier?.id) return s;
+    if (id == null) return s.copyWith(supplier: null, supplierUnlisted: false);
+    final chosen = s.suppliers.where((supplier) => supplier.id == id);
+    return chosen.isEmpty
+        ? s
+        : s.copyWith(supplier: chosen.first, supplierUnlisted: false);
+  });
+
+  /// BR-127: the administrator registers a supplier from the purchase, and
+  /// it is chosen at once, before the list holds it.
+  Future<void> _onSupplierSubmitted(
+    PurchaseSupplierSubmitted event,
+    Emitter<PurchaseState> emit,
+  ) async {
+    final current = state;
+    if (current is! PurchaseWriting ||
+        current.recording ||
+        current.savingSupplier ||
+        !current.mayManageSuppliers) {
+      return;
+    }
+    emit(current.copyWith(savingSupplier: true, supplierError: null));
+    final result = await _saveSupplier(
+      SaveSupplierParams(
+        id: null,
+        name: event.name,
+        ruc: event.ruc,
+        phone: event.phone,
+        notes: event.notes,
+      ),
+    );
+    final after = state;
+    if (after is! PurchaseWriting) return;
+    switch (result) {
+      case Success(:final data):
+        final listed = after.suppliers.where((s) => s.id == data.id);
+        emit(
+          after.copyWith(
+            savingSupplier: false,
+            supplier: listed.isEmpty ? data : listed.first,
+            supplierUnlisted: listed.isEmpty,
+          ),
+        );
+      case Error(:final error):
+        emit(
+          after.copyWith(savingSupplier: false, supplierError: error.message),
+        );
+    }
+  }
+
   /// ADR-0039: the first save shows every wrong field, and records nothing
   /// while one is.
   Future<void> _onRecordRequested(
@@ -304,6 +433,7 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
         documentType: current.documentType,
         documentNumber: current.documentNumber,
         authorization: current.authorization,
+        supplierId: current.supplier?.id,
       ),
     );
     final after = state;
@@ -406,10 +536,14 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     serial: _focusSerial++,
   );
 
+  /// With "Sin proveedor": a supplier is never carried over (BR-127).
   PurchaseState _empty({required AdministratorAuthorization? authorization}) =>
       PurchaseState.writing(
         catalog: _catalog ?? const [],
         authorization: authorization,
+        suppliers: _suppliers,
+        suppliersFailed: _suppliersFailed,
+        mayManageSuppliers: _currentUser.can(Permission.manageSuppliers),
       );
 
   static PurchaseState _panel(User administrator) => PurchaseState.authorizing(
@@ -443,6 +577,7 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _suppliersSubscription?.cancel();
     return super.close();
   }
 }
