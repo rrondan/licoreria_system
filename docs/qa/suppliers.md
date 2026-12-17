@@ -70,7 +70,7 @@ Rule: BR-127, BR-122, BR-119, ADR-0039
 2. Press "Guardar". Take a screenshot.
 3. In "Nombre" type `  distribuidora demo sac`, with the two spaces before it. In "RUC (opcional)" type
    abc2010000000. Take a screenshot. Press "Guardar". Take a screenshot.
-4. Empty "RUC (opcional)" and type 201000000081. Take a screenshot.
+4. In "RUC (opcional)" type 201000000081 over the ten digits, without emptying the field first. Take a screenshot.
 5. Empty it and type 20100000009. Take a screenshot. Press "Guardar". Take a screenshot.
 6. Empty "Nombre" and type Álvarez Distribuciones. Empty "RUC (opcional)" and type 20000000001. Press "Guardar".
    Take a screenshot.
