@@ -344,4 +344,92 @@ void main() {
       expect(returned, [saved, saved]);
     });
   }
+
+  for (final returnsToSale in [false, true]) {
+    final origin = returnsToSale ? 'sale' : 'catalog';
+    testWidgets('opened from the $origin, a save that answers while she is '
+        'already going back should leave the $origin where it is', (
+      tester,
+    ) async {
+      // Arrange
+      repository = _MockCatalogRepository();
+      when(() => repository.watchCategories())
+          .thenAnswer((_) => Stream.value([buildCategory()]));
+      registerFallbackValue(
+        const QuickAddProductParams(
+          barcode: '',
+          name: '',
+          categoryId: '',
+          price: 0,
+          isChillable: false,
+        ),
+      );
+      final saving = Completer<Result<ProductWithPackagings, AppError>>();
+      final quickAdd = _MockQuickAddProductUseCase();
+      when(() => quickAdd(any())).thenAnswer((_) => saving.future);
+      final bloc = QuickAddBloc(
+        repository,
+        quickAdd,
+        SetProductActiveUseCase(repository, signedInAdmin()),
+      )..add(const QuickAddEvent.opened(barcode: null, chained: false));
+      addTearDown(bloc.close);
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final returned = <Object?>[];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: TextButton(
+                onPressed: () async =>
+                    returned.add(await context.push<Object>('/new')),
+                child: Text(origin),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, state) => BlocProvider.value(
+                  value: bloc,
+                  child: QuickAddPageBody(returnsToSale: returnsToSale),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.tap(find.text(origin));
+      await tester.pumpAndSettle();
+      bloc
+        ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.priceChanged('6.00'))
+        ..add(const QuickAddEvent.submitted());
+      await tester.pumpAndSettle();
+
+      // Act: back while it saves, and the save answers as the screen goes.
+      await tester.tap(find.byType(BackButton));
+      await tester.pump(const Duration(milliseconds: 50));
+      saving.complete(
+        Success(
+          buildEntry(
+            product: buildProduct(id: 'p-new', name: 'Nuevo'),
+            packagings: [buildPackaging(productId: 'p-new', barcode: null)],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text(origin), findsOneWidget);
+      expect(router.state.uri.path, '/');
+      expect(returned, [if (returnsToSale) false else null]);
+    });
+  }
 }

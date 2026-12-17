@@ -78,6 +78,9 @@ class _QuickAddPageBodyState extends State<QuickAddPageBody> {
   /// open tab, or on a question open over it; and go_router keeps the stack of
   /// a hidden tab as it was, so a page popped there would come back.
   void _leave(BuildContext context, {String? savedId}) {
+    // Already on its way out, as when she went back while it saved: popping
+    // again would close the screen behind, and the cart on it.
+    if (!(ModalRoute.of(context)?.isActive ?? false)) return;
     if (!_isShown) {
       _leaving = (savedId: savedId);
       return;
