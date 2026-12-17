@@ -603,17 +603,18 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Seventeen findings are open: D4 (partially closed this session), D6
+Eighteen findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and seven opened since: D21 (2026-12-12, "Olvidé mi
+(opened the same day by the tab's QA, two screen details), and eight opened since: D21 (2026-12-12, "Olvidé mi
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
-second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method) and D30 (2026-12-16, by the PR #37
-audit, a constructor for tests in `lib/`). D3, open since Phase 0, was closed on 2026-12-16 by BR-127, on
+second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), D30 (2026-12-16, by the PR #37
+audit, a constructor for tests in `lib/`) and D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
+supplier). D3, open since Phase 0, was closed on 2026-12-16 by BR-127, on
 `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -622,7 +623,7 @@ by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
-sixteen with D3 closed and seventeen again with D30, both on 2026-12-16. D1 and
+sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1029,6 +1030,23 @@ spec of the suppliers. It builds the value through the private `_granted`, so mo
 build one from `test/`.
 
 **Closes with:** moving it to `test/support`, with the next change to `lib/core/auth/administrator_pin.dart`.
+
+### D31 — Choosing a supplier leaves the keyboard on the picker — opened 2026-12-17
+
+The QA run of the suppliers on 2026-12-17 noticed it; no case asks about it. After a supplier is chosen on a
+purchase, the keyboard stays on the "Proveedor" picker
+(`lib/features/purchases/presentation/widgets/organisms/supplier_picker.dart:97`), not in the search field. A
+product scanned next would be lost: the digits go to no field, and the Enter that ends a scan opens the picker
+again. Checked with the keys of the QA driver, not with a scanner. After "Descartar compra" the keyboard does not go
+back to the search either, and after "Nuevo proveedor" saves one the search shows no cursor. It loses no data: she
+clicks on the search field and scans again.
+
+It is what the spec of the suppliers asks for, in its notes ("choosing a supplier does not move the keyboard to the
+search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
+"Empaques", since the QA of merchandise intake.
+
+**Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
+keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
