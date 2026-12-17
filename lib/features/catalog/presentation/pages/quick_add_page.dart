@@ -44,19 +44,46 @@ class QuickAddPage extends StatelessWidget {
   }
 }
 
-class QuickAddPageBody extends StatelessWidget {
+class QuickAddPageBody extends StatefulWidget {
   const QuickAddPageBody({this.returnsToSale = false, super.key});
 
   final bool returnsToSale;
 
+  @override
+  State<QuickAddPageBody> createState() => _QuickAddPageBodyState();
+}
+
+class _QuickAddPageBodyState extends State<QuickAddPageBody> {
+  /// A save that answered while her tab was hidden: what to leave with once
+  /// she is back.
+  ({String? savedId})? _leaving;
+
+  bool get _isShown => TickerMode.valuesOf(context).enabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final leaving = _leaving;
+    if (leaving == null || !_isShown) return;
+    _leaving = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _leave(context, savedId: leaving.savedId);
+    });
+  }
+
   /// Back to where she came from: the sale, saying whether a product was
   /// saved, or the catalog, saying which.
   ///
-  /// With its own navigator: `context.pop` acts on the open tab, and she may
-  /// have gone to another one while it saved.
+  /// With its own navigator, and only from her tab. `context.pop` acts on the
+  /// open tab, or on a question open over it; and go_router keeps the stack of
+  /// a hidden tab as it was, so a page popped there would come back.
   void _leave(BuildContext context, {String? savedId}) {
+    if (!_isShown) {
+      _leaving = (savedId: savedId);
+      return;
+    }
     final navigator = Navigator.of(context);
-    if (returnsToSale) {
+    if (widget.returnsToSale) {
       navigator.pop(savedId != null);
     } else {
       navigator.pop(savedId);

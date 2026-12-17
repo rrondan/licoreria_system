@@ -214,9 +214,8 @@ void main() {
   for (final returnsToSale in [false, true]) {
     final origin = returnsToSale ? 'sale' : 'catalog';
     testWidgets('opened from the $origin, a save that answers while she is in '
-        'another tab should close this screen and leave that tab alone', (
-      tester,
-    ) async {
+        'another tab should leave that tab alone, and the screen should close '
+        'once she is back, as if she had waited', (tester) async {
       // Arrange: she saves, and opens a screen of another tab.
       repository = _MockCatalogRepository();
       when(() => repository.watchCategories())
@@ -319,15 +318,30 @@ void main() {
 
       // Assert
       expect(find.text('suppliers'), findsOneWidget);
-      expect(returned, [if (returnsToSale) true else 'p-new']);
+      expect(router.state.uri.path, '/purchases/suppliers');
 
-      // Act: back in her tab, the form is gone.
+      // Act: back in her tab.
       tabs.goBranch(0);
+      await tester.pumpAndSettle();
+
+      // Assert: the form is gone, for the router too.
+      final saved = returnsToSale ? true : 'p-new';
+      expect(find.byType(QuickAddForm), findsNothing);
+      expect(find.text(origin), findsOneWidget);
+      expect(router.state.uri.path, '/');
+      expect(returned, [saved]);
+
+      // Act: the next product opens one screen, and saving it closes it.
+      await tester.tap(find.text(origin));
+      await tester.pumpAndSettle();
+      bloc.add(const QuickAddEvent.submitted());
       await tester.pumpAndSettle();
 
       // Assert
       expect(find.byType(QuickAddForm), findsNothing);
       expect(find.text(origin), findsOneWidget);
+      expect(router.state.uri.path, '/');
+      expect(returned, [saved, saved]);
     });
   }
 }
