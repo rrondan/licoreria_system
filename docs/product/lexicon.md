@@ -383,10 +383,12 @@ These are documented in `02-glossary.md` so nobody reverts them.
 
 ## Content that stays in Spanish
 
-Not everything English is correct. Three categories stay:
+Not everything English is correct. Four categories stay:
 
 1. **The receipt template** (`docs/hardware/escpos-printer.md`). The customer reads it at the
    counter.
 2. **Seeded data** (`docs/domain/03-test-data.md`): category names, product names, customer names.
    It is on-screen content, not identifiers.
 3. **Quotations from Peruvian regulation**, glossed in English alongside.
+4. **The user manual** (`docs/manual/`), and the sheet of tasks to try it in `docs/qa/user-manual.md`. The
+   administrator and the assistant read them.

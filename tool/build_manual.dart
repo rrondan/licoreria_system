@@ -4,8 +4,8 @@ import 'dart:io';
 import 'src/manual.dart';
 
 /// Builds the user manual from `docs/manual/` into `build/manual/`: one HTML
-/// with the images inside, and the A4 PDF that Chrome prints from it. It prints
-/// twice: the index needs the sheet of each heading, known once it is printed.
+/// with the images inside, and the A4 PDF that Chrome, or Edge on Windows, prints
+/// from it. It prints twice: the index needs the sheet of each heading, known once it is printed.
 ///
 /// Run it with `fvm dart run tool/build_manual.dart`.
 Future<void> main() async {
@@ -55,7 +55,7 @@ Future<void> _print(File html, File pdf) async {
   // A profile of its own, or an open Chrome takes the request and prints
   // nothing.
   final profile = Directory.systemTemp.createTempSync('manual');
-  final result = await Process.run(_chrome(), [
+  final result = await Process.run(_browser(), [
     '--headless=new',
     '--user-data-dir=${profile.path}',
     '--no-first-run',
@@ -69,20 +69,28 @@ Future<void> _print(File html, File pdf) async {
     // Chrome can hold its profile for a moment; the system clears the folder.
   }
   if (!pdf.existsSync()) {
-    throw StateError('Chrome wrote no PDF.\n${result.stderr}');
+    throw StateError('The browser wrote no PDF.\n${result.stderr}');
   }
 }
 
-String _chrome() {
+/// Chrome, or the Edge that Windows brings: both print the same way.
+String _browser() {
   final env = Platform.environment;
   final paths = [
-    for (final folder in ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'])
-      if (env[folder] != null)
-        '${env[folder]}/Google/Chrome/Application/chrome.exe',
+    for (final program in [
+      'Google/Chrome/Application/chrome.exe',
+      'Microsoft/Edge/Application/msedge.exe',
+    ])
+      for (final folder in [
+        'ProgramFiles',
+        'ProgramFiles(x86)',
+        'LOCALAPPDATA',
+      ])
+        if (env[folder] != null) '${env[folder]}/$program',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ];
   return paths.firstWhere(
     (path) => File(path).existsSync(),
-    orElse: () => throw StateError('Chrome is not installed.'),
+    orElse: () => throw StateError('Neither Chrome nor Edge is installed.'),
   );
 }

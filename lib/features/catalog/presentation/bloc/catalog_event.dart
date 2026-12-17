@@ -63,6 +63,11 @@ sealed class CatalogEvent with _$CatalogEvent {
   /// The search was cleared, by the button or by emptying the field.
   const factory CatalogEvent.searchCleared() = CatalogSearchCleared;
 
+  /// She is back from creating [productId]: it is the one selected, with the
+  /// search and the chip cleared, since either could hide it.
+  const factory CatalogEvent.productCreated(String productId) =
+      CatalogProductCreated;
+
   /// The deactivate/reactivate action on a product row — immediate and
   /// reversible from this same screen (2026-08-16 decision). Not a use case:
   /// it is exactly the one-line forward prohibition 8 forbids one from being.

@@ -71,6 +71,7 @@ What it builds on:
 | R36 | **Every error on a line is read whole** at 1366×768 (ADR-0038): none is cut short or ends in "…". "Escribe cuántos empaques llegaron." is the longest. | ADR-0038, ADR-0039, *P27* | widget test at 1366×768 |
 | R37 | **The packaging picker shows when it has the keyboard**, with the same focus border the line's text fields show (the theme's focus colour, 2 px), so she sees where the keyboard is after a product is added again (R11). | ADR-0038, *P28* | widget test |
 | R38 | **Choosing a packaging on a line's picker takes the keyboard to that line's "Empaques"**, so the packs are typed with no click: a purchase by keyboard and scanner (R29) never needs the mouse. | F5, R29, *P29* | widget test |
+| R39 | **Closing the program with a purchase that has a line asks first**, with the question and the buttons of "Descartar compra" (R16), whatever tab is open. "Volver" leaves the program open and the purchase as it was; "Descartar" closes the program. With no line, on the summary or on the authorization panel, it closes without asking. Closing again while it asks does nothing. While the purchase is being recorded the window does not close; once it ends, the summary or the refusal shows and closing works as above. It covers closing the window; Windows shutting down does not wait for an answer. "Cambiar usuario" still does not ask (R5). | *P30* | widget test; by hand in the app, closing the window |
 
 ### Text on screen
 
@@ -163,6 +164,7 @@ decided the same day.
 | P27 | The QA run found the "Empaques" error drawn cut as "Escribe cuántos empaques l…": the field is narrow and the error has three lines at most. Is the error read whole? | **Yes** (R36): every error on a line is read whole at 1366×768. How (a wider field, more lines, the error under the line) is the build's choice, with its width a token. | An error that cannot be read does not tell her what to fix (ADR-0039). |
 | P28 | The second QA run could not show that adding a product again takes the keyboard to its packaging picker (R11); the owner checked by hand that Enter opens the picker, so the keyboard is there, but the picker shows no sign of it. Does it show its focus? | **Yes** (R37): the same focus border the text fields show. | A keyboard that cannot be seen cannot be followed; the text fields already show theirs. |
 | P29 | The QA run, and the owner by hand, found that choosing a packaging leaves the keyboard on the picker: the packs need a Tab or a click. Does choosing move it to "Empaques"? | **Yes** (R38). | The packs are the next thing she types; R29 times a purchase by keyboard and scanner. |
+| P30 | Closing the program dropped a half-written purchase without a word (D35, found while writing the user manual). Does it ask, keep the purchase, or stay as it is? | **It asks before closing, the same as discarding it** (R39). Decided 2026-12-17. | Lines typed from a supplier's document take time to type again, and a window is easy to close by mistake. |
 
 ## Out of scope
 
@@ -306,3 +308,7 @@ decided the same day.
   its focus, and choosing a packaging takes the keyboard to the line's "Empaques". The run could not show where the
   keyboard was after a product was added again (case C7); by hand, the picker had it but showed nothing. Decided by
   the owner the same day.
+
+- **2026-12-17** — Added R39 and decision P30: closing the program with a half-written purchase asks first, as
+  discarding it does. The spec said what "Cambiar usuario" does and nothing of closing the window (D35 in
+  `docs/plan/status.md`). Decided by the owner the same day.

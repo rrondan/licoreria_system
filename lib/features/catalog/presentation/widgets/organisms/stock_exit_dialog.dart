@@ -199,7 +199,9 @@ class _StockExitDialogState extends State<_StockExitDialog> {
                             ),
                         ],
                         validator: CatalogFieldValidators.exitType,
-                        onChanged: _typeChosen,
+                        // Its list, open over the dialog, would be what the
+                        // answer closes.
+                        onChanged: _isSaving ? null : _typeChosen,
                       ),
                     ),
                     AppSpacing.verticalMd,

@@ -14,7 +14,9 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 /// Reached two ways, both landing here rather than on the full product form:
 /// an unknown scanned barcode (`/products/new?barcode=...`) and the "Nuevo
 /// producto" button on the catalog listing (`/products/new`, no query). Not
-/// chained: one save, then back to the catalog.
+/// chained: one save, then back to the catalog. It pops with the id of the
+/// product saved, which the catalog selects, or with `null` when she left
+/// without saving.
 ///
 /// **From a sale** (`/sale/new-product?barcode=...`, BR-93, BR-114) it was
 /// pushed over the sales screen, so it pops back to it with `true` when a
@@ -49,12 +51,12 @@ class QuickAddPageBody extends StatelessWidget {
   final bool returnsToSale;
 
   /// Back to where she came from: the sale, saying whether a product was
-  /// saved, or the catalog.
-  void _leave(BuildContext context, {required bool saved}) {
+  /// saved, or the catalog, saying which.
+  void _leave(BuildContext context, {String? savedId}) {
     if (returnsToSale) {
-      context.pop(saved);
+      context.pop(savedId != null);
     } else {
-      context.go('/');
+      context.pop(savedId);
     }
   }
 
@@ -62,7 +64,7 @@ class QuickAddPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: () => _leave(context, saved: false)),
+        leading: BackButton(onPressed: () => _leave(context)),
         title: const Text(CatalogStrings.quickAddTitle),
       ),
       body: BlocConsumer<QuickAddBloc, QuickAddState>(
@@ -75,7 +77,7 @@ class QuickAddPageBody extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text(CatalogStrings.quickAddSaved)),
             );
-            _leave(context, saved: true);
+            _leave(context, savedId: state.lastAddedProductId);
           }
         },
         builder: (context, state) {
@@ -121,7 +123,7 @@ class QuickAddPageBody extends StatelessWidget {
                                 bloc.add(QuickAddEvent.surchargeChanged(value)),
                             onSubmitted: () =>
                                 bloc.add(const QuickAddEvent.submitted()),
-                            onCancelled: () => _leave(context, saved: false),
+                            onCancelled: () => _leave(context),
                           ),
                         ),
                       ),

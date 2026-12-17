@@ -103,6 +103,7 @@ Spanish, so the boundary is drawn deliberately:
   `Receipt` would merge it with the internal slip, which *is* a `Receipt`, and that distinction has
   legal consequences.
 - **The receipt template stays in Spanish**, because the customer reads it at the counter.
+- **[The user manual](docs/manual/) stays in Spanish**, because the administrator and the assistant read it.
 - **[The glossary](docs/product/02-glossary.md) is bidirectional**: every entry gives the English
   term, its code identifier, and the Spanish word the shopkeeper uses. Requirements arrive as
   *"me quedan tres jabas"*, and the glossary is what turns that into `Crate`. It also documents ten

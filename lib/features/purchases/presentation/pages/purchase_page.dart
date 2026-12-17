@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -93,12 +95,20 @@ class _Writing extends StatefulWidget {
 class _WritingState extends State<_Writing> {
   late final _search = TextEditingController(text: widget.state.query);
   late final _searchFocus = FocusNode(onKeyEvent: _onSearchKey);
+  late final AppLifecycleListener _exit;
+  bool _isAsking = false;
 
   PurchaseBloc get _bloc => context.read<PurchaseBloc>();
 
   /// A name or a code: room for both, never a counter (BR-119's limits are
   /// for what is stored, and this is not).
   static const int _searchLength = TextLimits.name + TextLimits.barcode;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
 
   @override
   void didUpdateWidget(_Writing oldWidget) {
@@ -122,6 +132,7 @@ class _WritingState extends State<_Writing> {
 
   @override
   void dispose() {
+    _exit.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -151,11 +162,30 @@ class _WritingState extends State<_Writing> {
   }
 
   Future<void> _discard() async {
-    final lines = widget.state.lines.length;
-    if (lines > 0 && !await showDiscardDialog(context, lineCount: lines)) {
-      return;
-    }
+    if (!await _mayLose()) return;
     if (mounted) _bloc.add(const PurchaseEvent.discarded());
+  }
+
+  /// Closing the program loses the purchase, as discarding it does, so it asks
+  /// the same. Also from another tab: the shell keeps this one built.
+  ///
+  /// While it records there is nothing to ask: the window stays for the moment
+  /// it takes, and then shows the summary or why it was refused.
+  Future<AppExitResponse> _onExitRequested() async {
+    final mayClose = !widget.state.recording && await _mayLose();
+    return mayClose ? AppExitResponse.exit : AppExitResponse.cancel;
+  }
+
+  /// Whether the purchase may be lost: asks when it has a line. A second close
+  /// while it asks leaves the question as it is.
+  Future<bool> _mayLose() async {
+    if (_isAsking) return false;
+    final lines = widget.state.lines.length;
+    if (lines == 0) return true;
+    _isAsking = true;
+    final confirmed = await showDiscardDialog(context, lineCount: lines);
+    _isAsking = false;
+    return confirmed;
   }
 
   /// BR-127: the bloc saves it and chooses it; the dialog stays open with a

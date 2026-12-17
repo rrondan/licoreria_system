@@ -24,7 +24,8 @@ fvm flutter run -d windows --dart-define=SEED=demo "--dart-define=VROOT=$root" -
 Every run starts from new demo data. Before handing it over, check that "¿Quién atiende?" offers only **Dueña Demo**
 and **Asistente Demo**: any other name means that it is not the demo, so close it. To finish, close the window.
 
-Give the person `build/manual/manual.pdf`, printed or on another screen, and the sheet below. The users exist only in
+The second command prints the manual with Chrome or Edge, so one of them has to be installed. Give the person
+`build/manual/manual.pdf`, printed or on another screen, and the sheet below. The users exist only in
 the demo data:
 
 | User | Role | PIN |
