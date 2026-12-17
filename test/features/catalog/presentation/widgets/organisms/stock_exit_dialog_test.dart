@@ -691,6 +691,43 @@ void main() {
       expect(isOpen(), isFalse);
     });
 
+    testWidgets('the list of types should not open while it saves, by mouse '
+        'or by keyboard: the answer closes the dialog', (tester) async {
+      // Arrange
+      final ways = <String, Future<void> Function()>{
+        'mouse': () async {
+          await tester.tap(typeField, warnIfMissed: false);
+          await tester.pumpAndSettle();
+        },
+        // From the reason, back over the units to the type.
+        'keyboard': () async {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await press(tester, LogicalKeyboardKey.tab);
+          await press(tester, LogicalKeyboardKey.tab);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await press(tester, LogicalKeyboardKey.enter);
+        },
+      };
+
+      for (final MapEntry(key: way, value: openList) in ways.entries) {
+        final saving = Completer<String?>();
+        answer = (_) => saving.future;
+        submitted.clear();
+        await open(tester);
+        await fill(tester);
+        await press(tester, LogicalKeyboardKey.enter);
+
+        // Act
+        await openList();
+        saving.complete(null);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(isOpen(), isFalse, reason: way);
+        expect(submitted, hasLength(1), reason: way);
+      }
+    });
+
     testWidgets('a refusal should stay above the buttons with what she typed, '
         'until she edits the amount or changes the type', (tester) async {
       // Arrange
