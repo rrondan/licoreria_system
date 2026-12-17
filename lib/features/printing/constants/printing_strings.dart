@@ -142,6 +142,7 @@ abstract final class PrintingStrings {
   static const String closeCashTabPayments = 'Fiado cobrado en efectivo';
   static const String closeVoids = 'Anulaciones';
   static const String closeCashDeposits = 'Ingresos';
+  static const String closeExternalWithdrawals = 'Salidas externas';
   static const String closeWithdrawals = 'Retiros';
   static const String closeRefunds = 'Devolucion de envases';
   static const String closeOthers = 'Otros movimientos';

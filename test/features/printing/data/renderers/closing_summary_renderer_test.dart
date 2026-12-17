@@ -95,6 +95,78 @@ Sin boleta, mas de S/ 5.00 (0)              0.00
     expect('hielo'.allMatches(printed).length, greaterThanOrEqualTo(14));
   });
 
+  test('BR-74: should print the external withdrawals between the cash '
+      'deposits and the withdrawals, each with its reason', () {
+    // Act
+    final lines = linesOf(
+      buildClosingSummary(
+        externalWithdrawals: const [
+          ClosingMovement(reason: 'Pedido de una vecina', amount: 1250),
+          ClosingMovement(reason: 'Caja para un evento', amount: 4000),
+        ],
+      ),
+    ).map((line) => line.trimRight()).toList();
+
+    // Assert — what the template prints, with only these lines added.
+    final from = lines.indexWhere((line) => line.startsWith('Monto inicial'));
+    final to = lines.indexWhere((line) => line.startsWith('ESPERADO'));
+    expect(lines.sublist(from, to + 1), [
+      'Monto inicial                             100.00',
+      'Ventas en efectivo                        250.00',
+      'Anulaciones                               -32.00',
+      'Ingresos                                   20.00',
+      '  Sencillo del banco                       20.00',
+      'Salidas externas                           52.50',
+      '  Pedido de una vecina                     12.50',
+      '  Caja para un evento                      40.00',
+      'Retiros                                   -80.00',
+      '  Pago de hielo                           -50.00',
+      '  Pasaje                                  -30.00',
+      'Devolucion de envases                       0.00',
+      'ESPERADO                               S/ 310.50',
+    ]);
+    // Every line above ESPERADO that is not the detail of another adds up
+    // to it.
+    final sum = lines
+        .sublist(from, to)
+        .where((line) => !line.startsWith('  '))
+        .map((line) => int.parse(line.split(' ').last.replaceAll('.', '')))
+        .fold(0, (total, amount) => total + amount);
+    expect(sum, 31050);
+  });
+
+  test('BR-74: should print no line of external withdrawals when there was '
+      'none', () {
+    expect(
+      linesOf(buildClosingSummary()),
+      isNot(contains(startsWith('Salidas externas'))),
+    );
+  });
+
+  test('should wrap the long reason of an external withdrawal within the '
+      'paper', () {
+    // Arrange — 200 characters, what the dialog lets her write.
+    final reason = ('Encargo para la esquina ' * 9).substring(0, 200).trim();
+
+    // Act
+    final lines = linesOf(
+      buildClosingSummary(
+        externalWithdrawals: [ClosingMovement(reason: reason, amount: 1250)],
+      ),
+    );
+
+    // Assert
+    expect(lines.where((line) => line.length > 48), isEmpty);
+    final first = lines.indexWhere((l) => l.startsWith('  Encargo para'));
+    expect(lines[first], endsWith(' 12.50'));
+    final end = lines.indexWhere((l) => l.startsWith('Retiros'));
+    final printed = lines
+        .sublist(first, end)
+        .map((line) => line.replaceFirst(RegExp(r' 12\.50$'), '').trim())
+        .join(' ');
+    expect(printed, reason);
+  });
+
   test('should print discounts and other movements only when there are '
       'any, so the totals add up', () {
     // Act

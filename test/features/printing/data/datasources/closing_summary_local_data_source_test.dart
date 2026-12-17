@@ -350,6 +350,58 @@ void main() {
     expect(summary.expectedAmount, 5900);
   });
 
+  test('BR-74: should read the external withdrawals with their reasons, in '
+      'order, and not as other movements', () async {
+    // Arrange
+    await closedSession(
+      'session-1',
+      openedAt: morning,
+      closedAt: morning + hour,
+      expected: 5000 + 2000 + 1250 + 4000 - 1000,
+    );
+    await movement('m1', 'session-1', 'cash_deposit', 2000, reason: 'Sencillo');
+    for (final (amount, reason) in [(1250, 'Vecina'), (4000, 'Evento')]) {
+      await sessions.recordExternalWithdrawal(
+        sessionId: 'session-1',
+        amount: amount,
+        reason: reason,
+        userId: 'user-admin',
+        occurredAt: morning,
+      );
+    }
+    await movement('m2', 'session-1', 'withdrawal', -1000, reason: 'Hielo');
+
+    // Act
+    final summary = await dataSource.read(
+      sessionId: 'session-1',
+      reprint: false,
+    );
+
+    // Assert
+    expect(summary.externalWithdrawals, const [
+      ClosingMovement(reason: 'Vecina', amount: 1250),
+      ClosingMovement(reason: 'Evento', amount: 4000),
+    ]);
+    expect(summary.withdrawals, const [
+      ClosingMovement(reason: 'Hielo', amount: -1000),
+    ]);
+    expect(summary.otherMovements, 0);
+    int total(List<ClosingMovement> list) =>
+        list.fold(0, (sum, movement) => sum + movement.amount);
+    expect(
+      summary.openingFloat +
+          summary.cashSales +
+          summary.cashTabPayments +
+          summary.voids +
+          total(summary.cashDeposits) +
+          total(summary.externalWithdrawals) +
+          total(summary.withdrawals) +
+          summary.returnableRefunds +
+          summary.otherMovements,
+      summary.expectedAmount,
+    );
+  });
+
   test('BR-74: what went on the tab is sold, and what was paid of it is '
       'apart by method, without the voided', () async {
     // Arrange
