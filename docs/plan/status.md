@@ -1092,7 +1092,8 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    `supplier_id` NULL."*
 3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63). **Written on
    `phase-4/stock-adjustments`**, not yet merged. No schema change. The adjustment is the count, merged in Phase 3
-   (BR-65), so the step adds the other three. Its QA cases go in `docs/qa/stock-adjustments.md`.
+   (BR-65), so the step adds the other three. Its QA cases are in `docs/qa/stock-adjustments.md`,
+   not yet run.
 4. **The empties handed to the supplier**, on the purchase. A purchase records the contents only, and nothing makes
    the stock of empties go down (item 10 of "Rules not yet decided").
    *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
@@ -1101,8 +1102,8 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 
 ## Next concrete step
 
-**Write and run the QA cases of `phase-4/stock-adjustments` (`docs/qa/stock-adjustments.md`), then audit and merge
-it.** It is step 3 of Phase 4, see above: the stock exits (BR-62, BR-63), recorded by the administrator with
+**Run the QA cases of `phase-4/stock-adjustments` (`docs/qa/stock-adjustments.md`, written on 2026-12-17), then audit
+and merge it.** It is step 3 of Phase 4, see above: the stock exits (BR-62, BR-63), recorded by the administrator with
 "Registrar salida" in the catalog's detail pane. No schema change. Step 4, the empties handed to the supplier, comes
 after it. **Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner
 arrives, on 2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
