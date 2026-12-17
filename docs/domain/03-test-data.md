@@ -129,7 +129,10 @@ Until then the three customers were seeded with a balance of zero.
 
 ## Suppliers
 
-`Distribuidora Demo SAC` (RUC `00000000000`) and `Proveedor Sin RUC` (to test the nullable field).
+`Distribuidora Demo SAC` (RUC `20000000001`, fictional and passing BR-122's check digit) and
+`Proveedor Sin RUC` (to test the nullable field). *Until 2026-12-16 the first one's RUC was
+`00000000000`, which fails the check digit; a demo database created before keeps it until it is
+created again (spec suppliers).*
 
 ---
 

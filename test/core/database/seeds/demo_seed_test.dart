@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/credential_hasher.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/ruc/ruc_rules.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
 import '../../../support/test_database.dart';
@@ -213,6 +214,21 @@ void main() {
         expect(suppliers.map((s) => s.ruc), contains(isNull));
       },
     );
+
+    test('BR-122: should seed a supplier RUC that passes the check, so '
+        'editing it shows no error, and one supplier with none', () async {
+      // Arrange & Act
+      final suppliers = {
+        for (final supplier in await db.select(db.suppliersTable).get())
+          supplier.name: supplier,
+      };
+
+      // Assert
+      final demo = suppliers['Distribuidora Demo SAC']!;
+      expect(demo.ruc, '20000000001');
+      expect(RucRules.ruc(demo.ruc!, context: 'test'), isNull);
+      expect(suppliers['Proveedor Sin RUC']!.ruc, isNull);
+    });
 
     test('should cover the edge cases the document asks for', () async {
       // Arrange & Act

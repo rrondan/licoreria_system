@@ -13,6 +13,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_retu
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
 import '../../support/test_database.dart';
 
@@ -314,10 +315,10 @@ void main() {
   group('supplier and purchase tables', () {
     test('suppliers should round-trip every column', () async {
       // Arrange
-      const supplier = SuppliersTableData(
+      const supplier = Supplier(
         id: 'sup-1',
         name: 'Distribuidora Demo SAC',
-        ruc: '00000000000',
+        ruc: '20000000001',
         phone: '999888777',
         notes: 'Entrega los martes',
         createdAt: createdAt,
@@ -326,7 +327,7 @@ void main() {
       );
 
       // Act
-      await db.into(db.suppliersTable).insert(supplier);
+      await db.into(db.suppliersTable).insert(supplier.toInsertable());
       final read = await db.select(db.suppliersTable).getSingle();
 
       // Assert
@@ -833,7 +834,7 @@ Future<void> _insertPackaging(AppDatabase db) => db
 Future<void> _insertSupplier(AppDatabase db) => db
     .into(db.suppliersTable)
     .insert(
-      const SuppliersTableData(
+      const Supplier(
         id: 'sup-1',
         name: 'Distribuidora Demo SAC',
         ruc: null,
@@ -842,7 +843,7 @@ Future<void> _insertSupplier(AppDatabase db) => db
         createdAt: 1,
         updatedAt: 1,
         deletedAt: null,
-      ),
+      ).toInsertable(),
     );
 
 Future<void> _insertPurchase(AppDatabase db) => db

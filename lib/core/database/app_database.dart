@@ -43,6 +43,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_retu
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/customers/domain/entities/customer.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
 part 'app_database.g.dart';
 
