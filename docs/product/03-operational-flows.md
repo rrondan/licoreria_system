@@ -177,6 +177,9 @@ after recording; "Nueva compra" returns them to the panel. Discarding the purcha
 **"Cambiar usuario" discards the purchase being written** without asking, so its costs do not stay
 on screen for the next person.
 
+Closing the program with a purchase that has a line asks first, as "Descartar compra" does. Decided
+2026-12-17.
+
 ---
 
 ## F6 — Opening and closing the cash session

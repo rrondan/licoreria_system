@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -888,6 +889,120 @@ void main() {
       await tapText(tester, PurchasesStrings.discardConfirm);
       expect(find.text('Ron Cartavio 750ml'), findsNothing);
       expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    group('closing the program', () {
+      /// What Windows asks the app when she closes its window.
+      Future<AppExitResponse> closeWindow(WidgetTester tester) async {
+        final answer = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        return answer;
+      }
+
+      final question = find.text(
+        AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
+      );
+
+      testWidgets('with a line asks first, and "Volver" keeps the program open '
+          'and the purchase as it was', (tester) async {
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+        await typeLine(tester, packs: '6', cost: '24');
+
+        final answer = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        expect(question, findsOneWidget);
+        await tapText(tester, PurchasesStrings.discardBack);
+
+        expect(await answer, AppExitResponse.cancel);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(find.text('S/ 144.00'), findsWidgets);
+      });
+
+      testWidgets('"Descartar" closes it', (tester) async {
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+
+        final answer = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        await tapText(tester, PurchasesStrings.discardConfirm);
+
+        expect(await answer, AppExitResponse.exit);
+      });
+
+      testWidgets('asks from another tab too', (tester) async {
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+        await setTabShown(tester, shown: false);
+
+        final answer = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        expect(question, findsOneWidget);
+        await tapText(tester, PurchasesStrings.discardBack);
+
+        expect(await answer, AppExitResponse.cancel);
+      });
+
+      testWidgets('closing again while it asks does not ask twice, nor '
+          'closes', (tester) async {
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+
+        final first = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+
+        expect(await closeWindow(tester), AppExitResponse.cancel);
+        expect(question, findsOneWidget);
+
+        await tapText(tester, PurchasesStrings.discardBack);
+        expect(await first, AppExitResponse.cancel);
+      });
+
+      testWidgets('with no line, on the summary or on the authorization panel '
+          'closes without asking', (tester) async {
+        await pumpPage(tester);
+        expect(await closeWindow(tester), AppExitResponse.exit);
+
+        await scan(tester, '7751234000011');
+        await typeLine(tester, packs: '6', cost: '24');
+        await tester.tap(recordButton());
+        await tester.pumpAndSettle();
+        expect(find.text(PurchasesStrings.newPurchase), findsOneWidget);
+        expect(await closeWindow(tester), AppExitResponse.exit);
+
+        await pumpPage(tester, user: signedInAssistant());
+        expect(await closeWindow(tester), AppExitResponse.exit);
+        expect(find.byType(AlertDialog), findsNothing);
+      });
+
+      testWidgets('while it records does not close, and does not say that a '
+          'purchase being written is lost', (tester) async {
+        final recording = Completer<Result<RecordedPurchase, AppError>>();
+        when(
+          () => repository.recordPurchase(
+            lines: any(named: 'lines'),
+            documentType: any(named: 'documentType'),
+            documentNumber: any(named: 'documentNumber'),
+            userId: any(named: 'userId'),
+            authorizedByUserId: any(named: 'authorizedByUserId'),
+            supplierId: any(named: 'supplierId'),
+          ),
+        ).thenAnswer((_) => recording.future);
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+        await typeLine(tester, packs: '6', cost: '24');
+        await tester.tap(recordButton());
+        await tester.pumpAndSettle();
+
+        final answer = await closeWindow(tester);
+        final asked = find.byType(AlertDialog).evaluate().isNotEmpty;
+        recording.complete(const Success(recorded));
+        await tester.pumpAndSettle();
+
+        expect(answer, AppExitResponse.cancel);
+        expect(asked, isFalse);
+        expect(await closeWindow(tester), AppExitResponse.exit);
+      });
     });
 
     testWidgets('leaving the tab keeps the purchase as it was', (tester) async {
