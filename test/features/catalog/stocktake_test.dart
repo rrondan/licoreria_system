@@ -5,10 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -44,6 +46,7 @@ void main() {
         clock,
         outbox,
         InventoryLocalDataSource(db, clock, outbox),
+        CashSessionLocalDataSource(db, clock, outbox),
       ),
     );
     final admin = signedInAdmin();
@@ -51,6 +54,7 @@ void main() {
       repository,
       SetProductActiveUseCase(repository, admin),
       RecordStocktakeUseCase(repository, admin),
+      RecordStockExitUseCase(repository, admin),
     )..add(const CatalogEvent.opened());
     await pumpHosted(
       tester,

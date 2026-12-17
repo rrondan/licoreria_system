@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
@@ -14,6 +15,8 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/stock_exit_rules.dart';
 
 /// The catalog's only conversation with drift.
 ///
@@ -28,6 +31,7 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
     this._clock,
     this._outbox,
     this._inventory,
+    this._sessions,
   );
 
   /// What time it is; every timestamp written here comes from it.
@@ -38,6 +42,9 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
 
   /// The one writer of stock movements (BR-60, INV-18).
   final InventoryLocalDataSource _inventory;
+
+  /// The open cash session, where a paid external withdrawal goes (BR-63).
+  final CashSessionLocalDataSource _sessions;
 
   /// Live products with their live packagings.
   ///
@@ -507,6 +514,93 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       );
       return difference;
     }, context: 'recordStocktake');
+  }
+
+  /// See `CatalogRepository.recordStockExit`. Everything is read and checked
+  /// inside the transaction, and the reason again whatever the caller checked:
+  /// the table only refuses a `NULL` (INV-19).
+  Future<int> recordStockExit({
+    required String productId,
+    required StockExitType type,
+    required int units,
+    required String reason,
+    required int? amount,
+    required String userId,
+  }) {
+    const context = 'recordStockExit';
+    return transaction(() async {
+      final product =
+          await (database.select(database.productsTable)..where(
+                (row) => row.id.equals(productId) & row.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (product == null) {
+        throw const AppError.business(
+          message: CatalogStrings.productNotFound,
+          code: null,
+          context: context,
+        );
+      }
+      if (!product.isActive) {
+        throw const AppError.business(
+          message: CatalogStrings.stockExitInactive,
+          code: 'BR-62',
+          context: context,
+        );
+      }
+      final unexplained = StockExitRules.reason(reason, context: context);
+      if (unexplained != null) throw unexplained;
+      final why = reason.trim();
+
+      final paid = type == StockExitType.externalWithdrawal ? amount : null;
+      final sessionId = paid == null
+          ? null
+          : await _requireSessionOfToday(context);
+
+      // Read once for both movements: nothing else ties the goods to the cash
+      // that was paid for them.
+      final occurredAt = _now();
+      await _inventory.recordMovement(
+        productId: productId,
+        type: type.stored,
+        baseQuantity: -units,
+        // BR-61: what it cost at that moment, and 0 when it has no cost yet.
+        baseUnitCost: product.averageCost,
+        occurredAt: occurredAt,
+        reason: why,
+      );
+      if (paid != null && sessionId != null) {
+        await _sessions.recordExternalWithdrawal(
+          sessionId: sessionId,
+          amount: paid,
+          reason: why,
+          userId: userId,
+          occurredAt: occurredAt,
+        );
+      }
+      return product.currentStock - units;
+    }, context: context);
+  }
+
+  /// The id of the open session of today's business day, the only one cash goes
+  /// into (BR-20, BR-76).
+  Future<String> _requireSessionOfToday(String context) async {
+    final session = await _sessions.openSession();
+    if (session == null) {
+      throw AppError.business(
+        message: CatalogStrings.stockExitNoOpenSession,
+        code: 'BR-20',
+        context: context,
+      );
+    }
+    if (await _sessions.isFromEarlierDay(session)) {
+      throw AppError.business(
+        message: CatalogStrings.stockExitEarlierDaySession,
+        code: 'BR-76',
+        context: context,
+      );
+    }
+    return session.id;
   }
 
   /// Toggles `products.is_active`. No promotion logic: unlike a packaging, a

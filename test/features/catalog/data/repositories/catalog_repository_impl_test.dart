@@ -7,6 +7,7 @@ import 'package:licoreria_system/features/catalog/data/datasources/catalog_local
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
@@ -433,6 +434,62 @@ void main() {
 
         // Act
         final result = await repository.recordStocktake('p1', 30);
+
+        // Assert
+        expect(
+          result,
+          isA<Error<int, AppError>>().having((r) => r.error, 'error', failure),
+        );
+      },
+    );
+  });
+
+  group('recordStockExit', () {
+    Future<Result<int, AppError>> record() => repository.recordStockExit(
+      productId: 'p1',
+      type: StockExitType.externalWithdrawal,
+      units: 3,
+      reason: 'Para la fiesta del vecino',
+      amount: 1250,
+      userId: 'user-admin',
+    );
+
+    Future<int> stored() => dataSource.recordStockExit(
+      productId: 'p1',
+      type: StockExitType.externalWithdrawal,
+      units: 3,
+      reason: 'Para la fiesta del vecino',
+      amount: 1250,
+      userId: 'user-admin',
+    );
+
+    test('BR-60: should forward the exit and answer the stock left', () async {
+      // Arrange
+      when(stored).thenAnswer((_) async => 5);
+
+      // Act
+      final result = await record();
+
+      // Assert
+      expect(
+        result,
+        isA<Success<int, AppError>>().having((r) => r.data, 'stock', 5),
+      );
+    });
+
+    test(
+      'BR-20: should re-propagate a failure without reclassifying',
+      () async {
+        // Arrange
+        const failure = AppError.business(
+          message: 'x',
+          code: 'BR-20',
+          context: 'recordStockExit',
+        );
+        when(stored).thenThrow(failure);
+
+        // Act
+        final result = await record();
 
         // Assert
         expect(

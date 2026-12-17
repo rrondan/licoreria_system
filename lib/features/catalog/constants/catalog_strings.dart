@@ -144,7 +144,8 @@ abstract final class CatalogStrings {
 
   static const String stocktakeTitle = 'Contar stock';
 
-  /// `{name}` is the product, `{count}` its stock in units (BR-01).
+  /// `{name}` is the product, `{count}` its stock in units (BR-01). The stock
+  /// exit's dialog says it too.
   static const String stocktakeSubtitle =
       '{name} · Stock actual: {count} unidades';
 
@@ -172,6 +173,79 @@ abstract final class CatalogStrings {
   /// The refusal behind the hidden button: only active products are counted.
   static const String stocktakeInactive =
       'No se puede contar un producto inactivo.';
+
+  // ------------------------------------------------------------ Stock exit
+
+  /// The detail pane's button and the dialog's title (BR-62).
+  static const String recordStockExit = 'Registrar salida';
+
+  static const String stockExitTypeLabel = 'Tipo de salida';
+
+  static const String stockExitShrinkage = 'Merma';
+
+  static const String stockExitOwnUse = 'Autoconsumo';
+
+  static const String stockExitExternalWithdrawal = 'Salida externa';
+
+  // Under the type: what the chosen one means.
+
+  static const String stockExitShrinkageHelp =
+      'Se rompió, venció o lo robaron.';
+
+  static const String stockExitOwnUseHelp =
+      'Lo consumiste tú o tu familia. No entra dinero.';
+
+  static const String stockExitExternalWithdrawalHelp =
+      'Se lo llevó otra persona, fuera del mostrador.';
+
+  static const String stockExitUnitsLabel = 'Unidades que salen';
+
+  /// `{count}` is the stock the exit leaves.
+  static const String stockExitStockAfter = 'Stock después: {count} unidades';
+
+  /// BR-23: it warns, and never blocks. `{count}` is negative.
+  static const String stockExitOverStock =
+      'Sale más de lo que hay: el stock quedará en {count}.';
+
+  static const String stockExitReasonLabel = 'Motivo';
+
+  static const String stockExitShrinkageReasonHint =
+      'Por ejemplo: se rompió al acomodar';
+
+  static const String stockExitOwnUseReasonHint =
+      'Por ejemplo: almuerzo familiar';
+
+  static const String stockExitExternalWithdrawalReasonHint =
+      'Por ejemplo: para la fiesta del vecino';
+
+  /// BR-63: only cash enters the drawer.
+  static const String stockExitAmountLabel =
+      'Cobrado en efectivo (S/, opcional)';
+
+  static const String cancelStockExit = 'Cancelar';
+
+  static const String saveStockExit = 'Guardar';
+
+  /// The notice after an exit: `{name}` is the product, `{count}` its stock.
+  static const String stockExitSaved =
+      'Salida registrada. Stock de {name}: {count} unidades.';
+
+  /// Added to [stockExitSaved] when an external withdrawal was paid.
+  static const String stockExitCashIn = 'Entraron {amount} a la caja.';
+
+  /// BR-20: what was paid needs a session to go into.
+  static const String stockExitNoOpenSession =
+      'No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto '
+      'vacío.';
+
+  /// BR-76.
+  static const String stockExitEarlierDaySession =
+      'La caja abierta es de un día anterior. Ciérrala primero, o deja el '
+      'monto vacío.';
+
+  /// Only active products have exits, as only those are counted.
+  static const String stockExitInactive =
+      'No se puede registrar una salida de un producto inactivo.';
 
   // ------------------------------------------------------------ Product form
 
@@ -323,6 +397,24 @@ abstract final class CatalogStrings {
   static const String validationCountInvalid =
       'Escribe cuántas unidades hay, de 0 a 99,999.';
 
+  static const String validationExitTypeRequired = 'Elige el tipo de salida.';
+
+  /// BR-62: the exit's field, and the use case's refusal.
+  static const String validationExitUnitsInvalid =
+      'Escribe cuántas unidades salen, de 1 a 99,999.';
+
+  /// BR-62: the exit's field, the use case and the transaction.
+  static const String validationExitReasonRequired =
+      'Escribe el motivo de la salida.';
+
+  static const String validationExitAmountInvalid =
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
+
+  /// BR-63: the exit's field, and the use case's refusal. Empty is how she says
+  /// that nothing was paid.
+  static const String validationExitAmountZero =
+      'Escribe cuánto te pagaron, o deja el monto vacío.';
+
   static const String validationPriceRequiredForSale =
       'Las presentaciones de venta necesitan un precio.';
 
@@ -360,7 +452,8 @@ abstract final class CatalogStrings {
   /// the same stream this would contradict.
   static const String packagingNotFound = 'No se encontró la presentación.';
 
-  /// Defensive too: a product deleted, or never there, when it is counted.
+  /// Defensive too: a product deleted, or never there, when it is counted or an
+  /// exit of it is recorded.
   static const String productNotFound = 'No se encontró el producto.';
 
   // ------------------------------------------------------------ Categories

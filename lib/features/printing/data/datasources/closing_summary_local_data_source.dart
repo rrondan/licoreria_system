@@ -26,6 +26,7 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
   static const String _sale = 'sale';
   static const String _void = 'void';
   static const String _cashDeposit = 'cash_deposit';
+  static const String _externalWithdrawal = 'external_withdrawal';
   static const String _withdrawal = 'withdrawal';
   static const String _returnableRefund = 'returnable_refund';
   static const String _tabPayment = 'tab_payment';
@@ -34,6 +35,7 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
     _tabPayment,
     _void,
     _cashDeposit,
+    _externalWithdrawal,
     _withdrawal,
     _returnableRefund,
   };
@@ -123,7 +125,7 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       for (final row in movements)
         if (row.read<String>('type') == type)
           ClosingMovement(
-            // Never null on these two: INV-16's CHECK.
+            // Never null on these three: INV-16's CHECK.
             reason: row.read<String>('reason'),
             amount: row.read<int>('amount'),
           ),
@@ -158,6 +160,7 @@ class ClosingSummaryLocalDataSource extends BaseLocalDataSource {
       cashTabPayments: totalWhere((type) => type == _tabPayment),
       voids: totalWhere((type) => type == _void),
       cashDeposits: listOf(_cashDeposit),
+      externalWithdrawals: listOf(_externalWithdrawal),
       withdrawals: listOf(_withdrawal),
       returnableRefunds: totalWhere((type) => type == _returnableRefund),
       otherMovements: totalWhere((type) => !_listed.contains(type)),

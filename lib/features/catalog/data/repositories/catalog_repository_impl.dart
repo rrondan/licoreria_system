@@ -8,6 +8,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
 /// The catalog repository — deliberately thin, and thin in a specific way.
@@ -66,6 +67,25 @@ class CatalogRepositoryImpl extends BaseRepository
     String productId,
     int countedUnits,
   ) => guard(() => _dataSource.recordStocktake(productId, countedUnits));
+
+  @override
+  Future<Result<int, AppError>> recordStockExit({
+    required String productId,
+    required StockExitType type,
+    required int units,
+    required String reason,
+    required int? amount,
+    required String userId,
+  }) => guard(
+    () => _dataSource.recordStockExit(
+      productId: productId,
+      type: type,
+      units: units,
+      reason: reason,
+      amount: amount,
+      userId: userId,
+    ),
+  );
 
   @override
   Future<Result<void, AppError>> setProductActive(

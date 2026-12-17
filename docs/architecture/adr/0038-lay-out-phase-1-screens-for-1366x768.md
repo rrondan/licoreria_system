@@ -88,6 +88,12 @@ promised; the store has one PC.
   > **Amended 2026-12-14:** the bottom of the pane also holds "Contar", between "Editar" and "Desactivar", for
   > the administrator and on an active product only (BR-65, BR-113). It opens the stocktake of that one
   > product; F8's screen of a whole category, one field per product, is not built.
+
+  > **Amended 2026-12-17:** the bottom of the pane has two rows. Above, "Contar" and "Registrar salida", outlined
+  > and of the same width, for the administrator and on an active product only (BR-62, BR-65, BR-113). Below,
+  > "Editar", filled and wide, and "Desactivar"; an inactive product has only this row, with "Reactivar". Four
+  > buttons do not fit whole in one row of the 400 px pane. "Registrar salida" opens the stock exit of that one
+  > product. The assistant sees none of them.
 - **Product form — two columns.** The product's own fields in a 360 px panel; on the right, the
   packagings as a table (name with a "Base" pill, factor, barcode, price, chilled surcharge, type,
   a default dot, a chevron; the whole row opens the packaging's dialog), and an "Envases que

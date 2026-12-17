@@ -79,4 +79,17 @@ sealed class CatalogEvent with _$CatalogEvent {
     String productName,
     int countedUnits,
   ) = CatalogStocktakeSubmitted;
+
+  /// She recorded that [units] of a product left without a sale (BR-62).
+  /// [productName] is the one the dialog showed, as in
+  /// [CatalogEvent.stocktakeSubmitted]. [amount] is what was paid for an
+  /// external withdrawal, in céntimos, or `null` (BR-63).
+  const factory CatalogEvent.stockExitSubmitted({
+    required String productId,
+    required String productName,
+    required StockExitType type,
+    required int units,
+    required String reason,
+    required int? amount,
+  }) = CatalogStockExitSubmitted;
 }

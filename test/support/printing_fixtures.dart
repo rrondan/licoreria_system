@@ -84,6 +84,7 @@ ClosingSummary buildClosingSummary({
   int otherMovements = 0,
   List<ReceiptPayment> tabPayments = const [],
   int cashTabPayments = 0,
+  List<ClosingMovement> externalWithdrawals = const [],
   List<ClosingMovement> withdrawals = const [
     ClosingMovement(reason: 'Pago de hielo', amount: -5000),
     ClosingMovement(reason: 'Pasaje', amount: -3000),
@@ -98,6 +99,7 @@ ClosingSummary buildClosingSummary({
       25000 -
       3200 +
       2000 +
+      externalWithdrawals.fold<int>(0, (sum, m) => sum + m.amount) +
       withdrawals.fold<int>(0, (sum, m) => sum + m.amount) +
       cashTabPayments +
       otherMovements;
@@ -127,6 +129,7 @@ ClosingSummary buildClosingSummary({
     cashDeposits: const [
       ClosingMovement(reason: 'Sencillo del banco', amount: 2000),
     ],
+    externalWithdrawals: externalWithdrawals,
     withdrawals: withdrawals,
     returnableRefunds: 0,
     otherMovements: otherMovements,

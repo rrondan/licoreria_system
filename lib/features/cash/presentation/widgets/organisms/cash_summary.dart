@@ -21,6 +21,9 @@ class CashSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final sales = session.totalOf(CashMovementType.sale);
     final deposits = session.totalOf(CashMovementType.cashDeposit);
+    final externalWithdrawals = session.totalOf(
+      CashMovementType.externalWithdrawal,
+    );
     final withdrawals = session.totalOf(CashMovementType.withdrawal);
     final tabPayments = session.totalOf(CashMovementType.tabPayment);
     final voids = session.totalOf(CashMovementType.voidSale);
@@ -29,6 +32,7 @@ class CashSummary extends StatelessWidget {
         session.session.openingFloat -
         sales -
         deposits -
+        externalWithdrawals -
         withdrawals -
         tabPayments -
         voids;
@@ -55,6 +59,13 @@ class CashSummary extends StatelessWidget {
         if (tabPayments != 0)
           CashTotalRow(label: CashStrings.tabPayments, amount: tabPayments),
         CashTotalRow(label: CashStrings.deposits, amount: deposits),
+        // Only when goods handed out away from the counter were paid in cash
+        // (BR-63).
+        if (externalWithdrawals != 0)
+          CashTotalRow(
+            label: CashStrings.externalWithdrawals,
+            amount: externalWithdrawals,
+          ),
         CashTotalRow(label: CashStrings.withdrawals, amount: withdrawals),
         // The cash of a voided sale or tab payment leaving the drawer (BR-24,
         // BR-83), only when there is one.

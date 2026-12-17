@@ -35,6 +35,9 @@ abstract final class CashStrings {
   static const String cashSalesCount = 'Ventas en efectivo ({count})';
   static const String seeSales = 'Ver ventas';
   static const String deposits = 'Ingresos';
+
+  /// What was paid in cash for goods handed out away from the counter (BR-63).
+  static const String externalWithdrawals = 'Salidas externas';
   static const String withdrawals = 'Retiros';
 
   /// What customers paid of their tab in cash (BR-81).
@@ -47,10 +50,11 @@ abstract final class CashStrings {
   /// What the list holds, and where each sale is instead (UX review,
   /// 2026-12-11).
   static const String movementsHelp =
-      'Retiros, ingresos, cobros de fiado en efectivo y anulaciones. Cada venta '
-      'se ve en la pestaña Ventas.';
+      'Retiros, ingresos, salidas externas cobradas, cobros de fiado en '
+      'efectivo y anulaciones. Cada venta se ve en la pestaña Ventas.';
   static const String noMovements =
-      'Todavía no hay retiros, ingresos, cobros de fiado ni anulaciones.';
+      'Todavía no hay retiros, ingresos, salidas externas cobradas, cobros de '
+      'fiado ni anulaciones.';
 
   // ----------------------------------------------------------------- Actions
   static const String openSession = 'Abrir caja';

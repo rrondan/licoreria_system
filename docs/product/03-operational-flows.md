@@ -250,8 +250,32 @@ Administrator only (BR-110), one active product at a time.
 
 ### Shrinkage, own use, external withdrawal
 
-Same form, different type. All three require a reason (BR-62). `external_withdrawal` allows
-optionally recording an associated cash inflow.
+Administrator only (BR-110), one active product at a time.
+
+1. In the catalog, scan or select the product and click "Registrar salida", beside "Contar".
+2. Choose the "Tipo de salida": "Merma", "Autoconsumo" or "Salida externa". None is chosen when the
+   dialog opens, and a line under it says what the chosen one means. There is no "Ajuste": the
+   count is the adjustment (BR-65).
+3. Type the "Unidades que salen", from 1 to 99,999, in units and never in packs. The dialog shows the
+   stock that will be left. When more leaves than there is, it warns and still saves (BR-23).
+4. Write the "Motivo", required for the three (BR-62).
+5. Only for "Salida externa", type what was "Cobrado en efectivo", or leave it empty if nothing was
+   paid (BR-63). An amount needs the open session of today's business day (BR-20, BR-76). Without
+   one the whole exit is refused, and the dialog stays open with what she typed.
+6. Save. In a single transaction (BR-60, ADR-0024):
+   - The stock goes out with a movement of the chosen type, which keeps the reason and the product's
+     average cost of that moment. The average cost does not change (BR-61).
+   - With an amount, the cash comes in as a `cash_movements` row of type `external_withdrawal`, with
+     the same reason.
+   - The outbox gets a row for each movement (ADR-0029).
+7. The catalog says the stock that was left and, with an amount, what came into the drawer.
+
+An exit recorded wrong is not voided yet (item 11 of "Rules not yet decided"): a count corrects the
+stock, and a withdrawal in Caja the cash.
+
+*Until 2026-12-17 this section read "Same form, different type. All three require a reason (BR-62).
+`external_withdrawal` allows optionally recording an associated cash inflow." Decided by the project
+owner on 2026-12-17 (spec stock-adjustments).*
 
 ---
 

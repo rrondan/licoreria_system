@@ -258,6 +258,30 @@ void main() {
       expect(find.text(CashStrings.typeSale), findsNothing);
     });
 
+    testWidgets('BR-63: a paid external withdrawal is listed with its reason '
+        'and who recorded it', (tester) async {
+      // Act
+      await pumpPage(
+        tester,
+        CashSessionState.ready(
+          session: buildOpenSession(
+            movements: [
+              buildCashMovement(
+                type: CashMovementType.externalWithdrawal,
+                amount: 1250,
+                reason: 'Para la fiesta del vecino',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Assert
+      expect(find.text('Salida externa'), findsOneWidget);
+      expect(find.text('Para la fiesta del vecino · Rosa'), findsOneWidget);
+      expect(find.text(CashStrings.noMovements), findsNothing);
+    });
+
     testWidgets('should say there are no movements yet', (tester) async {
       // Act
       await pumpPage(

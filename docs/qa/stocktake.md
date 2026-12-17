@@ -32,8 +32,9 @@ Rule: BR-110, BR-01, F8
 2. Press "Contar". Take a screenshot.
 
 Expected:
-- The pane's buttons are, from left to right: "Editar", "Contar", "Desactivar". The three are read whole, on
-  one line, none cut or over another.
+- The pane's buttons are in two rows, from left to right: above, "Contar" and "Registrar salida"; below,
+  "Editar", filled and wide, and "Desactivar". The four are read whole, each on one line, none cut or over
+  another.
 - The dialog is titled "Contar stock" and says "Gaseosa Guaraná 1.5L · Stock actual: 8 unidades".
 - It has the field "Unidades contadas", empty, and the buttons "Cancelar" and "Guardar". No difference is
   shown, and nothing mentions packs.

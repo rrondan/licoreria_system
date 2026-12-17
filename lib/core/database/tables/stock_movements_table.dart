@@ -44,8 +44,10 @@ class StockMovementsTable extends Table with AuditedTable {
 
   IntColumn get packagingQuantity => integer().nullable()();
 
-  /// Céntimos. Present on `purchase`, which is the only type that recomputes the
-  /// weighted average cost (BR-61).
+  /// Céntimos. Present on `purchase`, the only type that recomputes the weighted
+  /// average cost (BR-61), and on `shrinkage`, `own_use` and
+  /// `external_withdrawal`, as a snapshot of `products.average_cost` when the
+  /// goods left (BR-62). 0 is a cost not known yet.
   IntColumn get baseUnitCost => integer().nullable()();
 
   TextColumn get referenceType => text().nullable()();

@@ -14,11 +14,13 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session.dart
 import 'package:licoreria_system/features/cash/domain/entities/cash_session_status.dart';
 
 /// The open cash session and the movements written into it — shared by the
-/// cash, sales and customers features.
+/// cash, sales, customers and catalog features.
 ///
-/// **Why this sits in `core/`.** Two features write into the session: cash
-/// records withdrawals and deposits, and a sale records its `sale` movement
-/// inside its own transaction (BR-71). A feature cannot import another
+/// **Why this sits in `core/`.** Four features write into the session: cash
+/// records withdrawals and deposits, and the others record a movement inside
+/// their own transaction: a sale its `sale` (BR-71), a tab payment made in cash
+/// its `tab_payment` (BR-81), and a stock exit that was paid its
+/// `external_withdrawal` (BR-63). A feature cannot import another
 /// (CLAUDE.md, Architecture), so the sales datasource once kept a copy of the
 /// insert in raw SQL, of its outbox payload and of the open-session lookup
 /// (PR #10 review, suggestion 2) — the duplication D11 had just closed for the
@@ -27,12 +29,13 @@ import 'package:licoreria_system/features/cash/domain/entities/cash_session_stat
 ///
 /// It reads the cash feature's row classes, as `AppDatabase` does: they are the
 /// tables' `@UseRowClass` types (ADR-0023). A feature still never imports
-/// another; the sales datasource only calls this.
+/// another; the other datasources only call this.
 ///
 /// Rules stay with their feature: this checks nothing and raises nothing. The
 /// cash datasource refuses BR-70, BR-76 and BR-77; the sales one BR-20,
 /// BR-24, BR-76 and, for a void, BR-77; the customers one the same for a tab
-/// payment. Called inside a caller's transaction, every write joins it.
+/// payment; the catalog one BR-20 and BR-76 for a paid stock exit. Called
+/// inside a caller's transaction, every write joins it.
 @lazySingleton
 class CashSessionLocalDataSource extends BaseLocalDataSource {
   const CashSessionLocalDataSource(super.database, this._clock, this._outbox);
@@ -211,6 +214,24 @@ class CashSessionLocalDataSource extends BaseLocalDataSource {
     occurredAt: occurredAt,
     reason: reason,
     saleId: saleId,
+  );
+
+  /// The cash paid for goods handed out away from the counter, entering the
+  /// drawer (BR-63). [reason] is the stock exit's, which INV-16 requires on
+  /// this type.
+  Future<void> recordExternalWithdrawal({
+    required String sessionId,
+    required int amount,
+    required String reason,
+    required String userId,
+    required int occurredAt,
+  }) => recordMovement(
+    sessionId: sessionId,
+    type: CashMovementType.externalWithdrawal,
+    amount: amount,
+    userId: userId,
+    occurredAt: occurredAt,
+    reason: reason,
   );
 
   /// Tab payment [tabMovementId], made in cash, entering the drawer (BR-81).

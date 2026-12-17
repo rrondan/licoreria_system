@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 Current phase: **1 — Usable catalog, merged to `main` 2026-12-09 (PR #1).** Its follow-up,
 `catalog/returnable-unflag-and-retry` (PR #2: D6.1 and the retry on a failed load), was merged the
 same day, and so was `design/cusco-visual-identity` (PR #3): the Cusco visual identity (ADR-0037)
@@ -42,9 +42,12 @@ merchandise intake (F5)**, merged on 2026-12-16 (PR #37, `f0443fb`): a purchase 
 Compras, which brings the stock in as movements and recomputes the weighted average cost, with the assistant
 recording one only with the administrator's PIN typed on the spot (BR-115). No schema change. Open question 12 is
 closed with it. Its timed QA case waits for the barcode scanner, which arrives 2026-12-27. **Step 2, the suppliers
-(BR-127)**, is written on `phase-4/suppliers`, not yet merged: registered and edited by the administrator in
+(BR-127), was merged on 2026-12-17** (PR #38, `32441c4`): registered and edited by the administrator in
 "Proveedores", a sub-screen of Compras, and chosen, optionally, on the purchase. No schema change. D3 is closed
-with it. See "Phase 4, in steps" and "Next concrete step".
+with it, and its audit left D32. **Step 3, the stock exits (BR-62, BR-63)**, is written on
+`phase-4/stock-adjustments`, not yet merged: "Registrar salida" in the catalog's detail pane records shrinkage, own
+use or an external withdrawal, with a reason and, if an external withdrawal was paid in cash, its money in Caja. No
+schema change. See "Phase 4, in steps" and "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -603,19 +606,19 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Eighteen findings are open: D4 (partially closed this session), D6
+Nineteen findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
 D11, narrowed the same day by the sales screen), D15 (opened 2026-12-11 by the PR #11 re-audit,
 a test name), D16 (opened 2026-12-12 by the PR #17 audit, the architecture check), D17 (opened the
 same day by the PR #19 audit and the Boleta's QA, two of its three rows closed by the tab) and D20
-(opened the same day by the tab's QA, two screen details), and eight opened since: D21 (2026-12-12, "Olvidé mi
+(opened the same day by the tab's QA, two screen details), and nine opened since: D21 (2026-12-12, "Olvidé mi
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
 second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), D30 (2026-12-16, by the PR #37
-audit, a constructor for tests in `lib/`) and D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
-supplier). D3, open since Phase 0, was closed on 2026-12-16 by BR-127, on
-`phase-4/suppliers`. D18 and D19 were opened and closed on
+audit, a constructor for tests in `lib/`), D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
+supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers). D3, open since Phase 0, was closed on
+2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
@@ -623,7 +626,8 @@ by the forms and the outbox pull requests; D10 and D14 were closed on 2026-12-10
 screen. The count said five until 2026-12-10, then six, then nine, then eight, then nine again,
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
-sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31. D1 and
+sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
+then nineteen with D32. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1045,8 +1049,35 @@ It is what the spec of the suppliers asks for, in its notes ("choosing a supplie
 search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
 "Empaques", since the QA of merchandise intake.
 
+**The catalog has the same gap**, noticed by the QA of the stock exits the same day. After "Registrar salida" or "Contar",
+opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
+scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
+
 **Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
-keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is.
+keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is. The same
+decision covers the catalog's two dialogs.
+
+### D32 — What the audit of PR #38 suggested and was left — opened 2026-12-17
+
+It found nothing blocking, and its seven suggestions hold. Suggestions 1, 3 and 7 were taken with the stock exits;
+see Decisions made, 2026-12-17. The other four are here, in the audit's order. They were read in the code: none was
+seen failing, and the owner left them for after the merge.
+
+| # | What | Closes with |
+|---|---|---|
+| D32.1 | **The refusal stays after choosing another supplier.** When a purchase is refused with "Ese proveedor ya no está. Elige otro o «Sin proveedor».", choosing another one leaves the red text beside a valid choice until she edits a line, searches or records again (`purchase_bloc.dart`, `_onSupplierChosen`). It cannot happen today: nothing in the app deletes a supplier. | Clearing `message` there, also when the list had already cleared the choice, and a bloc test of what follows the refusal. |
+| D32.2 | **The supplier's outbox payload does not carry `deletedAt`** (`purchases_outbox_serializer.dart`, `supplier`), though the class promises every column and the other two payloads of the file have it. It follows `docs/specs/suppliers.md`, which lists seven fields, and loses nothing today. Once a supplier can be deleted, its payload would not say so. | Adding it before anything deletes a supplier, with that requirement of the spec amended and the payload's tests. |
+| D32.3 | **The supplier dialog closes as if it had saved when a read fails during the save.** The bloc leaves `SuppliersReady`, the page answers `null` (`suppliers_page.dart`, `_send`), and a refusal that arrives later is dropped (`suppliers_bloc.dart`, `_onSupplierSubmitted`). "Nuevo proveedor" on the purchase has the same gap when the catalog fails to read (`purchase_page.dart`, `_sendSupplier`). It needs a local read to fail in that short moment. | Keeping the screen when a read fails, as the cash and customers blocs do, and a test of each. |
+| D32.4 | **Test data that cannot exist.** `suppliers_bloc_test.dart` saves "Bebidas Ándinas" with the RUC that another supplier of the same list has, which INV-26 refuses. `suppliers_local_data_source_test.dart` inserts a purchase with no lines and a total of 0, which the app does not record. Neither hides a bug that was found. | A RUC of its own, and a purchase with a line and its total. |
+
+### D33 — Discarding a purchase of one line says "Se pierden sus 1 líneas." — opened 2026-12-17
+
+The QA run of the stock exits noticed it; the question was the same in merchandise intake. `docs/specs/merchandise-intake.md`
+approved one text with `{n}`, so it is not a defect of the build
+(`lib/features/purchases/constants/purchases_strings.dart:195`). It only reads wrong in Spanish.
+
+**Closes with:** a singular text, with the spec's table and C10 of `docs/qa/merchandise-intake.md` amended, in the next
+change to Compras.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1067,17 +1098,35 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    that predates it, recorded as D29. **That timed case waits for the barcode scanner, which arrives 2026-12-27;
    until it is timed, the exit criterion is not met.**
    *Until 2026-12-16 this step read "On `phase-4/merchandise-intake`, written, not yet merged."*
-2. **Suppliers** (BR-127). Choosing one on a purchase comes with it. **Written on `phase-4/suppliers`**, not yet
-   merged. No schema change. QA cases in `docs/qa/suppliers.md`. It closes D3.
+2. **Suppliers** (BR-127). Choosing one on a purchase comes with it. **Merged on 2026-12-17** (PR #38, `32441c4`).
+   No schema change. QA cases in `docs/qa/suppliers.md`, which ran before the merge. It closes D3, and its audit left
+   D32.
+   *Until 2026-12-17 this step read "Written on `phase-4/suppliers`, not yet merged."*
    *Until 2026-12-16 this step read "Choosing one on a purchase comes with it; until then every purchase stores
    `supplier_id` NULL."*
-3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63).
-4. **The restocking panel** by reorder level (BR-64).
-
-**Still to place: the empties handed to the supplier.** A purchase records the contents only, and nothing makes the
-stock of empties go down (item 10 of "Rules not yet decided"). It becomes a step of its own, or part of step 3.
+3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63). **Written on
+   `phase-4/stock-adjustments`**, not yet merged. No schema change. The adjustment is the count, merged in Phase 3
+   (BR-65), so the step adds the other three. Its 13 QA cases, in
+   `docs/qa/stock-adjustments.md`, passed on 2026-12-17.
+4. **The empties handed to the supplier**, on the purchase. A purchase records the contents only, and nothing makes
+   the stock of empties go down (item 10 of "Rules not yet decided").
+   *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
+   its own, or part of step 3."*
+5. **The restocking panel** by reorder level (BR-64). *It was step 4 until 2026-12-17.*
 
 ## Next concrete step
+
+**Audit and merge `phase-4/stock-adjustments`.** Its 13 QA cases (`docs/qa/stock-adjustments.md`) passed on 2026-12-17, at
+`a499431`, across two runs of the same code: in the first, the app did not get the keys of three cases, which were run again
+on new data. It is step 3 of Phase 4, see above: the stock exits (BR-62, BR-63), recorded by the administrator with
+"Registrar salida" in the catalog's detail pane. No schema change. Step 4, the empties handed to the supplier, comes
+after it. **Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner
+arrives, on 2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
+
+**Done 2026-12-17:** the step this section asked for before, "audit and merge `phase-4/suppliers`, then walk its QA
+cases", except the timed case, which still waits for the scanner. PR #38 was merged into `main` as `32441c4`. Its
+QA ran on 2026-12-17, before the merge and not after it: the six cases passed, across two runs of the same code. Step
+3, the stock exits, was written the same day on `phase-4/stock-adjustments`. That step's text is kept below.
 
 **Audit and merge `phase-4/suppliers`, then walk its QA cases (`docs/qa/suppliers.md`).** It is step 2 of Phase 4,
 see above: the suppliers (BR-127), registered and edited by the administrator in "Proveedores", a sub-screen of
@@ -1318,6 +1367,47 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-17 — The stock exits: thirteen questions answered
+
+**Closed, because merchandise that left without a sale could only be counted away**: the stock ended up right and the
+cause was lost, so nobody could tell a broken bottle from one that was drunk or one that is missing. The project
+owner approved `docs/specs/stock-adjustments.md` on 2026-12-17, step 3 of Phase 4, written on
+`phase-4/stock-adjustments`. No migration: both movement tables accept these types since v1.
+
+1. **Who and where: the administrator only, from the product in the catalog**, with "Registrar salida" beside
+   "Contar", one product at a time. An exit can hide a shortfall, as a count can, and `stock_movements` has no user:
+   letting the assistant record one would need a migration to say who did it. The pane's buttons go in two rows, a
+   dated amendment of ADR-0038.
+2. **What: shrinkage, own use and external withdrawal**, with no manual adjustment, since the count already is the
+   adjustment (BR-65). The three together are a "salida de stock", `StockExit`, in the glossary and the lexicon.
+3. **How much: units only, and active products only**, as the count. **More than there is warns and is allowed**, as a
+   sale is (BR-23).
+4. **The money of an external withdrawal is cash, optional, and needs today's open session**; with nothing paid, no
+   session is needed. Only cash enters the drawer (BR-71), and a cash movement belongs to a session. It has a line of
+   its own in Caja and on the closing summary.
+5. **Each exit keeps the product's average cost of that moment.** Not stored now, what the losses cost could never be
+   known later, and a report never reads today's cost for something past (BR-104).
+6. **An exit recorded wrong is not voided yet**: voiding needs a list of exits to void from. A count corrects the
+   stock, and a withdrawal in Caja the cash. It is item 11 of "Rules not yet decided".
+7. **The empties handed to the supplier are a step of their own, right after this one, on the purchase**: they leave
+   when the purchase arrives, not as a loose exit. This closes what "Phase 4, in steps" had still to place. How the
+   purchase records them stays open, as item 10 of "Rules not yet decided".
+8. **The count's dialog is fixed with the exit's.** Another operation of the catalog that ended during a save, such as
+   a barcode lookup, could close it as if it had saved, or drop a refusal. Both dialogs wait for the same state, so one
+   fix covers the two.
+9. **A screen detail the spec does not decide** follows a design, or the closest screen of the app, and the builder
+   lists every such choice as an assumption for the owner to check; one that changes what a user can do, the data or a
+   business rule is a question for the owner.
+10. **What the audit of PR #38 left goes in with this step**, since a change to that pull request would have needed
+    another audit. It found nothing blocking and made seven suggestions, and all hold. Three are taken here: the
+    uniqueness of the suppliers is an invariant, **INV-26**, checked in code and named by its two tests; BR-110's list
+    names registering and editing a supplier; and "Next concrete step" says that the suppliers' QA ran before the
+    merge. The other four are D32.
+
+The rules are written into BR-62, BR-63, BR-74 and BR-110, `stock_movements` in `01-data-model.md`, F8, and "Closing
+summary layout" in `docs/hardware/escpos-printer.md`. The thirteen questions, with their reasons, are in the spec's
+"Decisions".
 
 ### 2026-12-16 — The suppliers: seven questions answered (D3 closed)
 

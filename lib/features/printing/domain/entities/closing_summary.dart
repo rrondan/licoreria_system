@@ -53,6 +53,9 @@ sealed class ClosingSummary with _$ClosingSummary {
 
     /// Each with its reason, as stored (decided 2026-12-11).
     required List<ClosingMovement> cashDeposits,
+
+    /// The cash of the goods paid for as they left with no sale (BR-63).
+    required List<ClosingMovement> externalWithdrawals,
     required List<ClosingMovement> withdrawals,
 
     /// Cash given for empties with no purchase (BR-34), negative.
@@ -87,7 +90,8 @@ sealed class ClosingSummary with _$ClosingSummary {
       tabPayments.fold(0, (total, payment) => total + payment.amount);
 }
 
-/// A withdrawal or a cash deposit: its reason and its signed amount.
+/// A cash deposit, an external withdrawal or a withdrawal: its reason and its
+/// signed amount.
 @freezed
 sealed class ClosingMovement with _$ClosingMovement {
   const factory ClosingMovement({required String reason, required int amount}) =

@@ -400,6 +400,12 @@ Merchandise consumed by the shopkeeper or her family. Leaves stock with no sale 
 Merchandise handed to a third party away from the counter. May or may not generate cash income.
 → `externalWithdrawal`
 
+**Stock exit** — *"salida de stock"*
+Merchandise that leaves the store without a sale: shrinkage, own use or an external withdrawal, the
+three together (BR-62). A count is not one (BR-65), and neither is a *"retiro"*, which is cash
+leaving the drawer (`withdrawal`). Added 2026-12-17.
+→ `StockExit` (`StockExitType`, `recordStockExit`)
+
 **Opening stock** — *"inventario inicial"*
 The movement that loads holdings for the first time, when the system goes live. Its own type, not
 an `adjustment`, so the first count is never confused with a later correction.

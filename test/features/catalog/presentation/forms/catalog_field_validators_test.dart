@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 void main() {
@@ -108,6 +109,7 @@ void main() {
     for (final message in [
       CatalogFieldValidators.price('1.526')!,
       CatalogFieldValidators.surcharge('1.526')!,
+      CatalogFieldValidators.exitAmount('1.526')!,
     ]) {
       final examples = RegExp(r'\d[\d,.]*\d')
           .allMatches(message)
@@ -127,5 +129,58 @@ void main() {
     }
     expect(CatalogFieldValidators.countedUnits('0'), isNull);
     expect(CatalogFieldValidators.countedUnits('99999'), isNull);
+  });
+
+  test('BR-62: an exit says its type', () {
+    expect(
+      CatalogFieldValidators.exitType(null),
+      CatalogStrings.validationExitTypeRequired,
+    );
+    for (final type in StockExitType.values) {
+      expect(CatalogFieldValidators.exitType(type), isNull);
+    }
+  });
+
+  test('BR-62: the units of an exit are a whole number from 1 to 99,999', () {
+    for (final text in [null, '', '0', '100000', '-1', '1.5', '+3']) {
+      expect(
+        CatalogFieldValidators.exitUnits(text),
+        CatalogStrings.validationExitUnitsInvalid,
+        reason: '$text',
+      );
+    }
+    expect(CatalogFieldValidators.exitUnits('1'), isNull);
+    expect(CatalogFieldValidators.exitUnits('99999'), isNull);
+  });
+
+  test('BR-62: an exit says why', () {
+    for (final text in [null, '', '   ']) {
+      expect(
+        CatalogFieldValidators.exitReason(text),
+        CatalogStrings.validationExitReasonRequired,
+      );
+    }
+    expect(CatalogFieldValidators.exitReason('Se rompió'), isNull);
+  });
+
+  test('BR-63, BR-120: what was paid may be empty, and is an amount over zero '
+      'when typed', () {
+    for (final text in [null, '', '  ', '12.50', '1,526.50', '0.01']) {
+      expect(CatalogFieldValidators.exitAmount(text), isNull, reason: '$text');
+    }
+    for (final text in ['1.526', '.', '12.50.1']) {
+      expect(
+        CatalogFieldValidators.exitAmount(text),
+        CatalogStrings.validationExitAmountInvalid,
+        reason: text,
+      );
+    }
+    for (final text in ['0', '0.00']) {
+      expect(
+        CatalogFieldValidators.exitAmount(text),
+        CatalogStrings.validationExitAmountZero,
+        reason: text,
+      );
+    }
   });
 }

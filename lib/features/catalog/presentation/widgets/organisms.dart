@@ -19,4 +19,5 @@ export 'organisms/packaging_dialog.dart';
 export 'organisms/packagings_table.dart';
 export 'organisms/quick_add_form.dart';
 export 'organisms/returnable_links_panel.dart';
+export 'organisms/stock_exit_dialog.dart';
 export 'organisms/stocktake_dialog.dart';

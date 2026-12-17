@@ -330,10 +330,32 @@ Decided by the project owner on 2026-12-16 (spec merchandise-intake):
 **BR-62 — Shrinkage, adjustment, own use and external withdrawal require a reason.**
 Nothing is recorded without a written reason. These are the ways to reduce stock without a sale,
 and the ones that lend themselves to covering shortfalls.
+Decided by the project owner on 2026-12-17 (spec stock-adjustments), for shrinkage, own use and
+external withdrawal, the three stock exits:
+- **Only the administrator records one** (BR-110), from the product in the catalog, beside "Contar",
+  one product at a time: an exit can hide a shortfall, as a count can (BR-65).
+- **There is no manual adjustment.** The count is the adjustment (BR-65).
+- **In units, from 1 to 99,999**, never in packs, and **only of an active product**, as the count. An
+  inactive one is reactivated first.
+- **More units than there are warns and is allowed**, as a sale is (BR-23): negative stock says that
+  goods came in unrecorded.
+- **Each exit keeps the product's average cost of that moment** (`base_unit_cost`), 0 when it has no
+  cost yet (BR-61), so what left without a sale (BR-104) can be valued later without reading today's
+  cost. The average cost itself does not change.
+- **An exit is not voided or edited yet** (item 11 of "Rules not yet decided"). A count corrects the
+  stock, and a withdrawal in Caja the cash, if there was any. The wrong exit stays in the records.
 
 **BR-63 — Own use and external withdrawal are distinct types.**
 `own_use`: consumed by the shopkeeper or her family; no money comes in.
 `external_withdrawal`: handed to a third party; may optionally generate a cash inflow.
+Decided by the project owner on 2026-12-17 (spec stock-adjustments):
+- **The inflow is cash only, and optional.** Only cash enters the drawer (BR-71); a payment by Yape,
+  Plin or card, or on a tab, has nowhere to be recorded yet. Left empty, nothing was paid; typed, it
+  is more than zero.
+- **It is a cash movement of its own type**, `external_withdrawal`, with the exit's reason, written
+  with the stock movement in one transaction: both are recorded or neither is.
+- **It needs the open session of today's business day** (BR-20, BR-76). Without one, the whole exit is
+  refused and nothing is written. With nothing paid, no exit needs a session.
 
 **BR-64 — Reorder level alert.**
 An active product with `current_stock <= reorder_level` appears in the restocking panel.
@@ -407,6 +429,11 @@ Decided by the developer on 2026-12-12, with the tab:
 - **What customers paid of their tabs prints apart, by method**, without the voided payments, and
   only when there was any. It is not a sale of the day (BR-81). Its cash has a line of its own in
   the drawer's sum.
+
+Decided by the project owner on 2026-12-17 (spec stock-adjustments):
+- **The external withdrawals paid in cash print under "Salidas externas"** (BR-63), between the cash
+  deposits and the withdrawals: their total, and under it each one with its reason. The line prints
+  only when there was one.
 
 **BR-75 — After signing in with no open session, the app offers to open one.**
 Decided by the shopkeeper on 2026-12-10. F6 says the system asks for the opening float on start;
@@ -556,7 +583,11 @@ The shopkeeper is the administrator and can do everything. The assistant can do 
   Decided by the developer on 2026-12-11: it is a setting of the PC, like the users;
 - correct the store's data (BR-121);
 - see the backups or make one by hand (BR-126);
-- count a product's stock (BR-65). Decided by the project owner on 2026-12-14.
+- count a product's stock (BR-65). Decided by the project owner on 2026-12-14;
+- register or edit a supplier (BR-127). Decided by the project owner on 2026-12-16; this list left it
+  out until 2026-12-17 (PR #38 audit);
+- record a stock exit: shrinkage, own use or an external withdrawal (BR-62). Decided by the project
+  owner on 2026-12-17.
 
 They **can** sell, void **a sale of their own** from the current session (BR-24), record withdrawals
 and cash deposits, and open and close the cash session. "Their own" was decided by the developer on
@@ -817,5 +848,13 @@ with no rule of its own.
    is not.
 10. Does a purchase move the empties handed to the supplier? Added 2026-12-16 (spec
     merchandise-intake). Today a purchase records the contents only: no stock of an empty moves, and
-    nothing makes the stock of empties go down. It becomes a step of its own in Phase 4, or part of
-    the step for shrinkage and adjustments.
+    nothing makes the stock of empties go down. **Placed 2026-12-17**, by the project owner (spec
+    stock-adjustments): it is a step of its own in Phase 4, right after the stock exits, and it goes
+    on the purchase, because the empties leave when the purchase arrives, not as a loose exit. How
+    the purchase records them is still to decide. *Until then this item ended "It becomes a step of
+    its own in Phase 4, or part of the step for shrinkage and adjustments."*
+11. How is a stock exit recorded wrong undone? Added 2026-12-17 (spec stock-adjustments). There is no
+    void and no edit of a shrinkage, an own use or an external withdrawal yet: voiding one needs a
+    list of exits to void from, and the catalog has no history of movements. Meanwhile the stock is
+    corrected with a count (BR-65), and the cash, if there was any, with a withdrawal (BR-73); the
+    wrong exit stays in the records.

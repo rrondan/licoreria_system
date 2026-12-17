@@ -17,15 +17,17 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/organisms
 /// made every product a tall card before are shown here, for one product at a
 /// time.
 ///
-/// The actions are at the bottom, always in the same place: Editar, the common
-/// one, wide and filled; beside it, outlined, Contar (an active product) and
-/// Desactivar.
+/// The actions are at the bottom, always in the same place, in two rows. Above,
+/// outlined, what is done to the stock of an active product: Contar and
+/// Registrar salida. Below, Editar, the common one, wide and filled, and
+/// beside it Desactivar or Reactivar.
 class CatalogDetailPane extends StatelessWidget {
   const CatalogDetailPane({
     required this.entry,
     required this.categoryName,
     this.onEdit,
     this.onCount,
+    this.onRecordExit,
     this.onToggleActive,
     super.key,
   });
@@ -40,6 +42,9 @@ class CatalogDetailPane extends StatelessWidget {
 
   /// The stocktake of the product (BR-65), offered while it is active.
   final VoidCallback? onCount;
+
+  /// A stock exit of the product (BR-62), offered while it is active.
+  final VoidCallback? onRecordExit;
   final ValueChanged<bool>? onToggleActive;
 
   @override
@@ -67,6 +72,7 @@ class CatalogDetailPane extends StatelessWidget {
             categoryName: categoryName,
             onEdit: onEdit,
             onCount: onCount,
+            onRecordExit: onRecordExit,
             onToggleActive: onToggleActive,
           ),
         },
@@ -81,6 +87,7 @@ class _Detail extends StatelessWidget {
     required this.categoryName,
     required this.onEdit,
     required this.onCount,
+    required this.onRecordExit,
     required this.onToggleActive,
   });
 
@@ -88,12 +95,48 @@ class _Detail extends StatelessWidget {
   final String categoryName;
   final VoidCallback? onEdit;
   final VoidCallback? onCount;
+  final VoidCallback? onRecordExit;
   final ValueChanged<bool>? onToggleActive;
 
   @override
   Widget build(BuildContext context) {
     final product = entry.product;
-    final count = product.isActive ? onCount : null;
+    final stockActions = [
+      if (product.isActive) ...[
+        if (onCount case final count?)
+          Expanded(
+            child: OutlinedButton(
+              onPressed: count,
+              child: const Text(CatalogStrings.countProduct),
+            ),
+          ),
+        if (onRecordExit case final recordExit?)
+          Expanded(
+            child: OutlinedButton(
+              onPressed: recordExit,
+              child: const Text(CatalogStrings.recordStockExit),
+            ),
+          ),
+      ],
+    ];
+    final productActions = [
+      if (onEdit case final edit?)
+        Expanded(
+          child: FilledButton(
+            onPressed: edit,
+            child: const Text(CatalogStrings.editProduct),
+          ),
+        ),
+      if (onToggleActive case final toggle?)
+        OutlinedButton(
+          onPressed: () => toggle(!product.isActive),
+          child: Text(
+            product.isActive
+                ? CatalogStrings.deactivateProduct
+                : CatalogStrings.reactivateProduct,
+          ),
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,37 +187,17 @@ class _Detail extends StatelessWidget {
             ],
           ),
         ),
-        if (onEdit != null || count != null || onToggleActive != null) ...[
+        if (stockActions.isNotEmpty || productActions.isNotEmpty) ...[
           const Divider(),
           Padding(
             padding: AppSpacing.paddingLg,
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.md,
               children: [
-                if (onEdit case final edit?)
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: edit,
-                      child: const Text(CatalogStrings.editProduct),
-                    ),
-                  ),
-                if (onEdit != null && (count != null || onToggleActive != null))
-                  AppSpacing.horizontalMd,
-                if (count != null) ...[
-                  OutlinedButton(
-                    onPressed: count,
-                    child: const Text(CatalogStrings.countProduct),
-                  ),
-                  if (onToggleActive != null) AppSpacing.horizontalMd,
-                ],
-                if (onToggleActive case final toggle?)
-                  OutlinedButton(
-                    onPressed: () => toggle(!product.isActive),
-                    child: Text(
-                      product.isActive
-                          ? CatalogStrings.deactivateProduct
-                          : CatalogStrings.reactivateProduct,
-                    ),
-                  ),
+                for (final actions in [stockActions, productActions])
+                  if (actions.isNotEmpty)
+                    Row(spacing: AppSpacing.md, children: actions),
               ],
             ),
           ),

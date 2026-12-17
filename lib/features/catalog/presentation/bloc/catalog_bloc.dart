@@ -9,7 +9,9 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 
@@ -23,17 +25,22 @@ part 'catalog_state.dart';
 /// shortcut: ADR-0007 rule 4 and prohibition 8 say a use case has to validate,
 /// orchestrate or apply a business rule, and that a body reading
 /// `return _repository.x(params.y)` is not one. Listing and filtering do neither.
-/// Its commands, deactivating a product and counting its stock, go through
-/// [SetProductActiveUseCase] and [RecordStocktakeUseCase], which check the
-/// role (BR-113, PR #5 review B1).
+/// Its commands, deactivating a product, counting its stock and recording a
+/// stock exit, go through [SetProductActiveUseCase], [RecordStocktakeUseCase]
+/// and [RecordStockExitUseCase], which check the role (BR-113, PR #5 review
+/// B1).
 ///
 /// Registered as a **factory** (ADR-0005 rule 3), so reopening the screen never
 /// inherits the previous instance's state — the hardest bug to diagnose in a
 /// register app.
 @injectable
 class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
-  CatalogBloc(this._repository, this._setProductActive, this._recordStocktake)
-    : super(const CatalogState.loading()) {
+  CatalogBloc(
+    this._repository,
+    this._setProductActive,
+    this._recordStocktake,
+    this._recordStockExit,
+  ) : super(const CatalogState.loading()) {
     // Typed handlers — ADR-0002 rule 3. A single `on<CatalogEvent>` with an
     // `event.when(...)` inside is forbidden; two BLoCs in the reference project did
     // that and the two styles coexisted from then on.
@@ -48,11 +55,13 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     on<CatalogSearchCleared>(_onSearchCleared);
     on<CatalogProductActiveToggled>(_onProductActiveToggled);
     on<CatalogStocktakeSubmitted>(_onStocktakeSubmitted);
+    on<CatalogStockExitSubmitted>(_onStockExitSubmitted);
   }
 
   final CatalogRepository _repository;
   final SetProductActiveUseCase _setProductActive;
   final RecordStocktakeUseCase _recordStocktake;
+  final RecordStockExitUseCase _recordStockExit;
 
   StreamSubscription<List<ProductWithPackagings>>? _subscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
@@ -85,6 +94,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         filter: state.currentFilter,
         selectedProductId: state.currentSelectedProductId,
         isSavingCount: state.isSavingCount,
+        countError: state.countError,
       ),
       // A write re-emitted the catalog: the chip and the term stay put, and
       // so does the selected row while it is still in view. A lookup's notice
@@ -221,6 +231,8 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
                   })
                 : CatalogStrings.barcodeFound,
             notFoundBarcode: data == null ? barcode : null,
+            isSavingCount: state.isSavingCount,
+            countError: state.countError,
           ),
         );
       case Error(:final error):
@@ -236,6 +248,8 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
             products: state.allProducts,
             categories: _latestCategories,
             selectedProductId: state.currentSelectedProductId,
+            isSavingCount: state.isSavingCount,
+            countError: state.countError,
           ),
         );
     }
@@ -251,6 +265,8 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         categories: _latestCategories,
         filter: state.currentFilter,
         selectedProductId: state.currentSelectedProductId,
+        isSavingCount: state.isSavingCount,
+        countError: state.countError,
       ),
     );
   }
@@ -277,12 +293,15 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
           searchTerm: state.currentSearchTerm,
           filter: state.currentFilter,
           selectedProductId: state.currentSelectedProductId,
+          isSavingCount: state.isSavingCount,
+          countError: state.countError,
         ),
       );
     }
   }
 
-  /// BR-65. The dialog that sent it waits for `isSavingCount` to end: a
+  /// BR-65. The dialog that sent it waits for `isSavingCount` to end, so no
+  /// other operation may end it or drop `countError` (ADR-0039): a
   /// refusal is its to show, so it stays off the screen behind.
   Future<void> _onStocktakeSubmitted(
     CatalogStocktakeSubmitted event,
@@ -298,31 +317,80 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     switch (result) {
       case Success(:final data):
         emit(
-          CatalogState.ready(
-            products: state.allProducts,
-            categories: _latestCategories,
-            searchTerm: state.currentSearchTerm,
-            filter: state.currentFilter,
-            selectedProductId: state.currentSelectedProductId,
-            notice: AppStrings.replace(
-              data == 0
-                  ? CatalogStrings.stocktakeUnchanged
-                  : CatalogStrings.stocktakeSaved,
-              {
-                'name': event.productName,
-                'count': Money.formatQuantity(event.countedUnits),
-              },
-            ),
-            countedStock: (
-              productId: event.productId,
-              units: event.countedUnits,
-            ),
+          _saved(
+            data == 0
+                ? CatalogStrings.stocktakeUnchanged
+                : CatalogStrings.stocktakeSaved,
+            productId: event.productId,
+            productName: event.productName,
+            units: event.countedUnits,
           ),
         );
       case Error(:final error):
         emit(_counting(isSaving: false, error: error.message));
     }
   }
+
+  /// BR-62, BR-63. Its dialog waits as the count's does. The stock it says is
+  /// the one the transaction left, not the one on screen less what went out.
+  Future<void> _onStockExitSubmitted(
+    CatalogStockExitSubmitted event,
+    Emitter<CatalogState> emit,
+  ) async {
+    emit(_counting(isSaving: true));
+    // Only an external withdrawal is paid for (BR-63).
+    final paid = event.type == StockExitType.externalWithdrawal
+        ? event.amount
+        : null;
+    final result = await _recordStockExit(
+      RecordStockExitParams(
+        productId: event.productId,
+        type: event.type,
+        units: event.units,
+        reason: event.reason,
+        amount: paid,
+      ),
+    );
+    switch (result) {
+      case Success(data: final stock):
+        emit(
+          _saved(
+            [
+              CatalogStrings.stockExitSaved,
+              if (paid != null)
+                AppStrings.replace(CatalogStrings.stockExitCashIn, {
+                  'amount': Money.format(paid),
+                }),
+            ].join(' '),
+            productId: event.productId,
+            productName: event.productName,
+            units: stock,
+          ),
+        );
+      case Error(:final error):
+        emit(_counting(isSaving: false, error: error.message));
+    }
+  }
+
+  /// A count or an exit was recorded: [notice] says that the product has
+  /// [units] now, until that stops being true.
+  CatalogState _saved(
+    String notice, {
+    required String productId,
+    required String productName,
+    required int units,
+  }) => CatalogState.ready(
+    products: state.allProducts,
+    categories: _latestCategories,
+    searchTerm: state.currentSearchTerm,
+    filter: state.currentFilter,
+    selectedProductId: state.currentSelectedProductId,
+    notice: AppStrings.replace(notice, {
+      'name': productName,
+      'count': Money.formatQuantity(units),
+    }),
+    countedStock: (productId: productId, units: units),
+  );
 
   CatalogState _counting({required bool isSaving, String? error}) =>
       switch (state) {

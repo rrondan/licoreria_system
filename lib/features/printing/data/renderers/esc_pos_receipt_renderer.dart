@@ -266,6 +266,12 @@ class EscPosReceiptRenderer {
     }
     out.line(_pair(PrintingStrings.closeVoids, _amount(summary.voids)));
     group(PrintingStrings.closeCashDeposits, summary.cashDeposits);
+    if (summary.externalWithdrawals.isNotEmpty) {
+      group(
+        PrintingStrings.closeExternalWithdrawals,
+        summary.externalWithdrawals,
+      );
+    }
     group(PrintingStrings.closeWithdrawals, summary.withdrawals);
     out.line(
       _pair(PrintingStrings.closeRefunds, _amount(summary.returnableRefunds)),

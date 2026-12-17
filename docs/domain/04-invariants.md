@@ -405,20 +405,40 @@ way past the administrator.
 
 ---
 
+## Suppliers
+
+### INV-26 — No two suppliers not deleted share a name or a RUC
+
+**Mechanism:** code in a transaction (BR-127)
+
+Not an index, because the name is compared ignoring case, accents and the spaces around it, and that
+comparison is made in Dart. The suppliers datasource checks the name and the RUC inside the same
+transaction as the save, whatever its caller checked, and leaves out the supplier being edited. It
+refuses with `AppError.business`, and nothing is written.
+
+Catalogued on 2026-12-17, decided by the project owner after the audit of PR #38 found the rule in the
+data model and not here. The check and its two tests are from 2026-12-16; the tests gained the name.
+
+**Test:** `INV-26, BR-127: a name already used, ignoring case, accents and the spaces around it, is refused naming the stored one, and nothing is written`
+**Test:** `INV-26, BR-127: a RUC already used is refused naming whose it is, and nothing is written`
+**Phase:** 4
+
+---
+
 ## Summary
 
 | Mechanism | Count |
 |---|---|
 | Row `CHECK` | 9 |
 | Partial unique index | 5 |
-| Code in a transaction | 12 |
+| Code in a transaction | 13 |
 
 INV-08 is counted under both index and code: it is the one invariant split across
 two mechanisms, one clause each, decided at `schemaVersion` 2 (2026-08-16). Every
-other invariant keeps exactly one mechanism, so the three counts above sum to 26
-against 25 invariants — the difference is that split, not an error.
+other invariant keeps exactly one mechanism, so the three counts above sum to 27
+against 26 invariants — the difference is that split, not an error.
 
-**Twelve of twenty-five require code.** That is the set that gets forgotten, and the reason this
+**Thirteen of twenty-six require code.** That is the set that gets forgotten, and the reason this
 document exists.
 
 ## Rules
