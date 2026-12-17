@@ -236,6 +236,58 @@ void main() {
     });
   });
 
+  group('recordExternalWithdrawal — BR-63', () {
+    test('INV-16: should write the cash in, positive, with its reason and '
+        'its outbox row, linked to no sale and no tab payment', () async {
+      // Arrange
+      await openSalesSession(db);
+      final occurredAt = tenAm
+          .subtract(const Duration(minutes: 5))
+          .millisecondsSinceEpoch;
+
+      // Act
+      await dataSource.recordExternalWithdrawal(
+        sessionId: 'session-1',
+        amount: 1250,
+        reason: 'Para la fiesta del vecino',
+        userId: 'user-admin',
+        occurredAt: occurredAt,
+      );
+
+      // Assert
+      final row = await db.select(db.cashMovementsTable).getSingle();
+      expect(row.cashSessionId, 'session-1');
+      expect(row.type, CashMovementType.externalWithdrawal);
+      expect(row.amount, 1250);
+      expect(row.reason, 'Para la fiesta del vecino');
+      expect(row.userId, 'user-admin');
+      expect(row.occurredAt, occurredAt);
+      expect(row.saleId, isNull);
+      expect(row.tabMovementId, isNull);
+      final outbox = await db.select(db.syncOutboxTable).getSingle();
+      expect(outbox.entity, 'cash_movements');
+      expect(outbox.entityId, row.id);
+      expect(outbox.operation, 'insert');
+      expect(jsonDecode(outbox.payload), {
+        'id': row.id,
+        'cashSessionId': 'session-1',
+        'type': 'external_withdrawal',
+        'amount': 1250,
+        'saleId': null,
+        'reason': 'Para la fiesta del vecino',
+        'occurredAt': occurredAt,
+        'userId': 'user-admin',
+        'tabMovementId': null,
+        'createdAt': morning,
+        'updatedAt': morning,
+        'deletedAt': null,
+      });
+      // The drawer holds it (BR-71): the float and what was paid.
+      final session = (await dataSource.openSession())!;
+      expect(await dataSource.expectedCash(session), 5000 + 1250);
+    });
+  });
+
   group('expectedCash — BR-71', () {
     test('should be the opening float plus every movement', () async {
       // Arrange
