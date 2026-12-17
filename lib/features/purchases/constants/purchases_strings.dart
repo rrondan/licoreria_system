@@ -52,6 +52,11 @@ abstract final class PurchasesStrings {
   /// BR-127. `{name}`: the other supplier's, as stored.
   static const String supplierRucTaken = 'Ese RUC ya es de {name}.';
 
+  /// BR-127: the supplier chosen was deleted, or is not there, when the
+  /// purchase records.
+  static const String supplierGone =
+      'Ese proveedor ya no está. Elige otro o «Sin proveedor».';
+
   // ------------------------------------------------------------------ Search
 
   static const String searchHint = 'Escanea una unidad o escribe el nombre';

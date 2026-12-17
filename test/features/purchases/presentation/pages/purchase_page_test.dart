@@ -107,6 +107,7 @@ void main() {
         ],
       ),
     ],
+    supplierName: null,
   );
 
   setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));
@@ -146,6 +147,7 @@ void main() {
         documentNumber: any(named: 'documentNumber'),
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: any(named: 'supplierId'),
       ),
     ).thenAnswer((invocation) async {
       recordedWith = invocation.namedArguments;
@@ -804,6 +806,7 @@ void main() {
           documentNumber: any(named: 'documentNumber'),
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
         ),
       ).thenAnswer(
         (_) async => const Error(

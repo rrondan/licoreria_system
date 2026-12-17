@@ -104,6 +104,7 @@ class RecordPurchaseUseCase
           : number,
       userId: user.id,
       authorizedByUserId: user.isAdmin ? null : authorization!.administratorId,
+      supplierId: params.supplierId,
     );
   }
 
@@ -122,5 +123,9 @@ sealed class RecordPurchaseParams with _$RecordPurchaseParams {
 
     /// The administrator's, when an assistant records; null otherwise.
     required AdministratorAuthorization? authorization,
+
+    /// The supplier chosen, or null for "Sin proveedor" (BR-127). Whether it
+    /// is still there is checked inside the transaction.
+    required String? supplierId,
   }) = _RecordPurchaseParams;
 }

@@ -15,6 +15,10 @@ sealed class RecordedPurchase with _$RecordedPurchase {
 
     /// One per product bought, in the order of their first line.
     required List<PurchasedProduct> products,
+
+    /// The supplier's name as the transaction read it (BR-127), or null with
+    /// none chosen.
+    required String? supplierName,
   }) = _RecordedPurchase;
 }
 

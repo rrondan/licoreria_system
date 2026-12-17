@@ -62,6 +62,7 @@ void main() {
           purchaseId: 'x',
           total: 253000,
           products: [product],
+          supplierName: null,
         ),
       ),
       'Compra registrada · S/ 2,530.00',

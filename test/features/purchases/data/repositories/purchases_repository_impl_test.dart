@@ -7,6 +7,7 @@ import 'package:licoreria_system/features/purchases/data/datasources/purchases_l
 import 'package:licoreria_system/features/purchases/data/repositories/purchases_repository_impl.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/purchases_fixtures.dart';
@@ -65,6 +66,7 @@ void main() {
         documentNumber: any(named: 'documentNumber'),
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: any(named: 'supplierId'),
       ),
     ).thenThrow(refusal);
 
@@ -75,9 +77,43 @@ void main() {
       documentNumber: null,
       userId: 'user-assistant',
       authorizedByUserId: null,
+      supplierId: null,
     );
 
     // Assert
     expect(result.errorOrNull, refusal);
+  });
+
+  test('BR-127: the supplier chosen reaches the transaction', () async {
+    // Arrange
+    const recorded = RecordedPurchase(
+      purchaseId: 'purchase-1',
+      total: 0,
+      products: [],
+      supplierName: 'Distribuidora Demo SAC',
+    );
+    when(
+      () => dataSource.recordPurchase(
+        lines: any(named: 'lines'),
+        documentType: any(named: 'documentType'),
+        documentNumber: any(named: 'documentNumber'),
+        userId: any(named: 'userId'),
+        authorizedByUserId: any(named: 'authorizedByUserId'),
+        supplierId: 'supplier-1',
+      ),
+    ).thenAnswer((_) async => recorded);
+
+    // Act
+    final result = await repository.recordPurchase(
+      lines: const [],
+      documentType: PurchaseDocumentType.none,
+      documentNumber: null,
+      userId: 'user-admin',
+      authorizedByUserId: null,
+      supplierId: 'supplier-1',
+    );
+
+    // Assert
+    expect(result.dataOrNull, recorded);
   });
 }

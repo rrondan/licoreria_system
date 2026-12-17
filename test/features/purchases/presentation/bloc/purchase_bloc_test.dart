@@ -65,6 +65,7 @@ void main() {
     purchaseId: 'purchase-1',
     total: 14400,
     products: [],
+    supplierName: null,
   );
   const panel = PurchaseState.authorizing(
     administratorId: 'user-admin',
@@ -81,6 +82,7 @@ void main() {
         documentType: PurchaseDocumentType.none,
         documentNumber: '',
         authorization: null,
+        supplierId: null,
       ),
     ),
   );

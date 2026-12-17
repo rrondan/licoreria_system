@@ -79,12 +79,14 @@ void main() {
     String? authorizedByUserId,
     PurchaseDocumentType documentType = PurchaseDocumentType.none,
     String? documentNumber,
+    String? supplierId,
   }) => dataSource.recordPurchase(
     lines: lines,
     documentType: documentType,
     documentNumber: documentNumber,
     userId: userId,
     authorizedByUserId: authorizedByUserId,
+    supplierId: supplierId,
   );
 
   Future<({int stock, int cost})> pilsen() async {
@@ -695,6 +697,108 @@ void main() {
       await expectLater(
         () => record([crate()], userId: 'user-assistant'),
         throwsA(isA<AppError>().having((e) => e.code, 'code', 'BR-115')),
+      );
+      await expectNothingWritten();
+    });
+  });
+
+  group('the supplier — BR-127', () {
+    Future<void> insertSupplier({String name = 'Distribuidora Demo SAC'}) =>
+        db.customStatement(
+          'INSERT INTO suppliers (id, created_at, updated_at, name) VALUES '
+          "('supplier-1', 1, 1, '$name')",
+        );
+
+    Future<Map<String, Object?>> purchasePayload() async => jsonDecode(
+      (await (db.select(
+        db.syncOutboxTable,
+      )..where((o) => o.entity.equals('purchases'))).getSingle()).payload,
+    ) as Map<String, Object?>;
+
+    test('the supplier chosen is stored on the purchase and in its outbox '
+        'payload', () async {
+      // Arrange
+      await insertSupplier();
+
+      // Act
+      final recorded = await record([crate()], supplierId: 'supplier-1');
+
+      // Assert
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      expect(purchase.supplierId, 'supplier-1');
+      expect((await purchasePayload())['supplierId'], 'supplier-1');
+      expect(recorded.supplierName, 'Distribuidora Demo SAC');
+    });
+
+    test('with no supplier the purchase stores NULL, and the summary names '
+        'none', () async {
+      // Arrange
+      await insertSupplier();
+
+      // Act
+      final recorded = await record([crate()]);
+
+      // Assert
+      final purchase = await db.select(db.purchasesTable).getSingle();
+      expect(purchase.supplierId, isNull);
+      expect((await purchasePayload())['supplierId'], isNull);
+      expect(recorded.supplierName, isNull);
+    });
+
+    test('the name returned is the one in the table when it records, not '
+        'the one the picker read', () async {
+      // Arrange
+      await insertSupplier();
+      // Renamed after the picker read it, by an edit or a sync.
+      await db.customStatement(
+        "UPDATE suppliers SET name = 'Distribuidora Andina' "
+        "WHERE id = 'supplier-1'",
+      );
+
+      // Act
+      final recorded = await record([crate()], supplierId: 'supplier-1');
+
+      // Assert
+      expect(recorded.supplierName, 'Distribuidora Andina');
+    });
+
+    test('a supplier deleted meanwhile refuses the whole purchase, and '
+        'nothing is written', () async {
+      // Arrange
+      await insertSupplier();
+      await db.customStatement(
+        "UPDATE suppliers SET deleted_at = 5 WHERE id = 'supplier-1'",
+      );
+
+      // Act & Assert
+      await expectLater(
+        () => record([crate(), rum], supplierId: 'supplier-1'),
+        throwsA(
+          isA<AppError>()
+              .having((e) => e.code, 'code', 'BR-127')
+              .having(
+                (e) => e.message,
+                'message',
+                PurchasesStrings.supplierGone,
+              ),
+        ),
+      );
+      await expectNothingWritten();
+    });
+
+    test('a supplier that is not in the table refuses the whole purchase, '
+        'and nothing is written', () async {
+      await expectLater(
+        () => record([crate(), rum], supplierId: 'supplier-unknown'),
+        throwsA(
+          isA<AppError>()
+              .having((e) => e.code, 'code', 'BR-127')
+              .having(
+                (e) => e.message,
+                'message',
+                PurchasesStrings.supplierGone,
+              ),
+        ),
       );
       await expectNothingWritten();
     });

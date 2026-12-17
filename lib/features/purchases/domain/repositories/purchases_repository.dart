@@ -23,11 +23,16 @@ abstract interface class PurchasesRepository {
   /// she is no longer an active administrator, when a packaging can no longer
   /// be bought, or when its factor changed since the line was written
   /// (BR-06); nothing is written then.
+  ///
+  /// [supplierId] is the supplier chosen, or null for none (BR-127). It is
+  /// read inside the transaction: one deleted meanwhile, or not in the table,
+  /// refuses the purchase with code `BR-127`, and nothing is written.
   Future<Result<RecordedPurchase, AppError>> recordPurchase({
     required List<PurchaseLine> lines,
     required PurchaseDocumentType documentType,
     required String? documentNumber,
     required String userId,
     required String? authorizedByUserId,
+    required String? supplierId,
   });
 }

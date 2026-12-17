@@ -304,6 +304,8 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
         documentType: current.documentType,
         documentNumber: current.documentNumber,
         authorization: current.authorization,
+        // The purchase has no supplier picker yet.
+        supplierId: null,
       ),
     );
     final after = state;
