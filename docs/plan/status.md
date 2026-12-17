@@ -606,7 +606,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Nineteen findings are open: D4 (partially closed this session), D6
+Twenty-three findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -617,8 +617,10 @@ same day by the PR #19 audit and the Boleta's QA, two of its three rows closed b
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
 second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), D30 (2026-12-16, by the PR #37
 audit, a constructor for tests in `lib/`), D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
-supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers). D3, open since Phase 0, was closed on
-2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
+supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers); and four more since 2026-12-17: D33 (the stock
+exits' QA, a text in the singular), D34 (the PR #39 audit, the name of a test), D36 (the user manual, a label cut) and
+D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day. D3, open since Phase 0,
+was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
 PR #10 review). D9 and D11 were opened and closed on 2026-12-10,
@@ -627,7 +629,7 @@ screen. The count said five until 2026-12-10, then six, then nine, then eight, t
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
-then nineteen with D32. D1 and
+then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1079,18 +1081,20 @@ approved one text with `{n}`, so it is not a defect of the build
 **Closes with:** a singular text, with the spec's table and C10 of `docs/qa/merchandise-intake.md` amended, in the next
 change to Compras.
 
-### D34 — Suggestions of the PR #39 audit not taken in that pull request — opened 2026-12-17
+### D34 — Suggestions of the PR #39 audit not taken in that pull request — opened 2026-12-17, two closed the same day
 
 The audit of the stock exits found nothing blocking. The owner left the pull request as it was, because a new commit
 would have needed another CI run and another audit, and the app is not installed at the store yet.
 
 | # | Suggestion | Closes with |
 |---|---|---|
-| D34.1 | **The stock exit dialog can get stuck.** "Tipo de salida" stays enabled while the exit saves (`stock_exit_dialog.dart:202`). If its list is open when the save answers, the list closes instead of the dialog. **To fix before the app is installed at the store.** | `onChanged: _isSaving ? null : _typeChosen`, and the open list, by mouse and by keyboard, in the test "should not close nor save again while it saves". |
-| D34.2 | **The count at the top of "Debt taken on purpose" is behind.** It says nineteen and leaves out D33; with D34 to D37 it leaves out five. | Counting again, and naming D33 to D37 there. |
+| ~~D34.1~~ | **Closed 2026-12-17**, see Decisions made. **The stock exit dialog can get stuck.** "Tipo de salida" stays enabled while the exit saves (`stock_exit_dialog.dart:202`). If its list is open when the save answers, the list closes instead of the dialog. **To fix before the app is installed at the store.** | `onChanged: _isSaving ? null : _typeChosen`, and the open list, by mouse and by keyboard, in the test "should not close nor save again while it saves". |
+| ~~D34.2~~ | **Closed 2026-12-17**, see Decisions made. **The count at the top of "Debt taken on purpose" is behind.** It says nineteen and leaves out D33; with D34 to D37 it leaves out five. | Counting again, and naming D33 to D37 there. |
 | D34.3 | **`docs/domain/04-invariants.md:475` names a test that says "all 23 invariants".** The test says 26. | The test's name as it is. |
 
-### D35 — Closing the window loses a half-written purchase without asking — opened 2026-12-17
+### ~~D35 — Closing the window loses a half-written purchase without asking~~ — opened 2026-12-17, closed 2026-12-17
+
+**Closed 2026-12-17**: the owner decided that it asks first; see Decisions made. The record as it was opened:
 
 Found while checking the user manual in the app. The purchase lives only in its bloc, so closing the program drops it,
 its lines included, with no question. `docs/specs/merchandise-intake.md` says that "Cambiar usuario" discards it
@@ -1109,7 +1113,7 @@ screens are laid out for (ADR-0038). It shows in `docs/manual/images/editar-pres
 **Closes with:** room above the first field inside the scroll view, a widget test at 1366×768, the other dialogs that
 scroll checked for the same, and the manual's screenshot taken again.
 
-### D37 — What the first-day try of the user manual noticed in the app — opened 2026-12-17
+### D37 — What the first-day try of the user manual noticed in the app — opened 2026-12-17, one closed the same day
 
 An agent with only the manual and the demo app did four tasks of a first day (`docs/qa/user-manual.md`). None of these
 stopped it, and none goes against a spec: they are screen details that made it doubt.
@@ -1118,7 +1122,7 @@ stopped it, and none goes against a spec: they are screen details that made it d
 |---|---|
 | D37.1 | **The refusal outlives its cause.** After creating the missing product in Catálogo, Compras still shows "El código … no está en el catálogo…" in red, until the code is searched again. |
 | D37.2 | **The black notice at the bottom covers buttons for a few seconds**: "Descartar compra" and "Registrar compra" in Compras, "Editar" and "Desactivar" in Catálogo. |
-| D37.3 | **A product just created is not the one selected.** Catálogo goes back with the first of the list in the detail pane, so "Editar" would open another product. |
+| ~~D37.3~~ | **Closed 2026-12-17**, see Decisions made. **A product just created is not the one selected.** Catálogo goes back with the first of the list in the detail pane, so "Editar" would open another product. |
 | D37.4 | **"Precio" is offered for a "Solo compra" packaging**, with nothing saying that it can stay empty. |
 | D37.5 | **The summary of a purchase does not show its document**, so the type and number cannot be checked after recording. |
 | D37.6 | **"Nuevo producto" opens a screen titled "Alta rápida".** |
@@ -1413,6 +1417,23 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-17 — The audit of PR #40, and three defects before step 4 (D35, D34.1, D34.2 and D37.3 closed)
+
+**Closed on `fix/before-phase-4-step-4`, because the owner wanted them in before step 4 of Phase 4.** No schema change.
+
+1. **D35: closing the program with a half-written purchase asks first**, the same as discarding it. The owner's
+   decision: typing the lines again takes time, and a window is easy to close by mistake. It is R39 and P30 of
+   `docs/specs/merchandise-intake.md`. "Cambiar usuario" still discards it without asking (BR-115).
+2. **D34.1: "Tipo de salida" is disabled while the exit saves**, so the answer closes the dialog and not its list. It had
+   to be fixed before the app is installed at the store.
+3. **D37.3: a product just created comes back selected**, with the search and the chip cleared, since either could hide
+   it. It covers "Nuevo producto" and the unknown code; "Carga masiva" creates many and leaves the selection alone.
+4. **The seven suggestions of the audit of PR #40 hold, and all are taken.** The manual says to look for a product by
+   name before creating it, and quotes the cost notice that the app really shows. Its tool prints with Edge when there is
+   no Chrome, refuses the Markdown it used to let through, and keeps a tall screenshot in proportion. The exception
+   to English names the manual and the sheet of tasks wherever it is written, and the open debts are counted again, which
+   closes D34.2.
 
 ### 2026-12-17 — The stock exits: thirteen questions answered
 
