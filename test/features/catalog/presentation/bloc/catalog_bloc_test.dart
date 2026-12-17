@@ -5,10 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -43,6 +46,7 @@ void main() {
     repository,
     SetProductActiveUseCase(repository, signedInAdmin()),
     RecordStocktakeUseCase(repository, signedInAdmin()),
+    RecordStockExitUseCase(repository, signedInAdmin()),
   );
 
   /// Opens the BLoC and waits for the catalog to arrive, so each case below
@@ -949,6 +953,348 @@ void main() {
       expect(bloc.state.isSavingCount, isFalse);
       expect(bloc.state.allProducts, hasLength(2));
       expect(noticeOf(bloc), isNull);
+    });
+  });
+
+  group('stockExitSubmitted (BR-62)', () {
+    late StreamController<List<ProductWithPackagings>> catalog;
+
+    ProductWithPackagings pilsenWith(int stock) =>
+        pilsen.copyWith(product: pilsen.product.copyWith(currentStock: stock));
+
+    Future<Result<int, AppError>> anyExit() => repository.recordStockExit(
+      productId: any(named: 'productId'),
+      type: any(named: 'type'),
+      units: any(named: 'units'),
+      reason: any(named: 'reason'),
+      amount: any(named: 'amount'),
+      userId: any(named: 'userId'),
+    );
+
+    setUpAll(() => registerFallbackValue(StockExitType.shrinkage));
+
+    setUp(() {
+      catalog = StreamController<List<ProductWithPackagings>>();
+      addTearDown(catalog.close);
+      when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+    });
+
+    Future<void> tick() => Future<void>.delayed(Duration.zero);
+
+    Future<CatalogBloc> openWith(int stock) async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      await open(bloc);
+      catalog.add([pilsenWith(stock), cusquena]);
+      await tick();
+      return bloc;
+    }
+
+    Future<void> record(
+      CatalogBloc bloc, {
+      StockExitType type = StockExitType.shrinkage,
+      int units = 3,
+      int? amount,
+    }) async {
+      bloc.add(
+        CatalogEvent.stockExitSubmitted(
+          productId: 'p-pilsen',
+          productName: 'Cerveza Pilsen 650ml',
+          type: type,
+          units: units,
+          reason: 'Se rompió',
+          amount: amount,
+        ),
+      );
+      await tick();
+    }
+
+    String? noticeOf(CatalogBloc bloc) => switch (bloc.state) {
+      CatalogReady(:final notice) => notice,
+      _ => null,
+    };
+
+    test('should say the stock the exit left, not one worked out from the '
+        'list', () async {
+      // Arrange: 8 on screen, and something else moved before it was saved.
+      final bloc = await openWith(8);
+      when(anyExit).thenAnswer((_) async => const Success(4));
+
+      // Act
+      await record(bloc);
+
+      // Assert
+      expect(
+        noticeOf(bloc),
+        'Salida registrada. Stock de Cerveza Pilsen 650ml: 4 unidades.',
+      );
+      expect(bloc.state.isSavingCount, isFalse);
+      verify(
+        () => repository.recordStockExit(
+          productId: 'p-pilsen',
+          type: StockExitType.shrinkage,
+          units: 3,
+          reason: 'Se rompió',
+          amount: null,
+          userId: 'user-admin',
+        ),
+      ).called(1);
+    });
+
+    test('BR-63: should add what entered the drawer when it was '
+        'paid', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      when(anyExit).thenAnswer((_) async => const Success(5));
+
+      // Act
+      await record(bloc, type: StockExitType.externalWithdrawal, amount: 1250);
+
+      // Assert
+      expect(
+        noticeOf(bloc),
+        'Salida registrada. Stock de Cerveza Pilsen 650ml: 5 unidades. '
+        'Entraron S/ 12.50 a la caja.',
+      );
+    });
+
+    test('BR-63: should not say that cash entered with another type', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      when(anyExit).thenAnswer((_) async => const Success(5));
+
+      // Act
+      await record(bloc, type: StockExitType.ownUse, amount: 1250);
+
+      // Assert
+      expect(
+        noticeOf(bloc),
+        'Salida registrada. Stock de Cerveza Pilsen 650ml: 5 unidades.',
+      );
+    });
+
+    test('BR-23: should say a negative stock as it is', () async {
+      // Arrange
+      final bloc = await openWith(0);
+      when(anyExit).thenAnswer((_) async => const Success(-3));
+
+      // Act
+      await record(bloc);
+
+      // Assert
+      expect(
+        noticeOf(bloc),
+        'Salida registrada. Stock de Cerveza Pilsen 650ml: -3 unidades.',
+      );
+    });
+
+    test('should keep the notice when the stream re-emits after it, until the '
+        'stock changes again', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      when(anyExit).thenAnswer((_) async => const Success(5));
+
+      // Act
+      await record(bloc);
+      catalog.add([pilsenWith(5), cusquena]);
+      await tick();
+
+      // Assert
+      expect(noticeOf(bloc), startsWith('Salida registrada.'));
+
+      // Act: a sale.
+      catalog.add([pilsenWith(4), cusquena]);
+      await tick();
+
+      // Assert
+      expect(noticeOf(bloc), isNull);
+    });
+
+    test('should expose a refusal without blanking the list', () async {
+      // Arrange
+      final bloc = await openWith(8);
+      when(anyExit).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: CatalogStrings.stockExitNoOpenSession,
+            code: 'BR-20',
+            context: 'x',
+          ),
+        ),
+      );
+
+      // Act
+      await record(bloc, type: StockExitType.externalWithdrawal, amount: 1250);
+
+      // Assert
+      expect(bloc.state, isA<CatalogReady>());
+      expect(bloc.state.countError, CatalogStrings.stockExitNoOpenSession);
+      expect(bloc.state.isSavingCount, isFalse);
+      expect(bloc.state.allProducts, hasLength(2));
+      expect(noticeOf(bloc), isNull);
+    });
+  });
+
+  group('a save is ended only by its own answer (ADR-0039),', () {
+    late Completer<Result<int, AppError>> saving;
+
+    const refused = AppError.business(
+      message: 'No se pudo.',
+      code: null,
+      context: 'x',
+    );
+
+    /// The two saves whose dialogs wait for the same state.
+    final saves = <String, CatalogEvent>{
+      'a count': const CatalogEvent.stocktakeSubmitted(
+        'p-pilsen',
+        'Cerveza Pilsen 650ml',
+        30,
+      ),
+      'a stock exit': const CatalogEvent.stockExitSubmitted(
+        productId: 'p-pilsen',
+        productName: 'Cerveza Pilsen 650ml',
+        type: StockExitType.shrinkage,
+        units: 3,
+        reason: 'Se rompió',
+        amount: null,
+      ),
+    };
+
+    /// What can end on the catalog behind the dialog, with what sets it up.
+    final others = <String, (void Function(), CatalogEvent)>{
+      'a barcode found': (
+        () =>
+            when(() => repository.findByBarcode(any()))
+                .thenAnswer((_) async => Success(cusquena)),
+        const CatalogEvent.barcodeSubmitted('7750182003013'),
+      ),
+      'a barcode not found': (
+        () =>
+            when(() => repository.findByBarcode(any()))
+                .thenAnswer((_) async => const Success(null)),
+        const CatalogEvent.barcodeSubmitted('0000000000000'),
+      ),
+      'a lookup that fails': (
+        () =>
+            when(() => repository.findByBarcode(any()))
+                .thenAnswer((_) async => const Error(refused)),
+        const CatalogEvent.barcodeSubmitted('7750182003013'),
+      ),
+      'an activation that fails': (
+        () => when(
+          () => repository.setProductActive(
+            any(),
+            isActive: any(named: 'isActive'),
+          ),
+        ).thenAnswer((_) async => const Error(refused)),
+        const CatalogEvent.productActiveToggled('p-cusquena', false),
+      ),
+      'a cleared search': (() {}, const CatalogEvent.searchCleared()),
+    };
+
+    setUpAll(() => registerFallbackValue(StockExitType.shrinkage));
+
+    setUp(() {
+      saving = Completer();
+      when(() => repository.recordStocktake(any(), any()))
+          .thenAnswer((_) => saving.future);
+      when(
+        () => repository.recordStockExit(
+          productId: any(named: 'productId'),
+          type: any(named: 'type'),
+          units: any(named: 'units'),
+          reason: any(named: 'reason'),
+          amount: any(named: 'amount'),
+          userId: any(named: 'userId'),
+        ),
+      ).thenAnswer((_) => saving.future);
+    });
+
+    for (final MapEntry(key: save, value: submitted) in saves.entries) {
+      for (final MapEntry(key: other, value: (arrange, happened))
+          in others.entries) {
+        test('not by $other while $save is recorded', () async {
+          // Arrange
+          arrange();
+          final bloc = build();
+          addTearDown(bloc.close);
+          await open(bloc);
+          var isAnswered = false;
+          final answer = bloc.stream.settled(
+            (state) => state.isSavingCount,
+            orElse: () => bloc.state,
+          )..whenComplete(() => isAnswered = true).ignore();
+          bloc.add(submitted);
+          await Future<void>.delayed(Duration.zero);
+          final before = bloc.state;
+
+          // Act
+          bloc.add(happened);
+          await Future<void>.delayed(Duration.zero);
+
+          // Assert: it did end, and the dialog still waits.
+          if (other != 'a cleared search') expect(bloc.state, isNot(before));
+          expect(bloc.state.isSavingCount, isTrue);
+          expect(isAnswered, isFalse);
+
+          // Act
+          saving.complete(const Error(refused));
+          final state = await answer;
+
+          // Assert
+          expect(state?.countError, 'No se pudo.');
+          expect(state?.isSavingCount, isFalse);
+        });
+
+        test('and $other after it does not drop the refusal of '
+            '$save', () async {
+          // Arrange
+          arrange();
+          final bloc = build();
+          addTearDown(bloc.close);
+          await open(bloc);
+          saving.complete(const Error(refused));
+          bloc.add(submitted);
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.countError, 'No se pudo.');
+
+          // Act
+          bloc.add(happened);
+          await Future<void>.delayed(Duration.zero);
+
+          // Assert
+          expect(bloc.state.countError, 'No se pudo.');
+        });
+      }
+    }
+
+    test('and the catalog arriving again after a failure does not drop a '
+        'refusal', () async {
+      // Arrange
+      final catalog = StreamController<List<ProductWithPackagings>>();
+      addTearDown(catalog.close);
+      when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+      others['a lookup that fails']!.$1();
+      final bloc = build();
+      addTearDown(bloc.close);
+      await open(bloc);
+      catalog.add([pilsen, cusquena]);
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const CatalogEvent.barcodeSubmitted('7750182003013'));
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state, isA<CatalogFailure>());
+      saving.complete(const Error(refused));
+      bloc.add(saves['a stock exit']!);
+      await Future<void>.delayed(Duration.zero);
+
+      // Act
+      catalog.add([cusquena]);
+      await Future<void>.delayed(Duration.zero);
+
+      // Assert
+      expect(bloc.state, isA<CatalogReady>());
+      expect(bloc.state.countError, 'No se pudo.');
     });
   });
 }

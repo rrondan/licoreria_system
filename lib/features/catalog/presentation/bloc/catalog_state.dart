@@ -77,14 +77,15 @@ sealed class CatalogState with _$CatalogState {
     /// around it.
     @Default(null) String? notFoundBarcode,
 
-    /// Set with a count's [notice]: what it says, so that it goes once the
-    /// stock is something else (BR-65).
+    /// Set with the [notice] of a count or of a stock exit: what it says, so
+    /// that it goes once the stock is something else (BR-65, BR-62).
     @Default(null) ({String productId, int units})? countedStock,
 
-    /// A count is being recorded.
+    /// A count or a stock exit is being recorded. Only its own answer ends
+    /// it: the dialog that sent it waits for that.
     @Default(false) bool isSavingCount,
 
-    /// Why the last count was refused. The stocktake's dialog says it.
+    /// Why the last count or stock exit was refused. Its dialog says it.
     @Default(null) String? countError,
   }) = CatalogReady;
 

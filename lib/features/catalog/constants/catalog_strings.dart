@@ -175,6 +175,13 @@ abstract final class CatalogStrings {
 
   // ------------------------------------------------------------ Stock exit
 
+  /// The notice after an exit: `{name}` is the product, `{count}` its stock.
+  static const String stockExitSaved =
+      'Salida registrada. Stock de {name}: {count} unidades.';
+
+  /// Added to [stockExitSaved] when an external withdrawal was paid.
+  static const String stockExitCashIn = 'Entraron {amount} a la caja.';
+
   /// BR-20: what was paid needs a session to go into.
   static const String stockExitNoOpenSession =
       'No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto '

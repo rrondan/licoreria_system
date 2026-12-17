@@ -13,6 +13,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -68,6 +69,7 @@ void main() {
       repository,
       SetProductActiveUseCase(repository, signedInAdmin()),
       RecordStocktakeUseCase(repository, signedInAdmin()),
+      RecordStockExitUseCase(repository, signedInAdmin()),
     )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
     await tester.pumpWidget(wrap(bloc, canEdit: canEdit));

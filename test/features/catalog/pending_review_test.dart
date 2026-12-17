@@ -19,6 +19,7 @@ import 'package:licoreria_system/features/catalog/data/datasources/catalog_local
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
@@ -139,6 +140,7 @@ void main() {
       repository,
       setProductActive,
       RecordStocktakeUseCase(repository, admin),
+      RecordStockExitUseCase(repository, admin),
     )..add(const CatalogEvent.opened());
     await until((state) => state.allProducts.isNotEmpty);
     bloc.add(const CatalogEvent.filterSelected(CatalogFilter.pendingReview()));
