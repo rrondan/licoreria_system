@@ -1,17 +1,19 @@
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/category_name_rule.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/product_name_rule.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/stock_exit_rules.dart';
 
 /// The validators of the catalog forms' fields (ADR-0039). Each returns the
 /// message to write under the field, or `null` when it is fine.
 ///
-/// Names reuse the use cases' own rules, [ProductNameRule] and
-/// [CategoryNameRule]. The rest guard what the use cases receive already typed
-/// (an `int`, céntimos), so the check of what she typed can only live here;
-/// `QuickAddBloc` calls these same validators, and the use cases keep their
-/// invariant checks (`SaveProductUseCase`).
+/// Names and stock exits reuse the use cases' own rules, [ProductNameRule],
+/// [CategoryNameRule] and [StockExitRules]. The rest guard what the use cases
+/// receive already typed (an `int`, céntimos), so the check of what she typed
+/// can only live here; `QuickAddBloc` calls these same validators, and the use
+/// cases keep their invariant checks (`SaveProductUseCase`).
 abstract final class CatalogFieldValidators {
   static const String _context = 'CatalogForm';
 
@@ -72,6 +74,29 @@ abstract final class CatalogFieldValidators {
     return value == null || value > RecordStocktakeUseCase.maxCountedUnits
         ? CatalogStrings.validationCountInvalid
         : null;
+  }
+
+  /// BR-62: none is chosen when the dialog opens.
+  static String? exitType(StockExitType? type) =>
+      type == null ? CatalogStrings.validationExitTypeRequired : null;
+
+  static String? exitUnits(String? text) {
+    final typed = (text ?? '').trim();
+    final value = _digits.hasMatch(typed) ? int.tryParse(typed) : null;
+    if (value == null) return CatalogStrings.validationExitUnitsInvalid;
+    return StockExitRules.units(value, context: _context)?.message;
+  }
+
+  static String? exitReason(String? text) =>
+      StockExitRules.reason(text ?? '', context: _context)?.message;
+
+  /// What was paid for an external withdrawal (BR-63): empty is nothing.
+  static String? exitAmount(String? text) {
+    final typed = (text ?? '').trim();
+    if (typed.isEmpty) return null;
+    final value = Money.parse(typed);
+    if (value == null) return CatalogStrings.validationExitAmountInvalid;
+    return StockExitRules.amount(value, context: _context)?.message;
   }
 
   /// Digits only: `int.tryParse` alone also reads `+3` and `0x10` (PR #8

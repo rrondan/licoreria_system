@@ -339,9 +339,23 @@ abstract final class CatalogStrings {
   static const String validationCountInvalid =
       'Escribe cuántas unidades hay, de 0 a 99,999.';
 
+  static const String validationExitTypeRequired = 'Elige el tipo de salida.';
+
+  /// BR-62: the exit's field, and the use case's refusal.
+  static const String validationExitUnitsInvalid =
+      'Escribe cuántas unidades salen, de 1 a 99,999.';
+
   /// BR-62: the exit's field, the use case and the transaction.
   static const String validationExitReasonRequired =
       'Escribe el motivo de la salida.';
+
+  static const String validationExitAmountInvalid =
+      'Escribe un monto válido, por ejemplo 12.50 o 1,526.50.';
+
+  /// BR-63: the exit's field, and the use case's refusal. Empty is how she says
+  /// that nothing was paid.
+  static const String validationExitAmountZero =
+      'Escribe cuánto te pagaron, o deja el monto vacío.';
 
   static const String validationPriceRequiredForSale =
       'Las presentaciones de venta necesitan un precio.';
