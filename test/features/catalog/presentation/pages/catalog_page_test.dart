@@ -12,6 +12,8 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
@@ -595,6 +597,234 @@ void main() {
     expect(inPane(find.text('Por revisar')), findsOneWidget);
   });
 
+  group('the actions of the pane (ADR-0038)', () {
+    void shows({bool isActive = true, bool isReturnable = false}) =>
+        when(() => repository.watchCatalog()).thenAnswer(
+          (_) => Stream.value([
+            buildEntry(
+              product: buildProduct(
+                isActive: isActive,
+                isReturnable: isReturnable,
+                isChillable: !isReturnable,
+              ),
+              // A returnable has only its deposit, and is never chilled.
+              packagings: [
+                if (isReturnable)
+                  buildPackaging(
+                    type: PackagingType.sale,
+                    barcode: null,
+                    chilledSurcharge: null,
+                  )
+                else
+                  buildPackaging(),
+              ],
+            ),
+          ]),
+        );
+
+    /// Where the button [label] is, after checking that it is inside the pane
+    /// and that its label is read whole, on one line.
+    Rect buttonRect(WidgetTester tester, String label) {
+      final text = inPane(find.text(label));
+      final button = tester.getRect(
+        find.ancestor(of: text, matching: find.bySubtype<ButtonStyleButton>()),
+      );
+      final pane = tester.getRect(find.byType(CatalogDetailPane));
+      expect(pane.left, lessThanOrEqualTo(button.left), reason: label);
+      expect(pane.right, greaterThanOrEqualTo(button.right), reason: label);
+      expect(pane.bottom, greaterThanOrEqualTo(button.bottom), reason: label);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: label.length),
+          )
+          .map((box) => box.top)
+          .toSet();
+      expect(lines, hasLength(1), reason: label);
+      return button;
+    }
+
+    testWidgets('BR-110, BR-113: the administrator should see Contar and '
+        'Registrar salida above, Editar and Desactivar below', (tester) async {
+      // Arrange
+      await loadAppFont(tester);
+      shows();
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert: an overflow at 1366×768 would have failed the pump.
+      final count = buttonRect(tester, 'Contar');
+      final exit = buttonRect(tester, 'Registrar salida');
+      final edit = buttonRect(tester, 'Editar');
+      final deactivate = buttonRect(tester, 'Desactivar');
+      expect({
+        count.height,
+        exit.height,
+        edit.height,
+        deactivate.height,
+      }, hasLength(1));
+      expect(count.top, exit.top);
+      expect(count.right, lessThan(exit.left));
+      expect(count.bottom, lessThan(edit.top));
+      expect(edit.top, deactivate.top);
+      expect(edit.right, lessThan(deactivate.left));
+      // Editar, filled, keeps what Desactivar leaves.
+      expect(
+        inPane(find.widgetWithText(FilledButton, 'Editar')),
+        findsOneWidget,
+      );
+      expect(edit.width, greaterThan(deactivate.width));
+      for (final label in ['Contar', 'Registrar salida', 'Desactivar']) {
+        expect(
+          inPane(find.widgetWithText(OutlinedButton, label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets('BR-62, BR-65: an inactive product should have only Editar '
+        'and Reactivar', (tester) async {
+      // Arrange
+      await loadAppFont(tester);
+      shows(isActive: false);
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert
+      final edit = buttonRect(tester, 'Editar');
+      final reactivate = buttonRect(tester, 'Reactivar');
+      expect(edit.top, reactivate.top);
+      expect(edit.right, lessThan(reactivate.left));
+      expect(inPane(find.bySubtype<ButtonStyleButton>()), findsNWidgets(2));
+    });
+
+    testWidgets('BR-62: a returnable should have Registrar salida', (
+      tester,
+    ) async {
+      // Arrange
+      shows(isReturnable: true);
+
+      // Act
+      await pumpCatalog(tester);
+
+      // Assert
+      expect(inPane(find.text('Registrar salida')), findsOneWidget);
+    });
+
+    testWidgets('BR-113: the assistant should see none of them', (
+      tester,
+    ) async {
+      // Arrange
+      shows();
+
+      // Act
+      await pumpCatalog(tester, canEdit: false);
+
+      // Assert
+      expect(inPane(find.bySubtype<ButtonStyleButton>()), findsNothing);
+      expect(inPane(find.byType(Divider)), findsNothing);
+    });
+  });
+
+  group('Registrar salida (BR-62)', () {
+    setUpAll(() => registerFallbackValue(StockExitType.shrinkage));
+
+    void exitAnswers(Result<int, AppError> result) => when(
+      () => repository.recordStockExit(
+        productId: any(named: 'productId'),
+        type: any(named: 'type'),
+        units: any(named: 'units'),
+        reason: any(named: 'reason'),
+        amount: any(named: 'amount'),
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((_) async => result);
+
+    /// Opens the dialog, fills a paid external withdrawal and saves it.
+    Future<void> record(WidgetTester tester) async {
+      await tester.tap(inPane(find.text('Registrar salida')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<StockExitType>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salida externa').last);
+      await tester.pumpAndSettle();
+      for (final (label, text) in [
+        ('Unidades que salen', '3'),
+        ('Motivo', 'Para la fiesta del vecino'),
+        ('Cobrado en efectivo (S/, opcional)', '12.50'),
+      ]) {
+        await tester.enterText(find.widgetWithText(TextFormField, label), text);
+      }
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
+    }
+
+    setUp(
+      () => when(() => repository.watchCatalog()).thenAnswer(
+        (_) =>
+            Stream.value([buildEntry(product: buildProduct(currentStock: 8))]),
+      ),
+    );
+
+    testWidgets('an exit that is saved should go to the product as typed, '
+        'close the dialog and say the stock left', (tester) async {
+      // Arrange
+      exitAnswers(const Success(5));
+      await pumpCatalog(tester);
+
+      // Act
+      await record(tester);
+
+      // Assert
+      verify(
+        () => repository.recordStockExit(
+          productId: 'prod-1',
+          type: StockExitType.externalWithdrawal,
+          units: 3,
+          reason: 'Para la fiesta del vecino',
+          amount: 1250,
+          userId: 'user-admin',
+        ),
+      ).called(1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.text(
+          'Salida registrada. Stock de Cerveza Pilsen 650ml retornable: 5 '
+          'unidades. Entraron S/ 12.50 a la caja.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ADR-0039: a failing save should keep the dialog open with the '
+        'error, and the stock as it was', (tester) async {
+      // Arrange
+      exitAnswers(
+        const Error(
+          AppError.business(message: 'No se pudo.', code: null, context: 'x'),
+        ),
+      );
+      await pumpCatalog(tester);
+
+      // Act
+      await record(tester);
+
+      // Assert
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('No se pudo.'), findsOneWidget);
+      expect(
+        inPane(find.text('8 unidades', findRichText: true)),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Contar (BR-65)', () {
     void shows({bool isActive = true}) => when(() => repository.watchCatalog())
         .thenAnswer(
@@ -608,39 +838,6 @@ void main() {
     final countButton = inPane(
       find.widgetWithText(OutlinedButton, CatalogStrings.countProduct),
     );
-
-    testWidgets('BR-110, BR-113: the administrator should see it between '
-        'Editar and Desactivar', (tester) async {
-      // Arrange
-      await loadAppFont(tester);
-      shows();
-
-      // Act
-      await pumpCatalog(tester);
-
-      // Assert: an overflow at 1366×768 would have failed the pump.
-      final edit = tester.getRect(
-        inPane(find.widgetWithText(FilledButton, CatalogStrings.editProduct)),
-      );
-      final count = tester.getRect(countButton);
-      final deactivate = tester.getRect(
-        inPane(
-          find.widgetWithText(OutlinedButton, CatalogStrings.deactivateProduct),
-        ),
-      );
-      // Editar keeps what the other two leave: its label stays on one line.
-      expect(edit.height, count.height);
-      expect(
-        tester.getRect(inPane(find.text(CatalogStrings.editProduct))).width,
-        lessThan(edit.width),
-      );
-      expect(edit.right, lessThanOrEqualTo(count.left));
-      expect(count.right, lessThanOrEqualTo(deactivate.left));
-      expect(
-        deactivate.right,
-        lessThanOrEqualTo(tester.getRect(find.byType(CatalogDetailPane)).right),
-      );
-    });
 
     testWidgets('BR-113: the assistant should not see it', (tester) async {
       // Arrange

@@ -50,8 +50,8 @@ class CatalogPageBody extends StatelessWidget {
   const CatalogPageBody({required this.canEdit, super.key});
 
   /// `false` for the assistant: the catalog is read-only — list, stock and
-  /// prices, but not Nuevo producto, Editar, Contar, Carga masiva, Categorías
-  /// or Desactivar (decided 2026-12-09, BR-110, BR-113).
+  /// prices, but not Nuevo producto, Editar, Contar, Registrar salida, Carga
+  /// masiva, Categorías or Desactivar (decided 2026-12-09, BR-110, BR-113).
   final bool canEdit;
 
   void _open(BuildContext context, String productId) {
@@ -69,22 +69,51 @@ class CatalogPageBody extends StatelessWidget {
       context,
       productName: entry.product.name,
       currentStock: entry.product.currentStock,
-      onSubmit: (units) async {
-        final settled = bloc.stream.settled(
-          (state) => state.isSavingCount,
-          orElse: () => bloc.state,
-        );
-        bloc.add(
-          CatalogEvent.stocktakeSubmitted(
-            entry.product.id,
-            entry.product.name,
-            units,
-          ),
-        );
-        final state = await settled;
-        return state == null ? AppStrings.notAnswered : state.countError;
-      },
+      onSubmit: (units) => _save(
+        bloc,
+        CatalogEvent.stocktakeSubmitted(
+          entry.product.id,
+          entry.product.name,
+          units,
+        ),
+      ),
     );
+  }
+
+  /// BR-62: an exit of [entry], in a dialog that stays open as [_count]'s.
+  void _recordExit(
+    BuildContext context,
+    CatalogBloc bloc,
+    ProductWithPackagings entry,
+  ) {
+    showStockExitDialog(
+      context,
+      productName: entry.product.name,
+      currentStock: entry.product.currentStock,
+      onSubmit: (exit) => _save(
+        bloc,
+        CatalogEvent.stockExitSubmitted(
+          productId: entry.product.id,
+          productName: entry.product.name,
+          type: exit.type,
+          units: exit.units,
+          reason: exit.reason,
+          amount: exit.amount,
+        ),
+      ),
+    );
+  }
+
+  /// Sends a count or an exit, and answers why it was refused, or `null` once
+  /// it was recorded.
+  Future<String?> _save(CatalogBloc bloc, CatalogEvent submitted) async {
+    final settled = bloc.stream.settled(
+      (state) => state.isSavingCount,
+      orElse: () => bloc.state,
+    );
+    bloc.add(submitted);
+    final state = await settled;
+    return state == null ? AppStrings.notAnswered : state.countError;
   }
 
   @override
@@ -217,6 +246,13 @@ class CatalogPageBody extends StatelessWidget {
                       : () {
                           if (selected != null) {
                             _count(context, bloc, selected);
+                          }
+                        },
+                  onRecordExit: !canEdit
+                      ? null
+                      : () {
+                          if (selected != null) {
+                            _recordExit(context, bloc, selected);
                           }
                         },
                   onToggleActive: !canEdit
