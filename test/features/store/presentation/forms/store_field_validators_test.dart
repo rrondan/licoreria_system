@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/entities/nrus_category.dart';
 import 'package:licoreria_system/features/store/presentation/forms/store_field_validators.dart';
@@ -25,9 +26,9 @@ void main() {
   });
 
   test('BR-122: should tell a RUC that is short from one that is wrong', () {
-    expect(StoreFieldValidators.ruc(null), StoreStrings.rucLength);
-    expect(StoreFieldValidators.ruc('1000000000'), StoreStrings.rucLength);
-    expect(StoreFieldValidators.ruc('10000000007'), StoreStrings.rucInvalid);
+    expect(StoreFieldValidators.ruc(null), AppStrings.rucLength);
+    expect(StoreFieldValidators.ruc('1000000000'), AppStrings.rucLength);
+    expect(StoreFieldValidators.ruc('10000000007'), AppStrings.rucInvalid);
     expect(StoreFieldValidators.ruc(validRuc), isNull);
   });
 

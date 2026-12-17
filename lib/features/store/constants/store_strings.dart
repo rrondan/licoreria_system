@@ -56,8 +56,6 @@ abstract final class StoreStrings {
 
   static const String tradeNameRequired = 'Escribe el nombre de la tienda.';
   static const String addressRequired = 'Escribe la dirección.';
-  static const String rucLength = 'El RUC tiene 11 dígitos.';
-  static const String rucInvalid = 'Ese RUC no es válido. Revisa cada número.';
   static const String categoryRequired = 'Elige la categoría.';
   static const String cutoffInvalid = 'Elige una hora de la lista.';
 }
