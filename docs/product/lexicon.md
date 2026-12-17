@@ -131,6 +131,7 @@ how they land in the code without losing anything.
 | Ajuste | Adjustment | `adjustment` |
 | Autoconsumo | Own use | `ownUse` |
 | Salida externa | External withdrawal | `externalWithdrawal` |
+| Salida de stock | Stock exit | `StockExit` |
 | Inventario inicial | Opening stock | `openingStock` |
 | Conteo físico | Stocktake | `stocktake` |
 | Compra | Purchase | `Purchase` |

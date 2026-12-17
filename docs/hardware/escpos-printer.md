@@ -263,12 +263,14 @@ Fiado cobrado en efectivo                  20.00
 Anulaciones                               -32.00
 Ingresos                                   20.00
   Sencillo del banco                       20.00
+Salidas externas                           25.00
+  Pedido de una vecina                     25.00
 Retiros                                   -80.00
   Pago de hielo                           -50.00
   Pasaje                                  -30.00
 Devolucion de envases                       0.00
-ESPERADO                               S/ 278.00
-CONTADO                                S/ 276.00
+ESPERADO                               S/ 303.00
+CONTADO                                S/ 301.00
 FALTAN                                   S/ 2.00
 Nota: di vuelto de mas
 ------------------------------------------------
@@ -292,6 +294,9 @@ Template rules:
   without the voided payments. `Fiado cobrado en efectivo` is the cash that came in, the voided
   ones included, as `Ventas en efectivo` is for the sales; `Anulaciones` takes theirs back too. It
   prints only when there was any.
+- `Salidas externas` is the cash paid for goods handed to a third party (BR-63), with each one's
+  reason under the total, as `Ingresos` and `Retiros` print theirs. Unlike them, it prints only
+  when there was one.
 - `Descuentos` prints after the deposits only when there was one. `Otros movimientos` prints after
   the refunds only when a movement has no line of its own, so the page always adds up to
   `ESPERADO`. No movement the app writes today needs it.

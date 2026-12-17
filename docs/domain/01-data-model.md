@@ -531,7 +531,7 @@ updated within the same transaction that inserts the movement.
 | `base_quantity` | INTEGER | **signed**: positive in, negative out |
 | `packaging_id` | TEXT NULL FK | |
 | `packaging_quantity` | INTEGER NULL | |
-| `base_unit_cost` | INTEGER NULL | céntimos. Present on `purchase` |
+| `base_unit_cost` | INTEGER NULL | céntimos. Present on `purchase`, and on `shrinkage`, `own_use` and `external_withdrawal` as a **snapshot** of `average_cost` when the goods left (BR-62); there, `0` is a cost not known yet (BR-61) |
 | `reference_type` | TEXT NULL | `CHECK (reference_type IS NULL OR reference_type IN ('sale','purchase','void'))` — see INV-21 |
 | `reference_id` | TEXT NULL | id of the sale or purchase that originated it |
 | `reason` | TEXT NULL | mandatory for `shrinkage`, `adjustment`, `own_use`, `external_withdrawal` |
