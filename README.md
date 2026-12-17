@@ -165,4 +165,6 @@ PC.
 
 ## License
 
-MIT
+[PolyForm Noncommercial 1.0.0](LICENSE). You can read the code and try it for any noncommercial
+purpose; commercial use needs my permission. The versions published before this change stay under
+the MIT license.
