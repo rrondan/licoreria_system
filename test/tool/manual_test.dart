@@ -21,7 +21,7 @@ void main() {
     expect(result, contains('<h1 id="01-page--compras">Compras</h1>'));
     expect(
       result,
-      contains('<li class="h2"><a href="#01-page--registrar">Registrar</a>'),
+      contains('<li><a href="#01-page--registrar">Registrar</a><span></span>'),
     );
     expect(
       result,
@@ -44,7 +44,7 @@ void main() {
 
   test('should link to a heading of the page, with accents and repeated', () {
     final result = html(
-      '## Qué está mal\n\n## Pasos\n\n## Pasos\n\n'
+      '# Compras\n\n## Qué está mal\n\n## Pasos\n\n## Pasos\n\n'
       '[uno](#qué-está-mal) y [dos](#pasos-1)',
     );
 
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('should refuse a link to no heading', () {
-    expect(() => html('[uno](#nada)'), throwsFormatException);
+    expect(() => html('# A\n\n[uno](#nada)'), throwsFormatException);
   });
 
   test('should refuse Markdown it does not know', () {
@@ -67,7 +67,54 @@ void main() {
       '[web](https://example.com)',
       '<b>html</b>',
     ]) {
-      expect(() => html(markdown), throwsFormatException, reason: markdown);
+      expect(
+        () => html('# A\n\n$markdown'),
+        throwsFormatException,
+        reason: markdown,
+      );
     }
+    expect(() => html('Sin título.'), throwsFormatException);
+    expect(() => html('# A\n\n# B'), throwsFormatException);
+  });
+
+  test('should number the index with the sheets of the PDF', () {
+    // As Chrome writes it: a tree of sheets, and "í" escaped twice.
+    final sheets = sheetsOfPdf('''
+8 0 obj
+<</Type /Pages
+/Count 2
+/Kids [2 0 R 5 0 R]
+/Parent 10 0 R>>
+endobj
+9 0 obj
+<</Type /Pages
+/Count 1
+/Kids [7 0 R]
+/Parent 10 0 R>>
+endobj
+10 0 obj
+<</Type /Pages
+/Count 3
+/Kids [8 0 R 9 0 R]>>
+endobj
+11 0 obj
+<</01-page--compras [2 0 R /XYZ 0 841.91998 0]
+/01-page--env#25C3#25ADo [7 0 R /XYZ 0 590 0]>>
+endobj
+12 0 obj
+<</Type /Catalog
+/Pages 10 0 R
+/Dests 11 0 R>>
+endobj
+''');
+    final result = manualHtml(
+      [(name: '01-page', markdown: '# Compras\n\n## Envío')],
+      (path) => image,
+      sheets: sheets,
+    );
+
+    expect(sheets, {'01-page--compras': 1, '01-page--envío': 3});
+    expect(result, contains('>Compras</a><span>1</span></summary>'));
+    expect(result, contains('>Envío</a><span>3</span></li>'));
   });
 }

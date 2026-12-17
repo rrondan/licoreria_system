@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'src/manual.dart';
 
 /// Builds the user manual from `docs/manual/` into `build/manual/`: one HTML
-/// with the images inside, and the A4 PDF that Chrome prints from it.
+/// with the images inside, and the A4 PDF that Chrome prints from it. It prints
+/// twice: the index needs the sheet of each heading, known once it is printed.
 ///
 /// Run it with `fvm dart run tool/build_manual.dart`.
 Future<void> main() async {
@@ -24,13 +26,31 @@ Future<void> main() async {
   ];
 
   final output = Directory('build/manual')..createSync(recursive: true);
-  final html = File.fromUri(output.absolute.uri.resolve('manual.html'))
-    ..writeAsStringSync(
-      manualHtml(pages, (path) => File('$source/$path').readAsBytesSync()),
-    );
-  stdout.writeln(html.path);
-
+  final html = File.fromUri(output.absolute.uri.resolve('manual.html'));
   final pdf = File.fromUri(output.absolute.uri.resolve('manual.pdf'));
+  Future<Map<String, int>> build(Map<String, int> sheets) async {
+    html.writeAsStringSync(
+      manualHtml(
+        pages,
+        (path) => File('$source/$path').readAsBytesSync(),
+        sheets: sheets,
+      ),
+    );
+    await _print(html, pdf);
+    return sheetsOfPdf(latin1.decode(pdf.readAsBytesSync()));
+  }
+
+  final sheets = await build(const {});
+  final numbered = await build(sheets);
+  if (sheets.isEmpty || sheets.toString() != numbered.toString()) {
+    throw StateError('The index does not have the right sheets.');
+  }
+  stdout
+    ..writeln(html.path)
+    ..writeln(pdf.path);
+}
+
+Future<void> _print(File html, File pdf) async {
   if (pdf.existsSync()) pdf.deleteSync();
   // A profile of its own, or an open Chrome takes the request and prints
   // nothing.
@@ -49,11 +69,8 @@ Future<void> main() async {
     // Chrome can hold its profile for a moment; the system clears the folder.
   }
   if (!pdf.existsSync()) {
-    stderr.writeln('Chrome wrote no PDF.\n${result.stderr}');
-    exitCode = 1;
-    return;
+    throw StateError('Chrome wrote no PDF.\n${result.stderr}');
   }
-  stdout.writeln(pdf.path);
 }
 
 String _chrome() {

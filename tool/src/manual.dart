@@ -9,14 +9,18 @@ typedef ManualPage = ({String name, String markdown});
 /// Takes only the Markdown the manual uses: headings, paragraphs, flat lists,
 /// quotes, images, bold, and links to a heading of the same page. Anything else
 /// throws, so a page never comes out with its markup showing.
+///
+/// The index folds one chapter at a time on screen. On paper it is open, with
+/// the [sheets] that each heading is on, as [sheetsOfPdf] reads them.
 String manualHtml(
   List<ManualPage> pages,
-  List<int> Function(String path) readImage,
-) {
+  List<int> Function(String path) readImage, {
+  Map<String, int> sheets = const {},
+}) {
   final index = StringBuffer();
   final body = StringBuffer();
   for (final page in pages) {
-    _Page(page, readImage).write(index, body);
+    _Page(page, readImage, sheets).write(index, body);
   }
 
   return '''
@@ -31,26 +35,54 @@ String manualHtml(
 <body>
 <nav>
 <p class="title">Manual de usuario</p>
-<ul>
-$index</ul>
-</nav>
+$index</nav>
 <main>
 $body</main>
+<script>$_script</script>
 </body>
 </html>
 ''';
 }
 
+/// The sheet each link of a PDF printed by Chrome leads to, by its anchor.
+///
+/// Chrome writes the targets, `/name [12 0 R /XYZ ...]`, and the tree of sheets
+/// as plain text.
+Map<String, int> sheetsOfPdf(String pdf) {
+  final kids = {
+    for (final object in RegExp(
+      r'(\d+) 0 obj\s*<<(?:(?!endobj)[\s\S])*?/Kids \[([^\]]*)\]',
+    ).allMatches(pdf))
+      object[1]!: [
+        for (final kid in RegExp(r'(\d+) 0 R').allMatches(object[2]!)) kid[1]!,
+      ],
+  };
+  Iterable<String> leaves(String object) =>
+      kids[object]?.expand(leaves) ?? [object];
+
+  final root = RegExp(r'/Pages (\d+) 0 R').firstMatch(pdf);
+  if (root == null) throw const FormatException('The PDF has no sheets.');
+  final sheets = leaves(root[1]!).toList();
+  return {
+    for (final target in RegExp(r'/(\S+) \[(\d+) 0 R /XYZ').allMatches(pdf))
+      Uri.decodeComponent(target[1]!.replaceAll('#25', '%')):
+          sheets.indexOf(target[2]!) + 1,
+  };
+}
+
 class _Page {
-  _Page(this.page, this.readImage);
+  _Page(this.page, this.readImage, this.sheets);
 
   final ManualPage page;
   final List<int> Function(String path) readImage;
+  final Map<String, int> sheets;
 
   final _anchors = <String>{};
   final _links = <String>{};
 
   void write(StringBuffer index, StringBuffer body) {
+    if (!page.markdown.startsWith('# ')) _fail('it does not start with "# "');
+    index.writeln('<details name="index">');
     final blocks = page.markdown
         .replaceAll('\r', '')
         .split(RegExp(r'\n\s*\n'))
@@ -59,6 +91,7 @@ class _Page {
     for (final block in blocks) {
       body.writeln(_block(block, index));
     }
+    index.writeln('</ul>\n</details>');
 
     final missing = _links.difference(_anchors);
     if (missing.isNotEmpty) _fail('no heading for the link #${missing.first}');
@@ -107,8 +140,13 @@ class _Page {
 
     final id = _id(anchor);
     final html = _inline(text);
-    if (level < 3) {
-      index.writeln('<li class="h$level"><a href="#$id">$html</a></li>');
+    final sheet = sheets[id] ?? '';
+    final entry = '<a href="#$id">$html</a><span>$sheet</span>';
+    if (level == 1) {
+      if (_anchors.length > 1) _fail('a second "# "');
+      index.writeln('<summary>$entry</summary>\n<ul>');
+    } else if (level == 2) {
+      index.writeln('<li>$entry</li>');
     }
     return '<h$level id="$id">$html</h$level>';
   }
@@ -158,6 +196,28 @@ class _Page {
       throw FormatException('${page.name}.md: $problem');
 }
 
+/// Opens the chapter that is being read, and marks its place in the index.
+const _script = '''
+
+const links = [...document.querySelectorAll('nav a')];
+const height = (link) => document
+  .getElementById(decodeURIComponent(link.hash.slice(1)))
+  .getBoundingClientRect().top;
+let here;
+function mark() {
+  const now = links.findLast((link) => height(link) < 120) ?? links[0];
+  if (now === here) return;
+  here?.classList.remove('here');
+  now.classList.add('here');
+  now.closest('details').open = true;
+  here = now;
+}
+mark();
+// On a narrow screen the index is above the text: opening it would move what is
+// being read.
+if (matchMedia('(min-width: 64rem)').matches) addEventListener('scroll', mark);
+''';
+
 const _style = '''
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
@@ -169,6 +229,7 @@ body {
 a { color: #1f4e8c; }
 h1, h2, h3 { line-height: 1.25; scroll-margin-top: 1rem; }
 h1 { margin: 0 0 1rem; font-size: 2.4rem; }
+h1:not(:first-child) { margin-top: 6rem; }
 h2 {
   margin: 3.5rem 0 1rem; padding-top: 1rem; font-size: 1.8rem;
   border-top: 4px solid #a8471f;
@@ -189,14 +250,28 @@ img {
   border: 1px solid #948b7a; border-radius: 8px;
 }
 figcaption { margin-top: .5rem; font-size: 1.05rem; color: #55584f; }
-nav { margin-bottom: 3rem; }
+nav { margin-bottom: 3rem; counter-reset: chapter; }
 nav .title { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 700; }
-nav ul { margin: 0; padding: 0; list-style: none; }
-nav .h1 { margin-top: 1rem; font-weight: 700; }
-nav .h2 { padding-left: 1rem; }
+nav details { border-top: 1px solid #e4ddd0; counter-increment: chapter; }
+nav details:last-child { border-bottom: 1px solid #e4ddd0; }
+nav summary { padding: .5rem 0; font-weight: 700; cursor: pointer; }
+nav summary::marker { color: #a8471f; }
+nav summary a::before { content: counter(chapter) ". "; }
+nav ul { margin: 0 0 .75rem; padding: 0; list-style: none; }
+nav li { margin: 0; }
+nav a { color: inherit; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+nav li a { display: block; padding: .3rem .75rem; border-left: 4px solid #e4ddd0; }
+nav li a.here { border-color: #a8471f; background: #f7e7df; }
+nav span { display: none; }
 @media screen and (min-width: 64rem) {
   body { display: grid; grid-template-columns: 17rem 1fr; gap: 3rem; }
-  nav { position: sticky; top: 2rem; align-self: start; font-size: 1.1rem; }
+  nav {
+    position: sticky; top: 0; align-self: start; padding: 2rem 0;
+    max-height: 100vh; overflow-y: auto; font-size: 1.1rem;
+  }
+  main { padding-top: 2rem; }
+  body { padding-top: 0; }
 }
 @media print {
   @page {
@@ -204,7 +279,20 @@ nav .h2 { padding-left: 1rem; }
     @bottom-center { content: counter(page); font: 11pt "Segoe UI"; }
   }
   body { padding: 0; max-width: none; font-size: 13pt; line-height: 1.5; }
-  nav .title { font-size: 26pt; }
+  nav .title { margin-bottom: 10mm; font-size: 26pt; }
+  nav details { padding: 4mm 0; break-inside: avoid; }
+  nav details::details-content { content-visibility: visible; }
+  nav summary, nav li { display: flex; align-items: end; padding: 0; }
+  nav summary { margin-bottom: 1mm; font-size: 15pt; }
+  nav li { margin: 0 0 0 6mm; }
+  nav li a, nav li a.here { padding: 0; border: 0; background: none; }
+  nav span {
+    display: flex; flex: 1; font-variant-numeric: tabular-nums;
+  }
+  nav span::before {
+    content: ""; flex: 1; margin: 0 2mm 1.5mm;
+    border-bottom: 1.5px dotted #948b7a;
+  }
   h1 { break-before: page; font-size: 24pt; }
   h2 { font-size: 18pt; }
   h3 { font-size: 14pt; }
