@@ -218,7 +218,7 @@ No i18n. One language in the UI.
 - **Every schema change goes through `/drift-migration`.** Bump `schemaVersion`, add the step, dump
   to `drift_schemas/` and **add its migration test**. No exceptions (ADR-0025).
 - Declared invariants live in `docs/domain/04-invariants.md` with their verification mechanism and
-  their mandatory test. Twelve of the twenty-five are not expressible as constraints.
+  their mandatory test. Thirteen of the twenty-six are not expressible as constraints.
 
 ### Business day — ADR-0030
 

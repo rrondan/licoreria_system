@@ -223,9 +223,9 @@ Each returnable's deposit is the `price` of its packaging with `factor = 1`.
 | `notes` | TEXT NULL |
 
 **Governed by BR-127** (2026-12-16): the administrator registers and edits them; no two not deleted
-share a name, compared ignoring case, accents and the spaces around it, or a RUC; a RUC typed passes
-BR-122; and a purchase may name one in `purchases.supplier_id`, NULL with "Sin proveedor". None is
-deleted yet. Until then it was the one table with no rule of its own (debt D3 in
+share a name, compared ignoring case, accents and the spaces around it, or a RUC (INV-26); a RUC
+typed passes BR-122; and a purchase may name one in `purchases.supplier_id`, NULL with "Sin
+proveedor". None is deleted yet. Until then it was the one table with no rule of its own (debt D3 in
 `docs/plan/status.md`).
 
 ### `purchases`
@@ -637,7 +637,7 @@ This document declares the invariants; **`04-invariants.md` is the authority on 
 verified**. There, every `INV-XX` has its mechanism (row `CHECK`, partial unique index, `FOREIGN
 KEY` or code in a transaction), its mandatory named test and the phase it is implemented in.
 
-The distinction matters because **12 of the 25 invariants are not expressible as constraints**:
+The distinction matters because **13 of the 26 invariants are not expressible as constraints**:
 they involve another table, an aggregation or a minimum cardinality. Those are the ones that get
 forgotten, which is why they have their own document. A new invariant is added in both places in
 the same change.
