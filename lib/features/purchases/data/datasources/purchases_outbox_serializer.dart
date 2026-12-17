@@ -1,4 +1,5 @@
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 
 /// The `sync_outbox` payload of each purchases row — ADR-0029.
 ///
@@ -35,5 +36,16 @@ abstract final class PurchasesOutboxSerializer {
     'createdAt': line.createdAt,
     'updatedAt': line.updatedAt,
     'deletedAt': line.deletedAt,
+  };
+
+  /// BR-127: the seven columns a supplier syncs with.
+  static Map<String, Object?> supplier(Supplier supplier) => {
+    'id': supplier.id,
+    'name': supplier.name,
+    'ruc': supplier.ruc,
+    'phone': supplier.phone,
+    'notes': supplier.notes,
+    'createdAt': supplier.createdAt,
+    'updatedAt': supplier.updatedAt,
   };
 }

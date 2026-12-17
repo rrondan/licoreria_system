@@ -41,6 +41,17 @@ abstract final class PurchasesStrings {
   static const String documentDeliveryNote = 'Guía de remisión';
   static const String documentNumber = 'Número';
 
+  // --------------------------------------------------------------- Suppliers
+
+  /// BR-127.
+  static const String supplierNameRequired = 'Escribe el nombre del proveedor.';
+
+  /// BR-127. `{name}`: the other supplier's, as stored.
+  static const String supplierNameTaken = 'Ya hay un proveedor llamado {name}.';
+
+  /// BR-127. `{name}`: the other supplier's, as stored.
+  static const String supplierRucTaken = 'Ese RUC ya es de {name}.';
+
   // ------------------------------------------------------------------ Search
 
   static const String searchHint = 'Escanea una unidad o escribe el nombre';
