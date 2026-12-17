@@ -56,6 +56,27 @@ sealed class PurchaseEvent with _$PurchaseEvent {
   const factory PurchaseEvent.documentNumberChanged(String number) =
       PurchaseDocumentNumberChanged;
 
+  /// The suppliers changed in the table (ADR-0022).
+  const factory PurchaseEvent.suppliersUpdated(List<Supplier> suppliers) =
+      PurchaseSuppliersUpdated;
+
+  /// The suppliers could not be read. The purchase goes on without one.
+  const factory PurchaseEvent.suppliersLoadFailed() =
+      PurchaseSuppliersLoadFailed;
+
+  /// A supplier chosen on "Proveedor", or null for "Sin proveedor" (BR-127).
+  const factory PurchaseEvent.supplierChosen(String? supplierId) =
+      PurchaseSupplierChosen;
+
+  /// "Guardar" on the "Nuevo proveedor" dialog of the purchase: what she
+  /// typed, as she typed it (BR-127).
+  const factory PurchaseEvent.supplierSubmitted({
+    required String name,
+    required String ruc,
+    required String phone,
+    required String notes,
+  }) = PurchaseSupplierSubmitted;
+
   /// "Registrar compra".
   const factory PurchaseEvent.recordRequested() = PurchaseRecordRequested;
 

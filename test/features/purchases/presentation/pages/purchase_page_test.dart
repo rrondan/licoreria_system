@@ -20,6 +20,7 @@ import 'package:licoreria_system/features/purchases/domain/entities/purchase_doc
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/widgets/organisms.dart';
@@ -35,6 +36,7 @@ import '../../../../support/widget_host.dart';
 void main() {
   late MockPurchasesRepository repository;
   late MockAdministratorPin administratorPin;
+  late MockSuppliersRepository suppliersRepository;
   Map<Symbol, Object?>? recordedWith;
 
   // 14 bottles on hand at S/ 2.50; the bottle sells at S/ 3.00.
@@ -115,6 +117,9 @@ void main() {
   setUp(() {
     repository = MockPurchasesRepository();
     administratorPin = MockAdministratorPin();
+    suppliersRepository = MockSuppliersRepository();
+    when(suppliersRepository.watchSuppliers)
+        .thenAnswer((_) => Stream.value(const []));
     recordedWith = null;
     when(repository.watchPurchasableProducts)
         .thenAnswer((_) => Stream.value(catalog));
@@ -162,6 +167,8 @@ void main() {
       who,
       administratorPin,
       RecordPurchaseUseCase(repository, who),
+      suppliersRepository,
+      SaveSupplierUseCase(suppliersRepository, who),
     )..add(const PurchaseEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(

@@ -36,6 +36,7 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 import 'package:licoreria_system/features/printing/presentation/bloc/print_queue_bloc.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
@@ -356,6 +357,8 @@ void _purchaseTests() {
           ),
         ]),
       );
+      final suppliers = MockSuppliersRepository();
+      when(suppliers.watchSuppliers).thenAnswer((_) => Stream.value(const []));
       final administratorPin = MockAdministratorPin();
       when(administratorPin.activeAdministrator)
           .thenAnswer((_) async => Success(buildUser()));
@@ -386,6 +389,8 @@ void _purchaseTests() {
             currentUser,
             administratorPin,
             RecordPurchaseUseCase(purchases, currentUser),
+            suppliers,
+            SaveSupplierUseCase(suppliers, currentUser),
           ),
         );
     });
