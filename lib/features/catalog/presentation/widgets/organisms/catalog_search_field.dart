@@ -19,8 +19,9 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 ///
 /// The Enter hint sits inside the field, on the right, rather than on a line
 /// of its own under it: the line it used to take is a table row.
-class CatalogSearchField extends StatefulWidget {
+class CatalogSearchField extends StatelessWidget {
   const CatalogSearchField({
+    required this.controller,
     required this.onTermChanged,
     required this.onBarcodeSubmitted,
     required this.onCleared,
@@ -28,6 +29,9 @@ class CatalogSearchField extends StatefulWidget {
     required this.onSelectedOpened,
     super.key,
   });
+
+  /// The page's, which empties it when the search is no longer applied.
+  final TextEditingController controller;
 
   final ValueChanged<String> onTermChanged;
   final ValueChanged<String> onBarcodeSubmitted;
@@ -39,29 +43,16 @@ class CatalogSearchField extends StatefulWidget {
   /// Enter with nothing typed: open the selected product.
   final VoidCallback onSelectedOpened;
 
-  @override
-  State<CatalogSearchField> createState() => _CatalogSearchFieldState();
-}
-
-class _CatalogSearchFieldState extends State<CatalogSearchField> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   void _clear() {
-    _controller.clear();
-    widget.onCleared();
+    controller.clear();
+    onCleared();
   }
 
   void _submit(String text) {
     if (text.trim().isEmpty) {
-      widget.onSelectedOpened();
+      onSelectedOpened();
     } else {
-      widget.onBarcodeSubmitted(text);
+      onBarcodeSubmitted(text);
     }
   }
 
@@ -70,18 +61,18 @@ class _CatalogSearchFieldState extends State<CatalogSearchField> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            widget.onSelectionMoved(-1),
+            onSelectionMoved(-1),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            widget.onSelectionMoved(1),
+            onSelectionMoved(1),
       },
       child: TextField(
-        controller: _controller,
+        controller: controller,
         autofocus: true,
         decoration: InputDecoration(
           hintText: CatalogStrings.searchHint,
           prefixIcon: const Icon(Icons.search),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _controller,
+            valueListenable: controller,
             builder: (context, value, child) => value.text.isEmpty
                 ? const Padding(
                     padding: AppSpacing.horizontalPaddingLg,
@@ -102,7 +93,7 @@ class _CatalogSearchFieldState extends State<CatalogSearchField> {
           ),
         ),
         style: AppTextStyles.input,
-        onChanged: widget.onTermChanged,
+        onChanged: onTermChanged,
         onSubmitted: _submit,
       ),
     );

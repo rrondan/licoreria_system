@@ -46,7 +46,7 @@ class CatalogPage extends StatelessWidget {
 /// the left; the selected product's detail in a fixed 400 px pane on the
 /// right. The three ways into the editor are labelled buttons beside the search,
 /// not icons she has to hover to decode.
-class CatalogPageBody extends StatelessWidget {
+class CatalogPageBody extends StatefulWidget {
   const CatalogPageBody({required this.canEdit, super.key});
 
   /// `false` for the assistant: the catalog is read-only — list, stock and
@@ -54,8 +54,37 @@ class CatalogPageBody extends StatelessWidget {
   /// masiva, Categorías or Desactivar (decided 2026-12-09, BR-110, BR-113).
   final bool canEdit;
 
+  @override
+  State<CatalogPageBody> createState() => _CatalogPageBodyState();
+}
+
+class _CatalogPageBodyState extends State<CatalogPageBody> {
+  final _search = TextEditingController();
+
+  bool get canEdit => widget.canEdit;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   void _open(BuildContext context, String productId) {
     if (canEdit) context.go('/products/$productId/edit');
+  }
+
+  /// BR-93: quick add, with [barcode] filled in. The product it made comes back
+  /// selected.
+  Future<void> _create(CatalogBloc bloc, {String? barcode}) async {
+    final createdId = await context.push<String>(
+      Uri(
+        path: '/products/new',
+        queryParameters: barcode == null ? null : {'barcode': barcode},
+      ).toString(),
+    );
+    if (createdId == null || !mounted) return;
+    _search.clear();
+    bloc.add(CatalogEvent.productCreated(createdId));
   }
 
   /// BR-65: the stocktake of [entry], in a dialog that stays open until the
@@ -136,6 +165,7 @@ class CatalogPageBody extends StatelessWidget {
                   children: [
                     Expanded(
                       child: CatalogSearchField(
+                        controller: _search,
                         onTermChanged: (term) =>
                             bloc.add(CatalogEvent.searchTermEntered(term)),
                         onBarcodeSubmitted: (barcode) =>
@@ -161,7 +191,7 @@ class CatalogPageBody extends StatelessWidget {
                         child: const Text(CatalogStrings.manageCategories),
                       ),
                       FilledButton.icon(
-                        onPressed: () => context.go('/products/new'),
+                        onPressed: () => _create(bloc),
                         icon: const Icon(Icons.add),
                         label: const Text(CatalogStrings.newProduct),
                       ),
@@ -189,9 +219,7 @@ class CatalogPageBody extends StatelessWidget {
                             : CatalogStrings.newProduct,
                         onAction: notFoundBarcode == null || !canEdit
                             ? null
-                            : () => context.go(
-                                '/products/new?barcode=$notFoundBarcode',
-                              ),
+                            : () => _create(bloc, barcode: notFoundBarcode),
                       ),
                       AppSpacing.verticalMd,
                     ] else if (state.creatableBarcode case final typedBarcode?
@@ -204,8 +232,7 @@ class CatalogPageBody extends StatelessWidget {
                           {'barcode': typedBarcode},
                         ),
                         actionLabel: CatalogStrings.newProduct,
-                        onAction: () =>
-                            context.go('/products/new?barcode=$typedBarcode'),
+                        onAction: () => _create(bloc, barcode: typedBarcode),
                       ),
                       AppSpacing.verticalMd,
                     ],

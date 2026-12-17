@@ -3,12 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
+import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
@@ -59,6 +61,90 @@ void main() {
 
     expect(find.text(CatalogStrings.quickAddTitle), findsOneWidget);
     expect(find.text('Categoría 7'), findsOneWidget);
+  });
+
+  testWidgets('opened from the catalog, it should go back saying which '
+      'product was made, and none when she leaves without saving', (
+    tester,
+  ) async {
+    // Arrange
+    repository = _MockCatalogRepository();
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    registerFallbackValue(
+      const QuickAddProductParams(
+        barcode: '',
+        name: '',
+        categoryId: '',
+        price: 0,
+        isChillable: false,
+      ),
+    );
+    final quickAdd = _MockQuickAddProductUseCase();
+    when(() => quickAdd(any())).thenAnswer(
+      (_) async => Success(
+        buildEntry(
+          product: buildProduct(id: 'p-new', name: 'Nuevo'),
+        ),
+      ),
+    );
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final returned = <String?>[];
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: TextButton(
+              onPressed: () async =>
+                  returned.add(await context.push<String>('/products/new')),
+              child: const Text('catalog'),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'products/new',
+              builder: (context, state) => BlocProvider(
+                create: (_) =>
+                    QuickAddBloc(
+                      repository,
+                      quickAdd,
+                      SetProductActiveUseCase(repository, signedInAdmin()),
+                    )..add(
+                      const QuickAddEvent.opened(barcode: null, chained: false),
+                    ),
+                child: const QuickAddPageBody(),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    );
+
+    // Act
+    await tester.tap(find.text('catalog'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('catalog'));
+    await tester.pumpAndSettle();
+    BlocProvider.of<QuickAddBloc>(tester.element(find.byType(QuickAddForm)))
+      ..add(const QuickAddEvent.nameChanged('Nuevo'))
+      ..add(const QuickAddEvent.priceChanged('6.00'))
+      ..add(const QuickAddEvent.submitted());
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(returned, [null, 'p-new']);
+    expect(find.text('catalog'), findsOneWidget);
   });
 
   testWidgets('BR-93: opened from a sale, leaving without saving pops back to '

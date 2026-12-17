@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
@@ -13,6 +15,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
@@ -401,6 +404,90 @@ void main() {
       verifyNever(() => repository.findByBarcode(any()));
     },
   );
+
+  testWidgets('a product just created should be the one selected, with the '
+      'search and the chip that would hide it cleared', (tester) async {
+    // Arrange: "Nuevo" comes after the first row, in another category.
+    final beer = buildEntry(
+      product: buildProduct(id: 'p-beer', name: 'Cerveza', categoryId: 'c-1'),
+    );
+    final created = buildEntry(
+      product: buildProduct(id: 'p-new', name: 'Nuevo', categoryId: 'c-2'),
+      packagings: [
+        buildPackaging(id: 'k-new', productId: 'p-new', barcode: null),
+      ],
+    );
+    final catalog = StreamController<List<ProductWithPackagings>>();
+    addTearDown(catalog.close);
+    when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+    when(() => repository.watchCategories()).thenAnswer(
+      (_) => Stream.value([
+        buildCategory(id: 'c-1', name: 'Cervezas'),
+        buildCategory(id: 'c-2', name: 'Gaseosas'),
+      ]),
+    );
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bloc = CatalogBloc(
+      repository,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+      RecordStocktakeUseCase(repository, signedInAdmin()),
+      RecordStockExitUseCase(repository, signedInAdmin()),
+    )..add(const CatalogEvent.opened());
+    addTearDown(bloc.close);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => BlocProvider.value(
+            value: bloc,
+            child: const CatalogPageBody(canEdit: true),
+          ),
+          routes: [
+            GoRoute(
+              path: 'products/new',
+              builder: (context, state) => Scaffold(
+                body: TextButton(
+                  onPressed: () => context.pop('p-new'),
+                  child: const Text('save'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+    );
+    catalog.add([beer]);
+    await tester.pumpAndSettle();
+    bloc.add(const CatalogEvent.filterSelected(CatalogFilter.category('c-1')));
+    await tester.enterText(find.byType(TextField), 'cerv');
+    await tester.pumpAndSettle();
+
+    // Act: back on the page, a list read before the save arrives first.
+    await tester.tap(find.text(CatalogStrings.newProduct));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('save'));
+    await tester.pumpAndSettle();
+    catalog.add([beer]);
+    await tester.pumpAndSettle();
+    catalog.add([beer, created]);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(inPane(find.text('Nuevo')), findsOneWidget);
+    expect(inTable(find.text('Nuevo')), findsOneWidget);
+    expect(inTable(find.text('Cerveza')), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
 
   testWidgets('should not offer to create a product from a name', (
     tester,

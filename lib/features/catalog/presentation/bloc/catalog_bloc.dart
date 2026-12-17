@@ -53,6 +53,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
     on<CatalogSearchTermEntered>(_onSearchTermEntered);
     on<CatalogBarcodeSubmitted>(_onBarcodeSubmitted);
     on<CatalogSearchCleared>(_onSearchCleared);
+    on<CatalogProductCreated>(_onProductCreated);
     on<CatalogProductActiveToggled>(_onProductActiveToggled);
     on<CatalogStocktakeSubmitted>(_onStocktakeSubmitted);
     on<CatalogStockExitSubmitted>(_onStockExitSubmitted);
@@ -127,8 +128,11 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
 
   /// A write can take the selected product out of the view, such as a save in
   /// "Por revisar". With nothing selected yet, the first row stays the default.
+  /// A product just created stays selected until the list that holds it arrives.
   CatalogState _followingPane(CatalogReady next) =>
-      next.selectedProductId == null ? next : _pinSelection(next);
+      next.products.any((entry) => entry.product.id == next.selectedProductId)
+      ? _pinSelection(next)
+      : next;
 
   void _onCategoriesUpdated(
     CatalogCategoriesUpdated event,
@@ -265,6 +269,21 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
         categories: _latestCategories,
         filter: state.currentFilter,
         selectedProductId: state.currentSelectedProductId,
+        isSavingCount: state.isSavingCount,
+        countError: state.countError,
+      ),
+    );
+  }
+
+  void _onProductCreated(
+    CatalogProductCreated event,
+    Emitter<CatalogState> emit,
+  ) {
+    emit(
+      CatalogState.ready(
+        products: state.allProducts,
+        categories: _latestCategories,
+        selectedProductId: event.productId,
         isSavingCount: state.isSavingCount,
         countError: state.countError,
       ),
