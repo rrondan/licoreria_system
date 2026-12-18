@@ -1641,13 +1641,20 @@ requests (item 2 of the entry below).
 5. **What chapter 07 says about a broken full returnable beer comes from BR-32**, not from a new rule: a returnable's
    stock counts the empties on hand, so the exit is of the beer only. Its advice for a wrong exit (a count for the
    stock, a withdrawal or a deposit for the cash) follows BR-62; the deposit, for an amount typed too low, is the
-   same advice as chapter 02's, which item 6 of the entry below leaves for the owner to confirm.
+   same advice as chapter 02's, which item 6 of the entry below leaves for the owner to confirm. **Confirmed by the
+   owner on 2026-12-18**, on the audit of #45: see item 7.
 6. **D45 records five screen details** found while writing and in the try, and D25 was seen on screen with different
    data for the first time. No code changes on this branch. **The owner decided on 2026-12-18 that D45.3, the product
    form dropping unsaved changes without asking, is fixed before the app is installed at the store**, as D38.1 is.
    **On the audit of #45 the owner decided how**: a stored packaging's "Presentación activa", which today is written
    as soon as "Guardar presentación" is pressed, moves into the draft, so that nothing is stored until "Guardar".
    Chapter 05 describes the app as it is until that fix, which rewrites it.
+7. **Correcting the cash with a deposit or a withdrawal is the owner's advice, not only the manual's**: confirmed on
+   2026-12-18, on the audit of #45, as decided on #44. A wrong opening float is corrected with a deposit or a
+   withdrawal for the difference, a wrong withdrawal or deposit with the opposite one, and a wrong amount collected
+   on a stock exit with a withdrawal if it was too high or a deposit if it was too low, each with its reason (BR-73).
+   Item 11 of the undecided rules in `docs/domain/02-business-rules.md` records the exit's half as decided; how the
+   exit itself is undone stays open there. This closes item 6 of the entry below and item 5's open half.
 
 ### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
 
@@ -1684,6 +1691,7 @@ requests (item 2 of the entry below).
 6. **Two pieces of advice in chapter 02 are the manual's, not a rule of the app**, and are for the owner to confirm:
    a wrong opening float is corrected with a deposit or a withdrawal for the difference, and a wrong withdrawal or
    deposit with the opposite one for the same amount, each with its reason. The app has no way to change either.
+   **Confirmed by the owner on 2026-12-18**, on the audit of #45: see item 7 of the entry above.
 
 ### 2026-12-17 — The QA of the empties handed to the supplier, and what it left (D33 closed)
 
