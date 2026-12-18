@@ -293,6 +293,26 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
           .map((row) => row.id)
           .toSet();
 
+      // D46.4: the default given up first. The rows below are written in the
+      // draft's order, which follows `factor`, and `idx_packaging_default` is
+      // checked on each one: moving the default from a crate to the unit
+      // wrote the unit as default while the crate still was, and the save was
+      // refused. Only a packaging the draft writes again is touched, so its
+      // outbox row is the one written below.
+      final givingUpDefault = [
+        for (final packaging in packagings)
+          if (!packaging.isDefault &&
+              existingPackagingIds.contains(packaging.id))
+            packaging.id,
+      ];
+      if (givingUpDefault.isNotEmpty) {
+        await (database.update(database.packagingsTable)..where(
+              (row) =>
+                  row.id.isIn(givingUpDefault) & row.isDefault.equals(true),
+            ))
+            .write(const PackagingsTableCompanion(isDefault: Value(false)));
+      }
+
       for (final packaging in packagings) {
         final packagingIsNew = !existingPackagingIds.contains(packaging.id);
         if (packagingIsNew) {

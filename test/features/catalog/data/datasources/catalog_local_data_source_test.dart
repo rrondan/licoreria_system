@@ -1083,6 +1083,44 @@ void main() {
       expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
     });
 
+    test('D46.4, INV-01: should move the default to a packaging of smaller '
+        'factor', () async {
+      // Arrange — the crate is the default. The draft is ordered by factor,
+      // so the unit, which takes the default, is written before the crate
+      // gives it up.
+      final product = buildProduct(id: 'prod-1');
+      final unit = buildPackaging(id: 'pack-unit', isDefault: false);
+      final crate = buildPackaging(
+        id: 'pack-crate',
+        name: 'Jaba x12',
+        factor: 12,
+        barcode: null,
+        price: 4200,
+        isDefault: true,
+      );
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [unit, crate],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final entry = await dataSource.saveProduct(
+        product: product,
+        isNew: false,
+        packagings: [
+          unit.copyWith(isDefault: true),
+          crate.copyWith(isDefault: false),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      final defaults = {for (final p in entry.packagings) p.id: p.isDefault};
+      expect(defaults, {'pack-unit': true, 'pack-crate': false});
+    });
+
     test('ADR-0029: rolls back the outbox row together with the entity it '
         'describes when the transaction fails', () async {
       // Arrange — the second packaging violates INV-03 (same active factor

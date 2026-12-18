@@ -1267,7 +1267,7 @@ fixed, because that branch changes no code.
 
 **Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with a stored packaging's active flag kept in the draft until "Guardar", the form asking before it drops unsaved changes, a widget test of leaving it after switching that flag, and chapter 05's warning rewritten in the same change.
 
-### D46 — Left by the fixes to the audit of #45 — opened 2026-12-18
+### D46 — Left by the fixes to the audit of #45 — opened 2026-12-18, one closed the same day
 
 Found by the cold review of the fixes to the audit of #45 (`7fa749f` to `7c32bd6`), and left for the next branch by
 the owner on 2026-12-18 so that #45's next audit reads only those commits. D46.5 and D46.6 are suggestions 2 and 3
@@ -1279,7 +1279,7 @@ suggestion 1 is D46.1.
 | D46.1 | **BR-62 still corrects a wrong exit's cash with a withdrawal only** (`docs/domain/02-business-rules.md`, its last bullet), as do `docs/product/03-operational-flows.md` (around line 299) and P7 of `docs/specs/stock-adjustments.md`. Item 11 of the undecided rules says since `f1e2b9d` that the owner decided a withdrawal or a deposit. | The three places say a withdrawal when the amount was typed too high and a deposit when too low, citing item 11. |
 | D46.2 | **D45.3's fix does not say who promotes the default** once a stored packaging's active flag moves into the draft. The dialog unticks the default when the switch goes off, the promotion runs only in `setPackagingActive`, and `SaveProductUseCase` refuses a draft without exactly one active default (INV-01). | D45.3's "Closes with" names the promotion (inside `saveProduct`'s transaction, or the form asking her to pick one) and an INV-01 test on the save path. |
 | D46.3 | **Chapter 05, step 3 of "Cambiar un producto"**: «Con 0, solo sale «Sin stock», cuando se acaba» misleads with negative stock, which shows «Stock negativo». | «Con 0, nunca sale «Bajo el mínimo»». |
-| D46.4 | **Possible, unconfirmed: moving the default to a packaging of smaller factor may fail on «Guardar»**. `CatalogLocalDataSource.saveProduct` writes the packagings one at a time with `replace`, in the draft's order, which follows `factor`. Moving the default from a «Jaba x12» back to «Unidad» would write «Unidad» with `is_default = 1` while the crate still has it, and `idx_packaging_default` (INV-01) is checked per statement, so the transaction would be refused. No test changes the default through `saveProduct`. Traced in the code, not run. **To fix before the app is installed at the store, if confirmed**, decided by the owner on 2026-12-18. | A test in `catalog_local_data_source_test.dart` that saves a product moving its default to a packaging of smaller factor. If it fails, the fix (for example, clearing the old default before writing the new one) lands with it; if it passes, the test stays and this row closes as not a defect. |
+| ~~D46.4~~ | **Closed 2026-12-18, confirmed and fixed**, see Decisions made. **Possible, unconfirmed: moving the default to a packaging of smaller factor may fail on «Guardar»**. `CatalogLocalDataSource.saveProduct` writes the packagings one at a time with `replace`, in the draft's order, which follows `factor`. Moving the default from a «Jaba x12» back to «Unidad» would write «Unidad» with `is_default = 1` while the crate still has it, and `idx_packaging_default` (INV-01) is checked per statement, so the transaction would be refused. No test changes the default through `saveProduct`. Traced in the code, not run. **To fix before the app is installed at the store, if confirmed**, decided by the owner on 2026-12-18. | A test in `catalog_local_data_source_test.dart` that saves a product moving its default to a packaging of smaller factor. If it fails, the fix (for example, clearing the old default before writing the new one) lands with it; if it passes, the test stays and this row closes as not a defect. |
 | D46.5 | **Chapter 07 does not say which correction fixes a wrong cash amount** (`docs/manual/07-registrar-salidas.md`, «Qué no se puede deshacer»): «corrige la caja con un retiro o un ingreso» sends her to chapter 02, which gives the direction only for the opening amount. Suggestion 2 of the audit of `7c32bd6` (#45). | The bullet says it as item 11 decides: «Si anotaste de más, haz un retiro por la diferencia; si anotaste de menos, un ingreso, cada uno con su motivo.» |
 | D46.6 | **QA task n expects a message the manual now avoids** (`docs/qa/user-manual.md`, row n): it says the app first shows «No hay una caja abierta para anotar el cobro…», but step 6 of chapter 07 tells her to open the cash before typing the amount. Suggestion 3 of the audit of `7c32bd6` (#45). | Row n accepts both ways: opening the cash first, or seeing the message and then opening it from Caja. |
 
@@ -1626,6 +1626,19 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-18 — The product form before the store install (D46.4 closed)
+
+**Closed on `fix/product-form-before-install`, because the owner wants them in before the app is installed at the
+store.** No schema change.
+
+1. **D46.4 was a real defect, and is fixed.** Its test, written first as the owner asked ("D46.4, INV-01: should
+   move the default to a packaging of smaller factor" in `catalog_local_data_source_test.dart`), failed as traced:
+   moving the default from a «Jaba x12» to «Unidad» was refused by `idx_packaging_default` with SQLite's code 2067,
+   and she read «Ese dato ya está registrado. Revisa si el producto o el código de barras ya existe.», which names
+   neither the default nor the packaging. `CatalogLocalDataSource.saveProduct` now clears the stored default of every
+   packaging the draft writes again as not default, in the same transaction and before any packaging is written.
+   Only those rows are touched, so the outbox row of each is the one its own write adds.
 
 ### 2026-12-18 — The user manual's catalog, stocktake and exits chapters (D44 closed, D45 opened)
 
