@@ -77,6 +77,19 @@ sealed class PurchaseEvent with _$PurchaseEvent {
     required String notes,
   }) = PurchaseSupplierSubmitted;
 
+  /// She typed in a row's "Entregados" (BR-33), as she typed it: an empty
+  /// field counts as 0.
+  const factory PurchaseEvent.handedCountChanged({
+    required String returnableProductId,
+    required String text,
+  }) = PurchaseHandedCountChanged;
+
+  /// "Entregué todos": every row back to following "Llegaron".
+  const factory PurchaseEvent.allHandedChosen() = PurchaseAllHandedChosen;
+
+  /// "No entregué ninguno": every row at 0.
+  const factory PurchaseEvent.noneHandedChosen() = PurchaseNoneHandedChosen;
+
   /// "Registrar compra".
   const factory PurchaseEvent.recordRequested() = PurchaseRecordRequested;
 
