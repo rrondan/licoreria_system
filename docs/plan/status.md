@@ -44,10 +44,13 @@ recording one only with the administrator's PIN typed on the spot (BR-115). No s
 closed with it. Its timed QA case waits for the barcode scanner, which arrives 2026-12-27. **Step 2, the suppliers
 (BR-127), was merged on 2026-12-17** (PR #38, `32441c4`): registered and edited by the administrator in
 "Proveedores", a sub-screen of Compras, and chosen, optionally, on the purchase. No schema change. D3 is closed
-with it, and its audit left D32. **Step 3, the stock exits (BR-62, BR-63)**, is written on
-`phase-4/stock-adjustments`, not yet merged: "Registrar salida" in the catalog's detail pane records shrinkage, own
-use or an external withdrawal, with a reason and, if an external withdrawal was paid in cash, its money in Caja. No
-schema change. See "Phase 4, in steps" and "Next concrete step".
+with it, and its audit left D32. **Step 3, the stock exits (BR-62, BR-63), was merged on 2026-12-17** (PR #39,
+`44006c5`): "Registrar salida" in the catalog's detail pane records shrinkage, own use or an external withdrawal,
+with a reason and, if an external withdrawal was paid in cash, its money in Caja. No schema change. **Step 4, the
+empties handed to the supplier (BR-32)**, is written on `phase-4/empties-to-supplier`, not yet merged: the purchase
+shows "Envases entregados al proveedor", one count per returnable its lines carry, and each count above 0 takes
+those empties out of stock. No schema change. Item 10 of "Rules not yet decided" is closed with it. See "Phase 4,
+in steps" and "Next concrete step".
 Phase 0 completed 2026-08-15.
 
 `/end-session` updates this file at the end of each working session. It is the handover to the next
@@ -1181,13 +1184,36 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    (BR-65), so the step adds the other three. Its 13 QA cases, in
    `docs/qa/stock-adjustments.md`, passed on 2026-12-17, before the merge. Its audit left D34.
    *Until 2026-12-17 this step read "Written on `phase-4/stock-adjustments`, not yet merged."*
-4. **The empties handed to the supplier**, on the purchase. A purchase records the contents only, and nothing makes
-   the stock of empties go down (item 10 of "Rules not yet decided").
+4. **The empties handed to the supplier** (BR-32), on the purchase. **Written on `phase-4/empties-to-supplier`**,
+   not yet merged, from `docs/specs/empties-to-supplier.md`. No schema change. The purchase shows "Envases entregados
+   al proveedor", one count per returnable its lines carry, starting at all of them; each count above 0 is a
+   `purchase` movement with a negative quantity and no cost, after the lines. It closes item 10 of "Rules not yet
+   decided" and opens items 12 and 13. QA cases in `docs/qa/empties-to-supplier.md`, not yet run; the timed case of
+   merchandise intake now expects the empties of its four jabas to leave. **The manual's `compra-completa.png` is to
+   be taken again**, with the section, in the app with the demo data at 1366×768, before the pull request: the build
+   wrote the manual's text only.
+   **For the reports of Phase 5:** a `purchase` movement can now be negative, with no `base_unit_cost`: the empties
+   handed. A report that sums the `purchase` movements for what was bought would subtract them and meet NULL costs;
+   the purchases total is `purchases.total`, never a sum of movements.
+   *Until 2026-12-17 this step read "A purchase records the contents only, and nothing makes the stock of empties go
+   down (item 10 of "Rules not yet decided")."*
    *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
    its own, or part of step 3."*
 5. **The restocking panel** by reorder level (BR-64). *It was step 4 until 2026-12-17.*
 
 ## Next concrete step
+
+**Take the manual's screenshot `compra-completa.png` again, run the QA cases of `docs/qa/empties-to-supplier.md`,
+then audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
+supplier (BR-32), written on the purchase. No schema change. The screenshot is taken in the app with the demo data at
+1366×768, as the other three, with "Envases entregados al proveedor" on screen, and replaces the one in
+`docs/manual/images/`; no image is added. Step 5, the restocking panel (BR-64), comes after it. **Then time the QA
+case "Ten products in packs, timed" of merchandise intake once the barcode scanner arrives, on 2026-12-27**: until
+then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
+
+**Done 2026-12-17:** the step this section asked for before, "build step 4 of Phase 4", in part: the code, its tests
+and the documents are written on `phase-4/empties-to-supplier`; the screenshot and the QA cases are not. That step's
+text is kept below.
 
 **Build step 4 of Phase 4, the empties handed to the supplier, on `phase-4/empties-to-supplier`**, from its
 approved spec, `docs/specs/empties-to-supplier.md`: a section of the purchase where she writes the empties handed
@@ -1451,6 +1477,56 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
+
+**Closed, because nothing ever took the empties out of stock**: every customer exchange brings empties in (BR-32),
+and the distributor takes them back when it brings full crates, but a purchase recorded the contents only, so the
+stock of "Botella 650ml retornable" and "Jaba plástica x12" only grew and stopped meaning anything. The project owner
+approved `docs/specs/empties-to-supplier.md` on 2026-12-17, step 4 of Phase 4, written on
+`phase-4/empties-to-supplier`. No migration: `stock_movements` takes a signed `purchase` movement since v1.
+
+1. **Where she writes them: once per returnable type, summed over the lines**, in a section of the purchase,
+   "Envases entregados al proveedor". She hands the distributor a stack of crates, not crates per brand; the sale
+   counts per line because each customer's line is charged apart, and the purchase charges nothing for them.
+2. **Each count starts at what the lines carry and follows them** until she types, with "No entregué ninguno" to set
+   0 and "Entregué todos" to follow again. Handing them all is the usual case: starting at 0 would leave the stock of
+   empties high every time she forgets.
+3. **Never more than the lines carry**, as the sale's exchange (BR-33): a count over it is refused and the purchase
+   waits until it is fixed. Handing extra empties for money is the supplier refunding deposits, which moves cash: it
+   is item 13 of "Rules not yet decided".
+4. **An empty that leaves is a `purchase` movement with a negative quantity**, referenced to the purchase, with no
+   cost, and no average cost is recomputed for it. The schema has no other type for it, and it mirrors the sale,
+   whose empties come in as `sale` movements with a positive quantity.
+5. **More empties than the stock says there are warns and is allowed**, as a sale is (BR-23): the empties did leave,
+   and a negative stock says some came in unrecorded. **Only a count above 0 warns**, as the stock exit does: a count
+   of 0 takes nothing out, and a warning on it would show on every purchase while that stock stays negative. This
+   one was decided when the first build stopped on it.
+6. **An inactive returnable moves all the same**: the stock counts what is in the store, and they left.
+7. **The authorized assistant writes the counts too**: they are part of the purchase the administrator authorized
+   (BR-115).
+8. **The deposits the supplier charges for empties not handed are not recorded in this step**: she types the cost
+   per pack without the deposit and pays the deposit as she pays the rest. There is no column for it, and a deposit
+   mixed into the cost per pack would raise the average cost (BR-61). It is item 12 of "Rules not yet decided".
+9. **The name**: "envases entregados al proveedor" is **Returnables handed to the supplier**, `HandedReturnable` for
+   one row and `RecordedPurchase.handedReturnables` for the summary. "Exchange" is the customer's, and the glossary is
+   the naming authority; the entry is in `docs/product/02-glossary.md`.
+10. **Each line's "Quitar" and "Descartar compra" stay in the Tab order** on the way from the last cost to the counts
+    and to "Registrar compra"; only the section's two buttons leave it, as the exchange dialog's do. Taking them out
+    would stop a line from being removed, or the purchase from being discarded, by keyboard. Decided when the first
+    build stopped on it.
+11. **The manual's `compra-completa.png` is taken again after the build, in the app**, with the demo data at
+    1366×768, as the other three, before the pull request; the build writes the text. A rendered test image would
+    not match the other screenshots' fonts and size. Decided when the first build stopped on it.
+12. **A screen detail the spec does not decide** follows a design, or the closest screen of the app, the sale's
+    exchange dialog here, and the builder lists every such choice as an assumption for the owner to check; one that
+    changes what a user can do, the data or a business rule is a question for the owner.
+
+The rules are written into BR-32 and "Rules not yet decided" (item 10 struck through and decided, items 12 and 13
+added) in `docs/domain/02-business-rules.md`, `stock_movements` in `01-data-model.md`, the glossary, F5, the user
+manual of merchandise intake, and `docs/qa/empties-to-supplier.md`. `docs/specs/merchandise-intake.md` keeps the
+requirement and the decision this replaces, each marked as replaced. The twelve questions, with their reasons, are
+in the spec's "Decisions".
 
 ### 2026-12-17 — The audit of PR #40, and three defects before step 4 (D35, D34.1, D34.2 and D37.3 closed)
 
