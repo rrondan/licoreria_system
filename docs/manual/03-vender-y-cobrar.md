@@ -12,8 +12,8 @@ La venta se hace con el lector y el teclado, sin mouse: escaneas, escribes, pres
 
 1. Abre «Venta», en la barra de arriba. El cursor ya está en «Código o nombre».
 2. Escanea el producto. Se agrega una unidad. Si escaneas el mismo producto otra vez, sube la cantidad de esa línea.
-3. Si no tienes lector o el código no se lee, escribe parte del nombre. Sale una lista, con la presentación por defecto primero. Elige con las flechas ↑ y ↓ y presiona Enter.
-4. Para vender varias unidades de una vez, antes del código escribe la cantidad y un asterisco. Por ejemplo, 6, asterisco y el código vende 6.
+3. Si no tienes lector o el código no se lee, escribe parte del nombre. Sale una lista con una fila por cada presentación, por ejemplo la unidad y la jaba; la presentación por defecto va primero. «… und» es el stock, siempre en unidades. Elige con las flechas ↑ y ↓ y presiona Enter.
+4. Para vender varias de una vez, antes del código o del nombre escribe la cantidad y un asterisco. Por ejemplo, 6, asterisco y el código vende 6.
 5. Repite con cada producto. Si el cliente lleva cerveza en botella retornable o en jaba, mira [Envases retornables](#envases-retornables).
 6. Revisa «Total a cobrar», a la derecha.
 7. Presiona F12, o Enter con «Código o nombre» vacío, y [cobra](#cobrar).
@@ -52,7 +52,7 @@ La cerveza en botella retornable o en jaba lleva envases. Si el cliente no los t
 
 1. Agrega la cerveza. Debajo de su línea sale cada envase, por ejemplo «trae 0 de 12» y «12 depósitos · S/ 24.00». Así se cobra si el cliente no trae vacíos.
 2. Si trae vacíos, con la línea elegida presiona F4. Sale «Envases que trae».
-3. Escribe cuántas botellas trae. Con ↓ pasa a la jaba y escribe cuántas jabas trae.
+3. Hay una fila por cada envase: la botella y la jaba. El orden puede cambiar, así que lee el nombre de cada fila. En cada una, escribe cuántos trae. Con ↑ y ↓ pasas de una fila a otra.
 4. Si trae todos, presiona «Trae todos». Si no trae ninguno, «No trae ninguno».
 5. Presiona Enter, «Aceptar».
 
@@ -74,7 +74,7 @@ Debajo de la línea, «trae 8 de 12» y «4 depósitos · S/ 8.00», o «Devuelv
 
 1. Presiona F12. Sale «Cobrar», con el total.
 2. Elige cómo paga: F5 «Efectivo», F6 «Yape», F7 «Plin», F8 «Tarjeta», F9 «Mixto» o F3 «Fiado». Empieza en «Efectivo».
-3. En efectivo, escribe en «Recibido» cuánto te dio el cliente. «Vuelto» dice cuánto le devuelves. Si paga exacto, déjalo vacío o presiona «Exacto».
+3. En efectivo, escribe en «Recibido» cuánto te dio el cliente, o presiona el botón del billete, por ejemplo «S/ 100.00». «Vuelto» dice cuánto le devuelves. Si paga exacto, déjalo vacío o presiona «Exacto».
 4. Con Yape, Plin o tarjeta, el cuadro dice «Cobra … con Yape.» o con el que elegiste. Confirma cuando veas el pago.
 5. Si la venta es de más de S/ 5.00, sale «Venta de más de S/ 5.00: corresponde darle boleta al cliente.» Mira [Anotar la boleta al cobrar](#anotar-la-boleta-al-cobrar).
 6. Presiona Enter, «Confirmar cobro».
@@ -99,8 +99,8 @@ Cuando el cliente paga una parte de una forma y otra parte de otra, por ejemplo 
 ### Pasos
 
 1. En «Cobrar», presiona F9, «Mixto».
-2. Escribe cada monto en su casilla: «Efectivo», «Yape», «Plin», «Tarjeta» o «Fiado». Tab pasa a la siguiente.
-3. En la casilla de la última forma de pago, presiona «Poner lo que falta en …»: completa el total ahí.
+2. Escribe cada monto en su casilla: «Efectivo», «Yape», «Plin», «Tarjeta» o «Fiado». El cursor empieza en «Efectivo», y Tab pasa a la siguiente casilla. Por ejemplo, para S/ 10.00 con Yape y el resto en efectivo, presiona Tab, escribe 10.00 en «Yape», vuelve a «Efectivo» con un clic, o con Tab hasta que dé la vuelta, y escribe lo que falta.
+3. «Falta asignar» dice cuánto falta. El botón «Poner lo que falta en …» lo completa en la casilla donde está el cursor: mira su nombre antes de presionarlo.
 4. Cuando los montos suman el total, sale «Completo». Presiona Enter, «Confirmar cobro».
 
 ### Qué debes ver al final
@@ -143,7 +143,7 @@ El programa no imprime boletas. Si el cliente lleva boleta, la llenas en el talo
 
 1. Llena la boleta del talonario.
 2. En «Cobrar», presiona F4, «Anotar boleta».
-3. La primera vez, escribe la «Serie» y el «Número» como vienen impresos en el talonario. Las siguientes veces, el programa propone la que sigue, por ejemplo «Boleta 001-000047»: revisa que el talonario tenga ese número. Si no, presiona «Cambiar número» o «Cambiar número o DNI» y copia la serie y el número del talonario.
+3. La primera vez, escribe la «Serie» y el «Número» como vienen impresos en el talonario. Las casillas vacías muestran un ejemplo en gris: escribe igual. Las siguientes veces, el programa propone la que sigue, por ejemplo «Boleta 001-000047»: revisa que el talonario tenga ese número. Si no, presiona «Cambiar número» o «Cambiar número o DNI» y copia la serie y el número del talonario.
 4. Si la venta es de más de S/ 700.00, escribe el «DNI del cliente», de 8 números. Si es menor, es opcional.
 5. Presiona Enter, «Confirmar cobro».
 

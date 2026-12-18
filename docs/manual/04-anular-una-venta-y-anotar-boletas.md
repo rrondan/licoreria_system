@@ -44,7 +44,7 @@ El mensaje «Venta N° … anulada.». En la lista, la venta dice «Anulada» y 
 ### Qué no se puede deshacer
 
 - Una venta anulada no se recupera. Si fue un error, vuelve a hacer la venta.
-- Su número no se vuelve a usar, y su ticket ya no se puede reimprimir.
+- Su número no se vuelve a usar, y su ticket ya no se puede reimprimir. Si su ticket no se había impreso, sale de la cola.
 
 ## Anotar o corregir la boleta de una venta
 
@@ -55,7 +55,7 @@ Si diste una boleta y no la anotaste al cobrar, o la anotaste mal, se arregla aq
 ### Anotarla
 
 1. En «Ventas», elige la venta y presiona «Anotar boleta».
-2. Si es la primera boleta, escribe la «Serie» y el «Número» como vienen impresos en el talonario. Si no, el programa propone la que sigue, por ejemplo «Boleta 001-000047»: revisa que el talonario tenga ese número. Si no lo tiene, presiona «Cambiar número o DNI» y cópialo.
+2. Si es la primera boleta, escribe la «Serie» y el «Número» como vienen impresos en el talonario. Las casillas vacías muestran un ejemplo en gris: escribe igual. Si no es la primera, el programa propone la que sigue, por ejemplo «Boleta 001-000047»: revisa que el talonario tenga ese número. Si no lo tiene, presiona «Cambiar número o DNI» y cópialo.
 3. Si la venta es de más de S/ 700.00, escribe el «DNI del cliente», de 8 números. Si es menor, es opcional.
 4. Presiona «Guardar».
 

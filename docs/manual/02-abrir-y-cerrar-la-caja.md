@@ -62,11 +62,11 @@ Al terminar el día, cuentas el efectivo del cajón y el programa lo compara con
 ### Pasos
 
 1. Abre «Caja» y presiona «Cerrar caja».
-2. Revisa la izquierda: «Monto inicial», «Ventas en efectivo», «Ingresos», «Retiros», «Anulaciones» y, al final, «Monto esperado», que es lo que debería haber en el cajón.
+2. Revisa la izquierda: «Monto inicial», «Ventas en efectivo», «Ingresos», «Retiros», «Anulaciones» y, al final, «Monto esperado», que es lo que debería haber en el cajón. Una venta anulada sigue contada en «Ventas en efectivo»: lo que devolviste se resta en «Anulaciones».
 3. Cuenta todo el efectivo del cajón y escribe el total en «Monto contado (S/)».
-4. Mira «Diferencia». Si dice «Cuadra», el cajón tiene lo esperado. Un monto con signo menos es lo que falta.
+4. Mira «Diferencia», que sale cuando escribes el monto. Si dice «Cuadra», el cajón tiene lo esperado. Un monto con signo menos es lo que falta.
 5. Si hay diferencia y sabes por qué, escríbelo en «Nota (opcional)».
-6. A la derecha, revisa [las ventas sin boleta](#las-ventas-sin-boleta-al-cerrar).
+6. Si quedaron ventas sin boleta, salen a la derecha: revisa [las ventas sin boleta](#las-ventas-sin-boleta-al-cerrar). Si no sale nada a la derecha, todas las ventas tienen su boleta.
 7. Presiona «Cerrar caja».
 8. Si no cuadra, sale «Faltan …» o «Sobran …», con lo esperado y lo contado. Cuenta otra vez. Si el conteo está bien, presiona «Cerrar igual».
 
@@ -130,9 +130,10 @@ Puedes seguir armando la venta, pero no cobrarla.
 
 ### El cierre no se imprimió
 
-**Quién puede:** el administrador y el asistente, mientras no haya otra caja abierta.
+**Quién puede:** el administrador y el asistente.
 
 1. Revisa el papel y el cable de la impresora.
-2. Abre «Caja» y presiona «Reimprimir último cierre».
+2. Si en la barra de arriba sale «… tickets sin imprimir», el cierre está en esa cola: presiona «Reintentar», como explica el capítulo «Vender y cobrar», en «El ticket no salió».
+3. Si no sale ese aviso, abre «Caja» y presiona «Reimprimir último cierre». Solo aparece mientras no hay otra caja abierta.
 
 **Al final:** sale «Cierre enviado a imprimir.» y la impresora lo saca.
