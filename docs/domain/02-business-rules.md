@@ -177,13 +177,42 @@ product's stock, which every sale takes out; the glass is not counted a second t
 - an exchange of 12 bottles is `+12` on the bottle;
 - buying with no empties moves nothing: the deposits are charged instead;
 - a partial exchange of 8 of 12 is `+8`, and 4 deposits are charged (BR-33);
-- a refund without a purchase (F4) is `+n`.
+- a refund without a purchase (F4) is `+n`;
+- the empties handed to the supplier on a purchase are `−n` (see "The purchase's side", below).
 
 Until 2026-12-10 the second row said "returnable stock goes out", which counted the same bottle
 leaving twice. The empties that come in during a sale are a `stock_movements` row of type `sale` with
 a **positive** quantity, referenced to the sale, so a later void reverses them with the rest of the
 sale's movements. That type was the developer's choice on 2026-12-10: the schema has no other type
 for it, and `returnable_refund` is the refund without a purchase.
+
+**The purchase's side: the empties handed to the supplier** — decided by the project owner on
+2026-12-17 (spec empties-to-supplier), closing item 10 of "Rules not yet decided". The distributor
+takes the empties back when it brings full crates, and they leave the stock of empties:
+- **Where she writes them.** Once per returnable type, summed over the purchase's lines, in a section
+  of the purchase: "Envases entregados al proveedor". What the lines carry ("Llegaron") is packs ×
+  what one pack implies (BR-31), over the lines with a packaging chosen and packs typed. She hands the
+  distributor a stack of crates, not crates per brand; the purchase charges nothing for them.
+- **It starts at everything the lines carry**, and follows the lines until she types a number. "No
+  entregué ninguno" sets every count to 0, "Entregué todos" puts every count back to following the
+  lines. Handing them all is the usual case: starting at 0 would leave the stock of empties high
+  every time she forgets.
+- **Never more than the lines carry**: from 0 to "Llegaron", as the sale's exchange (BR-33). A count
+  over it is refused and the purchase is not recorded until it is fixed. Handing extra empties for
+  money is the supplier refunding deposits, which moves cash: item 13 of "Rules not yet decided".
+- **More than the stock of empties says there are warns and is allowed**, as a sale is (BR-23): the
+  empties did leave, and a negative stock says some came in unrecorded. Only a count above 0 warns.
+- **An inactive returnable moves all the same**: the stock counts what is in the store, and they left.
+  A deleted link, or a link to a deleted product, implies nothing, as in the sale.
+- **How it is recorded.** One `stock_movements` row per returnable with a count above 0, of type
+  `purchase` with a **negative** quantity, referenced to the purchase, with no cost, in the purchase's
+  transaction, after its lines. No average cost is recomputed for it (BR-61), neither the contents'
+  nor the returnable's, and the purchase's total does not change. It mirrors the sale: the empties
+  that come in during a sale are type `sale`, positive, referenced to the sale. No migration.
+- **The deposits the supplier charges for the empties not handed are not recorded** (item 12 of
+  "Rules not yet decided"): she types the cost per pack without the deposit, and pays the deposit as
+  she pays the rest. A deposit is not merchandise cost: mixed into the cost per pack it would raise
+  the average cost.
 
 **BR-33 — Exchange can be partial.**
 If 8 of the 12 bottles come back, 4 deposits are charged. The returned amount is captured **per
@@ -846,15 +875,29 @@ with no rule of its own.
    no edit and no void of a purchase yet: undoing a weighted average is not a reversing movement,
    and it needs a rule of its own. Meanwhile the stock is corrected with a count (BR-65); the cost
    is not.
-10. Does a purchase move the empties handed to the supplier? Added 2026-12-16 (spec
+10. ~~Does a purchase move the empties handed to the supplier? Added 2026-12-16 (spec
     merchandise-intake). Today a purchase records the contents only: no stock of an empty moves, and
     nothing makes the stock of empties go down. **Placed 2026-12-17**, by the project owner (spec
     stock-adjustments): it is a step of its own in Phase 4, right after the stock exits, and it goes
     on the purchase, because the empties leave when the purchase arrives, not as a loose exit. How
     the purchase records them is still to decide. *Until then this item ended "It becomes a step of
-    its own in Phase 4, or part of the step for shrinkage and adjustments."*
+    its own in Phase 4, or part of the step for shrinkage and adjustments."*~~ **Decided 2026-12-17:
+    yes, out of the stock of empties**, by the project owner (spec empties-to-supplier): she writes
+    once per returnable type how many empties she handed, from 0 to what the lines carry, starting at
+    all of them, and each count above 0 is a `purchase` movement with a negative quantity and no cost.
+    The empties did leave the store, and nothing else ever took them out of its stock. See BR-32, "The
+    purchase's side".
 11. How is a stock exit recorded wrong undone? Added 2026-12-17 (spec stock-adjustments). There is no
     void and no edit of a shrinkage, an own use or an external withdrawal yet: voiding one needs a
     list of exits to void from, and the catalog has no history of movements. Meanwhile the stock is
     corrected with a count (BR-65), and the cash, if there was any, with a withdrawal (BR-73); the
     wrong exit stays in the records.
+12. Does the purchase record the deposits the supplier charges for the empties not handed? Added
+    2026-12-17 (spec empties-to-supplier). Today it does not: she types the cost per pack without the
+    deposit, and pays the deposit as she pays the rest. There is no column for it, which is a
+    migration, and a deposit is not merchandise cost: mixed into the cost per pack it would raise the
+    average cost (BR-61).
+13. How does the supplier refunding deposits get recorded, for empties handed without a purchase or for
+    more than a purchase's lines carry? Added 2026-12-17 (spec empties-to-supplier). Today a purchase
+    hands at most what its lines carry (BR-32), and nothing else takes empties out for money. It moves
+    cash, and needs a rule of its own.

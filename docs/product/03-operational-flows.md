@@ -138,6 +138,21 @@ The supplier arrives. This flow is done calmly, not with customers waiting.
    shows the current cost alone.
    A code not in the catalog, an inactive product, or a product with no packaging she can buy adds
    nothing and says what to fix in Catálogo; there is no quick add inside a purchase.
+
+   **The empties handed to the supplier** (BR-32). When a line, with its packaging chosen and its
+   packs typed, uses a packaging that carries returnables — "Jaba x12" carries 12 "Botella 650ml
+   retornable" and 1 "Jaba plástica x12" (BR-31) — the purchase shows **"Envases entregados al
+   proveedor"** between the lines and the total, "Lo que llegó trae estos envases. Escribe cuántos
+   vacíos le entregaste." It has one row per returnable type, summed over the lines: "Llegaron:
+   {count}", and a field "Entregados". The field starts at "Llegaron" and follows the lines until she
+   types a number; "Entregué todos" puts every row back to following them, and "No entregué
+   ninguno" sets every row to 0. A count over "Llegaron" is refused, "No puedes entregar más de
+   {count}.", and the purchase is not recorded until it is fixed. A count above 0 that leaves the
+   returnable's stock below 0 only warns: "Hay {stock} en la tienda. Quedará en {after}." Enter in
+   an "Entregados" goes to the next one, and from the last to the search field. Past three rows the
+   section scrolls inside itself.
+   *Added 2026-12-17, decided by the project owner (spec empties-to-supplier). Until then a purchase
+   recorded the contents only, and no stock of an empty moved.*
 3. The system shows the total, over "Compáralo con el documento del proveedor.", and she compares
    it with the supplier's invoice.
 4. On "Registrar compra", in a single transaction (BR-60, ADR-0024):
@@ -145,6 +160,9 @@ The supplier arrives. This flow is done calmly, not with customers waiting.
      read from the packaging **inside the transaction**, not from the line on screen.
    - Stock comes in: `pack_quantity × factor`, one `purchase` movement per line.
    - Each product's `average_cost` is recomputed once (BR-61).
+   - Then the empties handed go out: one `purchase` movement of **minus** the count for each
+     returnable with a count above 0, with no cost. They change no average cost and add nothing to
+     the total (BR-32).
    - The outbox gets a row for the purchase, each line, each movement and each product whose cost
      was written (ADR-0029).
    - **No cash moves**, and no open cash session is needed. Paying the supplier from the drawer is
@@ -152,9 +170,14 @@ The supplier arrives. This flow is done calmly, not with customers waiting.
    - If a packaging changed while she was writing — a different factor, or one that can no longer
      be bought — **the whole purchase is refused** and nothing is written. It stays on screen, and
      the message names the line to review (BR-06).
+   - If the returnables the lines carry changed in the catalog while she was writing — a link added,
+     removed or changed — **the whole purchase is refused** and nothing is written: "Los envases de
+     la compra cambiaron en el catálogo. Revisa la compra y vuelve a registrarla." (BR-06).
 5. The screen shows what changed, "Compra registrada · S/ {total}", per product: "{product}:
    {before} → {after} unidades · costo por unidad S/ {before} → S/ {after}", from what was written,
    and under "Se venden bajo el costo:" the packagings still priced under the new cost.
+   With empties handed, "Envases entregados" lists each returnable: "{name}: {before} → {after}
+   vacíos", where "before" is the stock this purchase's lines left.
    "Nueva compra" starts the next one.
 
 **If the sale price ended up below the new cost**, the system warns. This is the exact moment when

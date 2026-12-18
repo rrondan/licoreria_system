@@ -531,7 +531,7 @@ updated within the same transaction that inserts the movement.
 | `base_quantity` | INTEGER | **signed**: positive in, negative out |
 | `packaging_id` | TEXT NULL FK | |
 | `packaging_quantity` | INTEGER NULL | |
-| `base_unit_cost` | INTEGER NULL | céntimos. Present on `purchase`, and on `shrinkage`, `own_use` and `external_withdrawal` as a **snapshot** of `average_cost` when the goods left (BR-62); there, `0` is a cost not known yet (BR-61) |
+| `base_unit_cost` | INTEGER NULL | céntimos. Present on a `purchase` line's movement — NULL on the empties a purchase hands to the supplier, see below —, and on `shrinkage`, `own_use` and `external_withdrawal` as a **snapshot** of `average_cost` when the goods left (BR-62); there, `0` is a cost not known yet (BR-61) |
 | `reference_type` | TEXT NULL | `CHECK (reference_type IS NULL OR reference_type IN ('sale','purchase','void'))` — see INV-21 |
 | `reference_id` | TEXT NULL | id of the sale or purchase that originated it |
 | `reason` | TEXT NULL | mandatory for `shrinkage`, `adjustment`, `own_use`, `external_withdrawal` |
@@ -546,6 +546,13 @@ thing is a bug waiting to happen in a `JOIN`.
 - `own_use`: goods consumed by the shopkeeper or her family. Stock out, no money in.
 - `external_withdrawal`: handed to a third party away from the counter. May optionally generate a
   `cash_movements` row of type `external_withdrawal` with a positive amount if there was payment.
+- `purchase`: **positive** for what a purchase line brings in, and **negative** for the empties
+  handed to the supplier on that purchase (BR-32): one row per returnable with a count above 0,
+  referenced to the purchase, written after the lines, with `base_unit_cost`, `packaging_id` and
+  `packaging_quantity` NULL. No average cost is recomputed for it, neither the contents' nor the
+  returnable's. So a sum of the `purchase` movements is not what was bought; the purchases total is
+  `purchases.total`. *Decided 2026-12-17 by the project owner (spec empties-to-supplier); until then a
+  `purchase` movement was only positive. No migration: the column was always signed.*
 
 Returnables move through this same table: they are products.
 
