@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-eight findings are open: D4 (partially closed this session), D6
+Twenty-nine findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -630,7 +630,8 @@ of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after
 2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D44 (the PR #44 audit, the
 manual's screenshot rule and four gaps in its text) was opened and closed on 2026-12-18, on
 `docs/user-manual-catalog-stock`, and D45 (screen details found writing that branch's chapters) was opened the same
-day. D3, open since Phase 0,
+day. D46 (the cold review and the audit of #45's fixes, left by the owner for the next branch) was opened on
+2026-12-18 too, and pasted in on `fix/product-form-before-install`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -642,7 +643,7 @@ had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed,
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
-closed, then twenty-eight with D45. D1 and
+closed, then twenty-eight with D45, then twenty-nine with D46. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1265,6 +1266,22 @@ fixed, because that branch changes no code.
 | D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
 
 **Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with a stored packaging's active flag kept in the draft until "Guardar", the form asking before it drops unsaved changes, a widget test of leaving it after switching that flag, and chapter 05's warning rewritten in the same change.
+
+### D46 — Left by the fixes to the audit of #45 — opened 2026-12-18
+
+Found by the cold review of the fixes to the audit of #45 (`7fa749f` to `7c32bd6`), and left for the next branch by
+the owner on 2026-12-18 so that #45's next audit reads only those commits. D46.5 and D46.6 are suggestions 2 and 3
+of the audit of `7c32bd6` (#45), left for the next branch by the owner on 2026-12-18 with no commit on #45; its
+suggestion 1 is D46.1.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D46.1 | **BR-62 still corrects a wrong exit's cash with a withdrawal only** (`docs/domain/02-business-rules.md`, its last bullet), as do `docs/product/03-operational-flows.md` (around line 299) and P7 of `docs/specs/stock-adjustments.md`. Item 11 of the undecided rules says since `f1e2b9d` that the owner decided a withdrawal or a deposit. | The three places say a withdrawal when the amount was typed too high and a deposit when too low, citing item 11. |
+| D46.2 | **D45.3's fix does not say who promotes the default** once a stored packaging's active flag moves into the draft. The dialog unticks the default when the switch goes off, the promotion runs only in `setPackagingActive`, and `SaveProductUseCase` refuses a draft without exactly one active default (INV-01). | D45.3's "Closes with" names the promotion (inside `saveProduct`'s transaction, or the form asking her to pick one) and an INV-01 test on the save path. |
+| D46.3 | **Chapter 05, step 3 of "Cambiar un producto"**: «Con 0, solo sale «Sin stock», cuando se acaba» misleads with negative stock, which shows «Stock negativo». | «Con 0, nunca sale «Bajo el mínimo»». |
+| D46.4 | **Possible, unconfirmed: moving the default to a packaging of smaller factor may fail on «Guardar»**. `CatalogLocalDataSource.saveProduct` writes the packagings one at a time with `replace`, in the draft's order, which follows `factor`. Moving the default from a «Jaba x12» back to «Unidad» would write «Unidad» with `is_default = 1` while the crate still has it, and `idx_packaging_default` (INV-01) is checked per statement, so the transaction would be refused. No test changes the default through `saveProduct`. Traced in the code, not run. **To fix before the app is installed at the store, if confirmed**, decided by the owner on 2026-12-18. | A test in `catalog_local_data_source_test.dart` that saves a product moving its default to a packaging of smaller factor. If it fails, the fix (for example, clearing the old default before writing the new one) lands with it; if it passes, the test stays and this row closes as not a defect. |
+| D46.5 | **Chapter 07 does not say which correction fixes a wrong cash amount** (`docs/manual/07-registrar-salidas.md`, «Qué no se puede deshacer»): «corrige la caja con un retiro o un ingreso» sends her to chapter 02, which gives the direction only for the opening amount. Suggestion 2 of the audit of `7c32bd6` (#45). | The bullet says it as item 11 decides: «Si anotaste de más, haz un retiro por la diferencia; si anotaste de menos, un ingreso, cada uno con su motivo.» |
+| D46.6 | **QA task n expects a message the manual now avoids** (`docs/qa/user-manual.md`, row n): it says the app first shows «No hay una caja abierta para anotar el cobro…», but step 6 of chapter 07 tells her to open the cash before typing the amount. Suggestion 3 of the audit of `7c32bd6` (#45). | Row n accepts both ways: opening the cash first, or seeing the message and then opening it from Caja. |
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
