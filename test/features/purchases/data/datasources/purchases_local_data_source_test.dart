@@ -11,8 +11,10 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_outbox_serializer.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
@@ -73,6 +75,29 @@ void main() {
     costPerPack: 2400,
   );
 
+  /// The rows the screen shows for [lines] with nothing handed: the crate of
+  /// Pilsen carries 12 bottles and a crate per pack (BR-31).
+  List<HandedReturnable> noneHanded(List<PurchaseLine> lines) {
+    final crates = lines
+        .where((line) => line.packagingId == 'pack-pilsen-crate')
+        .fold(0, (sum, line) => sum + line.packs);
+    return [
+      if (crates > 0) ...[
+        HandedReturnable(
+          returnableProductId: 'prod-bottle',
+          carried: crates * 12,
+          count: 0,
+        ),
+        HandedReturnable(
+          returnableProductId: 'prod-crate',
+          carried: crates,
+          count: 0,
+        ),
+      ],
+    ];
+  }
+
+  /// Records [lines] with [handed], or with every row the lines carry at 0.
   Future<RecordedPurchase> record(
     List<PurchaseLine> lines, {
     String userId = 'user-admin',
@@ -80,6 +105,7 @@ void main() {
     PurchaseDocumentType documentType = PurchaseDocumentType.none,
     String? documentNumber,
     String? supplierId,
+    List<HandedReturnable>? handed,
   }) => dataSource.recordPurchase(
     lines: lines,
     documentType: documentType,
@@ -87,7 +113,12 @@ void main() {
     userId: userId,
     authorizedByUserId: authorizedByUserId,
     supplierId: supplierId,
+    handedReturnables: handed ?? noneHanded(lines),
   );
+
+  Future<int> stockOf(String productId) async => (await (db.select(
+    db.productsTable,
+  )..where((p) => p.id.equals(productId))).getSingle()).currentStock;
 
   Future<({int stock, int cost})> pilsen() async {
     final row = await (db.select(
@@ -153,6 +184,7 @@ void main() {
           isPurchaseType: true,
           isActive: true,
           price: 450,
+          returnables: {},
         ),
         PurchasablePackaging(
           id: 'pack-pilsen-six',
@@ -162,6 +194,7 @@ void main() {
           isPurchaseType: false,
           isActive: true,
           price: 2600,
+          returnables: {},
         ),
         PurchasablePackaging(
           id: 'pack-pilsen-crate',
@@ -171,9 +204,157 @@ void main() {
           isPurchaseType: true,
           isActive: true,
           price: 4500,
+          returnables: {'prod-bottle': 12, 'prod-crate': 1},
         ),
       ]);
       expect(products[3].isActive, isFalse);
+    });
+
+    /// The returnables [packagingId] carries, in the order they came.
+    Future<List<(String, int)>> returnablesOf(
+      String packagingId, [
+      List<PurchasableProduct>? products,
+    ]) async {
+      final read =
+          products ?? await dataSource.watchPurchasableProducts().first;
+      final packaging = read
+          .expand((product) => product.packagings)
+          .singleWhere((packaging) => packaging.id == packagingId);
+      return [
+        for (final MapEntry(:key, :value) in packaging.returnables.entries)
+          (key, value),
+      ];
+    }
+
+    test('BR-31: a packaging carries the returnables of its links, in the '
+        'order they were linked; the others carry none', () async {
+      // Act
+      final products = await dataSource.watchPurchasableProducts().first;
+
+      // Assert
+      expect(await returnablesOf('pack-pilsen-crate', products), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+      final others = [
+        for (final product in products)
+          for (final packaging in product.packagings)
+            if (packaging.id != 'pack-pilsen-crate') packaging.returnables,
+      ];
+      expect(others, everyElement(isEmpty));
+    });
+
+    test('BR-31: the link order is the order of creation, not of the '
+        'returnable', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE packaging_returnables SET created_at = 9 WHERE id = 'link-1'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [
+        ('prod-crate', 1),
+        ('prod-bottle', 12),
+      ]);
+    });
+
+    test('BR-31: links created at the same instant follow the returnable\'s '
+        'name, not their ids', () async {
+      // Arrange: one save links both at once, and the crate's link gets the
+      // lower id, as UUID v7s of one millisecond may come.
+      await db.customStatement(
+        "UPDATE packaging_returnables SET id = 'link-9' WHERE id = 'link-1'",
+      );
+      await db.customStatement(
+        'UPDATE packaging_returnables SET created_at = 1',
+      );
+
+      // Act & Assert: "Botella 650ml retornable" before "Jaba plástica x12".
+      expect(await returnablesOf('pack-pilsen-crate'), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+    });
+
+    test('INV-08: a deleted link implies nothing', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-1'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [('prod-crate', 1)]);
+    });
+
+    test('INV-08: a link to a deleted returnable implies nothing', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE products SET deleted_at = 9 WHERE id = 'prod-crate'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [('prod-bottle', 12)]);
+    });
+
+    test('BR-32: a link to an inactive returnable is kept, and the returnable '
+        'is listed with its name and stock', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE products SET is_active = 0 WHERE id = 'prod-bottle'",
+      );
+
+      // Act
+      final products = await dataSource.watchPurchasableProducts().first;
+
+      // Assert
+      expect(await returnablesOf('pack-pilsen-crate', products), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+      final bottle = products.singleWhere((p) => p.id == 'prod-bottle');
+      expect(bottle.name, 'Botella 650ml retornable');
+      expect(bottle.isActive, isFalse);
+      expect(bottle.currentStock, 0);
+    });
+
+    test('ADR-0022: emits again when a link is added or deleted', () async {
+      // Arrange
+      final emitted = <List<(String, int)>>[];
+      final subscription = dataSource.watchPurchasableProducts().listen(
+        (products) => emitted.add([
+          for (final MapEntry(:key, :value)
+              in products
+                  .expand((product) => product.packagings)
+                  .singleWhere((packaging) => packaging.id == 'pack-rum')
+                  .returnables
+                  .entries)
+            (key, value),
+        ]),
+      );
+      await pumpEventQueue();
+
+      // Act
+      // Written as the catalog writes, so drift tells its watchers.
+      await db.customInsert(
+        'INSERT INTO packaging_returnables (id, created_at, updated_at, '
+        'packaging_id, returnable_product_id, quantity) VALUES '
+        "('link-3', 3, 3, 'pack-rum', 'prod-bottle', 1)",
+        updates: {db.packagingReturnablesTable},
+      );
+      await pumpEventQueue();
+      await db.customUpdate(
+        "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-3'",
+        updates: {db.packagingReturnablesTable},
+      );
+      await pumpEventQueue();
+
+      // Assert
+      expect(emitted, [
+        <(String, int)>[],
+        [('prod-bottle', 1)],
+        <(String, int)>[],
+      ]);
+      await subscription.cancel();
     });
 
     test(
@@ -481,7 +662,21 @@ void main() {
     test('a crate carrying returnables brings in its contents only: no '
         'empty moves', () async {
       // Act
-      await record([crate()]);
+      await record(
+        [crate()],
+        handed: const [
+          HandedReturnable(
+            returnableProductId: 'prod-bottle',
+            carried: 24,
+            count: 0,
+          ),
+          HandedReturnable(
+            returnableProductId: 'prod-crate',
+            carried: 2,
+            count: 0,
+          ),
+        ],
+      );
 
       // Assert
       final moved = await db.select(db.stockMovementsTable).get();
@@ -537,6 +732,339 @@ void main() {
         PriceUnderCost(packagingName: 'Six-pack', price: 2600, cost: 2760),
         PriceUnderCost(packagingName: 'Jaba x12', price: 4500, cost: 5520),
       ]);
+    });
+  });
+
+  group('the empties handed to the supplier — BR-32', () {
+    HandedReturnable handed(String id, int carried, int count) =>
+        HandedReturnable(
+          returnableProductId: id,
+          carried: carried,
+          count: count,
+        );
+
+    test(
+      'BR-60, INV-18: each row above 0 takes its empties out with a '
+      'purchase movement of its own, with no cost, after the lines',
+      () async {
+        // Act
+        final recorded = await record(
+          [crate()],
+          handed: [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 2)],
+        );
+
+        // Assert
+        final movements = await (db.select(
+          db.stockMovementsTable,
+        )..where((m) => m.productId.isIn(['prod-bottle', 'prod-crate']))).get();
+        expect(
+          movements.map(
+            (m) => (
+              m.productId,
+              m.type,
+              m.baseQuantity,
+              m.packagingId,
+              m.packagingQuantity,
+              m.baseUnitCost,
+              m.referenceType,
+              m.referenceId,
+              m.occurredAt,
+            ),
+          ),
+          unorderedEquals([
+            (
+              'prod-bottle',
+              'purchase',
+              -24,
+              null,
+              null,
+              null,
+              'purchase',
+              recorded.purchaseId,
+              now(),
+            ),
+            (
+              'prod-crate',
+              'purchase',
+              -2,
+              null,
+              null,
+              null,
+              'purchase',
+              recorded.purchaseId,
+              now(),
+            ),
+          ]),
+        );
+        // Each movement travels (ADR-0029), and the cache follows (INV-18).
+        final outboxed = await (db.select(
+          db.syncOutboxTable,
+        )..where((o) => o.entityId.isIn(movements.map((m) => m.id)))).get();
+        expect(outboxed, hasLength(2));
+        expect(await inventory.recalculateStock(), 0);
+        expect(recorded.handedReturnables, const [
+          HandedReturnableStock(
+            productId: 'prod-bottle',
+            name: 'Botella 650ml retornable',
+            stockBefore: 0,
+            stockAfter: -24,
+          ),
+          HandedReturnableStock(
+            productId: 'prod-crate',
+            name: 'Jaba plástica x12',
+            stockBefore: 0,
+            stockAfter: -2,
+          ),
+        ]);
+      },
+    );
+
+    test(
+      'a row at 0 writes nothing, and the summary does not list it',
+      () async {
+        // Act
+        final recorded = await record(
+          [crate()],
+          handed: [handed('prod-bottle', 24, 20), handed('prod-crate', 2, 0)],
+        );
+
+        // Assert
+        expect(await stockOf('prod-bottle'), -20);
+        expect(await stockOf('prod-crate'), 0);
+        expect(recorded.handedReturnables.map((r) => r.productId), [
+          'prod-bottle',
+        ]);
+      },
+    );
+
+    test('BR-61: the contents cost the same whether the empties are handed '
+        'or not', () async {
+      // Act
+      await record(
+        [crate()],
+        handed: [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 2)],
+      );
+
+      // Assert
+      // S/ 30.00 per crate of 12, as with nothing handed.
+      expect(await pilsen(), (stock: 24, cost: 250));
+    });
+
+    test('BR-61: a returnable also bought on a line takes its cost from the '
+        'line alone; the summary shows the lines, then the empties', () async {
+      // Arrange
+      // The bottle bought loose: "Unidad" made "Compra y venta".
+      await db.customStatement(
+        "UPDATE packagings SET type = 'both' WHERE id = 'pack-bottle'",
+      );
+      const bottles = PurchaseLine(
+        productId: 'prod-bottle',
+        packagingId: 'pack-bottle',
+        factor: 1,
+        packs: 30,
+        costPerPack: 40,
+      );
+
+      // Act
+      final recorded = await record(
+        [crate(), bottles],
+        handed: [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 2)],
+      );
+
+      // Assert
+      // Over the line alone: 30 at S/ 0.40. Over 30 − 24 it would be S/ 2.00.
+      final bottle = await (db.select(
+        db.productsTable,
+      )..where((p) => p.id.equals('prod-bottle'))).getSingle();
+      expect((bottle.currentStock, bottle.averageCost), (6, 40));
+      final bought = recorded.products.singleWhere(
+        (p) => p.productId == 'prod-bottle',
+      );
+      expect((bought.stockBefore, bought.stockAfter), (0, 30));
+      expect(
+        recorded.handedReturnables.first,
+        const HandedReturnableStock(
+          productId: 'prod-bottle',
+          name: 'Botella 650ml retornable',
+          stockBefore: 30,
+          stockAfter: 6,
+        ),
+      );
+    });
+
+    test(
+      'BR-32: the empties of an inactive returnable move all the same',
+      () async {
+        // Arrange
+        await db.customStatement(
+          "UPDATE products SET is_active = 0 WHERE id = 'prod-bottle'",
+        );
+
+        // Act
+        await record(
+          [crate()],
+          handed: [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 0)],
+        );
+
+        // Assert
+        expect(await stockOf('prod-bottle'), -24);
+      },
+    );
+
+    test('INV-08: a link to a deleted returnable, or a deleted link, carries '
+        'nothing: the crate records without its row, and with it is '
+        'refused', () async {
+      for (final change in [
+        "UPDATE products SET deleted_at = 9 WHERE id = 'prod-crate'",
+        "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-2'",
+      ]) {
+        // Arrange
+        await db.customStatement(change);
+
+        // Act & Assert
+        await expectLater(
+          () => record(
+            [crate()],
+            handed: [handed('prod-bottle', 24, 0), handed('prod-crate', 2, 0)],
+          ),
+          throwsA(
+            isA<AppError>().having(
+              (e) => e.message,
+              'message',
+              PurchasesStrings.handedChanged,
+            ),
+          ),
+          reason: change,
+        );
+        await expectNothingWritten();
+      }
+
+      // Act
+      await record([crate()], handed: [handed('prod-bottle', 24, 24)]);
+
+      // Assert
+      expect(await stockOf('prod-bottle'), -24);
+    });
+
+    test('a purchase whose lines carry none records with no row', () async {
+      // Act
+      final recorded = await record([rum], handed: const []);
+
+      // Assert
+      expect(recorded.handedReturnables, isEmpty);
+      expect(await count('stock_movements'), 1);
+    });
+
+    test('INV-21, ADR-0024: a failure in the last empty moved keeps nothing '
+        '— no purchase, line, movement, cost or outbox row', () async {
+      // Arrange
+      await db.customStatement(
+        'CREATE TEMP TRIGGER fail_late BEFORE INSERT ON stock_movements '
+        "WHEN NEW.product_id = 'prod-crate' "
+        "BEGIN SELECT RAISE(ABORT, 'late failure'); END",
+      );
+
+      // Act & Assert
+      await expectLater(
+        () => record(
+          [crate()],
+          handed: [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 2)],
+        ),
+        throwsA(isA<AppError>()),
+      );
+      await expectNothingWritten();
+      expect(await stockOf('prod-bottle'), 0);
+    });
+  });
+
+  group('the empties refused, and nothing written — BR-06', () {
+    HandedReturnable handed(String id, int carried, int count) =>
+        HandedReturnable(
+          returnableProductId: id,
+          carried: carried,
+          count: count,
+        );
+
+    final asShown = [handed('prod-bottle', 24, 24), handed('prod-crate', 2, 2)];
+
+    Future<void> expectRefused(
+      List<HandedReturnable> rows, {
+      Future<void> Function()? change,
+      List<PurchaseLine>? lines,
+    }) async {
+      // Arrange
+      await change?.call();
+
+      // Act & Assert
+      await expectLater(
+        () => record(lines ?? [rum, crate()], handed: rows),
+        throwsA(
+          isA<AppError>()
+              .having((e) => e.code, 'code', 'BR-06')
+              .having(
+                (e) => e.message,
+                'message',
+                PurchasesStrings.handedChanged,
+              ),
+        ),
+      );
+      await expectNothingWritten();
+      expect(await stockOf('prod-bottle'), 0);
+    }
+
+    test('a link added after the rows were shown', () async {
+      await expectRefused(
+        asShown,
+        change: () async {
+          await db.customStatement(
+            'INSERT INTO products (id, created_at, updated_at, name, '
+            'category_id, is_returnable) VALUES '
+            "('prod-cap', 1, 1, 'Tapa', 'cat-1', 1)",
+          );
+          await db.customStatement(
+            'INSERT INTO packaging_returnables (id, created_at, updated_at, '
+            'packaging_id, returnable_product_id, quantity) VALUES '
+            "('link-3', 3, 3, 'pack-pilsen-crate', 'prod-cap', 1)",
+          );
+        },
+      );
+    });
+
+    test('a link removed after the rows were shown', () async {
+      await expectRefused(
+        asShown,
+        change: () => db.customStatement(
+          "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-2'",
+        ),
+      );
+    });
+
+    test('a quantity changed after the rows were shown', () async {
+      await expectRefused(
+        asShown,
+        change: () => db.customStatement(
+          "UPDATE packaging_returnables SET quantity = 6 WHERE id = 'link-1'",
+        ),
+      );
+    });
+
+    test('a row missing', () async {
+      await expectRefused([handed('prod-bottle', 24, 24)]);
+    });
+
+    test('a row the lines do not carry', () async {
+      await expectRefused([handed('prod-bottle', 6, 0)], lines: [rum]);
+    });
+
+    test('a row with another carried', () async {
+      await expectRefused([
+        handed('prod-bottle', 25, 24),
+        handed('prod-crate', 2, 2),
+      ]);
+    });
+
+    test('the same returnable twice', () async {
+      await expectRefused([...asShown, handed('prod-crate', 2, 0)]);
     });
   });
 

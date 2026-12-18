@@ -7,8 +7,8 @@ import 'package:licoreria_system/features/purchases/domain/entities/recorded_pur
 import 'package:licoreria_system/features/purchases/presentation/forms/purchase_labels.dart';
 
 /// What a recorded purchase changed, read from what was written: each
-/// product's units and cost per unit, and every price left under its new
-/// cost (F5, BR-66).
+/// product's units and cost per unit, the empties handed to the supplier
+/// (BR-32), and every price left under its new cost (F5, BR-66).
 class PurchaseSummary extends StatelessWidget {
   const PurchaseSummary({
     required this.purchase,
@@ -48,6 +48,19 @@ class PurchaseSummary extends StatelessWidget {
               PurchaseLabels.recordedProduct(product),
               style: AppTextStyles.body,
             ),
+          // BR-32: the empties handed, after what the lines changed.
+          if (purchase.handedReturnables.isNotEmpty) ...[
+            AppSpacing.verticalSm,
+            const Text(
+              PurchasesStrings.recordedHanded,
+              style: AppTextStyles.sectionTitle,
+            ),
+            for (final returnable in purchase.handedReturnables)
+              Text(
+                PurchaseLabels.recordedHanded(returnable),
+                style: AppTextStyles.body,
+              ),
+          ],
           if (underCost.isNotEmpty) ...[
             AppSpacing.verticalSm,
             const Text(

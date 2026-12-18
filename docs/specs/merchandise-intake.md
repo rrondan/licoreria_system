@@ -60,7 +60,7 @@ What it builds on:
 | R25 | **Price under cost.** A line warns, before confirming, for each active packaging of its product with a price whose `price` is less than the cost per unit it would have after this purchase × the packaging's factor. The ambient price counts; the chilled surcharge does not. The warning never blocks, and with no valid line of the product (R13) there is none. | BR-66, *P4*, *P20* | unit test, widget test |
 | R26 | After recording, the screen shows what changed, per product: units before → after and cost per unit before → after, from what was written; and lists again every packaging left priced under its new cost (R25). An authorized assistant sees this summary too: it is still the purchase that was authorized. "Nueva compra" starts an empty purchase for the administrator, and returns the assistant to the authorization panel. | F5, BR-66, BR-115, *P4*, *P11*, *P14* | widget test |
 | R27 | Recording needs no open cash session, and moves no cash. Paying the supplier from the drawer is a withdrawal of BR-73, recorded in Caja. | BR-73 | test against a real database |
-| R28 | A purchase with a returnable's packaging records the contents only: no stock of an empty moves. | *P2* | test against a real database |
+| R28 | A purchase with a returnable's packaging records the contents only: no stock of an empty moves. **Replaced on 2026-12-17 by `docs/specs/empties-to-supplier.md`**: a purchase now moves the empties handed to the supplier out of the stock of empties (BR-32). Its test passes the crate's rows at 0, and still expects the empties' stock unchanged. | *P2* | test against a real database |
 | R29 | The phase's first exit criterion holds: a purchase of 10 products in packs is recorded in under 10 minutes, by keyboard and scanner, timed in the app. | roadmap, Phase 4 | QA case "Ten products in packs, timed" |
 | R30 | The assistant never sees a cost outside an authorized purchase and its summary: without an authorization, the tab shows only the authorization panel. | BR-110, BR-113 | widget test |
 | R31 | **A free purchase meets *P1*.** From zero stock, 12 units bought at S/ 0.00 leave the cost at 0; 12 more bought next at S/ 3.00 give a cost of S/ 3.00, not S/ 1.50. With a cost of S/ 3.00 and 12 units on hand, 12 more at S/ 0.00 give S/ 1.50. | BR-61, *P1*, *P9* | test against a real database |
@@ -115,6 +115,7 @@ Every text is Spanish, as she reads it. The tab's name goes with the other tabs'
 | Total over the cap | El total pasa de S/ 999,999.99. |
 | Discard | Descartar compra |
 | Discard, question | ¿Descartar esta compra? Se pierden sus {n} líneas. |
+| Discard, question, one line | ¿Descartar esta compra? Se pierde su línea. |
 | Discard, buttons | Descartar · Volver |
 | Confirm | Registrar compra |
 | Factor changed (R20) | {product}: el empaque {packaging} cambió mientras escribías. Revisa la línea. |
@@ -136,7 +137,7 @@ decided the same day.
 | # | Question | Decided | Why |
 |---|---|---|---|
 | P1 | What cost does counted stock carry? (`status.md` open question 12) | **An average cost of 0 means "no cost yet"**: the purchase sets its own cost, as BR-61 does for stock of zero or less. No migration. **The S/ 0.00 purchase falls in the same case:** a product whose cost is 0 because everything bought so far came free (*P9*) is treated as having no cost, so the next paid purchase takes its own cost and the free units do not lower it. A free purchase over a cost above 0 is averaged as usual and lowers it. Accepted, and pinned by R31. | Counted stock has no cost, and averaging with it gives a cost near 0 (100 counted and 10 bought at S/ 3 give S/ 0.27). The alternatives add work on go-live day (a cost on the first count) or a column. |
-| P2 | Does a purchase move the empties handed to the supplier? | **No, not in this step.** A purchase records the contents only. The empties handed to the supplier become a step of their own in Phase 4, or part of step 3, and go to "Rules not yet decided" until then. | No rule covers it, and nothing makes the stock of empties go down today. It is not one of the exit criteria. |
+| P2 | Does a purchase move the empties handed to the supplier? | **No, not in this step.** A purchase records the contents only. The empties handed to the supplier become a step of their own in Phase 4, or part of step 3, and go to "Rules not yet decided" until then. **Replaced on 2026-12-17 by `docs/specs/empties-to-supplier.md`**, which decides that a purchase moves them, once per returnable type. | No rule covers it, and nothing makes the stock of empties go down today. It is not one of the exit criteria. |
 | P3 | How is the cost per unit rounded, and what does the average use? | **`base_unit_cost` is the cost per pack ÷ factor, rounded half up to the céntimo. The line's subtotal is exact (packs × cost per pack). The average is computed from the exact subtotals and rounded once.** §7's formula changes from `quantity × new_cost` to the lines' subtotals. | The total matches the supplier's document to the céntimo, and the average carries no rounding error from each unit. |
 | P4 | When does BR-66 warn? | **On the line, before confirming, and again in the summary after recording.** | Before confirming is where a mistyped cost gets caught; afterwards is what F5 says. |
 | P5 | Where is the purchase, and how does the assistant get authorized? | **A sixth tab, Compras, for both roles.** The assistant sees a panel where the administrator types her PIN; a wrong PIN counts towards BR-117. The authorization covers one purchase. "Cambiar usuario" discards the purchase being written. | BR-115 lets the assistant record a purchase with the PIN, so the entry cannot be hidden from them (BR-113); discarding on a change of user keeps costs from the next person. |
@@ -312,3 +313,7 @@ decided the same day.
 - **2026-12-17** — Added R39 and decision P30: closing the program with a half-written purchase asks first, as
   discarding it does. The spec said what "Cambiar usuario" does and nothing of closing the window (D35 in
   `docs/plan/status.md`). Decided by the owner the same day.
+
+- **2026-12-17** — R28 and decision P2 are replaced by `docs/specs/empties-to-supplier.md`, approved by the owner
+  the same day: a purchase now writes the empties handed to the supplier, once per returnable type, and each count
+  above 0 takes them out of the stock of empties (BR-32). Their text is kept as it was, with a note saying so.

@@ -59,6 +59,34 @@ abstract final class PurchaseLabels {
     {'total': Money.format(purchase.total)},
   );
 
+  /// "Llegaron: 96": the empties of one returnable the lines carry (BR-31).
+  static String handedCarried(int carried) => AppStrings.replace(
+    PurchasesStrings.handedCarried,
+    {'count': Money.formatQuantity(carried)},
+  );
+
+  /// BR-33: "No puedes entregar más de 96."
+  static String handedOverCarried(int carried) => AppStrings.replace(
+    PurchasesStrings.handedOverCarried,
+    {'count': Money.formatQuantity(carried)},
+  );
+
+  /// BR-23: "Hay 30 en la tienda. Quedará en -66." [stock] is what the store
+  /// holds with this purchase's lines, before [count] leaves it.
+  static String handedOverStock({required int stock, required int count}) =>
+      AppStrings.replace(PurchasesStrings.handedOverStock, {
+        'stock': Money.formatQuantity(stock),
+        'after': Money.formatQuantity(stock - count),
+      });
+
+  /// What handing its empties did to one returnable's stock.
+  static String recordedHanded(HandedReturnableStock returnable) =>
+      AppStrings.replace(PurchasesStrings.recordedHandedRow, {
+        'name': returnable.name,
+        'before': Money.formatQuantity(returnable.stockBefore),
+        'after': Money.formatQuantity(returnable.stockAfter),
+      });
+
   /// What the purchase did to one product: its units and its cost per unit,
   /// before and after.
   static String recordedProduct(PurchasedProduct product) =>

@@ -1638,6 +1638,8 @@ void main() {
       userId: 'user-admin',
       authorizedByUserId: null,
       supplierId: null,
+      // Its packaging carries no returnable.
+      handedReturnables: const [],
     );
 
     Future<int> exit(

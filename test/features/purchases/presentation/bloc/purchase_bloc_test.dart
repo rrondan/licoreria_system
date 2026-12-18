@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
@@ -74,6 +75,7 @@ void main() {
     total: 14400,
     products: [],
     supplierName: null,
+    handedReturnables: [],
   );
   const panel = PurchaseState.authorizing(
     administratorId: 'user-admin',
@@ -91,6 +93,7 @@ void main() {
         documentNumber: '',
         authorization: null,
         supplierId: null,
+        handedReturnables: [],
       ),
     );
     registerFallbackValue(
@@ -1222,6 +1225,426 @@ void main() {
       verify: (bloc) {
         expect(writing(bloc).suppliersFailed, isFalse);
         expect(writing(bloc).suppliers, [demo]);
+      },
+    );
+  });
+
+  group('the empties handed to the supplier — BR-32, BR-33', () {
+    const crateLinks = {'bottle': 12, 'crate': 1};
+
+    // 30 bottles and 4 crates of empties in the store.
+    final bottle = buildPurchasableProduct(
+      id: 'bottle',
+      name: 'Botella 650ml retornable',
+      currentStock: 30,
+      packagings: [
+        buildPurchasablePackaging(
+          id: 'bottle-unit',
+          barcode: '444444',
+          isPurchaseType: false,
+          price: 50,
+        ),
+      ],
+    );
+    final plasticCrate = buildPurchasableProduct(
+      id: 'crate',
+      name: 'Jaba plástica x12',
+      currentStock: 4,
+      packagings: [
+        buildPurchasablePackaging(
+          id: 'crate-unit',
+          barcode: '555555',
+          isPurchaseType: false,
+          price: 1000,
+        ),
+      ],
+    );
+    PurchasableProduct beer({Map<String, int> links = crateLinks}) =>
+        pilsen.copyWith(
+          packagings: [
+            for (final packaging in pilsen.packagings)
+              packaging.id == 'pilsen-crate'
+                  ? packaging.copyWith(returnables: links)
+                  : packaging,
+          ],
+        );
+    final returnableCatalog = [beer(), rum, bottle, plasticCrate];
+
+    late StreamController<List<PurchasableProduct>> products;
+
+    setUp(() {
+      products = StreamController<List<PurchasableProduct>>();
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => products.stream);
+      products.add(returnableCatalog);
+    });
+
+    tearDown(() => products.close());
+
+    /// A line of [packs] crates of Pilsen at S/ 30.00, as line [key].
+    void addCrates(PurchaseBloc bloc, {required int key, String packs = '5'}) {
+      scan(bloc, '111111');
+      bloc
+        ..add(
+          PurchaseEvent.linePackagingChosen(
+            key: key,
+            packagingId: 'pilsen-crate',
+          ),
+        )
+        ..add(PurchaseEvent.linePacksChanged(key: key, text: packs))
+        ..add(PurchaseEvent.lineCostChanged(key: key, text: '30'));
+    }
+
+    void type(PurchaseBloc bloc, String returnableId, String text) => bloc.add(
+      PurchaseEvent.handedCountChanged(
+        returnableProductId: returnableId,
+        text: text,
+      ),
+    );
+
+    /// Each row as (returnable, carried, text, count).
+    List<(String, int, String, int)> rows(PurchaseBloc bloc) => [
+      for (final row in writing(bloc).handedRows)
+        (row.productId, row.carried, row.text, row.count),
+    ];
+
+    RecordPurchaseParams sent() =>
+        verify(() => recordPurchase(captureAny())).captured.single
+            as RecordPurchaseParams;
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a count follows "Llegaron" until she types; then it keeps her number, '
+      'and an empty field counts as 0',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        await settle();
+        expect(rows(bloc), [('bottle', 60, '60', 60), ('crate', 5, '5', 5)]);
+        type(bloc, 'bottle', '40');
+        bloc.add(const PurchaseEvent.linePacksChanged(key: 0, text: '6'));
+        await settle();
+        expect(rows(bloc), [('bottle', 72, '40', 40), ('crate', 6, '6', 6)]);
+        type(bloc, 'bottle', '');
+      },
+      verify: (bloc) {
+        expect(rows(bloc).first, ('bottle', 72, '', 0));
+        expect(writing(bloc).hasErrors, isFalse);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a line with no rows carried shows none, and the cost does not matter',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        scan(bloc, '111111');
+        bloc.add(
+          const PurchaseEvent.linePackagingChosen(
+            key: 1,
+            packagingId: 'pilsen-crate',
+          ),
+        );
+        await settle();
+        expect(writing(bloc).handedRows, isEmpty);
+        bloc.add(const PurchaseEvent.linePacksChanged(key: 1, text: '1'));
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 12, '12', 12), ('crate', 1, '1', 1)]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a count left over "Llegaron" when the packs go down blocks recording, '
+      'which then only shows it',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '60');
+        bloc.add(const PurchaseEvent.linePacksChanged(key: 0, text: '2'));
+        await settle();
+        expect(writing(bloc).hasErrors, isTrue);
+        expect(writing(bloc).handedRows.first.error, isNull);
+        bloc.add(const PurchaseEvent.recordRequested());
+      },
+      verify: (bloc) {
+        verifyNever(() => recordPurchase(any()));
+        final state = writing(bloc);
+        expect(state.showErrors, isTrue);
+        expect(state.handedRows.first.error, 'No puedes entregar más de 24.');
+        expect(state.handedRows.last.error, isNull);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-23: a count over the stock warns as she types, and never blocks; '
+      'a count of 0 never warns',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        await settle();
+        // 60 bottles over the 30 in the store; 5 crates over the 4.
+        expect(writing(bloc).handedRows.map((row) => row.warning), [
+          'Hay 30 en la tienda. Quedará en -30.',
+          'Hay 4 en la tienda. Quedará en -1.',
+        ]);
+        type(bloc, 'bottle', '30');
+        type(bloc, 'crate', '0');
+        await settle();
+        expect(writing(bloc).handedRows.map((row) => row.warning), [
+          null,
+          null,
+        ]);
+        type(bloc, 'bottle', '31');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        expect(sent().handedReturnables.first.count, 31);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-23: the stock compared with adds what the lines bring of the '
+      'returnable itself',
+      build: admin,
+      setUp: () => products.add([
+        beer(),
+        bottle.copyWith(
+          currentStock: -5,
+          packagings: [bottle.packagings.single.copyWith(isPurchaseType: true)],
+        ),
+        plasticCrate,
+      ]),
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0, packs: '1');
+        scan(bloc, '444444');
+        bloc.add(const PurchaseEvent.linePacksChanged(key: 1, text: '10'));
+        await settle();
+        // −5 on hand and 10 bought: 5, under the 12 carried.
+        expect(
+          writing(bloc).handedRows.first.warning,
+          'Hay 5 en la tienda. Quedará en -7.',
+        );
+        type(bloc, 'bottle', '0');
+      },
+      verify: (bloc) => expect(writing(bloc).handedRows.first.warning, isNull),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'removing the only line that carried a returnable forgets its count; '
+      'added again, it follows "Llegaron"',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '7');
+        bloc.add(const PurchaseEvent.lineRemoved(0));
+        await settle();
+        expect(writing(bloc).handedRows, isEmpty);
+        expect(writing(bloc).handedTexts, isEmpty);
+        addCrates(bloc, key: 1, packs: '2');
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 24, '24', 24), ('crate', 2, '2', 2)]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'packs emptied hide the rows and forget their counts',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'crate', '3');
+        bloc
+          ..add(const PurchaseEvent.linePacksChanged(key: 0, text: ''))
+          ..add(const PurchaseEvent.linePacksChanged(key: 0, text: '5'));
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 60, '60', 60), ('crate', 5, '5', 5)]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      '"No entregué ninguno" sets every row to 0, as typed; "Entregué todos" '
+      'puts every row back to following "Llegaron"',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '10');
+        bloc.add(const PurchaseEvent.noneHandedChosen());
+        await settle();
+        expect(rows(bloc), [('bottle', 60, '0', 0), ('crate', 5, '0', 0)]);
+        bloc
+          ..add(const PurchaseEvent.linePacksChanged(key: 0, text: '6'))
+          ..add(const PurchaseEvent.allHandedChosen())
+          ..add(const PurchaseEvent.linePacksChanged(key: 0, text: '7'));
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 84, '84', 84), ('crate', 7, '7', 7)]);
+        expect(writing(bloc).handedTexts, isEmpty);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'nothing changes the counts while the purchase is being recorded',
+      build: admin,
+      setUp: () {
+        final pending = Completer<Result<RecordedPurchase, AppError>>();
+        when(() => recordPurchase(any())).thenAnswer((_) => pending.future);
+      },
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '10');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        type(bloc, 'bottle', '20');
+        bloc
+          ..add(const PurchaseEvent.allHandedChosen())
+          ..add(const PurchaseEvent.noneHandedChosen());
+        await settle();
+      },
+      verify: (bloc) {
+        expect(writing(bloc).recording, isTrue);
+        expect(writing(bloc).handedTexts, {'bottle': '10'});
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'recording passes every row, those at 0 included, with what the lines '
+      'carried',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        addRum(bloc, key: 1);
+        type(bloc, 'crate', '0');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        expect(sent().handedReturnables, const [
+          HandedReturnable(
+            returnableProductId: 'bottle',
+            carried: 60,
+            count: 60,
+          ),
+          HandedReturnable(returnableProductId: 'crate', carried: 5, count: 0),
+        ]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'a purchase whose lines carry no returnable passes no row',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addRum(bloc, key: 0);
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) => expect(sent().handedReturnables, isEmpty),
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-06: a refusal keeps the counts as she typed them',
+      build: admin,
+      setUp: () => when(() => recordPurchase(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: PurchasesStrings.handedChanged,
+            code: 'BR-06',
+            context: 'recordPurchase',
+          ),
+        ),
+      ),
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '48');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        final state = writing(bloc);
+        expect(state.message, PurchasesStrings.handedChanged);
+        expect(state.handedTexts, {'bottle': '48'});
+        expect(state.lines, hasLength(1));
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-115: "Descartar compra" and "Nueva compra" start without counts',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '10');
+        bloc.add(const PurchaseEvent.discarded());
+        await settle();
+        expect(writing(bloc).handedTexts, isEmpty);
+        addCrates(bloc, key: 1);
+        type(bloc, 'bottle', '10');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+        bloc.add(const PurchaseEvent.newPurchaseStarted());
+        await settle();
+        expect(writing(bloc).handedTexts, isEmpty);
+        addCrates(bloc, key: 2, packs: '1');
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 12, '12', 12), ('crate', 1, '1', 1)]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'ADR-0022: a link removed from the catalog drops its row and its count',
+      build: admin,
+      act: (bloc) async {
+        await open(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'crate', '2');
+        type(bloc, 'bottle', '50');
+        await settle();
+        products.add([
+          beer(links: const {'bottle': 12}),
+          rum,
+          bottle,
+          plasticCrate,
+        ]);
+        await settle();
+        expect(rows(bloc), [('bottle', 60, '50', 50)]);
+        expect(writing(bloc).handedTexts, {'bottle': '50'});
+        products.add(returnableCatalog);
+        await settle();
+      },
+      verify: (bloc) {
+        expect(rows(bloc), [('bottle', 60, '50', 50), ('crate', 5, '5', 5)]);
+      },
+    );
+
+    blocTest<PurchaseBloc, PurchaseState>(
+      'BR-115: the assistant authorized for the purchase types the counts, '
+      'and they are recorded',
+      build: assistant,
+      act: (bloc) async {
+        await authorize(bloc);
+        addCrates(bloc, key: 0);
+        type(bloc, 'bottle', '36');
+        bloc.add(const PurchaseEvent.recordRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        final params = sent();
+        expect(params.authorization, authorization);
+        expect(params.handedReturnables.first.count, 36);
       },
     );
   });

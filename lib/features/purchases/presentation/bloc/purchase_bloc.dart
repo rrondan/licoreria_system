@@ -13,6 +13,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/core/utils/search_query.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
@@ -22,10 +23,12 @@ import 'package:licoreria_system/features/purchases/domain/entities/recorded_pur
 import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 import 'package:licoreria_system/features/purchases/domain/repositories/purchases_repository.dart';
 import 'package:licoreria_system/features/purchases/domain/repositories/suppliers_repository.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/handed_returnable_rules.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_cost_rules.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_search.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
+import 'package:licoreria_system/features/purchases/presentation/forms/purchase_labels.dart';
 import 'package:licoreria_system/features/purchases/presentation/forms/purchase_line_input.dart';
 
 part 'purchase_bloc.freezed.dart';
@@ -44,7 +47,9 @@ part 'purchase_state.dart';
 /// it (BR-115).
 ///
 /// Every purchase starts with "Sin proveedor", and a supplier chosen is never
-/// carried to the next (BR-127). The suppliers follow the table live
+/// carried to the next (BR-127). Nor are the counts of the empties handed to
+/// the supplier (BR-32): each one follows what the lines carry until she
+/// types in it, and is forgotten when its row hides. The suppliers follow the table live
 /// (ADR-0022); when they cannot be read, the purchase goes on without one.
 @injectable
 class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
@@ -75,6 +80,9 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     on<PurchaseSuppliersLoadFailed>(_onSuppliersLoadFailed);
     on<PurchaseSupplierChosen>(_onSupplierChosen);
     on<PurchaseSupplierSubmitted>(_onSupplierSubmitted);
+    on<PurchaseHandedCountChanged>(_onHandedCountChanged);
+    on<PurchaseAllHandedChosen>(_onAllHandedChosen);
+    on<PurchaseNoneHandedChosen>(_onNoneHandedChosen);
     on<PurchaseRecordRequested>(_onRecordRequested);
     on<PurchaseDiscarded>(_onDiscarded);
     on<PurchaseNewPurchaseStarted>(_onNewPurchaseStarted);
@@ -135,7 +143,9 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   }
 
   /// The lines follow the catalog: a product's stock and cost are previewed
-  /// from the latest read. The packaging she chose is kept as it was.
+  /// from the latest read, and the empties a line carries from its links now.
+  /// The packaging she chose is kept as it was. A returnable no longer
+  /// carried loses its count (BR-33).
   void _onCatalogUpdated(
     PurchaseCatalogUpdated event,
     Emitter<PurchaseState> emit,
@@ -145,13 +155,15 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     if (current is PurchaseWriting) {
       final byId = {for (final product in event.catalog) product.id: product};
       emit(
-        current.copyWith(
-          catalog: event.catalog,
-          lines: [
-            for (final line in current.lines)
-              line.copyWith(product: byId[line.product.id] ?? line.product),
-          ],
-        ),
+        current
+            .copyWith(
+              catalog: event.catalog,
+              lines: [
+                for (final line in current.lines)
+                  line.copyWith(product: byId[line.product.id] ?? line.product),
+              ],
+            )
+            ._handedPruned,
       );
     } else if (current is PurchaseLoading && _isAdmin) {
       emit(_empty(authorization: null));
@@ -410,6 +422,32 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
     }
   }
 
+  /// BR-33: from now on the row keeps what she typed, '' included, until the
+  /// row hides or "Entregué todos". A row not shown takes nothing.
+  void _onHandedCountChanged(
+    PurchaseHandedCountChanged event,
+    Emitter<PurchaseState> emit,
+  ) => _update(emit, (s) {
+    final id = event.returnableProductId;
+    if (!s.handedRows.any((row) => row.productId == id)) return s;
+    return s.copyWith(handedTexts: {...s.handedTexts, id: event.text});
+  });
+
+  void _onAllHandedChosen(
+    PurchaseAllHandedChosen event,
+    Emitter<PurchaseState> emit,
+  ) => _update(emit, (s) => s.copyWith(handedTexts: const {}));
+
+  void _onNoneHandedChosen(
+    PurchaseNoneHandedChosen event,
+    Emitter<PurchaseState> emit,
+  ) => _update(
+    emit,
+    (s) => s.copyWith(
+      handedTexts: {for (final row in s.handedRows) row.productId: '0'},
+    ),
+  );
+
   /// ADR-0039: the first save shows every wrong field, and records nothing
   /// while one is.
   Future<void> _onRecordRequested(
@@ -434,6 +472,15 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
         documentNumber: current.documentNumber,
         authorization: current.authorization,
         supplierId: current.supplier?.id,
+        // Every row shown, those at 0 included (BR-32).
+        handedReturnables: [
+          for (final row in current.handedRows)
+            HandedReturnable(
+              returnableProductId: row.productId,
+              carried: row.carried,
+              count: row.count,
+            ),
+        ],
       ),
     );
     final after = state;
@@ -557,7 +604,7 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
   ) {
     final current = state;
     if (current is! PurchaseWriting || current.recording) return;
-    emit(change(current));
+    emit(change(current)._handedPruned);
   }
 
   void _updateLine(

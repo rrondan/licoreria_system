@@ -239,6 +239,13 @@ abstract final class AppSpacing {
   /// 20000000001" with room to spare; a longer name ends in "…".
   static const double purchaseSupplierWidth = 400;
 
+  /// The rows of the empties handed to the supplier, once there are more than
+  /// three: three of them, each a count field of 44 and [sm] above and below,
+  /// and the rest scroll. Three or fewer are read whole, the warnings under
+  /// them included. Past it the lines would lose their room at 1366×768
+  /// (ADR-0038).
+  static const double handedRowsMaxHeight = 180;
+
   // ------------------------------------------------------------------ Radii
 
   static const double radiusSm = 4;

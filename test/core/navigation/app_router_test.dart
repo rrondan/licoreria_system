@@ -368,6 +368,31 @@ void _purchaseTests() {
             name: 'Ron Cartavio 750ml',
             packagings: [buildPurchasablePackaging(barcode: '7751234000011')],
           ),
+          // Bought by the crate, which carries 12 empty bottles (BR-31).
+          buildPurchasableProduct(
+            id: 'prod-pilsen',
+            name: 'Cerveza Pilsen 650ml',
+            packagings: [
+              buildPurchasablePackaging(
+                id: 'pack-pilsen-crate',
+                name: 'Jaba x12',
+                factor: 12,
+                barcode: '7750182000123',
+                returnables: const {'prod-bottle': 12},
+              ),
+            ],
+          ),
+          buildPurchasableProduct(
+            id: 'prod-bottle',
+            name: 'Botella 650ml retornable',
+            packagings: [
+              buildPurchasablePackaging(
+                id: 'pack-bottle',
+                barcode: null,
+                isPurchaseType: false,
+              ),
+            ],
+          ),
         ]),
       );
       final suppliers = MockSuppliersRepository();
@@ -550,6 +575,51 @@ void _purchaseTests() {
       // Assert
       expect(chosenSupplier(tester), isNull);
       expect(find.text(PurchasesStrings.noSupplier), findsOneWidget);
+    });
+
+    testWidgets('BR-32: after "Cambiar usuario" the next purchase forgets the '
+        'empties typed, and follows "Llegaron"', (tester) async {
+      // Arrange — the administrator typed how many empties she handed.
+      Finder count() =>
+          find.widgetWithText(TextFormField, PurchasesStrings.handedCount);
+      String countText() => tester
+          .widget<TextField>(
+            find.descendant(of: count(), matching: find.byType(TextField)),
+          )
+          .controller!
+          .text;
+      Future<void> twoCrates() async {
+        await tester.enterText(
+          find.widgetWithText(TextField, PurchasesStrings.searchHint),
+          '7750182000123',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextFormField, PurchasesStrings.columnPacks),
+          '2',
+        );
+        await tester.pumpAndSettle();
+      }
+
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await twoCrates();
+      await tester.enterText(count(), '5');
+      await tester.pumpAndSettle();
+      expect(countText(), '5');
+
+      // Act — "Cambiar usuario", and she signs in again.
+      await tap(tester, find.byType(UserMenu));
+      await tap(tester, find.text(AppStrings.switchUser));
+      currentUser.signIn(buildUser());
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(AppStrings.tabPurchases));
+
+      // Assert
+      expect(count(), findsNothing);
+      await twoCrates();
+      expect(countText(), '24');
     });
 
     testWidgets('BR-115: a purchase half written by the assistant is gone when '

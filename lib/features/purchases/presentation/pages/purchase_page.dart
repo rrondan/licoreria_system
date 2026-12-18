@@ -314,6 +314,23 @@ class _WritingState extends State<_Writing> {
               ],
             ),
           ),
+          // BR-32: the empties the lines carry, only when they carry some.
+          if (state.handedRows case final rows when rows.isNotEmpty)
+            HandedReturnablesSection(
+              rows: rows,
+              enabled: !state.recording,
+              onCountChanged: (id, text) => _bloc.add(
+                PurchaseEvent.handedCountChanged(
+                  returnableProductId: id,
+                  text: text,
+                ),
+              ),
+              onAllHanded: () =>
+                  _bloc.add(const PurchaseEvent.allHandedChosen()),
+              onNoneHanded: () =>
+                  _bloc.add(const PurchaseEvent.noneHandedChosen()),
+              onLastSubmitted: _searchFocus.requestFocus,
+            ),
           PurchaseTotalBar(
             total: state.total,
             totalError: state.totalError,

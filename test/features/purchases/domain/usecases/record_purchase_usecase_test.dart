@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line_draft.dart';
@@ -25,6 +26,7 @@ void main() {
     total: 6000,
     products: [],
     supplierName: null,
+    handedReturnables: [],
   );
 
   setUp(() {
@@ -38,6 +40,7 @@ void main() {
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
         supplierId: any(named: 'supplierId'),
+        handedReturnables: any(named: 'handedReturnables'),
       ),
     ).thenAnswer((invocation) async {
       lastCall = invocation.namedArguments;
@@ -56,12 +59,14 @@ void main() {
     String documentNumber = '',
     AdministratorAuthorization? authorization,
     String? supplierId,
+    List<HandedReturnable> handedReturnables = const [],
   }) => RecordPurchaseParams(
     lines: lines ?? [buildLineDraft()],
     documentType: documentType,
     documentNumber: documentNumber,
     authorization: authorization,
     supplierId: supplierId,
+    handedReturnables: handedReturnables,
   );
 
   /// What reached the repository, by argument name.
@@ -77,6 +82,7 @@ void main() {
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
         supplierId: any(named: 'supplierId'),
+        handedReturnables: any(named: 'handedReturnables'),
       ),
     );
     return result.errorOrNull!;
@@ -248,6 +254,75 @@ void main() {
         expect(error.message, PurchasesStrings.totalTooLarge);
       },
     );
+  });
+
+  group('the empties handed to the supplier — BR-33', () {
+    final admin = signedInAdmin();
+
+    HandedReturnable handed(String id, int carried, int count) =>
+        HandedReturnable(
+          returnableProductId: id,
+          carried: carried,
+          count: count,
+        );
+
+    test('passes every row on as received, those at 0 included', () async {
+      // Arrange
+      final rows = [
+        handed('prod-crate', 2, 0),
+        handed('prod-bottle', 1200, 1200),
+      ];
+
+      // Act
+      final result = await build(admin)(params(handedReturnables: rows));
+
+      // Assert
+      expect(result.dataOrNull, recorded);
+      expect(sent()[#handedReturnables], rows);
+    });
+
+    test('a count over what the lines carried is refused', () async {
+      final error = await refusal(
+        admin,
+        params(handedReturnables: [handed('prod-bottle', 1200, 1201)]),
+      );
+      expect(error, isA<ValidationError>());
+      expect(error.message, 'No puedes entregar más de 1,200.');
+    });
+
+    test('a count below 0 is refused', () async {
+      final error = await refusal(
+        admin,
+        params(handedReturnables: [handed('prod-bottle', 24, -1)]),
+      );
+      expect(error, isA<ValidationError>());
+      expect(error.message, PurchasesStrings.handedChanged);
+    });
+
+    test('the same returnable twice is refused', () async {
+      final error = await refusal(
+        admin,
+        params(
+          handedReturnables: [
+            handed('prod-bottle', 24, 0),
+            handed('prod-bottle', 24, 0),
+          ],
+        ),
+      );
+      expect(error, isA<ValidationError>());
+      expect(error.message, PurchasesStrings.handedChanged);
+    });
+
+    test("the lines' refusal comes first", () async {
+      final error = await refusal(
+        admin,
+        params(
+          lines: [buildLineDraft(packs: 0)],
+          handedReturnables: [handed('prod-bottle', 24, 25)],
+        ),
+      );
+      expect(error.message, PurchasesStrings.packsRequired);
+    });
   });
 
   group('the document — BR-119', () {

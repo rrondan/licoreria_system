@@ -248,7 +248,7 @@ Rule: BR-115, BR-61
 8. Press "Nueva compra". Take a screenshot.
 
 Expected:
-- Step 2: "¿Descartar esta compra? Se pierden sus 1 líneas." with "Descartar" and "Volver".
+- Step 2: "¿Descartar esta compra? Se pierde su línea." with "Descartar" and "Volver".
 - Step 3: "Volver" keeps the line. "Descartar" ends the purchase and its authorization: the panel shows again.
 - Step 6: two lines of Kola Real with "Paquete x6 (6 u.)", kept apart. The free one shows cost per unit S/ 0.00
   and subtotal S/ 0.00. Both show "Costo por unidad: S/ 0.00 → S/ 2.75". The total is S/ 33.00.
@@ -281,7 +281,7 @@ Expected, when run here, after C10:
 
 ### C12: Ten products in packs, timed
 
-Rule: Phase 4's first exit criterion, BR-61, BR-60, F5
+Rule: Phase 4's first exit criterion, BR-61, BR-60, BR-32, F5
 
 A person runs this case at the keyboard, with a scanner if there is one: the time it measures is hers. Driven by
 the `verify` skill it proves only that every step can be done, and its time does not count.
@@ -325,8 +325,15 @@ Expected:
   - Ron Demo 1L: 0 → 6, S/ 0.00 → S/ 15.00
 - Under "Se venden bajo el costo:" only "Cerveza Pilsen 355ml lata" with "Six-pack: precio S/ 20.00, costo
   S/ 20.52. Se vende bajo el costo."
-- Query D shows the same stocks and costs, in céntimos. "Botella 650ml retornable" still has 240 and "Jaba
-  plástica x12" 20: the two jabas brought in their contents only. Query 2 of C13 returns no rows.
+- Before recording, "Envases entregados al proveedor" shows two rows, in this order: "Botella 650ml retornable",
+  "Llegaron: 48", and "Jaba plástica x12", "Llegaron: 4", each "Entregados" with the same number, untouched.
+- `t1` also shows, after the products, "Envases entregados" with "Botella 650ml retornable: 240 → 192 vacíos" and
+  "Jaba plástica x12: 20 → 16 vacíos": the distributor took the empties of the four jabas.
+- Query D shows the same stocks and costs, in céntimos: "Botella 650ml retornable" 192 and "Jaba plástica x12" 16,
+  with cost 0. Query 2 of C13 returns no rows.
+  *Until 2026-12-17 this read "Query D shows the same stocks and costs, in céntimos. "Botella 650ml retornable"
+  still has 240 and "Jaba plástica x12" 20: the two jabas brought in their contents only." A purchase now hands the
+  empties to the supplier, all of them unless she writes otherwise (BR-32).*
 
 ## Not covered
 

@@ -1,5 +1,20 @@
 part of 'purchase_bloc.dart';
 
+/// One row of "Envases entregados al proveedor" as the screen shows it
+/// (BR-32): the returnable, what the lines carried ("Llegaron"), the text of
+/// its "Entregados" and the count it reads as, its refusal — shown from the
+/// first "Registrar compra" on (ADR-0039) — and its warning (BR-23), shown as
+/// she types.
+typedef HandedReturnableRow = ({
+  String productId,
+  String name,
+  int carried,
+  String text,
+  int count,
+  String? error,
+  String? warning,
+});
+
 /// The field of a line the keyboard goes to.
 enum LineField { packaging, packs }
 
@@ -75,6 +90,11 @@ sealed class PurchaseState with _$PurchaseState {
 
     /// Why the supplier of the "Nuevo proveedor" dialog was refused.
     String? supplierError,
+
+    /// What she typed in each "Entregados", by returnable product id (BR-33).
+    /// A row with no entry follows "Llegaron"; '' was typed, and counts as 0.
+    /// An entry goes when its row does, so a row shown again starts over.
+    @Default(<String, String>{}) Map<String, String> handedTexts,
   }) = PurchaseWriting;
 
   /// What was written — F5 step 5.
@@ -118,10 +138,54 @@ extension PurchaseWritingView on PurchaseWriting {
   String? get totalError =>
       showErrors && _totalTooLarge ? PurchasesStrings.totalTooLarge : null;
 
-  /// Whether a line, or the total, holds something the use case refuses.
-  bool get hasErrors => lines.any((line) => line.hasErrors) || _totalTooLarge;
+  /// Whether a line, the total, or a count of empties holds something the use
+  /// case refuses.
+  bool get hasErrors =>
+      lines.any((line) => line.hasErrors) ||
+      _totalTooLarge ||
+      handedRows.any((row) => row.count > row.carried);
 
   bool get _totalTooLarge => total > Money.maxCentimos;
+
+  /// One row per returnable the lines carry, in the order of BR-31; none when
+  /// they carry nothing.
+  List<HandedReturnableRow> get handedRows => [
+    for (final row in HandedReturnableRules.carried(_drafts, catalog))
+      _handedRow(row.productId, row.name, row.carried),
+  ];
+
+  HandedReturnableRow _handedRow(String productId, String name, int carried) {
+    final text = handedTexts[productId] ?? '$carried';
+    final count = int.tryParse(text) ?? 0;
+    final stock = HandedReturnableRules.stockFor(productId, _drafts, catalog);
+    return (
+      productId: productId,
+      name: name,
+      carried: carried,
+      text: text,
+      count: count,
+      error: showErrors && count > carried
+          ? PurchaseLabels.handedOverCarried(carried)
+          : null,
+      warning: HandedReturnableRules.overStock(count: count, stock: stock)
+          ? PurchaseLabels.handedOverStock(stock: stock, count: count)
+          : null,
+    );
+  }
+
+  /// Without the counts of rows no longer shown (BR-33): one shown again
+  /// starts over, following "Llegaron".
+  PurchaseWriting get _handedPruned {
+    if (handedTexts.isEmpty) return this;
+    final shown = {for (final row in handedRows) row.productId};
+    final kept = {
+      for (final MapEntry(:key, :value) in handedTexts.entries)
+        if (shown.contains(key)) key: value,
+    };
+    return kept.length == handedTexts.length
+        ? this
+        : copyWith(handedTexts: kept);
+  }
 
   List<PurchaseLineDraft> get _drafts => [for (final line in lines) line.draft];
 

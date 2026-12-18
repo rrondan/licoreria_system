@@ -11,10 +11,12 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
@@ -111,6 +113,7 @@ void main() {
       ),
     ],
     supplierName: null,
+    handedReturnables: [],
   );
 
   setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));
@@ -154,6 +157,7 @@ void main() {
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
         supplierId: any(named: 'supplierId'),
+        handedReturnables: any(named: 'handedReturnables'),
       ),
     ).thenAnswer((invocation) async {
       recordedWith = invocation.namedArguments;
@@ -815,6 +819,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer(
         (_) async => const Error(
@@ -876,12 +881,7 @@ void main() {
       await scan(tester, '7751234000011');
 
       await tapText(tester, PurchasesStrings.discard);
-      expect(
-        find.text(
-          AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(PurchasesStrings.discardQuestionOne), findsOneWidget);
       await tapText(tester, PurchasesStrings.discardBack);
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
 
@@ -889,6 +889,24 @@ void main() {
       await tapText(tester, PurchasesStrings.discardConfirm);
       expect(find.text('Ron Cartavio 750ml'), findsNothing);
       expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('discarding a purchase of two lines counts them', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+      await scan(tester, '7751234000011');
+      expect(find.byType(PurchaseLineRow), findsNWidgets(2));
+
+      await tapText(tester, PurchasesStrings.discard);
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '2'}),
+        ),
+        findsOneWidget,
+      );
     });
 
     group('closing the program', () {
@@ -899,9 +917,7 @@ void main() {
         return answer;
       }
 
-      final question = find.text(
-        AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
-      );
+      final question = find.text(PurchasesStrings.discardQuestionOne);
 
       testWidgets('with a line asks first, and "Volver" keeps the program open '
           'and the purchase as it was', (tester) async {
@@ -986,6 +1002,7 @@ void main() {
             userId: any(named: 'userId'),
             authorizedByUserId: any(named: 'authorizedByUserId'),
             supplierId: any(named: 'supplierId'),
+            handedReturnables: any(named: 'handedReturnables'),
           ),
         ).thenAnswer((_) => recording.future);
         await pumpPage(tester);
@@ -1015,6 +1032,607 @@ void main() {
 
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
       expect(find.text('S/ 144.00'), findsWidgets);
+    });
+  });
+
+  group('the empties handed to the supplier — BR-32, BR-33', () {
+    const crateLinks = {'bottle': 12, 'crate': 1};
+
+    /// A beer bought only by the crate, which carries 12 bottles and a
+    /// crate; its unit is sold, and scanning it chooses the crate.
+    PurchasableProduct beer(String id, String name, String barcode) =>
+        buildPurchasableProduct(
+          id: id,
+          name: name,
+          packagings: [
+            buildPurchasablePackaging(
+              id: '$id-unit',
+              name: 'Botella',
+              barcode: barcode,
+              isPurchaseType: false,
+              price: 450,
+              returnables: const {'bottle': 1},
+            ),
+            buildPurchasablePackaging(
+              id: '$id-crate',
+              name: 'Jaba x12',
+              factor: 12,
+              barcode: null,
+              price: 4500,
+              returnables: crateLinks,
+            ),
+          ],
+        );
+    PurchasableProduct returnable(String id, String name, int stock) =>
+        buildPurchasableProduct(
+          id: id,
+          name: name,
+          currentStock: stock,
+          packagings: [
+            buildPurchasablePackaging(
+              id: '$id-unit',
+              barcode: null,
+              isPurchaseType: false,
+              price: 50,
+            ),
+          ],
+        );
+
+    const pilsenCode = '7750182000123';
+    const cusquenaCode = '7750182000222';
+    const rumCode = '7751234000011';
+    final bottle = returnable('bottle', 'Botella 650ml retornable', 30);
+    final plasticCrate = returnable('crate', 'Jaba plástica x12', -2);
+    List<PurchasableProduct> withReturnables([
+      List<PurchasableProduct> more = const [],
+    ]) => [
+      beer('pilsen', 'Cerveza Pilsen 650ml', pilsenCode),
+      beer('cusquena', 'Cerveza Cusqueña 620ml', cusquenaCode),
+      rum,
+      bottle,
+      plasticCrate,
+      ...more,
+    ];
+
+    setUp(() {
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => Stream.value(withReturnables()));
+    });
+
+    Finder countField() => lineField(PurchasesStrings.handedCount);
+
+    String countText(WidgetTester tester, int index) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: countField().at(index),
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+
+    FocusNode focusOf(WidgetTester tester, Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+
+    /// The focus node of the button labelled [label].
+    FocusNode buttonFocus(WidgetTester tester, String label) =>
+        Focus.of(tester.element(find.text(label)));
+
+    /// [packs] crates of the beer [code] scans, at S/ 30.00, typed by
+    /// keyboard as she does: the scan leaves it in the new line's packs.
+    Future<void> addCrates(
+      WidgetTester tester,
+      String code, {
+      required String packs,
+      String cost = '30',
+    }) async {
+      await scan(tester, code);
+      for (final text in [packs, cost]) {
+        tester.testTextInput.enterText(text);
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    Future<void> typeCount(
+      WidgetTester tester,
+      String text, {
+      int index = 0,
+    }) async {
+      await tester.enterText(countField().at(index), text);
+      await tester.pumpAndSettle();
+    }
+
+    List<HandedReturnable> handedSent() =>
+        recordedWith![#handedReturnables]! as List<HandedReturnable>;
+
+    testWidgets('BR-31: the crates of two beers give one row per returnable, '
+        'summed; rum alone shows no section', (tester) async {
+      await pumpPage(tester);
+      await scan(tester, rumCode);
+      await typeLine(tester, packs: '6', cost: '24');
+      expect(find.text(PurchasesStrings.handedTitle), findsNothing);
+
+      await addCrates(tester, pilsenCode, packs: '5');
+      await addCrates(tester, cusquenaCode, packs: '3');
+
+      expect(find.text(PurchasesStrings.handedTitle), findsOneWidget);
+      expect(find.text(PurchasesStrings.handedSubtitle), findsOneWidget);
+      expect(find.text('Botella 650ml retornable'), findsOneWidget);
+      expect(find.text('Llegaron: 96'), findsOneWidget);
+      expect(find.text('Jaba plástica x12'), findsOneWidget);
+      expect(find.text('Llegaron: 8'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Botella 650ml retornable')).dy,
+        lessThan(tester.getTopLeft(find.text('Jaba plástica x12')).dy),
+      );
+
+      // The two crates removed, rum is left alone.
+      Future<void> remove(int index) async {
+        final quitar = find
+            .text(PurchasesStrings.removeLine, skipOffstage: false)
+            .at(index);
+        await tester.ensureVisible(quitar);
+        await tester.pumpAndSettle();
+        await tester.tap(quitar);
+        await tester.pumpAndSettle();
+      }
+
+      await remove(2);
+      expect(find.text('Llegaron: 60'), findsOneWidget);
+      await remove(1);
+      expect(find.text(PurchasesStrings.handedTitle), findsNothing);
+    });
+
+    testWidgets('a count follows "Llegaron" until she types, and takes '
+        'digits only, 12 at most', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      expect(countText(tester, 0), '60');
+
+      await typeLine(tester, packs: '6', cost: '30');
+      expect(countText(tester, 0), '72');
+
+      await typeCount(tester, '40');
+      await typeLine(tester, packs: '7', cost: '30');
+      expect(countText(tester, 0), '40');
+
+      await typeCount(tester, '12a3456789012345');
+      expect(countText(tester, 0), '123456789012');
+    });
+
+    testWidgets('the counts and both buttons are disabled while it records', (
+      tester,
+    ) async {
+      final recording = Completer<Result<RecordedPurchase, AppError>>();
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
+        ),
+      ).thenAnswer((_) => recording.future);
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      await tester.tap(recordButton());
+      await tester.pumpAndSettle();
+
+      for (final field in countField().evaluate()) {
+        expect((field.widget as TextFormField).enabled, isFalse);
+      }
+      for (final label in [
+        PurchasesStrings.handedAll,
+        PurchasesStrings.handedNone,
+      ]) {
+        expect(
+          tester
+              .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, label),
+              )
+              .onPressed,
+          isNull,
+          reason: label,
+        );
+      }
+      recording.complete(const Success(recorded));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('ADR-0039: a count over "Llegaron" is refused from the first '
+        '"Registrar compra" on, and records nothing until fixed', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await typeCount(tester, '61');
+      expect(find.text('No puedes entregar más de 60.'), findsNothing);
+
+      await tapText(tester, PurchasesStrings.record);
+      expect(find.text('No puedes entregar más de 60.'), findsOneWidget);
+      expect(recordedWith, isNull);
+
+      await typeCount(tester, '60');
+      expect(find.text('No puedes entregar más de 60.'), findsNothing);
+      await tapText(tester, PurchasesStrings.record);
+      expect(handedSent().first.count, 60);
+    });
+
+    testWidgets('ADR-0038: the refusal and the warning take one line under '
+        'their row, and the refused field shows as refused', (tester) async {
+      await loadAppFont(tester);
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await typeCount(tester, '61');
+      await tapText(tester, PurchasesStrings.record);
+
+      InputDecoration decorationOf(int index) => tester
+          .widget<InputDecorator>(
+            find.descendant(
+              of: countField().at(index),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .decoration;
+      final refusal = find.text('No puedes entregar más de 60.');
+      final warning = find.text('Hay -2 en la tienda. Quedará en -7.');
+      final oneLine = tester.getSize(find.text('Llegaron: 60')).height;
+      for (final message in [refusal, warning]) {
+        expect(message, findsOneWidget);
+        expect(tester.getSize(message).height, lessThan(oneLine * 1.5));
+      }
+      expect(decorationOf(0).error, isNotNull);
+      expect(decorationOf(1).error, isNull);
+    });
+
+    testWidgets('"No entregué ninguno" sets every count to 0; "Entregué '
+        'todos" puts them back to "Llegaron"', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      await tapText(tester, PurchasesStrings.handedNone);
+      expect([countText(tester, 0), countText(tester, 1)], ['0', '0']);
+
+      await tapText(tester, PurchasesStrings.handedAll);
+      expect([countText(tester, 0), countText(tester, 1)], ['60', '5']);
+    });
+
+    testWidgets('BR-23: a count over the stock warns as she types and still '
+        'records; a count of 0 never warns', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      // 30 bottles and −2 crates in the store.
+      expect(find.text('Hay 30 en la tienda. Quedará en -30.'), findsOneWidget);
+      expect(find.text('Hay -2 en la tienda. Quedará en -7.'), findsOneWidget);
+
+      await typeCount(tester, '0', index: 1);
+      expect(find.textContaining('Hay -2'), findsNothing);
+
+      await tapText(tester, PurchasesStrings.record);
+      expect(handedSent().map((row) => row.count), [60, 0]);
+    });
+
+    testWidgets("BR-23: the stock compared with adds the lines' units of the "
+        'returnable', (tester) async {
+      final loose = bottle.copyWith(
+        packagings: [
+          buildPurchasablePackaging(
+            id: 'bottle-loose',
+            name: 'Unidad',
+            barcode: '7750000000099',
+          ),
+        ],
+      );
+      when(repository.watchPurchasableProducts).thenAnswer(
+        (_) => Stream.value([
+          beer('pilsen', 'Cerveza Pilsen 650ml', pilsenCode),
+          loose,
+          plasticCrate,
+        ]),
+      );
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      // 20 loose bottles bought as well.
+      await addCrates(tester, '7750000000099', packs: '20', cost: '0.40');
+
+      expect(find.text('Hay 50 en la tienda. Quedará en -10.'), findsOneWidget);
+    });
+
+    testWidgets('BR-06: a refusal keeps the lines and the counts on screen, '
+        'with its reason', (tester) async {
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
+        ),
+      ).thenAnswer(
+        (_) async => const Error(
+          AppError.business(
+            message: PurchasesStrings.handedChanged,
+            code: 'BR-06',
+            context: 'recordPurchase',
+          ),
+        ),
+      );
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await typeCount(tester, '40');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(find.text(PurchasesStrings.handedChanged), findsOneWidget);
+      expect(find.text('Cerveza Pilsen 650ml'), findsOneWidget);
+      expect(countText(tester, 0), '40');
+    });
+
+    testWidgets('F5: the summary lists the empties handed after the '
+        'products', (tester) async {
+      when(
+        () => repository.recordPurchase(
+          lines: any(named: 'lines'),
+          documentType: any(named: 'documentType'),
+          documentNumber: any(named: 'documentNumber'),
+          userId: any(named: 'userId'),
+          authorizedByUserId: any(named: 'authorizedByUserId'),
+          supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
+        ),
+      ).thenAnswer(
+        (_) async => Success(
+          recorded.copyWith(
+            handedReturnables: const [
+              HandedReturnableStock(
+                productId: 'bottle',
+                name: 'Botella 650ml retornable',
+                stockBefore: 0,
+                stockAfter: -60,
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      await tapText(tester, PurchasesStrings.record);
+
+      final title = find.text(PurchasesStrings.recordedHanded);
+      final row = find.text('Botella 650ml retornable: 0 → -60 vacíos');
+      expect(title, findsOneWidget);
+      expect(row, findsOneWidget);
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      expect(
+        top(find.textContaining('Cerveza Pilsen 650ml: 14 → 38')),
+        lessThan(top(title)),
+      );
+      expect(top(title), lessThan(top(row)));
+      expect(
+        top(row),
+        lessThan(top(find.text(PurchasesStrings.recordedUnderCost))),
+      );
+    });
+
+    testWidgets('F5: with no empty handed the summary has no such block', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await tapText(tester, PurchasesStrings.handedNone);
+
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(find.text(PurchasesStrings.recordedHanded), findsNothing);
+    });
+
+    testWidgets('ADR-0013: leaving the tab keeps a count; "Descartar compra" '
+        'and "Nueva compra" start without one', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await typeCount(tester, '40');
+
+      await setTabShown(tester, shown: false);
+      await setTabShown(tester, shown: true);
+      expect(countText(tester, 0), '40');
+
+      await tapText(tester, PurchasesStrings.discard);
+      await tapText(tester, PurchasesStrings.discardConfirm);
+      await addCrates(tester, pilsenCode, packs: '5');
+      expect(countText(tester, 0), '60');
+
+      await typeCount(tester, '40');
+      await tapText(tester, PurchasesStrings.record);
+      await tapText(tester, PurchasesStrings.newPurchase);
+      await addCrates(tester, pilsenCode, packs: '5');
+      expect(countText(tester, 0), '60');
+    });
+
+    testWidgets('BR-115: the authorized assistant types a count, and it is '
+        'recorded', (tester) async {
+      await pumpPage(tester, user: signedInAssistant());
+      await tester.enterText(find.byType(TextField), '1234');
+      await tester.pump();
+      await tapText(tester, PurchasesStrings.authorize);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      await typeCount(tester, '36');
+      await tapText(tester, PurchasesStrings.record);
+
+      expect(recordedWith![#authorizedByUserId], 'user-admin');
+      expect(
+        handedSent().first,
+        const HandedReturnable(
+          returnableProductId: 'bottle',
+          carried: 60,
+          count: 36,
+        ),
+      );
+    });
+
+    testWidgets('ADR-0039: Tab from the last cost reaches its "Quitar", each '
+        '"Entregados", then "Descartar compra" and "Registrar compra"; the '
+        'two buttons never take it', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      final cost = lineField(PurchasesStrings.columnCostPerPack);
+      await tester.tap(cost);
+      await tester.pumpAndSettle();
+
+      final expected = <(String, FocusNode)>[
+        ('Quitar', buttonFocus(tester, PurchasesStrings.removeLine)),
+        ('Entregados 1', focusOf(tester, countField().at(0))),
+        ('Entregados 2', focusOf(tester, countField().at(1))),
+        ('Descartar', buttonFocus(tester, PurchasesStrings.discard)),
+        ('Registrar', buttonFocus(tester, PurchasesStrings.record)),
+      ];
+      for (final (name, node) in expected) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(node.hasPrimaryFocus, isTrue, reason: name);
+      }
+      for (final label in [
+        PurchasesStrings.handedAll,
+        PurchasesStrings.handedNone,
+      ]) {
+        expect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(ExcludeFocus),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+    });
+
+    testWidgets('F5: Enter in a count goes to the next, selected, and from '
+        'the last to the search field', (tester) async {
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await tester.tap(countField().at(0));
+      await tester.pumpAndSettle();
+
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final second = focusOf(tester, countField().at(1));
+      expect(second.hasFocus, isTrue);
+      final controller = tester
+          .widget<EditableText>(
+            find.descendant(
+              of: countField().at(1),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller;
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 1),
+      );
+
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(focusOf(tester, searchField()).hasFocus, isTrue);
+    });
+
+    testWidgets('ADR-0038: at 1366×768 eight lines and two rows leave the '
+        'section whole and the total bar in sight', (tester) async {
+      final more = [
+        for (var i = 0; i < 6; i++)
+          buildPurchasableProduct(
+            id: 'p$i',
+            name: 'Producto con un nombre bastante largo número $i',
+            packagings: [
+              buildPurchasablePackaging(id: 'u$i', barcode: '77500000000$i'),
+            ],
+          ),
+      ];
+      when(repository.watchPurchasableProducts)
+          .thenAnswer((_) => Stream.value(withReturnables(more)));
+      await loadAppFont(tester);
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await addCrates(tester, cusquenaCode, packs: '3');
+      for (var i = 0; i < 6; i++) {
+        await scan(tester, '77500000000$i');
+      }
+
+      expect(tester.takeException(), isNull);
+      expect(countField(), findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        expect(isInSight(tester, countField().at(i)), isTrue);
+      }
+      final screen = Offset.zero & storeScreen;
+      expect(screen.contains(tester.getBottomRight(recordButton())), isTrue);
+      expect(
+        tester.getBottomLeft(find.text(PurchasesStrings.removeLine).last).dy,
+        lessThan(tester.getTopLeft(find.text(PurchasesStrings.handedTitle)).dy),
+      );
+      expect(
+        tester.getBottomLeft(countField().at(1)).dy,
+        lessThan(tester.getTopLeft(recordButton()).dy),
+      );
+    });
+
+    testWidgets('ADR-0038: four rows show three, and scroll; the total bar '
+        'stays in sight', (tester) async {
+      final four = {'bottle': 12, 'crate': 1, 'cap': 12, 'box': 1};
+      when(repository.watchPurchasableProducts).thenAnswer(
+        (_) => Stream.value([
+          beer('pilsen', 'Cerveza Pilsen 650ml', pilsenCode).copyWith(
+            packagings: [
+              buildPurchasablePackaging(
+                id: 'pilsen-crate',
+                name: 'Jaba x12',
+                factor: 12,
+                barcode: pilsenCode,
+                returnables: four,
+              ),
+            ],
+          ),
+          // Stock enough for none to warn: four rows of the same height.
+          returnable('bottle', 'Botella 650ml retornable', 1000),
+          returnable('crate', 'Jaba plástica x12', 1000),
+          returnable('cap', 'Tapa rosca retornable', 1000),
+          returnable('box', 'Caja de cartón retornable', 1000),
+        ]),
+      );
+      await loadAppFont(tester);
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+
+      expect(tester.takeException(), isNull);
+      final rows = find.ancestor(
+        of: countField().first,
+        matching: find.byType(ListView),
+      );
+      // Three rows exactly: the distance from one row to the next, three times.
+      final pitch =
+          tester.getTopLeft(countField().at(1)).dy -
+          tester.getTopLeft(countField().at(0)).dy;
+      expect(tester.getSize(rows).height, AppSpacing.handedRowsMaxHeight);
+      expect(AppSpacing.handedRowsMaxHeight, 3 * pitch);
+      expect(isInSight(tester, countField().at(2)), isTrue);
+      final fourth = find.text(
+        'Caja de cartón retornable',
+        skipOffstage: false,
+      );
+      expect(fourth, findsOneWidget);
+      expect(isInSight(tester, fourth), isFalse);
+      final screen = Offset.zero & storeScreen;
+      expect(screen.contains(tester.getBottomRight(recordButton())), isTrue);
     });
   });
 
@@ -1322,6 +1940,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer((_) => pending.future);
       await pumpPage(tester);
@@ -1391,6 +2010,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer(
         (_) async =>

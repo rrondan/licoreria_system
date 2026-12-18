@@ -75,6 +75,7 @@ void main() {
           total: 253000,
           products: [product],
           supplierName: null,
+          handedReturnables: [],
         ),
       ),
       'Compra registrada · S/ 2,530.00',
@@ -84,5 +85,39 @@ void main() {
       'Cerveza Pilsen 650ml: -5 → 1,007 unidades · costo por unidad '
       'S/ 3.00 → S/ 2.50',
     );
+  });
+
+  group('the empties handed to the supplier — BR-32', () {
+    test('what the lines carried', () {
+      expect(PurchaseLabels.handedCarried(1200), 'Llegaron: 1,200');
+    });
+
+    test('BR-33: a count over what the lines carried', () {
+      expect(
+        PurchaseLabels.handedOverCarried(1200),
+        'No puedes entregar más de 1,200.',
+      );
+    });
+
+    test('BR-23: a count over the stock', () {
+      expect(
+        PurchaseLabels.handedOverStock(stock: 1030, count: 2000),
+        'Hay 1,030 en la tienda. Quedará en -970.',
+      );
+    });
+
+    test("what the purchase did to an empty's stock", () {
+      expect(
+        PurchaseLabels.recordedHanded(
+          const HandedReturnableStock(
+            productId: 'prod-bottle',
+            name: 'Botella 650ml retornable',
+            stockBefore: 1030,
+            stockAfter: -970,
+          ),
+        ),
+        'Botella 650ml retornable: 1,030 → -970 vacíos',
+      );
+    });
   });
 }

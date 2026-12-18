@@ -18,10 +18,14 @@ Cuando llega mercadería, regístrala en «Compras». El programa suma lo que ll
 6. En «Empaques», escribe cuántos llegaron. Cuenta empaques, no unidades: si llegaron 4 six-packs, escribe 4. Presiona Enter.
 7. En «Costo por empaque», escribe cuánto pagaste por cada uno, por ejemplo 21.00. Si fue gratis, escribe 0.00. Presiona Enter para seguir con el siguiente producto.
 8. Repite los pasos 4 a 7 con cada producto. Si agregaste uno por error, presiona «Quitar» en su línea.
-9. Compara el «Total» con el documento del proveedor. Si no coinciden, revisa los empaques y los costos.
-10. Presiona «Registrar compra».
+9. Si llegó algo que trae envases retornables, como cerveza en jaba, debajo de los productos sale «Envases entregados al proveedor», con una fila por cada envase. «Llegaron» dice cuántos trae lo que llegó, y «Entregados» ya tiene ese mismo número.
+10. Si le entregaste al proveedor otra cantidad de vacíos, escribe cuántos en «Entregados» y presiona Enter para pasar al siguiente. Si no le entregaste ninguno, presiona «No entregué ninguno». Para volver a todos, presiona «Entregué todos». No puedes entregar más de los que llegaron.
+11. Compara el «Total» con el documento del proveedor. Si no coinciden, revisa los empaques y los costos. Los envases no cambian el total.
+12. Presiona «Registrar compra».
 
-![La compra lista para registrar: documento, proveedor, dos productos y el total.](images/compra-completa.png)
+![La compra lista para registrar: documento, proveedor, dos productos, los envases entregados y el total.](images/compra-completa.png)
+
+> **Si sale «Hay … en la tienda. Quedará en …»** debajo de un envase, el programa tenía anotados menos vacíos de los que entregas. Revisa el número: si está bien, registra igual. El aviso no te impide registrar la compra.
 
 ### Qué debes ver al final
 
@@ -101,7 +105,8 @@ La compra vacía, con «Autorizada por» y el nombre del administrador junto a �
 2. Revisa cada producto. «72 → 96 unidades» quiere decir que había 72 y ahora hay 96.
 3. Mira el costo por unidad: el primer monto es el de antes y el segundo es el de ahora. Casi siempre, el de ahora es un promedio entre lo que había y lo que llegó. Si antes decía S/ 0.00, el programa no tenía un costo anotado y toma el de esta compra.
 4. Si sale «Se venden bajo el costo:», anota esos productos y mira [El precio está por debajo del costo](#el-precio-está-por-debajo-del-costo).
-5. Presiona «Nueva compra» para terminar.
+5. Si entregaste envases, debajo de los productos sale «Envases entregados». «Botella 650ml retornable: 80 → 20 vacíos» quiere decir que había 80 vacíos en la tienda y, después de entregar 60, quedan 20.
+6. Presiona «Nueva compra» para terminar.
 
 ![El resumen: el total, el proveedor, cada producto y lo que se vende bajo el costo.](images/resumen-de-la-compra.png)
 

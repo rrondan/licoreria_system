@@ -109,6 +109,12 @@ Handing over empty returnables to avoid paying the deposit on a purchase. Can be
 Bringing empties back without buying anything. Cash leaves the drawer.
 → `returnableRefund`
 
+**Returnables handed to the supplier** — *"envases entregados al proveedor"*
+The empties she gives the distributor when it brings a purchase, written once per returnable type on
+the purchase, from 0 to what its lines carry (BR-32). They leave the stock of empties; no cash
+moves. Not an *exchange*, which is the customer's at the counter. Added 2026-12-17.
+→ `HandedReturnable` (one returnable's row on the purchase), `RecordedPurchase.handedReturnables`
+
 ---
 
 ## Sale
