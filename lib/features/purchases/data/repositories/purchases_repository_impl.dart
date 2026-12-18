@@ -3,6 +3,7 @@ import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
@@ -30,6 +31,7 @@ class PurchasesRepositoryImpl extends BaseRepository
     required String userId,
     required String? authorizedByUserId,
     required String? supplierId,
+    required List<HandedReturnable> handedReturnables,
   }) => guard(
     () => _dataSource.recordPurchase(
       lines: lines,
@@ -38,6 +40,7 @@ class PurchasesRepositoryImpl extends BaseRepository
       userId: userId,
       authorizedByUserId: authorizedByUserId,
       supplierId: supplierId,
+      handedReturnables: handedReturnables,
     ),
   );
 }

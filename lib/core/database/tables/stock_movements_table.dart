@@ -37,6 +37,11 @@ class StockMovementsTable extends Table with AuditedTable {
   TextColumn get type => text()();
 
   /// **Signed**: positive in, negative out. Base units always (BR-01).
+  ///
+  /// A `purchase` movement is positive for what a line brings in, and
+  /// negative for the empties handed to the supplier (BR-32): that one has no
+  /// packaging and no [baseUnitCost], and no average cost reads it. So a sum of
+  /// the `purchase` movements is not what was bought; `purchases.total` is.
   IntColumn get baseQuantity => integer()();
 
   TextColumn get packagingId =>
@@ -44,8 +49,9 @@ class StockMovementsTable extends Table with AuditedTable {
 
   IntColumn get packagingQuantity => integer().nullable()();
 
-  /// Céntimos. Present on `purchase`, the only type that recomputes the weighted
-  /// average cost (BR-61), and on `shrinkage`, `own_use` and
+  /// Céntimos. Present on a `purchase` line's movement, the only kind that
+  /// recomputes the weighted average cost (BR-61) — NULL on the empties a
+  /// purchase hands to the supplier —, and on `shrinkage`, `own_use` and
   /// `external_withdrawal`, as a snapshot of `products.average_cost` when the
   /// goods left (BR-62). 0 is a cost not known yet.
   IntColumn get baseUnitCost => integer().nullable()();

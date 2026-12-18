@@ -92,6 +92,7 @@ void main() {
         documentNumber: '',
         authorization: null,
         supplierId: null,
+        handedReturnables: [],
       ),
     );
     registerFallbackValue(

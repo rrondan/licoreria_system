@@ -13,6 +13,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/core/utils/search_query.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
@@ -22,6 +23,7 @@ import 'package:licoreria_system/features/purchases/domain/entities/recorded_pur
 import 'package:licoreria_system/features/purchases/domain/entities/supplier.dart';
 import 'package:licoreria_system/features/purchases/domain/repositories/purchases_repository.dart';
 import 'package:licoreria_system/features/purchases/domain/repositories/suppliers_repository.dart';
+import 'package:licoreria_system/features/purchases/domain/usecases/handed_returnable_rules.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_cost_rules.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/purchase_search.dart';
 import 'package:licoreria_system/features/purchases/domain/usecases/record_purchase_usecase.dart';
@@ -434,6 +436,18 @@ class PurchaseBloc extends Bloc<PurchaseEvent, PurchaseState> {
         documentNumber: current.documentNumber,
         authorization: current.authorization,
         supplierId: current.supplier?.id,
+        // Nothing handed yet: every row the lines carry, at 0 (BR-32).
+        handedReturnables: [
+          for (final row in HandedReturnableRules.carried(
+            current._drafts,
+            current.catalog,
+          ))
+            HandedReturnable(
+              returnableProductId: row.productId,
+              carried: row.carried,
+              count: 0,
+            ),
+        ],
       ),
     );
     final after = state;

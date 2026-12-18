@@ -155,6 +155,7 @@ void main() {
         userId: any(named: 'userId'),
         authorizedByUserId: any(named: 'authorizedByUserId'),
         supplierId: any(named: 'supplierId'),
+        handedReturnables: any(named: 'handedReturnables'),
       ),
     ).thenAnswer((invocation) async {
       recordedWith = invocation.namedArguments;
@@ -816,6 +817,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer(
         (_) async => const Error(
@@ -987,6 +989,7 @@ void main() {
             userId: any(named: 'userId'),
             authorizedByUserId: any(named: 'authorizedByUserId'),
             supplierId: any(named: 'supplierId'),
+            handedReturnables: any(named: 'handedReturnables'),
           ),
         ).thenAnswer((_) => recording.future);
         await pumpPage(tester);
@@ -1323,6 +1326,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer((_) => pending.future);
       await pumpPage(tester);
@@ -1392,6 +1396,7 @@ void main() {
           userId: any(named: 'userId'),
           authorizedByUserId: any(named: 'authorizedByUserId'),
           supplierId: any(named: 'supplierId'),
+          handedReturnables: any(named: 'handedReturnables'),
         ),
       ).thenAnswer(
         (_) async =>
