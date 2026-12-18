@@ -1514,6 +1514,9 @@ before coding are listed at the end of `docs/domain/01-data-model.md`.
    `docs/specs/empties-to-supplier.screens.md`, and a widget test at 1366×768 holds each message to one line.
 3. **The designs are not updated from this step's screen choices yet: D39.** They wait for the end of Phase 4, with
    the suppliers' and the stock exits', which have no record of it either.
+4. **"Descartar compra" leaving the keyboard off the search field stays in D31**, which already records it and is
+   decided with the barcode scanner in hand, on 2026-12-27, together with the supplier's picker and the catalog's
+   two dialogs. Fixing this one alone would split that decision.
 
 ### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
 
