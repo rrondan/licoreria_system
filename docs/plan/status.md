@@ -1491,6 +1491,12 @@ before coding are listed at the end of `docs/domain/01-data-model.md`.
    "Se pierden sus {n} líneas." It closes here because the record said "in the next change to Compras", and this
    branch is one. `docs/specs/merchandise-intake.md` gains the singular text in its table, and step 2 of C10 of
    `docs/qa/merchandise-intake.md` expects it.
+2. **A row's refusal or stock warning takes one line under the row**, aligned to end under its field, not the
+   field's helper text. As the helper it was as narrow as the field, so "No puedes entregar más de 60." took three
+   lines at 1366×768 (C4 of the QA), and every line was taken from the lines above the section, which C10 showed
+   at about two of eight. With up to three rows the section has no height cap, so three rows with long messages
+   would have squeezed them further. The texts and the spec are unchanged; the choice is in
+   `docs/specs/empties-to-supplier.screens.md`, and a widget test at 1366×768 holds each message to one line.
 
 ### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
 

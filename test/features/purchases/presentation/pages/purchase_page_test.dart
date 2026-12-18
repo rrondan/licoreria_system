@@ -1266,6 +1266,33 @@ void main() {
       expect(handedSent().first.count, 60);
     });
 
+    testWidgets('ADR-0038: the refusal and the warning take one line under '
+        'their row, and the refused field shows as refused', (tester) async {
+      await loadAppFont(tester);
+      await pumpPage(tester);
+      await addCrates(tester, pilsenCode, packs: '5');
+      await typeCount(tester, '61');
+      await tapText(tester, PurchasesStrings.record);
+
+      InputDecoration decorationOf(int index) => tester
+          .widget<InputDecorator>(
+            find.descendant(
+              of: countField().at(index),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .decoration;
+      final refusal = find.text('No puedes entregar más de 60.');
+      final warning = find.text('Hay -2 en la tienda. Quedará en -7.');
+      final oneLine = tester.getSize(find.text('Llegaron: 60')).height;
+      for (final message in [refusal, warning]) {
+        expect(message, findsOneWidget);
+        expect(tester.getSize(message).height, lessThan(oneLine * 1.5));
+      }
+      expect(decorationOf(0).error, isNotNull);
+      expect(decorationOf(1).error, isNull);
+    });
+
     testWidgets('"No entregué ninguno" sets every count to 0; "Entregué '
         'todos" puts them back to "Llegaron"', (tester) async {
       await pumpPage(tester);

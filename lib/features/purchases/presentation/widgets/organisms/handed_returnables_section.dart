@@ -213,64 +213,77 @@ class _HandedRowState extends State<_HandedRow> {
   @override
   Widget build(BuildContext context) {
     final row = widget.row;
+    // The refusal replaces the warning while both apply. Either takes one line
+    // under the whole row, ending under the field: as the field's own helper
+    // it wrapped to three lines, and squeezed the lines above.
+    final message = row.error ?? row.warning;
     return Padding(
       padding: AppSpacing.verticalPaddingSm,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.md,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Padding(
-              padding: AppSpacing.verticalPaddingMd,
-              child: Text(
-                row.name,
-                style: AppTextStyles.bodyStrong.copyWith(
-                  color: AppColors.returnable,
-                ),
-                overflow: TextOverflow.ellipsis,
+          _fields(row),
+          if (message != null)
+            Text(
+              message,
+              textAlign: TextAlign.end,
+              style: AppTextStyles.caption.copyWith(
+                color: row.error != null ? AppColors.danger : AppColors.warning,
               ),
             ),
-          ),
-          Padding(
-            padding: AppSpacing.verticalPaddingMd,
-            child: Text(
-              PurchaseLabels.handedCarried(row.carried),
-              style: AppTextStyles.bodySecondary,
-            ),
-          ),
-          SizedBox(
-            width: AppSpacing.purchasePacksWidth,
-            child: TextFormField(
-              controller: _count,
-              focusNode: widget.focusNode,
-              enabled: widget.enabled,
-              inputFormatters: TextLimits.returnableCount,
-              keyboardType: TextInputType.number,
-              // Enter goes on to the next count, asked for here as the line's
-              // packs do: TextInputAction.next alone left the keyboard nowhere
-              // on Windows.
-              textInputAction: TextInputAction.next,
-              onFieldSubmitted: (_) => widget.onSubmitted(),
-              // Without it, Enter would also move or drop the focus.
-              onEditingComplete: () {},
-              decoration: InputDecoration(
-                labelText: PurchasesStrings.handedCount,
-                errorMaxLines: 3,
-                helperText: row.warning,
-                helperMaxLines: 3,
-                helperStyle: AppTextStyles.caption.copyWith(
-                  color: AppColors.warning,
-                ),
-              ),
-              autovalidateMode: AutovalidateMode.always,
-              validator: (_) => row.error,
-              onChanged: widget.onChanged,
-            ),
-          ),
         ],
       ),
     );
   }
+
+  Widget _fields(HandedReturnableRow row) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpacing.md,
+    children: [
+      Expanded(
+        child: Padding(
+          padding: AppSpacing.verticalPaddingMd,
+          child: Text(
+            row.name,
+            style: AppTextStyles.bodyStrong.copyWith(
+              color: AppColors.returnable,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+      Padding(
+        padding: AppSpacing.verticalPaddingMd,
+        child: Text(
+          PurchaseLabels.handedCarried(row.carried),
+          style: AppTextStyles.bodySecondary,
+        ),
+      ),
+      SizedBox(
+        width: AppSpacing.purchasePacksWidth,
+        child: TextFormField(
+          controller: _count,
+          focusNode: widget.focusNode,
+          enabled: widget.enabled,
+          inputFormatters: TextLimits.returnableCount,
+          keyboardType: TextInputType.number,
+          // Enter goes on to the next count, asked for here as the line's
+          // packs do: TextInputAction.next alone left the keyboard nowhere
+          // on Windows.
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) => widget.onSubmitted(),
+          // Without it, Enter would also move or drop the focus.
+          onEditingComplete: () {},
+          decoration: InputDecoration(
+            labelText: PurchasesStrings.handedCount,
+            // The border turns red; the text is under the row.
+            error: row.error == null ? null : const SizedBox.shrink(),
+          ),
+          onChanged: widget.onChanged,
+        ),
+      ),
+    ],
+  );
 }
 
 /// A compact button of the title row, out of the Tab order, as the sale's
