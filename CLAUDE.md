@@ -169,6 +169,13 @@ and the column is dropped in silence, which is the same class of failure as the 
 Write `required int? deletedAt`, never `int? deletedAt`. Nullability describes the column;
 `required` describes the constructor. They are different questions.
 
+### Every new spec names its manual page in "Done when"
+
+A spec that changes what a user does on screen lists the page of `docs/manual/` it adds or updates,
+the screenshots it takes again in the app with the demo data at 1366×768, and the task it adds to
+`docs/qa/user-manual.md`. A spec with no change on screen says "no manual page" there, so that the
+omission is a decision and not an oversight.
+
 ### Language
 
 **Everything is in English** — code, comments, documentation, tests and commits.
