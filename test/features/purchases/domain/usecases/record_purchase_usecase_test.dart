@@ -25,6 +25,7 @@ void main() {
     total: 6000,
     products: [],
     supplierName: null,
+    handedReturnables: [],
   );
 
   setUp(() {

@@ -74,6 +74,7 @@ void main() {
     total: 14400,
     products: [],
     supplierName: null,
+    handedReturnables: [],
   );
   const panel = PurchaseState.authorizing(
     administratorId: 'user-admin',

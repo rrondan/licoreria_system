@@ -179,6 +179,40 @@ abstract final class PurchasesStrings {
 
   static const String removeLine = 'Quitar';
 
+  // --------------------------------------------------------------- Empties
+
+  /// The section of the empties handed to the supplier (BR-32), between the
+  /// lines and the total.
+  static const String handedTitle = 'Envases entregados al proveedor';
+  static const String handedSubtitle =
+      'Lo que llegó trae estos envases. Escribe cuántos vacíos le entregaste.';
+
+  /// Every row back to following "Llegaron".
+  static const String handedAll = 'Entregué todos';
+
+  /// Every row at 0.
+  static const String handedNone = 'No entregué ninguno';
+
+  /// Beside a returnable's name: what the lines carry. `{count}`.
+  static const String handedCarried = 'Llegaron: {count}';
+
+  /// A row's field.
+  static const String handedCount = 'Entregados';
+
+  /// BR-33: a count over what the lines carry. `{count}`: "Llegaron".
+  static const String handedOverCarried = 'No puedes entregar más de {count}.';
+
+  /// BR-23: a warning, never a refusal. `{stock}`: what the store holds with
+  /// this purchase's lines; `{after}`: what is left once handed.
+  static const String handedOverStock =
+      'Hay {stock} en la tienda. Quedará en {after}.';
+
+  /// BR-06: the links of a packaging changed between the screen and the
+  /// transaction, or the rows passed are not those the lines carry.
+  static const String handedChanged =
+      'Los envases de la compra cambiaron en el catálogo. Revisa la compra y '
+      'vuelve a registrarla.';
+
   // ------------------------------------------------------------------- Total
 
   static const String total = 'Total';
@@ -220,6 +254,12 @@ abstract final class PurchasesStrings {
       '{costBefore} → {costAfter}';
 
   static const String recordedUnderCost = 'Se venden bajo el costo:';
+
+  /// The block of the empties handed, after the products.
+  static const String recordedHanded = 'Envases entregados';
+
+  /// `{name}`: the returnable's; `{before}`/`{after}`: its stock.
+  static const String recordedHandedRow = '{name}: {before} → {after} vacíos';
 
   static const String newPurchase = 'Nueva compra';
 }

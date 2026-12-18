@@ -111,6 +111,7 @@ void main() {
       ),
     ],
     supplierName: null,
+    handedReturnables: [],
   );
 
   setUpAll(() => registerFallbackValue(PurchaseDocumentType.none));

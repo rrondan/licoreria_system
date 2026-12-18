@@ -65,18 +65,23 @@ void main() {
         buildPurchasableProduct(
           packagings: [buildPurchasablePackaging(returnables: returnables)],
         );
+    final unlinked = linked(const {});
+    final bottle = linked(const {'prod-bottle': 1});
 
     // Act
+    // A link added: only the packaging's returnables differ.
     source
-      ..add([linked(const {})])
-      ..add([linked(const {'prod-bottle': 1})])
-      ..add([linked(const {'prod-bottle': 1})]);
+      ..add([unlinked])
+      ..add([bottle])
+      ..add([
+        linked(const {'prod-bottle': 1}),
+      ]);
     await pumpEventQueue();
 
     // Assert
     expect(emitted, [
-      [linked(const {})],
-      [linked(const {'prod-bottle': 1})],
+      [unlinked],
+      [bottle],
     ]);
     await subscription.cancel();
     await source.close();
@@ -121,6 +126,7 @@ void main() {
       total: 0,
       products: [],
       supplierName: 'Distribuidora Demo SAC',
+      handedReturnables: [],
     );
     when(
       () => dataSource.recordPurchase(

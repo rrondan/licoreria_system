@@ -46,6 +46,21 @@ abstract final class TextLimits {
     LengthLimitingTextInputFormatter(_wholeNumberDigits),
   ];
 
+  /// The most digits a count of empties takes: up to 999,999,999,999.
+  ///
+  /// More than [wholeNumber]'s six because what it is checked against can
+  /// pass 999,999: the empties the lines of a purchase carry are packs × the
+  /// returnables one pack carries, as many as 999,999 crates × 12 bottles. Not
+  /// a business limit either: a guard against a held key (BR-119).
+  static const int _returnableCountDigits = 12;
+
+  /// The `inputFormatters` of the count of empties handed to the supplier:
+  /// digits only, at most [_returnableCountDigits].
+  static final List<TextInputFormatter> returnableCount = [
+    FilteringTextInputFormatter.digitsOnly,
+    LengthLimitingTextInputFormatter(_returnableCountDigits),
+  ];
+
   /// From this share of the limit on, the counter shows.
   static const double _counterFrom = 0.8;
 

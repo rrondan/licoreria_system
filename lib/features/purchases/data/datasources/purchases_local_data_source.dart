@@ -126,10 +126,11 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
     ''').get();
     final returnables = <String, Map<String, int>>{};
     for (final row in rows) {
-      (returnables[row.read<String>('packaging_id')] ??= {})[row.read<String>(
-            'returnable_product_id',
-          )] =
-          row.read<int>('quantity');
+      final packagingId = row.read<String>('packaging_id');
+      final returnableId = row.read<String>('returnable_product_id');
+      (returnables[packagingId] ??= {})[returnableId] = row.read<int>(
+        'quantity',
+      );
     }
     return returnables;
   }
@@ -304,6 +305,7 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
           ),
       ],
       supplierName: supplierName,
+      handedReturnables: const [],
     );
   }, context: 'recordPurchase');
 
