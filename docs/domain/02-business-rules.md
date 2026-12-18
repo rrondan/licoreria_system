@@ -890,8 +890,11 @@ with no rule of its own.
 11. How is a stock exit recorded wrong undone? Added 2026-12-17 (spec stock-adjustments). There is no
     void and no edit of a shrinkage, an own use or an external withdrawal yet: voiding one needs a
     list of exits to void from, and the catalog has no history of movements. Meanwhile the stock is
-    corrected with a count (BR-65), and the cash, if there was any, with a withdrawal (BR-73); the
-    wrong exit stays in the records.
+    corrected with a count (BR-65), and the cash, if there was any, with a withdrawal or a deposit
+    (BR-73); the wrong exit stays in the records. **The cash part decided 2026-12-18**, by the project
+    owner, on PR #44, and recorded on the audit of #45: an amount typed too high is corrected with a
+    withdrawal for the difference, and one typed too low with a deposit, each with its reason. How the
+    exit itself is undone is still to decide. *Until then this item named the withdrawal only.*
 12. Does the purchase record the deposits the supplier charges for the empties not handed? Added
     2026-12-17 (spec empties-to-supplier). Today it does not: she types the cost per pack without the
     deposit, and pays the deposit as she pays the rest. There is no column for it, which is a

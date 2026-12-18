@@ -76,7 +76,7 @@ Debajo de la línea, «trae 8 de 12» y «4 depósitos · S/ 8.00», o «Devuelv
 2. Elige cómo paga: F5 «Efectivo», F6 «Yape», F7 «Plin», F8 «Tarjeta», F9 «Mixto» o F3 «Fiado». Empieza en «Efectivo».
 3. En efectivo, escribe en «Recibido» cuánto te dio el cliente, o presiona el botón del billete, por ejemplo «S/ 100.00». «Vuelto» dice cuánto le devuelves. Si paga exacto, déjalo vacío o presiona «Exacto».
 4. Con Yape, Plin o tarjeta, el cuadro dice «Cobra … con Yape.» o con el que elegiste. Confirma cuando veas el pago.
-5. Si la venta es de más de S/ 5.00, sale «Venta de más de S/ 5.00: corresponde darle boleta al cliente.» Mira [Anotar la boleta al cobrar](#anotar-la-boleta-al-cobrar).
+5. Si la venta es de más de S/ 5.00, sale «Venta de más de S/ 5.00: corresponde darle boleta al cliente.» Los S/ 5.00 cuentan lo vendido, sin los depósitos de los envases: una botella de S/ 4.00 que se lleva sin devolver el vacío suma S/ 6.00, y no la pide. Mira [Anotar la boleta al cobrar](#anotar-la-boleta-al-cobrar).
 6. Presiona Enter, «Confirmar cobro».
 
 ![El cobro en efectivo: recibió S/ 100.00 y el vuelto es S/ 7.00.](images/cobrar.png)
@@ -166,7 +166,7 @@ Sale «No encontramos el código …. Puede ser un producto nuevo.» Puede ser n
 
 1. Borra el código con Esc y escribe el nombre del producto. Si sale en la lista, agrégalo y sigue con la venta. Avísale al administrador que el código no lo encontró.
 2. Si no sale, escanéalo otra vez y presiona Enter, o presiona «Darlo de alta». Sale «Alta rápida», con el código ya escrito.
-3. Escribe el «Nombre», elige la «Categoría» y escribe el «Precio». Marca «Permite frío» si se vende helado.
+3. Escribe el «Nombre», elige la «Categoría» y escribe el «Precio». Marca «Permite frío» si se vende helado. Si ninguna categoría le va, deja la que sale: el administrador la corrige al revisar el producto.
 4. Presiona «Guardar».
 
 **Al final:** sale «Producto agregado.» y el producto está en la venta. El administrador completa después sus presentaciones y su stock en «Catálogo».

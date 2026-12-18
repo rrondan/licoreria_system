@@ -172,9 +172,14 @@ Write `required int? deletedAt`, never `int? deletedAt`. Nullability describes t
 ### Every new spec names its manual page in "Done when"
 
 A spec that changes what a user does on screen lists the page of `docs/manual/` it adds or updates,
-the screenshots it takes again in the app with the demo data at 1366×768, and the task it adds to
+the screenshots it takes again in the app with the demo data, and the task it adds to
 `docs/qa/user-manual.md`. A spec with no change on screen says "no manual page" there, so that the
 omission is a decision and not an oversight.
+
+The app is laid out at 1366×768, but **the saved image of a whole screen is 2049×1152**: 1.5 pixels
+for each one of the app, which `tool/src/manual.dart` assumes when it sizes an image. A dialog is
+cropped to its own edges at the same density. An image saved at 1366×768 prints a third smaller in
+the PDF, which is the defect D42 recorded.
 
 ### Language
 

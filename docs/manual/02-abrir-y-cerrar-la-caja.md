@@ -62,7 +62,7 @@ Al terminar el día, cuentas el efectivo del cajón y el programa lo compara con
 ### Pasos
 
 1. Abre «Caja» y presiona «Cerrar caja».
-2. Revisa la izquierda: «Monto inicial», «Ventas en efectivo», «Ingresos», «Retiros», «Anulaciones» y, al final, «Monto esperado», que es lo que debería haber en el cajón. Una venta anulada sigue contada en «Ventas en efectivo»: lo que devolviste se resta en «Anulaciones».
+2. Revisa la izquierda: «Monto inicial», «Ventas en efectivo», «Ingresos», «Retiros» y, al final, «Monto esperado», que es lo que debería haber en el cajón. Otras filas salen solo cuando tienen un monto, como «Anulaciones», «Cobros de fiado» y «Salidas externas»: si no ves una, es que no hubo. Una venta anulada sigue contada en «Ventas en efectivo»: lo que devolviste se resta en «Anulaciones».
 3. Cuenta todo el efectivo del cajón y escribe el total en «Monto contado (S/)».
 4. Mira «Diferencia», que sale cuando escribes el monto. Si dice «Cuadra», el cajón tiene lo esperado. Un monto con signo menos es lo que falta.
 5. Si hay diferencia y sabes por qué, escríbelo en «Nota (opcional)».
@@ -83,7 +83,7 @@ El mensaje «Caja cerrada.», y en «Caja», «Caja cerrada». La impresora saca
 
 ## Las ventas sin boleta al cerrar
 
-Cada venta de más de S/ 5.00 lleva su boleta. Las ventas de hasta S/ 5.00 que no la llevaron se juntan en una sola boleta del día, la boleta única. El programa no imprime boletas: las llenas en el talonario y anotas su número.
+Cada venta de más de S/ 5.00 lleva su boleta. Los S/ 5.00 cuentan lo vendido, sin los depósitos de los envases. Las ventas de hasta S/ 5.00 que no la llevaron se juntan en una sola boleta del día, la boleta única. El programa no imprime boletas: las llenas en el talonario y anotas su número.
 
 **Quién puede:** quien cierra la caja.
 
@@ -106,7 +106,7 @@ En el cierre impreso, «Boleta única» con su número. Si no marcaste la casill
 
 ### Sale «Caja de ayer» o «Caja del …»
 
-Alguien no cerró la caja de un día anterior. Mientras siga abierta, no se puede vender, anular ni registrar retiros o ingresos. El día de ventas no termina a la medianoche: termina a la hora que dice «Datos de la tienda», que suele ser las 5 de la mañana. Una venta a la 1 de la mañana cuenta en el día anterior.
+Alguien no cerró la caja de un día anterior. Mientras siga abierta, no se puede vender, anular ni registrar retiros o ingresos. El día de ventas no termina a la medianoche: termina a la hora de corte de la tienda, que suele ser las 5 de la mañana. El administrador la ve en «Datos de la tienda», en «El día de ventas empieza a las». Una venta a la 1 de la mañana cuenta en el día anterior.
 
 **Quién puede:** el administrador y el asistente.
 
