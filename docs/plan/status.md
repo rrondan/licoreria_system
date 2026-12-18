@@ -1294,7 +1294,7 @@ app is installed at the store**, decided by the owner on 2026-12-18.
 | # | What happens |
 |---|---|
 | D47.1 | **"Cambiar usuario" drops a half-written purchase, and an unsaved product edit, without asking.** For the purchase this is BR-115 as written, on purpose: "without asking, so its costs do not stay on screen for the next person". The fix has to keep that reason, so BR-115 changes with it, by the owner's decision. |
-| D47.2 | **Tapping the open "Catálogo" tab again leaves "Editar producto" without asking.** The shell calls `goBranch(index, initialLocation: true)` (`lib/core/navigation/app_shell.dart`), which takes the route away without a pop, so the page's `PopScope` never gets to ask. Seen in a widget test on 2026-12-18, not kept. Found while closing D45.3, and put here by the same session because it is the same defect; the owner has not yet ruled on it. Chapter 05 warns about both ways. |
+| D47.2 | **Tapping the open "Catálogo" tab again leaves "Editar producto" without asking.** The shell calls `goBranch(index, initialLocation: true)` (`lib/core/navigation/app_shell.dart`), which takes the route away without a pop, so the page's `PopScope` never gets to ask. Seen in a widget test on 2026-12-18, not kept. Found while closing D45.3; the owner took it into D47 on 2026-12-18, with D47.1, and will review BR-115 when D47 is taken. Chapter 05 warns about both ways. |
 
 **Closes with:** both ways asking the same question as the back arrow, in the purchase and in the product form, with a
 widget test each, BR-115 updated as the owner decides, and chapter 05's warning (and chapter 01's, for the purchase)
