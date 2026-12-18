@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-seven findings are open: D4 (partially closed this session), D6
+Twenty-eight findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -629,7 +629,8 @@ of Phase 4's screens, deferred by the owner) and D40 (the sale's order of return
 of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after its merge) were opened on
 2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D44 (the PR #44 audit, the
 manual's screenshot rule and four gaps in its text) was opened and closed on 2026-12-18, on
-`docs/user-manual-catalog-stock`. D3, open since Phase 0,
+`docs/user-manual-catalog-stock`, and D45 (screen details found writing that branch's chapters) was opened the same
+day. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -641,7 +642,7 @@ had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed,
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
-closed. D1 and
+closed, then twenty-eight with D45. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -974,7 +975,10 @@ does; and a test: good read, failed read, the same good read.
 Typing the barcode of an inactive product in "Nuevo producto" says the code is not in the catalog, asks for a name
 and a price, and then reactivates the product with its old data: what was typed is discarded
 (`QuickAddProductUseCase._reviveOrReject`). Older than the "Por revisar" view. The message and the form were seen
-in its QA run; the discarding was read in the code, not tried with different data.
+in its QA run. **Seen on screen with different data on 2026-12-18**, while writing the manual's catalog chapter, in
+"Carga masiva": "Prueba Deshacer" at S/ 1.00 was saved and undone with "Deshacer último", which deactivates it; its
+code typed again with "Prueba Bien" at S/ 2.00 brought back "Prueba Deshacer" at S/ 1.00. The manual says so.
+*Until 2026-12-18 this read "the discarding was read in the code, not tried with different data."*
 
 **Closes with:** a decision on whether the form should show the existing product before reactivating it, or apply
 what was typed.
@@ -1245,6 +1249,22 @@ its merge rather than add a commit to an audited branch (the answer on #44, issu
 | D44.3 | **The assistant is sent to a screen they cannot open** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Sale «Caja de ayer»"): the section is for both roles and points at «Datos de la tienda» for the hour the day ends, which BR-121 hides from the assistant. | The hour is named as the store's cutoff hour (the glossary's "hora de corte"), and the administrator is the one sent to «Datos de la tienda». |
 | D44.4 | **Chapter 04 names one label of the edit button** (`docs/manual/04-anular-una-venta-y-anotar-boletas.md`, "Anotarla", step 2): it reads «Cambiar número» when the DNI is required (`lib/core/design_system/widgets/boleta_fields.dart`). | The step names both labels, and when each shows. |
 | D44.5 | **The close's left side lists rows that come and go** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Cerrar la caja", step 2): «Anulaciones», «Cobros de fiado», «Salidas externas» and «Otros movimientos» show only when not zero (`lib/features/cash/presentation/widgets/organisms/cash_summary.dart`). | The step lists the four rows that always show and says the others show only when they have an amount. |
+
+### D45 — What writing the manual's catalog chapters noticed in the app — opened 2026-12-18
+
+Found on `docs/user-manual-catalog-stock` while trying each step of chapters 05 to 07 in the app with the demo data
+at 1366×768, and in its first-day try. None stops a task, and the manual works around each. They are recorded, not
+fixed, because that branch changes no code.
+
+| # | What happens |
+|---|---|
+| D45.1 | **"1 productos agregados en esta sesión"** in "Carga masiva" after the first product (`CatalogStrings.bulkLoadCounter` has no singular), as D33 was in the purchase. |
+| D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
+| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold. |
+| D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
+| D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
+
+**Closes with:** the owner deciding which ones to take, with the next change to each screen.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1590,7 +1610,7 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
-### 2026-12-18 — The user manual's catalog, stocktake and exits chapters (D44 closed)
+### 2026-12-18 — The user manual's catalog, stocktake and exits chapters (D44 closed, D45 opened)
 
 **Decided by the owner on 2026-12-18**, on `docs/user-manual-catalog-stock`, the second of the manual's four pull
 requests (item 2 of the entry below).
@@ -1599,6 +1619,31 @@ requests (item 2 of the entry below).
    rule they follow already says 2049×1152. Its five suggestions came from the audit of #44 and were left for after
    that merge. Each one's fix is in its row. The S/ 5.00 sentence was checked against `callsForBoleta`, the button
    labels against `boleta_fields.dart`, and the rows of the close against `cash_summary.dart`.
+2. **Three chapters, in the order the owner named them**: 05, the catalog; 06, counting stock; 07, stock exits. Item 2
+   of the entry below listed them the other way round. The catalog goes first because the other two start from a
+   product chosen in it. Chapter 05 covers searching and the marks, adding a product, changing it and its packagings
+   with their returnables, reviewing what the assistant added, deactivating, categories and the bulk load. Every step
+   was done in the app on demo data before it was written.
+3. **Four screenshots, at 1.5 pixels for each one of the app**: `catalogo.png` and `editar-producto.png`, whole
+   screens at 2049×1152, and `contar-stock.png` (611×370) and `registrar-salida.png` (611×626), dialogs cropped to
+   their edges. A dialog's crop is the bounding box of its pure white, since the app dims everything behind it.
+   **Item 4 of the entry below no longer held on this machine**: a PowerShell process that is not DPI-aware, asking
+   for a client of 1366×768, gave shots of 2050×1153. The window was sized instead by a per-monitor DPI-aware process
+   to a client of 2049×1152 physical pixels, and every shot then came out at 2049×1152.
+4. **The first-day try of chapters 05 to 07** was run once, by an agent that had only the manual and the app with
+   new demo data: tasks l to r of `docs/qa/user-manual.md`. It finished all seven, each on what the sheet expects.
+   It found that the assistant's quick add says nothing when no category fits (D45.4); that the paid external
+   withdrawal does not say before saving that the cash must be open; that a broken returnable beer may seem to need
+   an exit of its bottle too; that changing user is not said where the review needs it; that a pack going out is
+   not said in units; and that two refusals were quoted in part. Each was answered in the manual, and task n now gives
+   the float. The agent did not try the corrected text again; the sentences added were checked against the app, its
+   code or BR-32. A person has not tried chapters 05 to 07 yet.
+5. **What chapter 07 says about a broken full returnable beer comes from BR-32**, not from a new rule: a returnable's
+   stock counts the empties on hand, so the exit is of the beer only. Its advice for a wrong exit (a count for the
+   stock, a withdrawal or a deposit for the cash) follows BR-62; the deposit, for an amount typed too low, is the
+   same advice as chapter 02's, which item 6 of the entry below leaves for the owner to confirm.
+6. **D45 records five screen details** found while writing and in the try, and D25 was seen on screen with different
+   data for the first time. No code changes on this branch.
 
 ### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
 
