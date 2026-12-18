@@ -1181,8 +1181,11 @@ The purchase was fixed for it on `phase-4/empties-to-supplier` (Decisions made, 
 the same links with the same `ORDER BY l.created_at, l.id`
 (`lib/features/sales/data/datasources/sales_local_data_source.dart`, `_readDeposits`), so the deposits of a packaging
 whose returnables were linked at the same instant, as both of each seeded jaba are, come in the order of their UUID
-v7s, which is not stable between seeds. Seen in the code only, not on the sale's screen. The owner left it out of
-that branch so that no QA case of the sale has to run again there.
+v7s, which is not stable between seeds. The owner left it out of that branch so that no QA case of the sale has to
+run again there. **Seen on the sale's screen on 2026-12-18**, while writing the user manual: one database showed
+"Botella 650ml retornable" above "Jaba plástica x12" in "Envases que trae", and the next showed them the other way
+round. The manual's step was written to read each row's name, so it does not change when D40 closes.
+*Until 2026-12-18 this read "Seen in the code only, not on the sale's screen."*
 
 **Closes with:** the sale ordering them as the purchase does, by creation and then by the returnable's name, with a
 test against a real database that fails before the fix, in the next change to the sale.
@@ -1578,6 +1581,30 @@ before coding are listed at the end of `docs/domain/01-data-model.md`.
    "Caja abierta · hoy". **It is 2049×1152 again, 1.5 pixels for each one of the app**, which is what
    `tool/src/manual.dart` assumes when it sizes an image to two thirds of its width; the one taken on 2026-12-17
    had been scaled down to 1366×768, so the PDF printed it a third smaller than the screen it shows.
+2. **The manual grows in four documentation-only pull requests**, in the order of the store's day. This one adds
+   chapter 02, opening and closing the cash; 03, selling and taking payment; and 04, voiding a sale and the Boleta
+   from Ventas, which the owner moved here from the third pull request because both roles use them at the counter
+   every day. The second adds the stock exits, the stocktake and the catalog. The third adds customers and the tab.
+   The fourth adds users and PIN (with recovering the PIN), the printer, the store's data and the backup. **The
+   first run stays in `docs/product/05-installing.md`**, not in the manual: whoever installs the app does it. The
+   cash before the sale, as 02 and 03, follows the day.
+3. **Every new spec names its manual page in "Done when"**, a rule added to `CLAUDE.md`. A spec with no change on
+   screen says "no manual page", so that leaving the manual out is a decision.
+4. **Screenshots keep 1.5 pixels for each one of the app.** The app is laid out at 1366×768 and the driver's shot,
+   2049×1152, is used as is for a whole screen; a dialog is cut to its own edges at the same density, as the three
+   crops of chapter 01 are. The window is sized from outside the app with win32's `SetWindowPos`, by a PowerShell
+   process that is not DPI-aware, so the size it asks for is the app's logical size.
+5. **The first-day try of chapters 02 to 04** was run once, by an agent that had only the manual and the app with
+   new demo data: tasks e to k of `docs/qa/user-manual.md`, as Asistente Demo. It finished all seven, each on what
+   the sheet expects. It found D40 on screen (the empties' dialog showed the crate first, where the screenshot
+   shows the bottle first), and that the mixed payment did not say where the cursor starts or what the fill button
+   fills; that the close's right side can be empty; that a voided sale stays in "Ventas en efectivo"; that the
+   Boleta's empty boxes show a grey example; and four smaller omissions. Each was answered in the manual. The agent
+   did not try the corrected text again; the sentences added were checked against the app or its code. A person has
+   not tried chapters 02 to 04 yet.
+6. **Two pieces of advice in chapter 02 are the manual's, not a rule of the app**, and are for the owner to confirm:
+   a wrong opening float is corrected with a deposit or a withdrawal for the difference, and a wrong withdrawal or
+   deposit with the opposite one for the same amount, each with its reason. The app has no way to change either.
 
 ### 2026-12-17 — The QA of the empties handed to the supplier, and what it left (D33 closed)
 
