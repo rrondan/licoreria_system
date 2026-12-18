@@ -48,7 +48,7 @@ What it builds on:
 | R3 | Each row has a field **"Entregados"**: digits only, from 0 to what "Llegaron" says. It **starts at "Llegaron" and follows it** while she has not typed in it; once she types, it keeps her number, and a field she empties counts as typed, at 0. It takes at most 12 digits, a guard against a held key: "Llegaron" can pass the 999,999 of `TextLimits.wholeNumber` (999,999 packs × 12), so the field takes a guard of its own, added to `TextLimits`. While the purchase records (`recording`), the fields and the two buttons of R5 are disabled, as the supplier picker is. | BR-33, BR-119, *P3* | unit test, widget test |
 | R4 | A count over "Llegaron" — typed, or left over when she lowers a line's packs or removes a line — is refused under its field with the text of "Text on screen", and **"Registrar compra" does nothing until it is fixed**, as any other refused field of the purchase: it shows from the first "Registrar compra" on, and from then on as she types (`showErrors`, ADR-0039). An empty count is 0. | BR-33, *P4* | widget test |
 | R5 | Two buttons on the section's title row. **"Entregué todos"** puts every row back to following "Llegaron", as if she had never typed (R3). **"No entregué ninguno"** sets every row to 0, and counts as typed. | *P3* | widget test |
-| R6 | A count that would leave the returnable's stock below 0 **warns and is allowed**, under its field, with the text of "Text on screen", as she types (it is a warning, not a refusal). The stock is the returnable's stock on hand, read as the purchase reads a product's (`PurchasableProduct.currentStock`, kept live), plus what the lines of this same purchase bring of it, if any. It warns only when the count is above that stock, not equal to it, and it warns for an inactive returnable too. | BR-23, *P6* | widget test |
+| R6 | A count that would leave the returnable's stock below 0 **warns and is allowed**, under its field, with the text of "Text on screen", as she types (it is a warning, not a refusal). The stock is the returnable's stock on hand, read as the purchase reads a product's (`PurchasableProduct.currentStock`, kept live), plus what the lines of this same purchase bring of it, if any. It warns only when the count is **above 0** and above that stock, not equal to it: a count of 0 never warns, even with the stock already below 0, as the stock exit (`stock_exit_dialog.dart`). It warns for an inactive returnable too. | BR-23, *P6*, *P11* | widget test |
 | R7 | Recording a purchase writes, **for each row with a count above 0**, one `stock_movements` row: the returnable's product, type `purchase`, `base_quantity` = − the count, `reference_type` `purchase` and `reference_id` the purchase, `base_unit_cost` NULL, `packaging_id` and `packaging_quantity` NULL. In the same transaction as the purchase (ADR-0024), **after the lines and their average costs**, through `InventoryLocalDataSource.recordMovement`, so the cached stock and the outbox follow (INV-18). A row at 0 writes nothing. | BR-32, BR-60, INV-18, INV-21, *P5* | test against a real database |
 | R8 | **The empties do not touch any average cost**: neither the contents' (BR-61 sums the lines only) nor the returnable's, even when the returnable is also bought on a line of the same purchase. The purchase's total and its lines are what they are without this section. | BR-61, *P5* | test against a real database |
 | R9 | **What the transaction receives.** `recordPurchase`, its use case and its repository take one more parameter: the rows the screen showed, each with the returnable's product id, the "Llegaron" it showed (`carried`) and the count, **including the rows at 0**. A new `@freezed` entity of the purchases domain holds one row (its name: see "Notes"). The use case refuses, as a validation error, a count below 0 or above its `carried`, and the same returnable twice. The transaction works out again, from the lines and the links as they are now, which returnables the lines imply and how many: if that is not exactly the rows it received, with the same `carried` (a link added, removed or changed meanwhile, in another window or by a sync), the purchase is refused with the text of "Text on screen", nothing is written, and the screen keeps the purchase as it was. A purchase whose lines imply no returnable takes an empty list. | BR-06, INV-08 | unit test (the use case), test against a real database |
@@ -56,7 +56,7 @@ What it builds on:
 | R11 | After recording, the summary lists the empties handed over, per returnable, under "Envases entregados": "{name}: {before} → {after} vacíos", read from what was written, as the products are. `RecordedPurchase` gains a `required` list of them (product id, name, stock before and after), in the order of R1; the rows at 0 are not in it. `before` is the stock after the lines of this purchase, so a returnable also bought on a line shows the lines' change in the products' block and the empties' change here, one after the other. With no count above 0 there is no such block. | F5, R26 of `merchandise-intake.md` | widget test, test against a real database |
 | R12 | "Descartar compra", "Nueva compra" and "Cambiar usuario" forget the counts with the rest of the purchase. Leaving for another tab and coming back keeps them, as the lines are kept. | BR-115, ADR-0013 | widget test |
 | R13 | The assistant authorized for the purchase (BR-115) types the counts too: they are part of the purchase she was authorized for. | BR-115, *P8* | widget test |
-| R14 | Keyboard: Enter on a line's cost still goes back to the search field (F5). Tab from the last line's cost reaches the section's first "Entregados", then the next, then "Registrar compra": the two buttons of R5 are out of the Tab order, as the exchange dialog's are (`ExcludeFocus`); typing the number does what they do. Enter in an "Entregados" goes to the next one, and from the last to the search field. Focusing a count selects it, so the number she types replaces it, as in the sale's exchange. | ADR-0039, F5 | widget test |
+| R14 | Keyboard: Enter on a line's cost still goes back to the search field (F5). Tab from the last line's cost reaches that line's "Quitar", then the section's first "Entregados", then the next, then "Descartar compra" and "Registrar compra": "Quitar" and "Descartar compra" stay in the Tab order, as today. Only the two buttons of R5 are out of it, as the exchange dialog's are (`ExcludeFocus`); typing the number does what they do. Enter in an "Entregados" goes to the next one, and from the last to the search field. Focusing a count selects it, so the number she types replaces it, as in the sale's exchange. | ADR-0039, F5, *P10* | widget test |
 | R15 | At 1366×768, with eight lines and two returnable rows, the section is read whole and the total bar stays visible. The section is **at most three rows tall**, and past that it scrolls inside itself; the lines take the rest and scroll, as today. | ADR-0038 | widget test (at 1366×768, with two rows and with four) |
 
 ### Text on screen
@@ -78,7 +78,8 @@ What it builds on:
 ## Decisions
 
 P2 to P9 were decided by the project owner on 2026-12-17, each as recommended, and so was the name
-`HandedReturnable` (see "Notes").
+`HandedReturnable` (see "Notes"). P10 to P12 were decided the same day, each as recommended, when the first build
+stopped on them.
 
 | # | Question | Decided | Why |
 |---|---|---|---|
@@ -91,6 +92,9 @@ P2 to P9 were decided by the project owner on 2026-12-17, each as recommended, a
 | P7 | The empties of an inactive returnable? | **they move all the same.** | The stock counts what is in the store, and they left. |
 | P8 | Does the authorized assistant write the counts? | **yes**, as she writes the rest of the purchase (BR-115). | They are part of the purchase the administrator authorized. |
 | P9 | The deposits the supplier charges for empties not handed: does the purchase record them? | **no, not in this step.** The purchase records the contents; she types the cost per pack without the deposit, and pays the deposit as she pays the rest. It becomes an item of "Rules not yet decided". | There is no column for it (a migration), and a deposit is not merchandise cost: mixed into the cost per pack it would raise the average cost (BR-61). |
+| P10 | R14 sends Tab from the last cost to the counts and then to "Registrar compra", but each line's "Quitar" and "Descartar compra" sit on that path and take the keyboard. Do they leave the Tab order? | **no: they stay in it**; only the two buttons of R5 leave it. | Taking them out would stop a line from being removed, and the purchase from being discarded, by keyboard, which she can do today. |
+| P11 | With the returnable's stock already below 0, does a count of 0 warn? | **no: only a count above 0 warns**, as the stock exit does. | A count of 0 takes nothing out; a warning on it would show on every purchase while that stock stays negative. |
+| P12 | The manual's `compra-completa.png` is taken again, but the build does not start the app. Who takes it? | **after the build, in the app**, with the demo data at 1366×768, as the other three, before the pull request. The build writes the text. | A rendered test image would not match the other screenshots' fonts and size. |
 
 ## Out of scope
 
@@ -121,7 +125,8 @@ P2 to P9 were decided by the project owner on 2026-12-17, each as recommended, a
    - `docs/specs/merchandise-intake.md`: R28 and *P2* say that this spec replaces them, with a line in "Changes".
    - `docs/manual/01-ingreso-de-mercaderia.md`: how to write the empties handed, in "Registrar una compra", and what
      the summary shows. It already has four screenshots, the most a page takes: `compra-completa.png` is taken again
-     with the section, and no image is added.
+     with the section, and no image is added. The build writes the text only; the screenshot is taken after it, in
+     the app with the demo data at 1366×768, as the other three, before the pull request (*P12*).
    - `docs/qa/merchandise-intake.md` or a new `docs/qa/empties-to-supplier.md`: the cases of this step.
    - `docs/plan/status.md`: step 4 written, with its decisions in "Decisions made"; "Next concrete step" rewritten,
      since it still says step 3 is not merged; and a note for the reports of Phase 5 that a `purchase` movement can
@@ -165,3 +170,7 @@ P2 to P9 were decided by the project owner on 2026-12-17, each as recommended, a
   x12" of Pilsen 650ml and of Cusqueña 620ml (`demo_seed.dart`).
 
 ## Changes
+
+- **2026-12-17** — The first build stopped on two questions and an assumption the spec left open. R14 keeps "Quitar"
+  and "Descartar compra" in the Tab order (*P10*); R6 warns only for a count above 0 (*P11*); "Done when" says the
+  manual's screenshot is taken after the build, in the app (*P12*).
