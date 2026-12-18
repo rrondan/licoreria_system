@@ -28,7 +28,7 @@ El catálogo es la lista de todo lo que vendes: cada producto con su precio, sus
 - **«Envase»**: es una botella o una jaba vacía, que se cobra como depósito.
 - **«Permite frío»**: se vende también helado. «Helada +S/ 1.00» es lo que se suma por venderlo helado.
 
-«Por reponer» lista los productos con «Sin stock», «Bajo el mínimo» o «Stock negativo».
+«Por reponer» lista los productos activos con «Sin stock», «Bajo el mínimo» o «Stock negativo».
 
 ### Qué debes ver al final
 
@@ -79,7 +79,7 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 1. Elige el producto y presiona «Editar». Sale «Editar producto».
 2. Cambia el «Nombre» o la «Categoría» si hace falta.
-3. En «Stock mínimo (en unidades)», escribe con cuántas unidades quieres que salga «Bajo el mínimo». Con 0, solo sale cuando se acaba.
+3. En «Stock mínimo (en unidades)», escribe con cuántas unidades quieres que salga «Bajo el mínimo». Con 0, solo sale «Sin stock», cuando se acaba.
 4. «Es un envase» va activado solo en botellas o jabas vacías que se cobran como depósito, nunca en la bebida que viene en ellas.
 5. Para cambiar un precio o un código, haz clic en la fila de su presentación, como explica [Agregar o cambiar una presentación](#agregar-o-cambiar-una-presentación).
 6. Presiona «Guardar», arriba a la derecha.
