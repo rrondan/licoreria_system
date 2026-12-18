@@ -111,7 +111,9 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
 
   /// The returnables each packaging carries, keyed by packaging id: the
   /// returnable product's id → how many one pack carries, in link order
-  /// (BR-31).
+  /// (BR-31). Links created at the same instant, as one save makes them,
+  /// follow the returnable's name: their UUID v7s of one millisecond are not
+  /// in order, so the id alone made the rows change places between seeds.
   ///
   /// Not the sale's reading: the purchase charges no deposit, so it keeps an
   /// inactive returnable — its empties leave the store all the same (BR-32) —
@@ -124,7 +126,7 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
       JOIN products r ON r.id = l.returnable_product_id
                      AND r.deleted_at IS NULL
       WHERE l.deleted_at IS NULL
-      ORDER BY l.created_at, l.id
+      ORDER BY l.created_at, r.name, l.id
     ''').get();
     final returnables = <String, Map<String, int>>{};
     for (final row in rows) {

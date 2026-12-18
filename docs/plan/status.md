@@ -1521,6 +1521,13 @@ before coding are listed at the end of `docs/domain/01-data-model.md`.
 4. **"Descartar compra" leaving the keyboard off the search field stays in D31**, which already records it and is
    decided with the barcode scanner in hand, on 2026-12-27, together with the supplier's picker and the catalog's
    two dialogs. Fixing this one alone would split that decision.
+5. **Links created at the same instant follow the returnable's name.** Taking the manual's screenshot showed
+   "Jaba plástica x12" above "Botella 650ml retornable", where the QA had shown them the other way round. Both
+   links of each seeded jaba share `created_at`, so `ORDER BY l.created_at, l.id` fell to their ids, and UUID v7s
+   of one millisecond are not in order: C2 could fail on a new seed. One save in the catalog links them the same
+   way. The owner chose to keep R1's order by creation and break the tie by the returnable's name, which keeps C2
+   as written; R1 says so now, with a test against a real database that failed before the fix. The sale reads the
+   links with the same order: D40.
 
 ### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
 

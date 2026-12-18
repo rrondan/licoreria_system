@@ -258,6 +258,24 @@ void main() {
       ]);
     });
 
+    test('BR-31: links created at the same instant follow the returnable\'s '
+        'name, not their ids', () async {
+      // Arrange: one save links both at once, and the crate's link gets the
+      // lower id, as UUID v7s of one millisecond may come.
+      await db.customStatement(
+        "UPDATE packaging_returnables SET id = 'link-9' WHERE id = 'link-1'",
+      );
+      await db.customStatement(
+        'UPDATE packaging_returnables SET created_at = 1',
+      );
+
+      // Act & Assert: "Botella 650ml retornable" before "Jaba plástica x12".
+      expect(await returnablesOf('pack-pilsen-crate'), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+    });
+
     test('INV-08: a deleted link implies nothing', () async {
       // Arrange
       await db.customStatement(
