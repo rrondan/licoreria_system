@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-five findings are open: D4 (partially closed this session), D6
+Twenty-seven findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -626,7 +626,8 @@ D37 (the first-day try of the manual, five screen details). D35 was opened and c
 exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-supplier`. D38 (the PR #42
 audit and what that pull request left, quick add and closing dialogs) was opened the same day, and D39 (the designs
 of Phase 4's screens, deferred by the owner) and D40 (the sale's order of returnables linked at once) after the QA
-of the empties handed. D3, open since Phase 0,
+of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after its merge) were opened on
+2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -637,7 +638,7 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40. D1 and
+twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1180,11 +1181,50 @@ The purchase was fixed for it on `phase-4/empties-to-supplier` (Decisions made, 
 the same links with the same `ORDER BY l.created_at, l.id`
 (`lib/features/sales/data/datasources/sales_local_data_source.dart`, `_readDeposits`), so the deposits of a packaging
 whose returnables were linked at the same instant, as both of each seeded jaba are, come in the order of their UUID
-v7s, which is not stable between seeds. Seen in the code only, not on the sale's screen. The owner left it out of
-that branch so that no QA case of the sale has to run again there.
+v7s, which is not stable between seeds. The owner left it out of that branch so that no QA case of the sale has to
+run again there. **Seen on the sale's screen on 2026-12-18**, while writing the user manual: one database showed
+"Botella 650ml retornable" above "Jaba plástica x12" in "Envases que trae", and the next showed them the other way
+round. The manual's step was written to read each row's name, so it does not change when D40 closes.
+*Until 2026-12-18 this read "Seen in the code only, not on the sale's screen."*
 
 **Closes with:** the sale ordering them as the purchase does, by creation and then by the returnable's name, with a
 test against a real database that fails before the fix, in the next change to the sale.
+
+### D41 — The purchase's transaction does not refuse an empties count outside 0..carried — opened 2026-12-18
+
+Suggestion 1 of the audit of pull request #43 (`117c0b9`). `_requireHandedAsShown`
+(`lib/features/purchases/data/datasources/purchases_local_data_source.dart`) checks that the rows match the current
+links and their `carried`, but not `count`. The loop that writes the empties skips only a count of 0 and writes
+`baseQuantity: -row.count` for any other value. A count below 0 would bring empties into stock with no cost, and a
+count above `carried` breaks BR-33. Only `RecordPurchaseUseCase._checkHanded` refuses these today, and the use case
+is the only caller, so nothing can trigger it yet. The project refuses business rules inside the transaction whatever
+the caller checked (INV-13), as BR-06, BR-115 and BR-127 already do on this purchase. The owner left it, with D42
+and D43, for after the merge of #43.
+
+**Closes with:** the transaction refusing `count < 0 || count > carried`, with a datasource test against a real
+database for each bound that fails before the fix, in the next change to the purchase.
+
+### ~~D42 — The manual's `compra-completa.png` shows the returnables in the old order~~ — opened 2026-12-18, closed 2026-12-18
+
+**Closed 2026-12-18** on `docs/user-manual-sales-and-cash`, as the record asked: the screenshot was taken again
+with "Botella 650ml retornable" above "Jaba plástica x12"; see Decisions made. The record as it was opened:
+
+Suggestion 2 of the audit of pull request #43 (`117c0b9`). The screenshot shows "Jaba plástica x12" above "Botella
+650ml retornable". It was taken at `b7b844e`, before `cf88685` ordered returnables linked at once by their name; the
+app now lists "Botella" first, as R1 of the spec and QA case C2 of `docs/qa/empties-to-supplier.md` expect.
+
+**Closes with:** the screenshot taken again in the app with the demo data at 1366×768, replacing the one in
+`docs/manual/images/`, on `docs/user-manual-sales-and-cash`.
+
+### D43 — A purchases datasource test inserts a returnable with no packaging — opened 2026-12-18
+
+Suggestion 3 of the audit of pull request #43 (`117c0b9`). The test "a link added after the rows were shown"
+(`test/features/purchases/data/datasources/purchases_local_data_source_test.dart`) inserts `prod-cap` as a
+returnable with no packaging at all. That breaks INV-02 (every product has a factor-1 packaging) and INV-07 (a
+returnable has its factor-1 sale packaging). The refusal under test depends only on the links, so it hides no bug.
+
+**Closes with:** `prod-cap` given a factor-1 sale packaging with a price, as `prod-bottle` has in
+`test/support/purchases_fixtures.dart`, in the next change to that test file.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1529,6 +1569,42 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
+
+**Decided by the owner on 2026-12-18**, on `docs/user-manual-sales-and-cash`, before writing.
+
+1. **D42: `compra-completa.png` was taken again** in the app with the demo data, laid out at 1366×768, as the record
+   asked. It now shows "Botella 650ml retornable" above "Jaba plástica x12", the order since `cf88685`. Everything
+   else is the purchase it showed before: Factura F001-000123, Distribuidora Demo SAC, two "Jaba x12" at S/ 42.00
+   and four "Six-pack" at S/ 18.00, each set to "Compra y venta" in that throwaway data first. The dark bar now says
+   "Caja abierta · hoy". **It is 2049×1152 again, 1.5 pixels for each one of the app**, which is what
+   `tool/src/manual.dart` assumes when it sizes an image to two thirds of its width; the one taken on 2026-12-17
+   had been scaled down to 1366×768, so the PDF printed it a third smaller than the screen it shows.
+2. **The manual grows in four documentation-only pull requests**, in the order of the store's day. This one adds
+   chapter 02, opening and closing the cash; 03, selling and taking payment; and 04, voiding a sale and the Boleta
+   from Ventas, which the owner moved here from the third pull request because both roles use them at the counter
+   every day. The second adds the stock exits, the stocktake and the catalog. The third adds customers and the tab.
+   The fourth adds users and PIN (with recovering the PIN), the printer, the store's data and the backup. **The
+   first run stays in `docs/product/05-installing.md`**, not in the manual: whoever installs the app does it. The
+   cash before the sale, as 02 and 03, follows the day.
+3. **Every new spec names its manual page in "Done when"**, a rule added to `CLAUDE.md`. A spec with no change on
+   screen says "no manual page", so that leaving the manual out is a decision.
+4. **Screenshots keep 1.5 pixels for each one of the app.** The app is laid out at 1366×768 and the driver's shot,
+   2049×1152, is used as is for a whole screen; a dialog is cut to its own edges at the same density, as the three
+   crops of chapter 01 are. The window is sized from outside the app with win32's `SetWindowPos`, by a PowerShell
+   process that is not DPI-aware, so the size it asks for is the app's logical size.
+5. **The first-day try of chapters 02 to 04** was run once, by an agent that had only the manual and the app with
+   new demo data: tasks e to k of `docs/qa/user-manual.md`, as Asistente Demo. It finished all seven, each on what
+   the sheet expects. It found D40 on screen (the empties' dialog showed the crate first, where the screenshot
+   shows the bottle first), and that the mixed payment did not say where the cursor starts or what the fill button
+   fills; that the close's right side can be empty; that a voided sale stays in "Ventas en efectivo"; that the
+   Boleta's empty boxes show a grey example; and four smaller omissions. Each was answered in the manual. The agent
+   did not try the corrected text again; the sentences added were checked against the app or its code. A person has
+   not tried chapters 02 to 04 yet.
+6. **Two pieces of advice in chapter 02 are the manual's, not a rule of the app**, and are for the owner to confirm:
+   a wrong opening float is corrected with a deposit or a withdrawal for the difference, and a wrong withdrawal or
+   deposit with the opposite one for the same amount, each with its reason. The app has no way to change either.
 
 ### 2026-12-17 — The QA of the empties handed to the supplier, and what it left (D33 closed)
 
