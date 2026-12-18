@@ -92,7 +92,7 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 ### Qué no se puede deshacer
 
-- **Si sales de «Editar producto» sin presionar «Guardar», lo que cambiaste se pierde sin aviso.** Eso incluye las presentaciones que guardaste con «Guardar presentación», menos una cosa: en una presentación que ya existía, activar o desactivar «Presentación activa» queda guardado en el momento en que presionas «Guardar presentación», aunque después no presiones «Guardar». Para deshacerlo, abre su fila, vuelve a cambiarlo y presiona «Guardar presentación». Si desactivaste la presentación por defecto, otra pasó a serlo: para devolverla, márcala otra vez como «Presentación por defecto» y presiona «Guardar».
+- **Si sales de «Editar producto» sin presionar «Guardar», lo que cambiaste se pierde sin aviso.** Eso incluye las presentaciones que guardaste con «Guardar presentación», menos una cosa: en una presentación que ya existía, activar o desactivar «Presentación activa» queda guardado en el momento en que presionas «Guardar presentación», aunque después no presiones «Guardar». Para deshacerlo, abre su fila, vuelve a cambiarlo y presiona «Guardar presentación». Si desactivaste la presentación por defecto, otra pasó a serlo, y volver a activarla no la devuelve: abre su fila, activa «Presentación activa», marca «Presentación por defecto», presiona «Guardar presentación» y después «Guardar».
 - Un precio nuevo vale para las ventas de ahora en adelante. Las ventas pasadas guardan el precio que tenían.
 
 ## Agregar o cambiar una presentación
