@@ -1208,9 +1208,13 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    al proveedor", one count per returnable its lines carry, starting at all of them; each count above 0 is a
    `purchase` movement with a negative quantity and no cost, after the lines. It closes item 10 of "Rules not yet
    decided" and opens items 12 and 13. QA cases in `docs/qa/empties-to-supplier.md`, not yet run; the timed case of
-   merchandise intake now expects the empties of its four jabas to leave. **The manual's `compra-completa.png` is to
-   be taken again**, with the section, in the app with the demo data at 1366×768, before the pull request: the build
-   wrote the manual's text only.
+   merchandise intake now expects the empties of its four jabas to leave. **The manual's `compra-completa.png` was
+   taken again on 2026-12-17**, with the section, in the app with the demo data at 1366×768: two lines, Pilsen 650ml
+   by the "Jaba x12" and Pilsen lata by the "Six-pack", each set to "Compra y venta" in that throwaway data first,
+   as the QA's setup does, since the seed sells them only. It is 1366×768 pixels; the one it replaces was 2049×1152,
+   taken at 150 %.
+   *Until 2026-12-17 this read "The manual's `compra-completa.png` is to be taken again, with the section, in the app
+   with the demo data at 1366×768, before the pull request: the build wrote the manual's text only."*
    **For the reports of Phase 5:** a `purchase` movement can now be negative, with no `base_unit_cost`: the empties
    handed. A report that sums the `purchase` movements for what was bought would subtract them and meet NULL costs;
    the purchases total is `purchases.total`, never a sum of movements.
