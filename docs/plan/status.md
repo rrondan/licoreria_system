@@ -1220,8 +1220,16 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    not yet merged, from `docs/specs/empties-to-supplier.md`. No schema change. The purchase shows "Envases entregados
    al proveedor", one count per returnable its lines carry, starting at all of them; each count above 0 is a
    `purchase` movement with a negative quantity and no cost, after the lines. It closes item 10 of "Rules not yet
-   decided" and opens items 12 and 13. QA cases in `docs/qa/empties-to-supplier.md`, not yet run; the timed case of
-   merchandise intake now expects the empties of its four jabas to leave. **The manual's `compra-completa.png` was
+   decided" and opens items 12 and 13. **Its 12 QA cases, in `docs/qa/empties-to-supplier.md`, ran on 2026-12-17**
+   at `471b6e0`: 11 passed, and C10 was left unproven, since the driver cannot scroll the lines. The fixes that QA
+   asked for are in Decisions made, 2026-12-17. **The cases those fixes touch ran again on 2026-12-18** at `219b9a8`,
+   on fresh demo data whose two crate links had ids that sort the crate first: C2 to C12 passed, C10's scroll checked
+   by hand by the owner at 1366×768, and so did C10 of merchandise intake. C1 did not run again; nothing it covers
+   changed. In C4 and C9 the counts were reached with Tab, not a click: the driver's tap on a label does not focus
+   its field. The timed case of
+   merchandise intake now expects the empties of its four jabas to leave.
+   *Until 2026-12-18 this read "QA cases in `docs/qa/empties-to-supplier.md`, not yet run; the timed case of
+   merchandise intake now expects the empties of its four jabas to leave."* **The manual's `compra-completa.png` was
    taken again on 2026-12-17**, with the section, in the app with the demo data at 1366×768: two lines, Pilsen 650ml
    by the "Jaba x12" and Pilsen lata by the "Six-pack", each set to "Compra y venta" in that throwaway data first,
    as the QA's setup does, since the seed sells them only. It is 1366×768 pixels; the one it replaces was 2049×1152,
@@ -1238,6 +1246,14 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 5. **The restocking panel** by reorder level (BR-64). *It was step 4 until 2026-12-17.*
 
 ## Next concrete step
+
+**Audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
+supplier (BR-32), written on the purchase, its QA passed. Step 5, the restocking panel (BR-64), comes after it.
+**Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner arrives, on
+2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
+
+**Done 2026-12-18:** the step this section asked for before, in part: the screenshot was taken again on 2026-12-17
+and the QA cases passed on 2026-12-18; the audit and the merge are the step above. That step's text is kept below.
 
 **Take the manual's screenshot `compra-completa.png` again, run the QA cases of `docs/qa/empties-to-supplier.md`,
 then audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
