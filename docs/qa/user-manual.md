@@ -66,6 +66,25 @@ It is in Spanish because the person reads it.
 > **j.** Al cliente de la tarea **f** le diste la boleta 001-000050 del talonario, y no la anotaste al cobrar. Anótala.
 >
 > **k.** Termina el día: cierra la caja. En el cajón hay S/ 180.00.
+>
+> **l.** Entra como Dueña Demo. Contaste las Gaseosas Guaraná de 1.5 L de toda la tienda: hay 30. Corrige el stock.
+>
+> **m.** Al acomodar, se rompieron 2 botellas de Cerveza Cusqueña de 620 ml. Regístralo.
+>
+> **n.** Un vecino se llevó un paquete de 15 botellas de Agua Cielo de 625 ml para una fiesta, y te pagó S/ 18.00 en
+> efectivo. Regístralo.
+>
+> **o.** Llegó un producto que la tienda nunca ha vendido. Va en una categoría nueva, "Pisco". Agrégalo y pon su stock.
+> *Datos:* "Pisco Demo Quebranta 700ml", código 9990000000158, se venderá a S/ 35.00. Hay 6 botellas.
+>
+> **p.** La Gaseosa Kola Real de 3 L sube de S/ 6.00 a S/ 6.50 la unidad, y quieres que el programa avise cuando
+> queden 6 o menos. Cámbialo.
+>
+> **q.** Entra como Asistente Demo. En una venta, un cliente trae un producto cuyo código no está en el catálogo:
+> agrégalo a la venta, sin cobrar. Después entra como Dueña Demo y revisa ese producto: ponle stock mínimo 12.
+> *Datos:* "Galleta Demo 50g", código 9990000000165, a S/ 1.50.
+>
+> **r.** Ya no vas a vender la Cerveza Pilsen de 305 ml. Haz que no salga más en la venta.
 
 ## While they work
 
@@ -87,3 +106,10 @@ they looked for in the manual and what they had to guess.
 | i | "Movimiento registrado.", a withdrawal of S/ 20.00 with its reason, and "Monto esperado S/ 180.00". |
 | j | "Boleta 001-000050 anotada en la venta N° 1.", from Ventas. It is the first Boleta of the demo data, so the series and the number are typed, not suggested. |
 | k | "Diferencia: Cuadra", with no "Ventas sin boleta" in the dialog: sale 1 has its Boleta and sale 2 is voided. Then "Caja cerrada.". |
+| l | "Contar stock" with "Diferencia: +22", then "Stock de Gaseosa Guaraná 1.5L: 30 unidades.". It loses "Bajo el mínimo" and leaves "Por reponer". |
+| m | A "Merma" of 2 units with its reason, then "Salida registrada. Stock de Cerveza Cusqueña 620ml retornable: 46 unidades.". |
+| n | A "Salida externa" of 15 units, not 1 pack. With the cash closed (after task k, or after "Ahora no" at sign-in) it first says "No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto vacío.", and they open it from Caja. Then "Salida registrada. Stock de Agua Cielo 625ml: 45 unidades. Entraron S/ 18.00 a la caja.", and Caja shows "Salidas externas S/ 18.00". |
+| o | "Categoría guardada." with "Pisco · 0 productos" in Categorías, then "Producto agregado." with the pisco in "Pisco", "Sin stock". Counting it says "Diferencia: +6" and "Stock de Pisco Demo Quebranta 700ml: 6 unidades.". |
+| p | "Producto guardado.", and the detail shows "Unidad × 1 · S/ 6.50" and "Stock mínimo 6 unidades". The price is changed by opening the "Unidad" row, then "Guardar presentación" and "Guardar". |
+| q | As the assistant: "No encontramos el código 9990000000165.", "Darlo de alta", then "Producto agregado." with the cookie in the cart. As the administrator: "Por revisar · 1", the cookie in "Cerveza" (quick add starts on the first category), then "Producto guardado." and "Por revisar · 0", with "Stock mínimo 12 unidades". Moving it to another category is not asked, and is not a mistake. |
+| r | The product shows "Inactivo", with only "Editar" and "Reactivar". In Venta, "Pilsen 305" finds nothing. |
