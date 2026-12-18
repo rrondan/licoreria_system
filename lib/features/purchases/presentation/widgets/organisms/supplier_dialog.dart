@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/close_own_dialog.dart';
 import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/core/ruc/ruc_rules.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
@@ -77,7 +78,7 @@ class _SupplierDialogState extends State<_SupplierDialog> {
     // Already on its way out: closing it again would close the page behind.
     if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
-      Navigator.of(context).pop(input.name);
+      closeOwnDialog(context, input.name);
       return;
     }
     setState(() {

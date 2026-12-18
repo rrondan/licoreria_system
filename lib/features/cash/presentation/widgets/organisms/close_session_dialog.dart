@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/design_system/widgets/boleta_fields.dart';
+import 'package:licoreria_system/core/design_system/widgets/close_own_dialog.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/cash/constants/cash_strings.dart';
 import 'package:licoreria_system/features/cash/domain/entities/open_cash_session.dart';
@@ -132,7 +133,7 @@ class _CloseSessionDialogState extends State<_CloseSessionDialog> {
     // Already on its way out: closing it again would close the page behind.
     if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
-      Navigator.of(context).pop();
+      closeOwnDialog(context);
       return;
     }
     setState(() {

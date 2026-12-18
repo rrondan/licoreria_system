@@ -691,6 +691,23 @@ void main() {
       expect(isOpen(), isFalse);
     });
 
+    testWidgets('a question opened over it while it saves should stay, and the '
+        'dialog close itself', (tester) async {
+      // Arrange
+      final saving = Completer<String?>();
+      answer = (_) => saving.future;
+      await open(tester);
+      await fill(tester);
+      await press(tester, LogicalKeyboardKey.enter);
+
+      // Act, Assert
+      await expectClosesUnderQuestion(
+        tester,
+        dialog: find.byType(AlertDialog),
+        answerSave: () => saving.complete(null),
+      );
+    });
+
     testWidgets('the list of types should not open while it saves, by mouse '
         'or by keyboard: the answer closes the dialog', (tester) async {
       // Arrange

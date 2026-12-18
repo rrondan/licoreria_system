@@ -161,6 +161,23 @@ void main() {
     expect(find.text('show'), findsOneWidget);
   });
 
+  testWidgets('a question opened over it while it saves stays, and the dialog '
+      'closes itself', (tester) async {
+    // Arrange
+    final answer = Completer<String?>();
+    await show(tester, answer: answer.future);
+    await tester.enterText(counted(), '60');
+    await tester.tap(closeButton());
+    await tester.pump();
+
+    // Act, Assert
+    await expectClosesUnderQuestion(
+      tester,
+      dialog: find.byType(AlertDialog),
+      answerSave: () => answer.complete(null),
+    );
+  });
+
   testWidgets('Cancelar in the same instant as Cerrar caja closes the dialog '
       'alone, not the page behind', (tester) async {
     // Arrange

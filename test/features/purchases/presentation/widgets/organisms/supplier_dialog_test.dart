@@ -285,6 +285,24 @@ void main() {
     expect(returned, isNull);
   });
 
+  testWidgets('a question opened over it while it saves stays, and the dialog '
+      'closes itself and gives back the name', (tester) async {
+    // Arrange
+    final pending = Completer<String?>();
+    answer = (_) => pending.future;
+    await open(tester);
+    await type(tester, PurchasesStrings.supplierNameLabel, 'Bebidas Andinas');
+    await save(tester);
+
+    // Act, Assert
+    await expectClosesUnderQuestion(
+      tester,
+      dialog: find.byType(AlertDialog),
+      answerSave: () => pending.complete(null),
+    );
+    expect(returned, 'Bebidas Andinas');
+  });
+
   testWidgets('while it saves, "Guardar" reads "Guardando…" and neither '
       'button can be pressed', (tester) async {
     // Arrange

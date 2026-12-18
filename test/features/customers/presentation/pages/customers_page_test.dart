@@ -539,6 +539,24 @@ void main() {
     expect(find.text('20'), findsOneWidget);
   });
 
+  testWidgets('a question opened over a dialog while it saves stays, and the '
+      'dialog closes itself', (tester) async {
+    // Arrange
+    final answer = Completer<Result<void, AppError>>();
+    answerPayment(() => answer.future);
+    await pumpPage(tester);
+    await tap(tester, find.text(CustomersStrings.recordPayment));
+    await tester.enterText(field(CustomersStrings.amountLabel), '20');
+    await press(tester, LogicalKeyboardKey.enter);
+
+    // Act, Assert
+    await expectClosesUnderQuestion(
+      tester,
+      dialog: find.byType(AlertDialog),
+      answerSave: () => answer.complete(const Success(null)),
+    );
+  });
+
   testWidgets('BR-84: records what was owed before, with where it comes '
       'from', (tester) async {
     // Arrange

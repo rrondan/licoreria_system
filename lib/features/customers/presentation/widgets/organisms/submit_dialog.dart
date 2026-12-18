@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/close_own_dialog.dart';
 import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/features/customers/constants/customers_strings.dart';
 
@@ -55,7 +56,7 @@ class _SubmitDialogState extends State<SubmitDialog> {
     // Already on its way out: closing it again would close the page behind.
     if (!mounted || !ModalRoute.of(context)!.isActive) return;
     if (refusal == null) {
-      Navigator.of(context).pop();
+      closeOwnDialog(context);
       return;
     }
     setState(() {

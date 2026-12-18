@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
@@ -45,18 +44,52 @@ class QuickAddPage extends StatelessWidget {
   }
 }
 
-class QuickAddPageBody extends StatelessWidget {
+class QuickAddPageBody extends StatefulWidget {
   const QuickAddPageBody({this.returnsToSale = false, super.key});
 
   final bool returnsToSale;
 
+  @override
+  State<QuickAddPageBody> createState() => _QuickAddPageBodyState();
+}
+
+class _QuickAddPageBodyState extends State<QuickAddPageBody> {
+  /// A save that answered while her tab was hidden: what to leave with once
+  /// she is back.
+  ({String? savedId})? _leaving;
+
+  bool get _isShown => TickerMode.valuesOf(context).enabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final leaving = _leaving;
+    if (leaving == null || !_isShown) return;
+    _leaving = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _leave(context, savedId: leaving.savedId);
+    });
+  }
+
   /// Back to where she came from: the sale, saying whether a product was
   /// saved, or the catalog, saying which.
+  ///
+  /// With its own navigator, and only from her tab. `context.pop` acts on the
+  /// open tab, or on a question open over it; and go_router keeps the stack of
+  /// a hidden tab as it was, so a page popped there would come back.
   void _leave(BuildContext context, {String? savedId}) {
-    if (returnsToSale) {
-      context.pop(savedId != null);
+    // Already on its way out, as when she went back while it saved: popping
+    // again would close the screen behind, and the cart on it.
+    if (!(ModalRoute.of(context)?.isActive ?? false)) return;
+    if (!_isShown) {
+      _leaving = (savedId: savedId);
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (widget.returnsToSale) {
+      navigator.pop(savedId != null);
     } else {
-      context.pop(savedId);
+      navigator.pop(savedId);
     }
   }
 
