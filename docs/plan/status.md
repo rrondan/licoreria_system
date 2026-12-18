@@ -1260,11 +1260,11 @@ fixed, because that branch changes no code.
 |---|---|
 | D45.1 | **"1 productos agregados en esta sesión"** in "Carga masiva" after the first product (`CatalogStrings.bulkLoadCounter` has no singular), as D33 was in the purchase. |
 | D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
-| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold. |
+| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. |
 | D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
 | D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
 
-**Closes with:** the owner deciding which ones to take, with the next change to each screen.
+**Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with the form asking before it drops unsaved changes and a widget test of leaving it.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1643,7 +1643,8 @@ requests (item 2 of the entry below).
    stock, a withdrawal or a deposit for the cash) follows BR-62; the deposit, for an amount typed too low, is the
    same advice as chapter 02's, which item 6 of the entry below leaves for the owner to confirm.
 6. **D45 records five screen details** found while writing and in the try, and D25 was seen on screen with different
-   data for the first time. No code changes on this branch.
+   data for the first time. No code changes on this branch. **The owner decided on 2026-12-18 that D45.3, the product
+   form dropping unsaved changes without asking, is fixed before the app is installed at the store**, as D38.1 is.
 
 ### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
 
