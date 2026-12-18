@@ -1260,11 +1260,11 @@ fixed, because that branch changes no code.
 |---|---|
 | D45.1 | **"1 productos agregados en esta sesión"** in "Carga masiva" after the first product (`CatalogStrings.bulkLoadCounter` has no singular), as D33 was in the purchase. |
 | D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
-| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. |
+| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too, except one: on a packaging already stored, "Presentación activa" is written to the database as soon as "Guardar presentación" is pressed (`ProductFormBloc._onPackagingSaved`), and leaving does not undo it. If that packaging was the default, INV-01 has already moved the default to another one. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold and names the exception. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. **The fix moves that flag into the draft**, decided by the owner on 2026-12-18 on the audit of #45: nothing is stored until "Guardar", so the warning covers every change. `ProductFormBloc`'s class doc gives the reason the flag was made immediate (INV-01's promotion read from the database), and the fix answers it. *Until the audit of #45 this row said every change was dropped, the flag too.* |
 | D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
 | D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
 
-**Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with the form asking before it drops unsaved changes and a widget test of leaving it.
+**Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with a stored packaging's active flag kept in the draft until "Guardar", the form asking before it drops unsaved changes, a widget test of leaving it after switching that flag, and chapter 05's warning rewritten in the same change.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1645,6 +1645,9 @@ requests (item 2 of the entry below).
 6. **D45 records five screen details** found while writing and in the try, and D25 was seen on screen with different
    data for the first time. No code changes on this branch. **The owner decided on 2026-12-18 that D45.3, the product
    form dropping unsaved changes without asking, is fixed before the app is installed at the store**, as D38.1 is.
+   **On the audit of #45 the owner decided how**: a stored packaging's "Presentación activa", which today is written
+   as soon as "Guardar presentación" is pressed, moves into the draft, so that nothing is stored until "Guardar".
+   Chapter 05 describes the app as it is until that fix, which rewrites it.
 
 ### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
 
