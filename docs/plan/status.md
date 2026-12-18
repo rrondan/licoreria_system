@@ -627,7 +627,9 @@ exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-su
 audit and what that pull request left, quick add and closing dialogs) was opened the same day, and D39 (the designs
 of Phase 4's screens, deferred by the owner) and D40 (the sale's order of returnables linked at once) after the QA
 of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after its merge) were opened on
-2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D3, open since Phase 0,
+2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D44 (the PR #44 audit, the
+manual's screenshot rule and four gaps in its text) was opened and closed on 2026-12-18, on
+`docs/user-manual-catalog-stock`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -638,7 +640,8 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed. D1 and
+twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
+closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1226,6 +1229,23 @@ returnable has its factor-1 sale packaging). The refusal under test depends only
 **Closes with:** `prod-cap` given a factor-1 sale packaging with a price, as `prod-bottle` has in
 `test/support/purchases_fixtures.dart`, in the next change to that test file.
 
+### ~~D44 — What the audit of PR #44 suggested for the manual and was left~~ — opened 2026-12-18, closed 2026-12-18
+
+**Closed 2026-12-18** on `docs/user-manual-catalog-stock`, in the commit that opened it and before any of that
+branch's screenshots, as the owner asked: each row below names its fix; see Decisions made. The record as it was
+opened:
+
+The five suggestions of the audit of pull request #44 (`a583c2f`). All five hold, and the owner left them for after
+its merge rather than add a commit to an audited branch (the answer on #44, issuecomment-7843760355).
+
+| # | Finding | Fixed by |
+|---|---|---|
+| D44.1 | **The manual-page rule asks for the size D42 was about** (`CLAUDE.md`, "Every new spec names its manual page"): it says screenshots are taken "at 1366×768", while `tool/src/manual.dart` sizes an image as 1.5 pixels for each one of the app, 2049×1152. A session following the rule could save a 1366×768 image, which the PDF prints a third smaller. | The rule says the app is laid out at 1366×768 and the saved image of a whole screen is 2049×1152, with a dialog cropped at the same density. |
+| D44.2 | **The S/ 5.00 Boleta threshold leaves out the deposits, and the manual does not say so** (`docs/manual/03-vender-y-cobrar.md`, step 5 of "Cobrar"; `docs/manual/02-abrir-y-cerrar-la-caja.md`, "Las ventas sin boleta al cerrar"). `callsForBoleta` compares the merchandise alone (`lib/core/boleta/boleta_book.dart`, BR-103); the S/ 700.00 DNI threshold uses the whole total. | Both places say the S/ 5.00 count what was sold, without the deposits; chapter 03 gives the seeded bottle at S/ 4.00 with its S/ 2.00 deposit. |
+| D44.3 | **The assistant is sent to a screen they cannot open** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Sale «Caja de ayer»"): the section is for both roles and points at «Datos de la tienda» for the hour the day ends, which BR-121 hides from the assistant. | The hour is named as the store's cutoff hour (the glossary's "hora de corte"), and the administrator is the one sent to «Datos de la tienda». |
+| D44.4 | **Chapter 04 names one label of the edit button** (`docs/manual/04-anular-una-venta-y-anotar-boletas.md`, "Anotarla", step 2): it reads «Cambiar número» when the DNI is required (`lib/core/design_system/widgets/boleta_fields.dart`). | The step names both labels, and when each shows. |
+| D44.5 | **The close's left side lists rows that come and go** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Cerrar la caja", step 2): «Anulaciones», «Cobros de fiado», «Salidas externas» and «Otros movimientos» show only when not zero (`lib/features/cash/presentation/widgets/organisms/cash_summary.dart`). | The step lists the four rows that always show and says the others show only when they have an amount. |
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1569,6 +1589,16 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-18 — The user manual's catalog, stocktake and exits chapters (D44 closed)
+
+**Decided by the owner on 2026-12-18**, on `docs/user-manual-catalog-stock`, the second of the manual's four pull
+requests (item 2 of the entry below).
+
+1. **D44 is recorded and closed in this branch's first commit**, before any of its screenshots is taken, so that the
+   rule they follow already says 2049×1152. Its five suggestions came from the audit of #44 and were left for after
+   that merge. Each one's fix is in its row. The S/ 5.00 sentence was checked against `callsForBoleta`, the button
+   labels against `boleta_fields.dart`, and the rows of the close against `cash_summary.dart`.
 
 ### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
 
