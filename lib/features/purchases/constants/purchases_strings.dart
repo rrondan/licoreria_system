@@ -224,9 +224,13 @@ abstract final class PurchasesStrings {
 
   static const String discard = 'Descartar compra';
 
-  /// `{n}`: how many lines.
+  /// `{n}`: how many lines, two or more.
   static const String discardQuestion =
       '¿Descartar esta compra? Se pierden sus {n} líneas.';
+
+  /// [discardQuestion] for a purchase of one line.
+  static const String discardQuestionOne =
+      '¿Descartar esta compra? Se pierde su línea.';
   static const String discardConfirm = 'Descartar';
   static const String discardBack = 'Volver';
 

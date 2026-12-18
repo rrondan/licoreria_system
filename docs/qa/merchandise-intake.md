@@ -248,7 +248,7 @@ Rule: BR-115, BR-61
 8. Press "Nueva compra". Take a screenshot.
 
 Expected:
-- Step 2: "¿Descartar esta compra? Se pierden sus 1 líneas." with "Descartar" and "Volver".
+- Step 2: "¿Descartar esta compra? Se pierde su línea." with "Descartar" and "Volver".
 - Step 3: "Volver" keeps the line. "Descartar" ends the purchase and its authorization: the panel shows again.
 - Step 6: two lines of Kola Real with "Paquete x6 (6 u.)", kept apart. The free one shows cost per unit S/ 0.00
   and subtotal S/ 0.00. Both show "Costo por unidad: S/ 0.00 → S/ 2.75". The total is S/ 33.00.

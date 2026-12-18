@@ -115,6 +115,7 @@ Every text is Spanish, as she reads it. The tab's name goes with the other tabs'
 | Total over the cap | El total pasa de S/ 999,999.99. |
 | Discard | Descartar compra |
 | Discard, question | ¿Descartar esta compra? Se pierden sus {n} líneas. |
+| Discard, question, one line | ¿Descartar esta compra? Se pierde su línea. |
 | Discard, buttons | Descartar · Volver |
 | Confirm | Registrar compra |
 | Factor changed (R20) | {product}: el empaque {packaging} cambió mientras escribías. Revisa la línea. |

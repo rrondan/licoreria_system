@@ -21,9 +21,11 @@ Future<bool> showDiscardDialog(
         },
         child: AlertDialog(
           content: Text(
-            AppStrings.replace(PurchasesStrings.discardQuestion, {
-              'n': '$lineCount',
-            }),
+            lineCount == 1
+                ? PurchasesStrings.discardQuestionOne
+                : AppStrings.replace(PurchasesStrings.discardQuestion, {
+                    'n': '$lineCount',
+                  }),
             style: AppTextStyles.body,
           ),
           actionsPadding: AppSpacing.paddingLg,

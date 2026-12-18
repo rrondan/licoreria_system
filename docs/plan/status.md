@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-four findings are open: D4 (partially closed this session), D6
+Twenty-three findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -620,9 +620,10 @@ same day by the PR #19 audit and the Boleta's QA, two of its three rows closed b
 PIN"), D23 (2026-12-13, by the PR #27 audit, the backup), D24 and D25 (2026-12-14), D27 (2026-12-14, by the
 second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), D30 (2026-12-16, by the PR #37
 audit, a constructor for tests in `lib/`), D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
-supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers); and four more since 2026-12-17: D33 (the stock
-exits' QA, a text in the singular), D34 (the PR #39 audit, the name of a test), D36 (the user manual, a label cut) and
-D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day. D38 (the PR #42
+supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers); and three more since 2026-12-17: D34 (the PR
+#39 audit, the name of a test), D36 (the user manual, a label cut) and
+D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day, and D33 (the stock
+exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-supplier`. D38 (the PR #42
 audit and what that pull request left, quick add and closing dialogs) was opened the same day. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
@@ -634,7 +635,7 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38. D1 and
+twenty-four with D38, then twenty-three with D33 closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1077,7 +1078,10 @@ seen failing, and the owner left them for after the merge.
 | D32.3 | **The supplier dialog closes as if it had saved when a read fails during the save.** The bloc leaves `SuppliersReady`, the page answers `null` (`suppliers_page.dart`, `_send`), and a refusal that arrives later is dropped (`suppliers_bloc.dart`, `_onSupplierSubmitted`). "Nuevo proveedor" on the purchase has the same gap when the catalog fails to read (`purchase_page.dart`, `_sendSupplier`). It needs a local read to fail in that short moment. | Keeping the screen when a read fails, as the cash and customers blocs do, and a test of each. |
 | D32.4 | **Test data that cannot exist.** `suppliers_bloc_test.dart` saves "Bebidas Ándinas" with the RUC that another supplier of the same list has, which INV-26 refuses. `suppliers_local_data_source_test.dart` inserts a purchase with no lines and a total of 0, which the app does not record. Neither hides a bug that was found. | A RUC of its own, and a purchase with a line and its total. |
 
-### D33 — Discarding a purchase of one line says "Se pierden sus 1 líneas." — opened 2026-12-17
+### ~~D33 — Discarding a purchase of one line says "Se pierden sus 1 líneas."~~ — opened 2026-12-17, closed 2026-12-17
+
+**Closed 2026-12-17** on `phase-4/empties-to-supplier`, the next change to Compras, as the record asked: a purchase
+of one line asks "¿Descartar esta compra? Se pierde su línea."; see Decisions made. The record as it was opened:
 
 The QA run of the stock exits noticed it; the question was the same in merchandise intake. `docs/specs/merchandise-intake.md`
 approved one text with `{n}`, so it is not a defect of the build
@@ -1477,6 +1481,16 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-17 — The QA of the empties handed to the supplier, and what it left (D33 closed)
+
+**Decided by the owner after the QA run at `471b6e0`** (11 cases passed, C10 unproven), before the pull request of
+`phase-4/empties-to-supplier`.
+
+1. **D33: a purchase of one line asks "¿Descartar esta compra? Se pierde su línea."**, and one of two or more keeps
+   "Se pierden sus {n} líneas." It closes here because the record said "in the next change to Compras", and this
+   branch is one. `docs/specs/merchandise-intake.md` gains the singular text in its table, and step 2 of C10 of
+   `docs/qa/merchandise-intake.md` expects it.
 
 ### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
 

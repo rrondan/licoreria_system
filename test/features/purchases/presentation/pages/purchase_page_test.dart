@@ -881,12 +881,7 @@ void main() {
       await scan(tester, '7751234000011');
 
       await tapText(tester, PurchasesStrings.discard);
-      expect(
-        find.text(
-          AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(PurchasesStrings.discardQuestionOne), findsOneWidget);
       await tapText(tester, PurchasesStrings.discardBack);
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
 
@@ -894,6 +889,24 @@ void main() {
       await tapText(tester, PurchasesStrings.discardConfirm);
       expect(find.text('Ron Cartavio 750ml'), findsNothing);
       expect(find.text(PurchasesStrings.emptyPurchase), findsOneWidget);
+    });
+
+    testWidgets('discarding a purchase of two lines counts them', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await scan(tester, '7750182000123');
+      await scan(tester, '7751234000011');
+      expect(find.byType(PurchaseLineRow), findsNWidgets(2));
+
+      await tapText(tester, PurchasesStrings.discard);
+
+      expect(
+        find.text(
+          AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '2'}),
+        ),
+        findsOneWidget,
+      );
     });
 
     group('closing the program', () {
@@ -904,9 +917,7 @@ void main() {
         return answer;
       }
 
-      final question = find.text(
-        AppStrings.replace(PurchasesStrings.discardQuestion, {'n': '1'}),
-      );
+      final question = find.text(PurchasesStrings.discardQuestionOne);
 
       testWidgets('with a line asks first, and "Volver" keeps the program open '
           'and the purchase as it was', (tester) async {
