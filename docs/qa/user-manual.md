@@ -86,6 +86,9 @@ It is in Spanish because the person reads it.
 > *Datos:* "Galleta Demo 50g", código 9990000000165, a S/ 1.50.
 >
 > **r.** Ya no vas a vender la Cerveza Pilsen de 305 ml. Haz que no salga más en la venta.
+>
+> **s.** Empiezas a dejar de vender el six-pack de la Cerveza Pilsen de 355 ml lata, y te arrepientes antes de guardar.
+> Sal sin que cambie nada: el six-pack tiene que seguir a la venta.
 
 ## While they work
 
@@ -114,3 +117,4 @@ they looked for in the manual and what they had to guess.
 | p | "Producto guardado.", and the detail shows "Unidad × 1 · S/ 6.50" and "Stock mínimo 6 unidades". The price is changed by opening the "Unidad" row, then "Guardar presentación" and "Guardar". |
 | q | As the assistant: "No encontramos el código 9990000000165.", "Darlo de alta", then "Producto agregado." with the cookie in the cart. As the administrator: "Por revisar · 1", the cookie in "Cerveza" (quick add starts on the first category), then "Producto guardado." and "Por revisar · 0", with "Stock mínimo 12 unidades". The task does not ask for its category, but the manual tells the administrator to check it: leaving it in "Cerveza" and creating one for it are both right. |
 | r | The product shows "Inactivo", with only "Editar" and "Reactivar". In Venta, "Pilsen 305" finds nothing. |
+| s | In "Editar producto", the "Six-pack" row opened, "Presentación activa" switched off and "Guardar presentación" pressed. Leaving by the back arrow shows "¿Salir sin guardar? Se pierden los cambios de este producto.", and "Salir sin guardar" goes back to the catalog with the six-pack still in the detail and on sale. Leaving without having pressed "Guardar presentación" asks nothing, and is right too. Added with D45.3 (2026-12-18). |

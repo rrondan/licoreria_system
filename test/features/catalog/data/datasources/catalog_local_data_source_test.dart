@@ -1312,6 +1312,37 @@ void main() {
       expect(p2.isDefault, isTrue);
     });
 
+    test('ADR-0029: writes an outbox row for the packaging promoted to '
+        'default, as well as for the one set aside', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+            ).toInsertable(),
+          );
+
+      // Act
+      await dataSource.setPackagingActive('p1', isActive: false);
+
+      // Assert
+      final outbox = await db.select(db.syncOutboxTable).get();
+      expect(outbox.map((row) => (row.entity, row.entityId)), [
+        ('packagings', 'p1'),
+        ('packagings', 'p2'),
+      ]);
+    });
+
     test('reactivating a packaging does not restore its former default '
         'status', () async {
       // Arrange

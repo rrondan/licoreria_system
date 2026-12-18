@@ -22,7 +22,6 @@ import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_prod
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
-import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
@@ -54,7 +53,6 @@ void main() {
   late CatalogRepositoryImpl repository;
   late SaveProductUseCase save;
   late SetProductActiveUseCase setProductActive;
-  late SetPackagingActiveUseCase setPackagingActive;
   late QuickAddProductUseCase adminQuickAdd;
   late CatalogBloc bloc;
   late String productId;
@@ -130,7 +128,6 @@ void main() {
     );
     save = SaveProductUseCase(repository, admin);
     setProductActive = SetProductActiveUseCase(repository, admin);
-    setPackagingActive = SetPackagingActiveUseCase(repository, admin);
     adminQuickAdd = QuickAddProductUseCase(repository, save, admin);
 
     productId = (await createPending('Ron nuevo', barcode)).product.id;
@@ -339,11 +336,7 @@ void main() {
       final box = await addBox();
 
       Future<void> toggle({required bool isActive}) async {
-        done(
-          await setPackagingActive(
-            SetPackagingActiveParams(packagingId: box, isActive: isActive),
-          ),
-        );
+        done(await repository.setPackagingActive(box, isActive: isActive));
         await until((_) => isBoxActive() == isActive);
         expect(await isMarked(), isTrue, reason: 'isActive: $isActive');
         expect(isListed(), isTrue, reason: 'isActive: $isActive');
@@ -360,11 +353,7 @@ void main() {
     () async {
       // Arrange
       final box = await addBox();
-      done(
-        await setPackagingActive(
-          SetPackagingActiveParams(packagingId: box, isActive: false),
-        ),
-      );
+      done(await repository.setPackagingActive(box, isActive: false));
       await until((_) => !isBoxActive());
 
       // Act

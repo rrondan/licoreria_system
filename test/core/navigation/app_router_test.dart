@@ -28,7 +28,6 @@ import 'package:licoreria_system/features/catalog/domain/repositories/catalog_re
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
-import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
@@ -844,7 +843,6 @@ void _catalogViewTests() {
           () => ProductFormBloc(
             repository,
             SaveProductUseCase(repository, admin),
-            SetPackagingActiveUseCase(repository, admin),
           ),
         )
         ..registerFactory<BackupBloc>(() => backup)

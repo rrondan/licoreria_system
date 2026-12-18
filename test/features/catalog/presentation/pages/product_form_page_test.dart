@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,14 +11,12 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
-import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
-import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -83,11 +83,8 @@ void main() {
       ..physicalSize = const Size(1366, 768)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final bloc = ProductFormBloc(
-      repository,
-      saveProduct,
-      SetPackagingActiveUseCase(repository, signedInAdmin()),
-    )..add(const ProductFormEvent.opened('prod-crate'));
+    final bloc = ProductFormBloc(repository, saveProduct)
+      ..add(const ProductFormEvent.opened('prod-crate'));
     addTearDown(bloc.close);
     // A saved form goes back to the catalog with `context.go('/')`.
     final router = GoRouter(
@@ -355,38 +352,158 @@ void main() {
     });
 
     testWidgets(
-      'should deactivate through the repository at once, not on Guardar',
+      'D45.3: should keep the switched flag in the draft, and save it with '
+      'Guardar',
       (tester) async {
+        // Arrange
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(crate));
         await pumpForm(tester);
         await openRow(tester, 'Pack x6');
 
+        // Act — the packaging's own button stores nothing.
         await tester.tap(activeToggle);
         await tester.pumpAndSettle();
         await tester.tap(find.text(CatalogStrings.savePackaging));
         await tester.pumpAndSettle();
 
-        verify(
-          () => repository.setPackagingActive('p-crate-6', isActive: false),
-        ).called(1);
+        // Assert
+        verifyNever(
+          () => repository.setPackagingActive(
+            any(),
+            isActive: any(named: 'isActive'),
+          ),
+        );
         verifyNever(() => saveProduct(any()));
+
+        // Act — the product's does, the flag with the rest.
+        await tester.tap(find.text(CatalogStrings.saveProduct));
+        await tester.pumpAndSettle();
+
+        // Assert
+        final params =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        expect(
+          params.packagings.firstWhere((p) => p.id == 'p-crate-6').isActive,
+          isFalse,
+        );
       },
     );
 
-    testWidgets('should not touch the repository when the flag is unchanged', (
-      tester,
-    ) async {
-      await pumpForm(tester);
-      await openRow(tester, 'Pack x6');
+    group('leaving with something unsaved — D45.3', () {
+      final question = find.text(CatalogStrings.leaveProductFormQuestion);
 
-      await tester.tap(find.text(CatalogStrings.savePackaging));
-      await tester.pumpAndSettle();
+      Future<void> switchOffSixPack(WidgetTester tester) async {
+        await openRow(tester, 'Pack x6');
+        await tester.tap(activeToggle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CatalogStrings.savePackaging));
+        await tester.pumpAndSettle();
+      }
 
-      verifyNever(
-        () => repository.setPackagingActive(
-          any(),
-          isActive: any(named: 'isActive'),
-        ),
-      );
+      void verifyNothingWritten() {
+        verifyNever(
+          () => repository.setPackagingActive(
+            any(),
+            isActive: any(named: 'isActive'),
+          ),
+        );
+        verifyNever(() => saveProduct(any()));
+      }
+
+      testWidgets('after switching a packaging off, the back arrow asks, and '
+          '"Volver" keeps the form as it was', (tester) async {
+        // Arrange
+        await pumpForm(tester);
+        await switchOffSixPack(tester);
+
+        // Act
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+
+        // Act
+        await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+        await tester.pumpAndSettle();
+
+        // Assert — still editing, the packaging still switched off.
+        expect(find.text(CatalogStrings.editProductTitle), findsOneWidget);
+        await openRow(tester, 'Pack x6');
+        expect(tester.widget<SwitchListTile>(activeToggle).value, isFalse);
+        verifyNothingWritten();
+      });
+
+      testWidgets('"Salir sin guardar" goes back and writes nothing', (
+        tester,
+      ) async {
+        // Arrange
+        await pumpForm(tester);
+        await switchOffSixPack(tester);
+
+        // Act
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CatalogStrings.leaveProductFormConfirm));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(find.text(_catalogStandIn), findsOneWidget);
+        verifyNothingWritten();
+      });
+
+      testWidgets('with nothing changed, the back arrow leaves without '
+          'asking', (tester) async {
+        // Arrange
+        await pumpForm(tester);
+
+        // Act
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsNothing);
+        expect(find.text(_catalogStandIn), findsOneWidget);
+      });
+
+      testWidgets('closing the program asks too: "Volver" keeps it open, '
+          '"Salir sin guardar" closes it', (tester) async {
+        // Arrange
+        await pumpForm(tester);
+        await switchOffSixPack(tester);
+
+        // Act
+        final kept = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        expect(question, findsOneWidget);
+        await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+        await tester.pumpAndSettle();
+        final closed = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CatalogStrings.leaveProductFormConfirm));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(await kept, AppExitResponse.cancel);
+        expect(await closed, AppExitResponse.exit);
+        verifyNothingWritten();
+      });
+
+      testWidgets('closing the program with nothing changed does not ask', (
+        tester,
+      ) async {
+        // Arrange
+        await pumpForm(tester);
+
+        // Act
+        final answer = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsNothing);
+        expect(await answer, AppExitResponse.exit);
+      });
     });
   });
 

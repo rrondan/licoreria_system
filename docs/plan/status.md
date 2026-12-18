@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-nine findings are open: D4 (partially closed this session), D6
+Thirty findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -631,7 +631,8 @@ of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after
 manual's screenshot rule and four gaps in its text) was opened and closed on 2026-12-18, on
 `docs/user-manual-catalog-stock`, and D45 (screen details found writing that branch's chapters) was opened the same
 day. D46 (the cold review and the audit of #45's fixes, left by the owner for the next branch) was opened on
-2026-12-18 too, and pasted in on `fix/product-form-before-install`. D3, open since Phase 0,
+2026-12-18 too, and pasted in on `fix/product-form-before-install`, where D47 (two ways out that do not ask before
+dropping unsaved work) was opened the same day. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -643,7 +644,7 @@ had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed,
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
-closed, then twenty-eight with D45, then twenty-nine with D46. D1 and
+closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1251,7 +1252,7 @@ its merge rather than add a commit to an audited branch (the answer on #44, issu
 | D44.4 | **Chapter 04 names one label of the edit button** (`docs/manual/04-anular-una-venta-y-anotar-boletas.md`, "Anotarla", step 2): it reads «Cambiar número» when the DNI is required (`lib/core/design_system/widgets/boleta_fields.dart`). | The step names both labels, and when each shows. |
 | D44.5 | **The close's left side lists rows that come and go** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Cerrar la caja", step 2): «Anulaciones», «Cobros de fiado», «Salidas externas» and «Otros movimientos» show only when not zero (`lib/features/cash/presentation/widgets/organisms/cash_summary.dart`). | The step lists the four rows that always show and says the others show only when they have an amount. |
 
-### D45 — What writing the manual's catalog chapters noticed in the app — opened 2026-12-18
+### D45 — What writing the manual's catalog chapters noticed in the app — opened 2026-12-18, one closed the same day
 
 Found on `docs/user-manual-catalog-stock` while trying each step of chapters 05 to 07 in the app with the demo data
 at 1366×768, and in its first-day try. None stops a task, and the manual works around each. They are recorded, not
@@ -1261,13 +1262,13 @@ fixed, because that branch changes no code.
 |---|---|
 | D45.1 | **"1 productos agregados en esta sesión"** in "Carga masiva" after the first product (`CatalogStrings.bulkLoadCounter` has no singular), as D33 was in the purchase. |
 | D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
-| D45.3 | **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too, except one: on a packaging already stored, "Presentación activa" is written to the database as soon as "Guardar presentación" is pressed (`ProductFormBloc._onPackagingSaved`), and leaving does not undo it. If that packaging was the default, INV-01 has already moved the default to another one. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold and names the exception. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. **The fix moves that flag into the draft**, decided by the owner on 2026-12-18 on the audit of #45: nothing is stored until "Guardar", so the warning covers every change. `ProductFormBloc`'s class doc gives the reason the flag was made immediate (INV-01's promotion read from the database), and the fix answers it. *Until the audit of #45 this row said every change was dropped, the flag too.* |
+| ~~D45.3~~ | **Closed 2026-12-18** on `fix/product-form-before-install`, see Decisions made. **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too, except one: on a packaging already stored, "Presentación activa" is written to the database as soon as "Guardar presentación" is pressed (`ProductFormBloc._onPackagingSaved`), and leaving does not undo it. If that packaging was the default, INV-01 has already moved the default to another one. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold and names the exception. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. **The fix moves that flag into the draft**, decided by the owner on 2026-12-18 on the audit of #45: nothing is stored until "Guardar", so the warning covers every change. `ProductFormBloc`'s class doc gives the reason the flag was made immediate (INV-01's promotion read from the database), and the fix answers it. *Until the audit of #45 this row said every change was dropped, the flag too.* |
 | D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
 | D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
 
 **Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with a stored packaging's active flag kept in the draft until "Guardar", the form asking before it drops unsaved changes, a widget test of leaving it after switching that flag, and chapter 05's warning rewritten in the same change.
 
-### D46 — Left by the fixes to the audit of #45 — opened 2026-12-18, one closed the same day
+### D46 — Left by the fixes to the audit of #45 — opened 2026-12-18, two closed the same day
 
 Found by the cold review of the fixes to the audit of #45 (`7fa749f` to `7c32bd6`), and left for the next branch by
 the owner on 2026-12-18 so that #45's next audit reads only those commits. D46.5 and D46.6 are suggestions 2 and 3
@@ -1277,11 +1278,27 @@ suggestion 1 is D46.1.
 | # | What happens | Closes with |
 |---|---|---|
 | D46.1 | **BR-62 still corrects a wrong exit's cash with a withdrawal only** (`docs/domain/02-business-rules.md`, its last bullet), as do `docs/product/03-operational-flows.md` (around line 299) and P7 of `docs/specs/stock-adjustments.md`. Item 11 of the undecided rules says since `f1e2b9d` that the owner decided a withdrawal or a deposit. | The three places say a withdrawal when the amount was typed too high and a deposit when too low, citing item 11. |
-| D46.2 | **D45.3's fix does not say who promotes the default** once a stored packaging's active flag moves into the draft. The dialog unticks the default when the switch goes off, the promotion runs only in `setPackagingActive`, and `SaveProductUseCase` refuses a draft without exactly one active default (INV-01). | D45.3's "Closes with" names the promotion (inside `saveProduct`'s transaction, or the form asking her to pick one) and an INV-01 test on the save path. |
+| ~~D46.2~~ | **Closed 2026-12-18**, see Decisions made. **D45.3's fix does not say who promotes the default** once a stored packaging's active flag moves into the draft. The dialog unticks the default when the switch goes off, the promotion runs only in `setPackagingActive`, and `SaveProductUseCase` refuses a draft without exactly one active default (INV-01). | D45.3's "Closes with" names the promotion (inside `saveProduct`'s transaction, or the form asking her to pick one) and an INV-01 test on the save path. |
 | D46.3 | **Chapter 05, step 3 of "Cambiar un producto"**: «Con 0, solo sale «Sin stock», cuando se acaba» misleads with negative stock, which shows «Stock negativo». | «Con 0, nunca sale «Bajo el mínimo»». |
 | ~~D46.4~~ | **Closed 2026-12-18, confirmed and fixed**, see Decisions made. **Possible, unconfirmed: moving the default to a packaging of smaller factor may fail on «Guardar»**. `CatalogLocalDataSource.saveProduct` writes the packagings one at a time with `replace`, in the draft's order, which follows `factor`. Moving the default from a «Jaba x12» back to «Unidad» would write «Unidad» with `is_default = 1` while the crate still has it, and `idx_packaging_default` (INV-01) is checked per statement, so the transaction would be refused. No test changes the default through `saveProduct`. Traced in the code, not run. **To fix before the app is installed at the store, if confirmed**, decided by the owner on 2026-12-18. | A test in `catalog_local_data_source_test.dart` that saves a product moving its default to a packaging of smaller factor. If it fails, the fix (for example, clearing the old default before writing the new one) lands with it; if it passes, the test stays and this row closes as not a defect. |
 | D46.5 | **Chapter 07 does not say which correction fixes a wrong cash amount** (`docs/manual/07-registrar-salidas.md`, «Qué no se puede deshacer»): «corrige la caja con un retiro o un ingreso» sends her to chapter 02, which gives the direction only for the opening amount. Suggestion 2 of the audit of `7c32bd6` (#45). | The bullet says it as item 11 decides: «Si anotaste de más, haz un retiro por la diferencia; si anotaste de menos, un ingreso, cada uno con su motivo.» |
 | D46.6 | **QA task n expects a message the manual now avoids** (`docs/qa/user-manual.md`, row n): it says the app first shows «No hay una caja abierta para anotar el cobro…», but step 6 of chapter 07 tells her to open the cash before typing the amount. Suggestion 3 of the audit of `7c32bd6` (#45). | Row n accepts both ways: opening the cash first, or seeing the message and then opening it from Caja. |
+
+### D47 — Two ways out drop unsaved work without asking — opened 2026-12-18
+
+Left out of `fix/product-form-before-install` by the owner on 2026-12-18, to fix the purchase and the product form
+together. That branch made "Editar producto" ask before the back arrow or closing the program drops a change (D45.3),
+as the purchase already did for closing the program (D35). Two ways out still skip the question. **To fix before the
+app is installed at the store**, decided by the owner on 2026-12-18.
+
+| # | What happens |
+|---|---|
+| D47.1 | **"Cambiar usuario" drops a half-written purchase, and an unsaved product edit, without asking.** For the purchase this is BR-115 as written, on purpose: "without asking, so its costs do not stay on screen for the next person". The fix has to keep that reason, so BR-115 changes with it, by the owner's decision. |
+| D47.2 | **Tapping the open "Catálogo" tab again leaves "Editar producto" without asking.** The shell calls `goBranch(index, initialLocation: true)` (`lib/core/navigation/app_shell.dart`), which takes the route away without a pop, so the page's `PopScope` never gets to ask. Seen in a widget test on 2026-12-18, not kept. Found while closing D45.3, and put here by the same session because it is the same defect; the owner has not yet ruled on it. Chapter 05 warns about both ways. |
+
+**Closes with:** both ways asking the same question as the back arrow, in the purchase and in the product form, with a
+widget test each, BR-115 updated as the owner decides, and chapter 05's warning (and chapter 01's, for the purchase)
+rewritten in the same change. go_router's `GoRoute.onExit` is a candidate mechanism, not tried.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1627,7 +1644,7 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
-### 2026-12-18 — The product form before the store install (D46.4 closed)
+### 2026-12-18 — The product form before the store install (D46.4, D46.2 and D45.3 closed, D47 opened)
 
 **Closed on `fix/product-form-before-install`, because the owner wants them in before the app is installed at the
 store.** No schema change.
@@ -1639,6 +1656,34 @@ store.** No schema change.
    neither the default nor the packaging. `CatalogLocalDataSource.saveProduct` now clears the stored default of every
    packaging the draft writes again as not default, in the same transaction and before any packaging is written.
    Only those rows are touched, so the outbox row of each is the one its own write adds.
+2. **D46.2: the draft hands the default on, visibly**, the owner's option (a) of 2026-12-18. Once a stored
+   packaging's active flag is drafted (D45.3), switching off the default leaves the draft with none, which
+   `SaveProductUseCase` refuses (INV-01). `PackagingDefaultRule.successor` (`domain/usecases/`) now names the active
+   packaging of smallest factor, and both callers read it: `ProductFormBloc`, against the draft, so the table shows
+   the new default before «Guardar»; and `CatalogLocalDataSource.setPackagingActive`, against the rows, for quick
+   add's reactivation. The use case still only validates. The bloc tests "D46.2, INV-01: …" pin the promotion and
+   the save it sends, with one active default. This reverses item 3 of the decisions of 2026-08-16 ("the BLoC does
+   not predict the promotion locally") on purpose: that item was about a second copy of the rule, and there is
+   still one.
+3. **`setPackagingActive` now writes an outbox row for the packaging it promotes.** Found while it was made to read
+   the rule: only the packaging set aside had one, so a sync would never have learnt of the new default (ADR-0029).
+   Tested by "ADR-0029: writes an outbox row for the packaging promoted to default, as well as for the one set aside".
+4. **`SetPackagingActiveUseCase` was removed with its test.** The product form was its only caller; quick add calls
+   the repository. Left in place, it would have been a public declaration with no call site.
+5. **D45.3: nothing in "Editar producto" is stored before «Guardar», and leaving with a change asks first.** The
+   owner's decision (b) of 2026-12-18: a stored packaging's active flag is drafted like every other field, and
+   `ProductFormBloc` no longer takes packaging flags or the default from the catalog stream once seeded. The state
+   keeps what the form loaded (`stored`, `storedLinks`), and `hasUnsavedChanges` compares the draft with it, ignoring
+   the `updatedAt` the packaging dialog stamps and an empty list of links. The back arrow and closing the program ask
+   «¿Salir sin guardar? Se pierden los cambios de este producto.», with «Volver» and «Salir sin guardar», tested in
+   `product_form_page_test.dart` (group "leaving with something unsaved — D45.3"). Chapter 05 was rewritten in the
+   same change, and task s of `docs/qa/user-manual.md` tries it; no screenshot changes, since nothing on screen does
+   until she leaves. "Cambiar usuario" and tapping the open «Catálogo» tab again still leave without asking: D47,
+   left for its own change by the owner on 2026-12-18, and chapter 05 says so.
+6. **Seen in the app** with the demo data on 2026-12-18, through the `verify` driver, on Cerveza Pilsen 355ml lata: the
+   question and both answers after switching the six-pack off; no question with nothing changed; the six-pack made
+   default, then switched off, with the dot moving to «Unidad» before «Guardar» and «Producto guardado.» after it; and the
+   default moved from the six-pack back to «Unidad», D46.4's case, saved without «Ese dato ya está registrado».
 
 ### 2026-12-18 — The user manual's catalog, stocktake and exits chapters (D44 closed, D45 opened)
 
