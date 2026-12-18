@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-five findings are open: D4 (partially closed this session), D6
+Twenty-eight findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -626,7 +626,8 @@ D37 (the first-day try of the manual, five screen details). D35 was opened and c
 exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-supplier`. D38 (the PR #42
 audit and what that pull request left, quick add and closing dialogs) was opened the same day, and D39 (the designs
 of Phase 4's screens, deferred by the owner) and D40 (the sale's order of returnables linked at once) after the QA
-of the empties handed. D3, open since Phase 0,
+of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after its merge) were opened on
+2026-12-18. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -637,7 +638,7 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40. D1 and
+twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1185,6 +1186,39 @@ that branch so that no QA case of the sale has to run again there.
 
 **Closes with:** the sale ordering them as the purchase does, by creation and then by the returnable's name, with a
 test against a real database that fails before the fix, in the next change to the sale.
+
+### D41 — The purchase's transaction does not refuse an empties count outside 0..carried — opened 2026-12-18
+
+Suggestion 1 of the audit of pull request #43 (`117c0b9`). `_requireHandedAsShown`
+(`lib/features/purchases/data/datasources/purchases_local_data_source.dart`) checks that the rows match the current
+links and their `carried`, but not `count`. The loop that writes the empties skips only a count of 0 and writes
+`baseQuantity: -row.count` for any other value. A count below 0 would bring empties into stock with no cost, and a
+count above `carried` breaks BR-33. Only `RecordPurchaseUseCase._checkHanded` refuses these today, and the use case
+is the only caller, so nothing can trigger it yet. The project refuses business rules inside the transaction whatever
+the caller checked (INV-13), as BR-06, BR-115 and BR-127 already do on this purchase. The owner left it, with D42
+and D43, for after the merge of #43.
+
+**Closes with:** the transaction refusing `count < 0 || count > carried`, with a datasource test against a real
+database for each bound that fails before the fix, in the next change to the purchase.
+
+### D42 — The manual's `compra-completa.png` shows the returnables in the old order — opened 2026-12-18
+
+Suggestion 2 of the audit of pull request #43 (`117c0b9`). The screenshot shows "Jaba plástica x12" above "Botella
+650ml retornable". It was taken at `b7b844e`, before `cf88685` ordered returnables linked at once by their name; the
+app now lists "Botella" first, as R1 of the spec and QA case C2 of `docs/qa/empties-to-supplier.md` expect.
+
+**Closes with:** the screenshot taken again in the app with the demo data at 1366×768, replacing the one in
+`docs/manual/images/`, on `docs/user-manual-sales-and-cash`.
+
+### D43 — A purchases datasource test inserts a returnable with no packaging — opened 2026-12-18
+
+Suggestion 3 of the audit of pull request #43 (`117c0b9`). The test "a link added after the rows were shown"
+(`test/features/purchases/data/datasources/purchases_local_data_source_test.dart`) inserts `prod-cap` as a
+returnable with no packaging at all. That breaks INV-02 (every product has a factor-1 packaging) and INV-07 (a
+returnable has its factor-1 sale packaging). The refusal under test depends only on the links, so it hides no bug.
+
+**Closes with:** `prod-cap` given a factor-1 sale packaging with a price, as `prod-bottle` has in
+`test/support/purchases_fixtures.dart`, in the next change to that test file.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
