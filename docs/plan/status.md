@@ -606,7 +606,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-three findings are open: D4 (partially closed this session), D6
+Twenty-four findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -619,7 +619,8 @@ second PR #30 audit), D29 (2026-12-16, by merchandise intake, a public method), 
 audit, a constructor for tests in `lib/`), D31 (2026-12-17, by the suppliers' QA, the keyboard after choosing a
 supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers); and four more since 2026-12-17: D33 (the stock
 exits' QA, a text in the singular), D34 (the PR #39 audit, the name of a test), D36 (the user manual, a label cut) and
-D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day. D3, open since Phase 0,
+D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day. D38 (the PR #42
+audit and what that pull request left, quick add and closing dialogs) was opened the same day. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -629,7 +630,8 @@ screen. The count said five until 2026-12-10, then six, then nine, then eight, t
 then seven, then eight, then nine, then ten, then eleven, then seventeen: counted again on 2026-12-16, after it
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
-then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37. D1 and
+then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
+twenty-four with D38. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1129,6 +1131,26 @@ stopped it, and none goes against a spec: they are screen details that made it d
 
 **Closes with:** the owner deciding which ones to take, with the next change to each screen.
 
+### D38 — What the audit of PR #42 suggested, and what that pull request left — opened 2026-12-17
+
+The audit of PR #42 (quick add and the dialogs that close under a question) found nothing blocking. Its three
+suggestions are rows 1 to 3; rows 4 to 8 are what the pull request's description listed as left. The answer to the
+audit promised this record for the first commit of the next branch
+(https://github.com/rrondan/licoreria_system/pull/42#issuecomment-7825417366).
+
+| # | What happens | Closes with |
+|---|---|---|
+| D38.1 | **The sale's field takes the focus under the closing question.** `_whileBusy` in `sale_page.dart` asks for the sale field's focus while the question still covers it: a scan goes into the cart, and F1 opens the help over the question. **To fix before the app is installed at the store.** | The focus asked for only once nothing covers the sale, and a widget test with the question open. |
+| D38.2 | **`closeOwnDialog` assumes nothing of the dialog's own is open over it** (a dropdown, a picker) while it saves. If one is, it removes the dialog under it. Its comment does not say so. | The assumption said in its comment, or the dialog's own routes closed with it. |
+| D38.3 | **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
+| D38.4 | **The manual's step for an unknown code does not say to choose «Todas» first** (`docs/manual/01-ingreso-de-mercaderia.md`, "El código no está en el catálogo", step 3), so an inactive product may not be listed. | The step saying it, checked in the app. |
+| D38.5 | **The new quick add tests save a product with another price than the one they type**, and repeat their setup. | The tests' fixtures made to agree, and the setup shared. |
+| D38.6 | **Why quick add pops its own navigator is only in a comment**, not in ADR-0013, which is where navigation is decided. | A paragraph in ADR-0013. |
+| D38.7 | **No test opens a question over quick add while it saves.** | That test. |
+| D38.8 | **`product_form_page.dart` goes to Catálogo when a save answers in a hidden tab.** It predates PR #42: quick add was fixed for the same case, the product form was not. | The same deferred leave as quick add's, with its test. |
+
+**Closes with:** each row with the next change to its screen; D38.1 before the app is installed at the store.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1154,10 +1176,11 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    *Until 2026-12-17 this step read "Written on `phase-4/suppliers`, not yet merged."*
    *Until 2026-12-16 this step read "Choosing one on a purchase comes with it; until then every purchase stores
    `supplier_id` NULL."*
-3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63). **Written on
-   `phase-4/stock-adjustments`**, not yet merged. No schema change. The adjustment is the count, merged in Phase 3
+3. **Shrinkage, adjustment, own use and external withdrawal** (BR-62, BR-63). **Merged on 2026-12-17** (PR #39,
+   `44006c5`). No schema change. The adjustment is the count, merged in Phase 3
    (BR-65), so the step adds the other three. Its 13 QA cases, in
-   `docs/qa/stock-adjustments.md`, passed on 2026-12-17.
+   `docs/qa/stock-adjustments.md`, passed on 2026-12-17, before the merge. Its audit left D34.
+   *Until 2026-12-17 this step read "Written on `phase-4/stock-adjustments`, not yet merged."*
 4. **The empties handed to the supplier**, on the purchase. A purchase records the contents only, and nothing makes
    the stock of empties go down (item 10 of "Rules not yet decided").
    *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
@@ -1165,6 +1188,17 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 5. **The restocking panel** by reorder level (BR-64). *It was step 4 until 2026-12-17.*
 
 ## Next concrete step
+
+**Build step 4 of Phase 4, the empties handed to the supplier, on `phase-4/empties-to-supplier`**, from its
+approved spec, `docs/specs/empties-to-supplier.md`: a section of the purchase where she writes the empties handed
+over, which go out of the stock of empties (item 10 of "Rules not yet decided"). No schema change. **Then time the QA
+case "Ten products in packs, timed" of merchandise intake once the barcode scanner arrives, on 2026-12-27**: until
+then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
+
+**Done 2026-12-17:** the step this section asked for before, "audit and merge `phase-4/stock-adjustments`". PR #39
+was merged into `main` as `44006c5`, after its QA. Pull requests #40 to #42 followed the same day: the user manual of
+merchandise intake, three fixes before step 4, and the five suggestions of the audit of #41. That step's text is kept
+below.
 
 **Audit and merge `phase-4/stock-adjustments`.** Its 13 QA cases (`docs/qa/stock-adjustments.md`) passed on 2026-12-17, at
 `a499431`, across two runs of the same code: in the first, the app did not get the keys of three cases, which were run again
