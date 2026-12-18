@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-eight findings are open: D4 (partially closed this session), D6
+Twenty-seven findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -627,7 +627,7 @@ exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-su
 audit and what that pull request left, quick add and closing dialogs) was opened the same day, and D39 (the designs
 of Phase 4's screens, deferred by the owner) and D40 (the sale's order of returnables linked at once) after the QA
 of the empties handed. D41 to D43 (the PR #43 audit, left by the owner for after its merge) were opened on
-2026-12-18. D3, open since Phase 0,
+2026-12-18, and D42 was closed the same day on `docs/user-manual-sales-and-cash`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -638,7 +638,7 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43. D1 and
+twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1201,7 +1201,10 @@ and D43, for after the merge of #43.
 **Closes with:** the transaction refusing `count < 0 || count > carried`, with a datasource test against a real
 database for each bound that fails before the fix, in the next change to the purchase.
 
-### D42 — The manual's `compra-completa.png` shows the returnables in the old order — opened 2026-12-18
+### ~~D42 — The manual's `compra-completa.png` shows the returnables in the old order~~ — opened 2026-12-18, closed 2026-12-18
+
+**Closed 2026-12-18** on `docs/user-manual-sales-and-cash`, as the record asked: the screenshot was taken again
+with "Botella 650ml retornable" above "Jaba plástica x12"; see Decisions made. The record as it was opened:
 
 Suggestion 2 of the audit of pull request #43 (`117c0b9`). The screenshot shows "Jaba plástica x12" above "Botella
 650ml retornable". It was taken at `b7b844e`, before `cf88685` ordered returnables linked at once by their name; the
@@ -1563,6 +1566,18 @@ palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `P
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-18 — The user manual's cash, sale and voiding chapters (D42 closed)
+
+**Decided by the owner on 2026-12-18**, on `docs/user-manual-sales-and-cash`, before writing.
+
+1. **D42: `compra-completa.png` was taken again** in the app with the demo data, laid out at 1366×768, as the record
+   asked. It now shows "Botella 650ml retornable" above "Jaba plástica x12", the order since `cf88685`. Everything
+   else is the purchase it showed before: Factura F001-000123, Distribuidora Demo SAC, two "Jaba x12" at S/ 42.00
+   and four "Six-pack" at S/ 18.00, each set to "Compra y venta" in that throwaway data first. The dark bar now says
+   "Caja abierta · hoy". **It is 2049×1152 again, 1.5 pixels for each one of the app**, which is what
+   `tool/src/manual.dart` assumes when it sizes an image to two thirds of its width; the one taken on 2026-12-17
+   had been scaled down to 1366×768, so the PDF printed it a third smaller than the screen it shows.
 
 ### 2026-12-17 — The QA of the empties handed to the supplier, and what it left (D33 closed)
 
