@@ -9,7 +9,8 @@ import 'package:licoreria_system/features/purchases/domain/entities/supplier.dar
 
 import 'cash_fixtures.dart';
 
-/// A packaging as the purchase sees it. Prices are céntimos.
+/// A packaging as the purchase sees it. Prices are céntimos. [returnables]
+/// maps a returnable product's id to how many one pack carries (BR-31).
 PurchasablePackaging buildPurchasablePackaging({
   String id = 'pack-unit',
   String name = 'Unidad',
@@ -18,6 +19,7 @@ PurchasablePackaging buildPurchasablePackaging({
   bool isPurchaseType = true,
   bool isActive = true,
   int? price = 400,
+  Map<String, int> returnables = const {},
 }) => PurchasablePackaging(
   id: id,
   name: name,
@@ -26,6 +28,7 @@ PurchasablePackaging buildPurchasablePackaging({
   isPurchaseType: isPurchaseType,
   isActive: isActive,
   price: price,
+  returnables: returnables,
 );
 
 /// A product with its packagings: by default the unit, which is bought and

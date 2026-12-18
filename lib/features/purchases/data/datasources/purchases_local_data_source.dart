@@ -51,14 +51,19 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
   static const String _purchase = 'purchase';
   static const String _saleOnly = 'sale';
 
-  /// Re-read on any write to the two tables; the repository deduplicates what
-  /// comes out (ADR-0033).
+  /// Re-read on any write to the three tables — a link added, removed or
+  /// changed included; the repository deduplicates what comes out
+  /// (ADR-0033).
   Stream<List<PurchasableProduct>> watchPurchasableProducts() => database
-      .watchTables({database.productsTable, database.packagingsTable})
+      .watchTables({
+        database.productsTable,
+        database.packagingsTable,
+        database.packagingReturnablesTable,
+      })
       .asyncMap((_) => database.transaction(_readProducts));
 
   /// Every product not deleted, by name, each with its packagings not deleted,
-  /// by factor.
+  /// by factor, and the returnables each one carries.
   Future<List<PurchasableProduct>> _readProducts() async {
     final products = await (database.select(
       database.productsTable,
@@ -71,6 +76,7 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
                 (k) => OrderingTerm(expression: k.id),
               ]))
             .get();
+    final returnables = await _readReturnables();
     final byProduct = <String, List<PurchasablePackaging>>{};
     for (final packaging in packagings) {
       byProduct
@@ -84,6 +90,7 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
               isPurchaseType: packaging.type.name != _saleOnly,
               isActive: packaging.isActive,
               price: packaging.price,
+              returnables: returnables[packaging.id] ?? const {},
             ),
           );
     }
@@ -98,6 +105,33 @@ class PurchasesLocalDataSource extends BaseLocalDataSource {
           packagings: byProduct[product.id] ?? const [],
         ),
     ], textOf: (product) => product.name);
+  }
+
+  /// The returnables each packaging carries, keyed by packaging id: the
+  /// returnable product's id → how many one pack carries, in link order
+  /// (BR-31).
+  ///
+  /// Not the sale's reading: the purchase charges no deposit, so it keeps an
+  /// inactive returnable — its empties leave the store all the same (BR-32) —
+  /// and needs no packaging of factor 1 of it. Both drop a deleted link and a
+  /// link to a deleted product (INV-08).
+  Future<Map<String, Map<String, int>>> _readReturnables() async {
+    final rows = await database.customSelect('''
+      SELECT l.packaging_id, l.returnable_product_id, l.quantity
+      FROM packaging_returnables l
+      JOIN products r ON r.id = l.returnable_product_id
+                     AND r.deleted_at IS NULL
+      WHERE l.deleted_at IS NULL
+      ORDER BY l.created_at, l.id
+    ''').get();
+    final returnables = <String, Map<String, int>>{};
+    for (final row in rows) {
+      (returnables[row.read<String>('packaging_id')] ??= {})[row.read<String>(
+            'returnable_product_id',
+          )] =
+          row.read<int>('quantity');
+    }
+    return returnables;
   }
 
   /// Records the purchase — F5 step 4. See the class comment.

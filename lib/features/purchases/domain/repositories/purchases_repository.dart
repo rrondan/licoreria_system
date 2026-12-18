@@ -8,9 +8,11 @@ import 'package:licoreria_system/features/purchases/domain/entities/recorded_pur
 /// Merchandise intake — F5; BR-60, BR-61, BR-66, BR-115.
 abstract interface class PurchasesRepository {
   /// Every product not deleted, active or not, with its packagings not
-  /// deleted. Re-emits when the catalog or a stock or cost changes, so the
-  /// preview of the new cost follows a sale made a moment ago in another tab.
-  /// The searches run over this list in memory (BR-08).
+  /// deleted and the returnables each one carries (BR-31). Re-emits when the
+  /// catalog, a link to a returnable, or a stock or cost changes, so the
+  /// preview of the new cost follows a sale made a moment ago in another tab,
+  /// and the empties a line carries follow the catalog. The searches run over
+  /// this list in memory (BR-08).
   Stream<List<PurchasableProduct>> watchPurchasableProducts();
 
   /// Records the purchase in one transaction (ADR-0024): the purchase, its

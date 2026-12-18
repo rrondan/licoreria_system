@@ -52,6 +52,36 @@ void main() {
     await source.close();
   });
 
+  test('ADR-0033: passes on products that differ only in the returnables a '
+      'packaging carries', () async {
+    // Arrange
+    final source = StreamController<List<PurchasableProduct>>();
+    when(dataSource.watchPurchasableProducts).thenAnswer((_) => source.stream);
+    final emitted = <List<PurchasableProduct>>[];
+    final subscription = repository.watchPurchasableProducts().listen(
+      emitted.add,
+    );
+    PurchasableProduct linked(Map<String, int> returnables) =>
+        buildPurchasableProduct(
+          packagings: [buildPurchasablePackaging(returnables: returnables)],
+        );
+
+    // Act
+    source
+      ..add([linked(const {})])
+      ..add([linked(const {'prod-bottle': 1})])
+      ..add([linked(const {'prod-bottle': 1})]);
+    await pumpEventQueue();
+
+    // Assert
+    expect(emitted, [
+      [linked(const {})],
+      [linked(const {'prod-bottle': 1})],
+    ]);
+    await subscription.cancel();
+    await source.close();
+  });
+
   test('should pass on what the transaction refuses, as it is', () async {
     // Arrange
     const refusal = AppError.business(

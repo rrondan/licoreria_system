@@ -13,6 +13,7 @@ import 'package:licoreria_system/features/purchases/data/datasources/purchases_l
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_outbox_serializer.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/price_under_cost.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchasable_packaging.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchasable_product.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/recorded_purchase.dart';
@@ -153,6 +154,7 @@ void main() {
           isPurchaseType: true,
           isActive: true,
           price: 450,
+          returnables: {},
         ),
         PurchasablePackaging(
           id: 'pack-pilsen-six',
@@ -162,6 +164,7 @@ void main() {
           isPurchaseType: false,
           isActive: true,
           price: 2600,
+          returnables: {},
         ),
         PurchasablePackaging(
           id: 'pack-pilsen-crate',
@@ -171,9 +174,139 @@ void main() {
           isPurchaseType: true,
           isActive: true,
           price: 4500,
+          returnables: {'prod-bottle': 12, 'prod-crate': 1},
         ),
       ]);
       expect(products[3].isActive, isFalse);
+    });
+
+    /// The returnables [packagingId] carries, in the order they came.
+    Future<List<(String, int)>> returnablesOf(
+      String packagingId, [
+      List<PurchasableProduct>? products,
+    ]) async {
+      final read =
+          products ?? await dataSource.watchPurchasableProducts().first;
+      final packaging = read
+          .expand((product) => product.packagings)
+          .singleWhere((packaging) => packaging.id == packagingId);
+      return [
+        for (final MapEntry(:key, :value) in packaging.returnables.entries)
+          (key, value),
+      ];
+    }
+
+    test('BR-31: a packaging carries the returnables of its links, in the '
+        'order they were linked; the others carry none', () async {
+      // Act
+      final products = await dataSource.watchPurchasableProducts().first;
+
+      // Assert
+      expect(await returnablesOf('pack-pilsen-crate', products), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+      final others = [
+        for (final product in products)
+          for (final packaging in product.packagings)
+            if (packaging.id != 'pack-pilsen-crate') packaging.returnables,
+      ];
+      expect(others, everyElement(isEmpty));
+    });
+
+    test('BR-31: the link order is the order of creation, not of the '
+        'returnable', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE packaging_returnables SET created_at = 9 WHERE id = 'link-1'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [
+        ('prod-crate', 1),
+        ('prod-bottle', 12),
+      ]);
+    });
+
+    test('INV-08: a deleted link implies nothing', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-1'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [('prod-crate', 1)]);
+    });
+
+    test('INV-08: a link to a deleted returnable implies nothing', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE products SET deleted_at = 9 WHERE id = 'prod-crate'",
+      );
+
+      // Act & Assert
+      expect(await returnablesOf('pack-pilsen-crate'), [('prod-bottle', 12)]);
+    });
+
+    test('BR-32: a link to an inactive returnable is kept, and the returnable '
+        'is listed with its name and stock', () async {
+      // Arrange
+      await db.customStatement(
+        "UPDATE products SET is_active = 0 WHERE id = 'prod-bottle'",
+      );
+
+      // Act
+      final products = await dataSource.watchPurchasableProducts().first;
+
+      // Assert
+      expect(await returnablesOf('pack-pilsen-crate', products), [
+        ('prod-bottle', 12),
+        ('prod-crate', 1),
+      ]);
+      final bottle = products.singleWhere((p) => p.id == 'prod-bottle');
+      expect(bottle.name, 'Botella 650ml retornable');
+      expect(bottle.isActive, isFalse);
+      expect(bottle.currentStock, 0);
+    });
+
+    test('ADR-0022: emits again when a link is added or deleted', () async {
+      // Arrange
+      final emitted = <List<(String, int)>>[];
+      final subscription = dataSource.watchPurchasableProducts().listen(
+        (products) => emitted.add([
+          for (final MapEntry(:key, :value)
+              in products
+                  .expand((product) => product.packagings)
+                  .singleWhere((packaging) => packaging.id == 'pack-rum')
+                  .returnables
+                  .entries)
+            (key, value),
+        ]),
+      );
+      await pumpEventQueue();
+
+      // Act
+      // Written as the catalog writes, so drift tells its watchers.
+      await db.customInsert(
+        'INSERT INTO packaging_returnables (id, created_at, updated_at, '
+        'packaging_id, returnable_product_id, quantity) VALUES '
+        "('link-3', 3, 3, 'pack-rum', 'prod-bottle', 1)",
+        updates: {db.packagingReturnablesTable},
+      );
+      await pumpEventQueue();
+      await db.customUpdate(
+        "UPDATE packaging_returnables SET deleted_at = 9 WHERE id = 'link-3'",
+        updates: {db.packagingReturnablesTable},
+      );
+      await pumpEventQueue();
+
+      // Assert
+      expect(emitted, [
+        <(String, int)>[],
+        [('prod-bottle', 1)],
+        <(String, int)>[],
+      ]);
+      await subscription.cancel();
     });
 
     test(
