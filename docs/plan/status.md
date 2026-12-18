@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Twenty-three findings are open: D4 (partially closed this session), D6
+Twenty-four findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -624,7 +624,8 @@ supplier) and D32 (2026-12-17, by the PR #38 audit, the suppliers); and three mo
 #39 audit, the name of a test), D36 (the user manual, a label cut) and
 D37 (the first-day try of the manual, five screen details). D35 was opened and closed that day, and D33 (the stock
 exits' QA, a text in the singular) was closed that day on `phase-4/empties-to-supplier`. D38 (the PR #42
-audit and what that pull request left, quick add and closing dialogs) was opened the same day. D3, open since Phase 0,
+audit and what that pull request left, quick add and closing dialogs) was opened the same day, and D39 (the designs
+of Phase 4's screens, deferred by the owner) after the QA of the empties handed. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -635,7 +636,7 @@ then seven, then eight, then nine, then ten, then eleven, then seventeen: counte
 had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed, then seventeen with D29, then
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
-twenty-four with D38, then twenty-three with D33 closed. D1 and
+twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1158,6 +1159,20 @@ audit promised this record for the first commit of the next branch
 
 **Closes with:** each row with the next change to its screen; D38.1 before the app is installed at the store.
 
+### D39 — The designs do not draw the screens of Phase 4's steps 2 to 4 — opened 2026-12-17
+
+`docs/specs/suppliers.screens.md`, `docs/specs/stock-adjustments.screens.md` and
+`docs/specs/empties-to-supplier.screens.md` each say that "the designs are updated from them after QA passes". The QA
+of the three has passed, and nothing records that the design canvas was updated for any of them: the suppliers and
+the stock exits merged without it, and this file did not say so. The canvas lives outside the repository, so it cannot
+be updated in a commit. The owner deferred it on 2026-12-17, before the pull request of
+`phase-4/empties-to-supplier`: one pass for the whole phase costs less than one per step, and until then the screens
+are checked in the app, as each `screens.md` says.
+
+**Closes with:** the canvas updated from the three `screens.md`, and from the restocking panel's if it has one, once
+step 5 of Phase 4 is merged; or the owner deciding that the canvas stops following these screens, with each
+`screens.md` amended to say so.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1497,6 +1512,8 @@ before coding are listed at the end of `docs/domain/01-data-model.md`.
    at about two of eight. With up to three rows the section has no height cap, so three rows with long messages
    would have squeezed them further. The texts and the spec are unchanged; the choice is in
    `docs/specs/empties-to-supplier.screens.md`, and a widget test at 1366×768 holds each message to one line.
+3. **The designs are not updated from this step's screen choices yet: D39.** They wait for the end of Phase 4, with
+   the suppliers' and the stock exits', which have no record of it either.
 
 ### 2026-12-17 — The empties handed to the supplier: twelve questions answered (item 10 of "Rules not yet decided" closed)
 
