@@ -73,6 +73,7 @@ It is in Spanish because the person reads it.
 >
 > **n.** Un vecino se llevó un paquete de 15 botellas de Agua Cielo de 625 ml para una fiesta, y te pagó S/ 18.00 en
 > efectivo. Regístralo.
+> *Si necesitas abrir la caja:* en el cajón hay S/ 150.00.
 >
 > **o.** Llegó un producto que la tienda nunca ha vendido. Va en una categoría nueva, "Pisco". Agrégalo y pon su stock.
 > *Datos:* "Pisco Demo Quebranta 700ml", código 9990000000158, se venderá a S/ 35.00. Hay 6 botellas.
@@ -111,5 +112,5 @@ they looked for in the manual and what they had to guess.
 | n | A "Salida externa" of 15 units, not 1 pack. With the cash closed (after task k, or after "Ahora no" at sign-in) it first says "No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto vacío.", and they open it from Caja. Then "Salida registrada. Stock de Agua Cielo 625ml: 45 unidades. Entraron S/ 18.00 a la caja.", and Caja shows "Salidas externas S/ 18.00". |
 | o | "Categoría guardada." with "Pisco · 0 productos" in Categorías, then "Producto agregado." with the pisco in "Pisco", "Sin stock". Counting it says "Diferencia: +6" and "Stock de Pisco Demo Quebranta 700ml: 6 unidades.". |
 | p | "Producto guardado.", and the detail shows "Unidad × 1 · S/ 6.50" and "Stock mínimo 6 unidades". The price is changed by opening the "Unidad" row, then "Guardar presentación" and "Guardar". |
-| q | As the assistant: "No encontramos el código 9990000000165.", "Darlo de alta", then "Producto agregado." with the cookie in the cart. As the administrator: "Por revisar · 1", the cookie in "Cerveza" (quick add starts on the first category), then "Producto guardado." and "Por revisar · 0", with "Stock mínimo 12 unidades". Moving it to another category is not asked, and is not a mistake. |
+| q | As the assistant: "No encontramos el código 9990000000165.", "Darlo de alta", then "Producto agregado." with the cookie in the cart. As the administrator: "Por revisar · 1", the cookie in "Cerveza" (quick add starts on the first category), then "Producto guardado." and "Por revisar · 0", with "Stock mínimo 12 unidades". The task does not ask for its category, but the manual tells the administrator to check it: leaving it in "Cerveza" and creating one for it are both right. |
 | r | The product shows "Inactivo", with only "Editar" and "Reactivar". In Venta, "Pilsen 305" finds nothing. |

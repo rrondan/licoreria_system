@@ -13,14 +13,16 @@ Una salida es mercadería que deja la tienda sin una venta: se rompió, se la to
 1. Abre «Catálogo» y elige el producto.
 2. Presiona «Registrar salida».
 3. En «Tipo de salida», elige «Merma», «Autoconsumo» o «Salida externa». Debajo sale qué quiere decir el que elegiste.
-4. En «Unidades que salen», escribe cuántas unidades, nunca jabas ni cajas. «Stock después» dice cuántas quedarán.
+4. En «Unidades que salen», escribe cuántas unidades, nunca jabas ni cajas: si salió un paquete de 15, escribe 15. «Stock después» dice cuántas quedarán.
 5. Escribe el «Motivo», por ejemplo «Se rompió al acomodar». Es obligatorio.
-6. Si es una «Salida externa» y te pagaron en efectivo, escribe cuánto en «Cobrado en efectivo (S/, opcional)». Si no te pagaron, o te pagaron con Yape, Plin o tarjeta, déjalo vacío.
+6. Si es una «Salida externa» y te pagaron en efectivo, escribe cuánto en «Cobrado en efectivo (S/, opcional)». Si no te pagaron, o te pagaron con Yape, Plin o tarjeta, déjalo vacío. Para anotar un monto, la caja de hoy tiene que estar abierta: si no lo está, ábrela antes, como explica el capítulo «Abrir y cerrar la caja».
 7. Presiona «Guardar».
 
 ![Registrar salida: 6 gaseosas que se llevó un vecino, con su motivo y lo que pagó en efectivo.](images/registrar-salida.png)
 
 > **Si sale «Sale más de lo que hay: el stock quedará en …»**, el programa tiene anotadas menos unidades de las que salen. Revisa el número. Si está bien, guarda igual: el stock quedará negativo hasta que lo cuentes.
+
+> **Si se rompe una cerveza retornable llena**, la salida es solo de la cerveza. El stock de un envase, como «Botella 650ml retornable», cuenta los vacíos que hay en la tienda. Si se rompe una botella vacía, la salida es del envase.
 
 ### Qué debes ver al final
 
@@ -33,7 +35,7 @@ Una salida es mercadería que deja la tienda sin una venta: se rompió, se la to
 
 ## Problemas comunes
 
-### Sale «No hay una caja abierta para anotar el cobro.»
+### Sale «No hay una caja abierta para anotar el cobro. Ábrela, o deja el monto vacío.»
 
 El dinero de una salida externa entra al cajón, así que necesita la caja abierta.
 
@@ -44,7 +46,7 @@ El dinero de una salida externa entra al cajón, así que necesita la caja abier
 
 **Al final:** sale «Salida registrada.» y, en «Caja», el monto cobrado.
 
-### Sale «La caja abierta es de un día anterior.»
+### Sale «La caja abierta es de un día anterior. Ciérrala primero, o deja el monto vacío.»
 
 Hay una caja de otro día sin cerrar, y el dinero de hoy no puede entrar en ella.
 

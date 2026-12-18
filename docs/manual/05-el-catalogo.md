@@ -146,7 +146,7 @@ En «Envases que incluye», cada envase con su cantidad, por ejemplo «Botella 6
 
 ## Revisar los productos por revisar
 
-Cuando el asistente agrega un producto en medio de una venta, el producto queda marcado «Por revisar». El administrador revisa que el nombre, la categoría y el precio estén bien.
+Cuando el asistente agrega un producto en medio de una venta, el producto queda marcado «Por revisar». El administrador revisa que el nombre, la categoría y el precio estén bien. Para entrar como administrador, haz clic en tu nombre, arriba a la derecha, y presiona «Cambiar usuario».
 
 **Quién puede:** el administrador.
 
@@ -154,7 +154,7 @@ Cuando el asistente agrega un producto en medio de una venta, el producto queda 
 
 1. En «Catálogo», presiona «Por revisar». Si dice «Por revisar · 0», no hay ninguno.
 2. Elige el producto y presiona «Editar».
-3. Corrige lo que esté mal y completa lo que falte: la categoría, el stock mínimo, las presentaciones.
+3. Corrige lo que esté mal y completa lo que falte: la categoría, el stock mínimo, las presentaciones. Mira sobre todo la «Categoría»: el asistente no puede crear categorías, así que el producto puede venir en una que no le va, casi siempre la primera. Si falta la suya, [créala](#crear-o-renombrar-una-categoría) antes.
 4. Presiona «Guardar». Aunque no cambies nada, guardar le quita la marca.
 
 ### Qué debes ver al final
