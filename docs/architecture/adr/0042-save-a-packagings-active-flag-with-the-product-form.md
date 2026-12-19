@@ -1,8 +1,8 @@
 # ADR-0042: Save a packaging's active flag with the product form
 
-Status: Proposed. Exit condition: `Accepted` once the project owner accepts this text, before the commits that
-answer the audit of PR #46 are pushed.
+Status: Accepted
 Date: 2026-12-19
+Accepted: 2026-12-19, by the project owner, before the commits that answer the audit of PR #46 were pushed.
 Supersedes: ADR-0038, §5 item 10. The rest of ADR-0038 stays accepted.
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0038: Lay out the Phase 1 screens for 1366×768, following the design canvas
 
-Status: Accepted
+Status: Accepted; §5 item 10 superseded by ADR-0042
 Date: 2026-12-09
 Accepted: 2026-12-09, when PR #3 was approved and merged into `main` (`2b91f0a`). Proposed until then.
 
@@ -154,6 +154,8 @@ Reported, not silently resolved. Items 1–3 were deferred by the owner's review
     is a "Presentación activa" switch in the dialog, locked on for the base packaging (INV-02). That
     switch is applied when the dialog is saved, not on the form's Guardar, as the row icon was:
     the repository owns the INV-01 promotion it can trigger.
+
+    > **Superseded 2026-12-19 by ADR-0042:** the switch is drafted, and saved with the form's Guardar.
 11. **"Es un envase" carries a help line** — "Solo para botellas o jabas vacías que se cobran como
     depósito." Decided by the owner on 2026-12-09: the switch alone reads as "comes in a returnable
     bottle", which would flag the beer instead of the bottle (BR-30).
