@@ -26,8 +26,7 @@ Cada producto en una línea, con su cantidad, precio y subtotal, y el total a la
 
 ### Qué no se puede deshacer
 
-- Si usas «Cambiar usuario» con productos en el carrito, te pregunta antes: «¿Descartar esta venta?». «Volver» deja el carrito como estaba, y «Descartar» lo pierde. Si solo abres otra pestaña, te espera.
-- Si cierras el programa con una venta sin cobrar, el carrito se pierde sin aviso.
+- Si usas «Cambiar usuario» o cierras el programa con productos en el carrito, te pregunta antes: «¿Descartar esta venta?». «Volver» deja el carrito como estaba, y «Descartar» lo pierde. Si solo abres otra pestaña, te espera.
 
 ## Cambiar una línea
 

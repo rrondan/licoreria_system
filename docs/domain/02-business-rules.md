@@ -637,6 +637,9 @@ never in plain text and never in `shared_preferences` (ADR-0021 rule 5).
   was. "Descartar" discards the cart and signs out. With an empty cart it does not ask, and while
   the sale is being recorded it does nothing. Opening another tab keeps the cart, so it does not ask
   either.
+- **Closing the program with products in the cart asks the same** (decided by the owner on
+  2026-12-19). "Volver" leaves the program open and the cart as it was; "Descartar" closes it. With
+  an empty cart it closes without asking, and while the sale is being recorded it does not close.
 - A purchase being written and an unsaved product are asked about the same way (BR-115).
 
 **BR-112 — One shared cash session; every operation records who did it.**

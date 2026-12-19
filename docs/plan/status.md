@@ -636,7 +636,7 @@ dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its th
 amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D49 (the second audit of
 PR #46, its four suggestions, left by the owner for after the merge) was opened the same day, on
 `fix/before-store-install`, where it was closed with D47, and where D50 (quick add, bulk load and the cart: what is
-still dropped without asking) was opened. D3, open since Phase 0,
+still dropped without asking; the cart's row closed the same day) was opened. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -1349,11 +1349,12 @@ Left out of D47 by the owner on 2026-12-19, who took the purchase, the product f
 |---|---|
 | D50.1 | **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
 | D50.2 | **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
-| D50.3 | **Closing the program with products in the cart asks nothing**, while a purchase and the product form do. Seen in the app on 2026-12-19. Chapter 03 of the manual warns about it. It was not part of what the owner decided on the cart: ask. |
+| ~~D50.3~~ | **Closed 2026-12-19** on the same branch, see Decisions made. **Closing the program with products in the cart asks nothing**, while a purchase and the product form do. Seen in the app on 2026-12-19. Chapter 03 of the manual warns about it. It was not part of what the owner decided on the cart: ask. |
+| D50.4 | **Closing the program with two things half done asks the second question even after "Volver" on the first.** Each page listens to the closing by itself, and Flutter asks every listener though one already said no. Nothing is lost: one "Volver" keeps the program open. "Cambiar usuario" stops at the first "Volver". Seen in the app on 2026-12-19 with a cart and a purchase; a purchase and a product edit did the same before. Closes with one listener in the shell that asks `LeaveQuestions`. |
 
 **Closes with:** the owner deciding which ones ask. Each page registers its question with the shell (`AsksBeforeLeaving`,
 `lib/core/navigation/leave_questions.dart`), and listens to the program closing as the purchase does, with a widget test
-of each way, and chapters 03 and 05 in the same change.
+of each way, and chapter 05 in the same change; D50.4 as its row says.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1699,7 +1700,7 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
-### 2026-12-19 — What was left before the store install (D47, D49, D38.1 and D48.3 closed, D50 opened)
+### 2026-12-19 — What was left before the store install (D47, D49, D38.1, D48.3 and D50.3 closed, D50 opened)
 
 **Done on `fix/before-store-install`, because the owner wants them in before the app is installed at the store.** No
 schema change.
@@ -1721,7 +1722,10 @@ schema change.
    is deactivated today, INV-01 names its "D46.2" tests, and the form's fixture keeps INV-04 and INV-05.
 7. **ADR-0013 and ADR-0042 got a dated note each**, with the detail and no change of decision, as the owner asked.
    D48.4, the rule for amending an ADR, is still open.
-8. **Seen in the app** with the demo data on 2026-12-19, through the `verify` driver: the cart's and the purchase's
+8. **D50.3: closing the program with products in the cart asks the same as "Cambiar usuario"**, decided by the owner
+   the same day and added to BR-111 and chapter 03. While the sale is being recorded the window stays. Seen in the app:
+   from Venta, from another tab and over the checkout, with both answers.
+9. **Seen in the app** with the demo data on 2026-12-19, through the `verify` driver: the cart's and the purchase's
    questions from another tab, both answers; the product form's on every way of item 1 except the copies' warning,
    which the demo does not show; and closing the window with the packaging dialog open. D38.1 and D49.1 last only while
    a save is being written, so they are covered by widget tests alone. Every test of items 1 to 5 was seen to fail

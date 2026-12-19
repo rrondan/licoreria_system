@@ -43,9 +43,9 @@ scan replaces the code instead.
 Minimum fields: name, category, unit price. Everything else is completed later. On save, the
 product goes into the cart and the sale continues.
 
-### Variant: switching user in the middle of a sale
+### Variant: switching user, or closing the program, in the middle of a sale
 
-"Cambiar usuario" with products in the cart asks before discarding it. "Volver" goes back to the sale
+"Cambiar usuario" and closing the program ask before discarding a cart with products. "Volver" goes back to the sale
 as it was (BR-111). Decided 2026-12-19.
 
 ---
