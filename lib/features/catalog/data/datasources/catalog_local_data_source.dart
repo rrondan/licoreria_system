@@ -314,6 +314,22 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
             .write(const PackagingsTableCompanion(isDefault: Value(false)));
       }
 
+      // The same for the flag, and for `idx_packaging_factor` (INV-03): since
+      // D45.3 a packaging is switched off in this save, so another one can
+      // take its factor in the same draft and be written before it.
+      final switchedOff = [
+        for (final packaging in packagings)
+          if (!packaging.isActive &&
+              existingPackagingIds.contains(packaging.id))
+            packaging.id,
+      ];
+      if (switchedOff.isNotEmpty) {
+        await (database.update(database.packagingsTable)..where(
+              (row) => row.id.isIn(switchedOff) & row.isActive.equals(true),
+            ))
+            .write(const PackagingsTableCompanion(isActive: Value(false)));
+      }
+
       for (final packaging in packagings) {
         final packagingIsNew = !existingPackagingIds.contains(packaging.id);
         if (packagingIsNew) {
