@@ -17,6 +17,7 @@ import 'package:licoreria_system/features/cash/data/repositories/cash_repository
 import 'package:licoreria_system/features/cash/domain/usecases/open_cash_session_usecase.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
@@ -154,8 +155,9 @@ void main() {
     await db.close();
   });
 
-  /// Saves the product as it is, and waits for the write to reach the screen.
-  Future<void> saveForm() async {
+  /// Saves the product as it is, or with its packagings through [change], and
+  /// waits for the write to reach the screen.
+  Future<void> saveForm({Packaging Function(Packaging)? change}) async {
     final current = entry();
     // A later stamp than any write before it, so the wait below is for this one.
     clock.current = clock.current.add(const Duration(seconds: 1));
@@ -164,7 +166,9 @@ void main() {
         SaveProductParams(
           product: current.product,
           isNew: false,
-          packagings: current.packagings,
+          packagings: change == null
+              ? current.packagings
+              : current.packagings.map(change).toList(),
           returnableLinksByPackagingId: const {},
         ),
       ),
@@ -194,7 +198,7 @@ void main() {
 
   /// A second packaging, written straight to the table: saving the form to add
   /// it would review the product.
-  Future<String> addBox() async {
+  Future<void> addBox({bool isActive = true}) async {
     await db
         .into(db.packagingsTable)
         .insert(
@@ -207,10 +211,10 @@ void main() {
             price: 2800,
             chilledSurcharge: null,
             isDefault: false,
+            isActive: isActive,
           ).toInsertable(),
         );
     await until((_) => entry().packagings.length == 2);
-    return 'pack-box';
   }
 
   bool isBoxActive() =>
@@ -329,32 +333,32 @@ void main() {
     expect(isListed(), isTrue);
   });
 
-  test(
-    'BR-114: deactivating and activating a packaging should not review it',
-    () async {
+  for (final isActive in [false, true]) {
+    test('BR-114: saving the form with only a packaging '
+        '${isActive ? 'activated' : 'deactivated'} should review it', () async {
       // Arrange
-      final box = await addBox();
+      await addBox(isActive: !isActive);
 
-      Future<void> toggle({required bool isActive}) async {
-        done(await repository.setPackagingActive(box, isActive: isActive));
-        await until((_) => isBoxActive() == isActive);
-        expect(await isMarked(), isTrue, reason: 'isActive: $isActive');
-        expect(isListed(), isTrue, reason: 'isActive: $isActive');
-      }
+      // Act
+      await saveForm(
+        change: (packaging) => packaging.id == 'pack-box'
+            ? packaging.copyWith(isActive: isActive)
+            : packaging,
+      );
 
-      // Act & Assert
-      await toggle(isActive: false);
-      await toggle(isActive: true);
-    },
-  );
+      // Assert
+      expect(isBoxActive(), isActive);
+      expect(await isMarked(), isFalse);
+      expect(isListed(), isFalse);
+    });
+  }
 
   test(
     'BR-114: activating a packaging by its barcode should not review it',
     () async {
       // Arrange
-      final box = await addBox();
-      done(await repository.setPackagingActive(box, isActive: false));
-      await until((_) => !isBoxActive());
+      await addBox(isActive: false);
+      expect(isBoxActive(), isFalse);
 
       // Act
       done(

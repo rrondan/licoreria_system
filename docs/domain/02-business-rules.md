@@ -650,8 +650,10 @@ opens quick add, and the assistant may fill in the name and the price, so the sa
 up (vision: the system never prevents a sale).
 - The product is marked **pending review**.
 - The administrator sees the pending products and confirms or corrects them.
-- Saving such a product in the product form clears the mark. Nothing else does: not selling it,
-  not deactivating or reactivating it, not activating or deactivating a packaging.
+- Saving such a product in the product form clears the mark, whatever was changed: also if only a
+  packaging was activated or deactivated (confirmed by the owner on 2026-12-19), or nothing at all.
+  Nothing else does: not selling it, not deactivating or reactivating it, not reactivating a
+  packaging by its barcode in quick add.
 - Until then the catalog shows it as **"Por revisar"**, active or not, to both users, and the
   "Por revisar" filter lists the active ones (approved by the owner on 2026-12-14).
 

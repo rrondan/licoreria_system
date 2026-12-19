@@ -81,9 +81,10 @@ abstract class CatalogRepository {
   /// whose `id` is not already in the database is inserted; the rest are
   /// updated in place — **editing a packaging never alters history** (BR-06),
   /// which is exactly why sale lines snapshot instead of joining. No packaging
-  /// is ever removed by this call: deactivating one is [setPackagingActive],
-  /// and Phase 1 exposes no delete for either products or packagings
-  /// (2026-08-16 decision — irreversible deletion has no UI in this phase).
+  /// is ever removed by this call: the product form deactivates one by saving
+  /// it here with its active flag off (ADR-0042), and Phase 1 exposes no delete
+  /// for either products or packagings (2026-08-16 decision — irreversible
+  /// deletion has no UI in this phase).
   ///
   /// [returnableLinksByPackagingId] gives, for each packaging's `id`, the
   /// complete set of returnable links it should have after this call — existing

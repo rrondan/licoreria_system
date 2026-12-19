@@ -41,7 +41,14 @@ void main() {
       isReturnable: true,
       isChillable: false,
     ),
-    packagings: [buildPackaging(id: 'p-crate', productId: 'prod-crate')],
+    // Not chillable, so no surcharge (INV-05).
+    packagings: [
+      buildPackaging(
+        id: 'p-crate',
+        productId: 'prod-crate',
+        chilledSurcharge: null,
+      ),
+    ],
   );
   final linking = [
     buildEntry(
@@ -292,6 +299,9 @@ void main() {
       productId: 'prod-crate',
       name: 'Pack x6',
       factor: 6,
+      // The unit has the code (INV-04), and no surcharge (INV-05).
+      barcode: null,
+      chilledSurcharge: null,
       isDefault: false,
     );
 
