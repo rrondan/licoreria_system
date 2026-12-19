@@ -57,6 +57,25 @@ void main() {
     },
   );
 
+  test('a page that goes while another one asks should not be asked', () async {
+    // Arrange — the product form closes, its save done, under the purchase's
+    // question.
+    late VoidCallback withdrawForm;
+    questions.add(() async {
+      asked.add('purchase');
+      withdrawForm();
+      return true;
+    });
+    withdrawForm = questions.add(page('form', answer: false), tab: 1);
+
+    // Act
+    final may = await questions.maySignOut();
+
+    // Assert
+    expect(may, isTrue);
+    expect(asked, ['purchase']);
+  });
+
   testWidgets('a page should be asked while it is built, and not after', (
     tester,
   ) async {

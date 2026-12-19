@@ -28,8 +28,11 @@ class LeaveQuestions {
   /// Whether the screen open in [tab] may be replaced by another.
   Future<bool> mayReplace(int tab) => _ask((question) => question.tab == tab);
 
+  /// A page can go while another one asks, as the product form does once it is
+  /// saved: it has nothing left to lose, and is not asked.
   Future<bool> _ask(bool Function(_Question) concerns) async {
     for (final question in _questions.where(concerns).toList()) {
+      if (!_questions.contains(question)) continue;
       if (!await question.mayLeave()) return false;
     }
     return true;
