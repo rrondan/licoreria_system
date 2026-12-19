@@ -348,7 +348,7 @@ void _purchaseTests() {
     setUp(() {
       currentUser = signedInAssistant();
       router = buildAppRouter(currentUser, StorePresence(isSetUp: true));
-      catalog = _CatalogInMemory([]);
+      catalog = _CatalogInMemory([buildEntry()]);
       final repository = catalog.repository;
 
       final backup = _MockBackupBloc();
@@ -418,6 +418,12 @@ void _purchaseTests() {
             RecordStockExitUseCase(repository, currentUser),
           ),
         )
+        ..registerFactory(
+          () => ProductFormBloc(
+            repository,
+            SaveProductUseCase(repository, currentUser),
+          ),
+        )
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
         ..registerFactory<CashSessionBloc>(() => cash)
@@ -442,6 +448,7 @@ void _purchaseTests() {
 
     tearDown(() async {
       await getIt.unregister<CatalogBloc>();
+      await getIt.unregister<ProductFormBloc>();
       await getIt.unregister<BackupBloc>();
       await getIt.unregister<PrintQueueBloc>();
       await getIt.unregister<CashSessionBloc>();
@@ -455,6 +462,11 @@ void _purchaseTests() {
     Future<void> tap(WidgetTester tester, Finder finder) async {
       await tester.tap(finder);
       await tester.pumpAndSettle();
+    }
+
+    Future<void> switchUser(WidgetTester tester) async {
+      await tap(tester, find.byType(UserMenu));
+      await tap(tester, find.text(AppStrings.switchUser));
     }
 
     /// The whole app at the store PC's size, open on Compras.
@@ -564,9 +576,9 @@ void _purchaseTests() {
       await chooseDemo(tester);
       expect(chosenSupplier(tester), 'supplier-1');
 
-      // Act — "Cambiar usuario", and she signs in again.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      // Act — "Cambiar usuario", and she signs in again. With no line there is
+      // nothing to ask.
+      await switchUser(tester);
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -609,8 +621,8 @@ void _purchaseTests() {
       expect(countText(), '5');
 
       // Act — "Cambiar usuario", and she signs in again.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -646,8 +658,8 @@ void _purchaseTests() {
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
 
       // Act — "Cambiar usuario", and the administrator signs in.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -661,6 +673,85 @@ void _purchaseTests() {
         ),
         findsNothing,
       );
+    });
+
+    final question = find.text(PurchasesStrings.discardQuestionOne);
+
+    testWidgets('BR-115: "Cambiar usuario" asks before it discards a purchase, '
+        'from any tab, and "Volver" keeps both', (tester) async {
+      // Arrange — a line written, and another tab open.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      await tap(tester, find.text(AppStrings.tabCatalog));
+
+      // Act
+      await switchUser(tester);
+
+      // Assert
+      expect(question, findsOneWidget);
+      expect(currentUser.isSignedIn, isTrue);
+
+      // Act
+      await tap(tester, find.text(PurchasesStrings.discardBack));
+
+      // Assert
+      expect(currentUser.isSignedIn, isTrue);
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+
+    testWidgets('ADR-0013: opening Compras again, or another tab, keeps the '
+        'purchase, so it does not ask', (tester) async {
+      // Arrange
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+
+      // Act & Assert
+      for (final tab in [AppStrings.tabPurchases, AppStrings.tabCash]) {
+        await tap(tester, find.text(tab));
+        expect(question, findsNothing);
+      }
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+
+    testWidgets('D47.1: with a product edited too, both are asked about, and '
+        '"Volver" on the second loses neither', (tester) async {
+      // Arrange — a purchase with a line, then a product with a new name.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      router.go('/products/prod-1/edit');
+      await tester.pumpAndSettle();
+      final name = find.widgetWithText(TextFormField, CatalogStrings.nameLabel);
+      await tester.enterText(name, 'Otro nombre');
+      await tester.pumpAndSettle();
+
+      // Act
+      await switchUser(tester);
+      expect(question, findsOneWidget);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
+      expect(
+        find.text(CatalogStrings.leaveProductFormQuestion),
+        findsOneWidget,
+      );
+      await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+
+      // Assert
+      expect(currentUser.isSignedIn, isTrue);
+      expect(find.text('Otro nombre'), findsOneWidget);
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+
+      // Act — and accepting both signs her out.
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
+      await tap(tester, find.text(CatalogStrings.leaveProductFormConfirm));
+
+      // Assert
+      expect(currentUser.isSignedIn, isFalse);
     });
   });
 }
@@ -800,11 +891,12 @@ void _restrictedTests() {
 /// stood in for.
 void _catalogViewTests() {
   group('BR-114, ADR-0038: the view kept', () {
+    late CurrentUser admin;
     late GoRouter router;
     late _CatalogInMemory catalog;
 
     setUp(() {
-      final admin = signedInAdmin();
+      admin = signedInAdmin();
       router = buildAppRouter(admin, StorePresence(isSetUp: true));
       catalog = _CatalogInMemory([
         for (final (id, name, barcode, pending) in [
@@ -976,6 +1068,126 @@ void _catalogViewTests() {
         expect(inPane(find.text('Ron viejo')), findsOneWidget);
       },
     );
+
+    group('D47: the dark bar asks before it drops a product being edited', () {
+      final question = find.text(CatalogStrings.leaveProductFormQuestion);
+      final name = find.widgetWithText(TextFormField, CatalogStrings.nameLabel);
+
+      Future<void> editName(WidgetTester tester) async {
+        await openSecondPending(tester);
+        await tester.enterText(name, 'Ron corregido');
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openMenu(WidgetTester tester, String entry) async {
+        await tap(tester, find.byType(UserMenu));
+        await tap(tester, find.text(entry));
+      }
+
+      testWidgets('tapping the open Catálogo tab: "Volver" stays, "Salir sin '
+          'guardar" goes to the list', (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+
+        // Assert
+        expect(find.text('Ron corregido'), findsOneWidget);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+        await tap(tester, find.text(CatalogStrings.leaveProductFormConfirm));
+
+        // Assert
+        expectView(tester, chip: 'Por revisar · 3');
+        expect(inTable(find.text('Ron viejo')), findsOneWidget);
+      });
+
+      for (final entry in [
+        AppStrings.manageUsers,
+        AppStrings.printerSettings,
+        AppStrings.storeData,
+        AppStrings.backup,
+      ]) {
+        testWidgets('"$entry" in the user menu, from another tab too', (
+          tester,
+        ) async {
+          // Arrange
+          await editName(tester);
+          await tap(tester, find.text(AppStrings.tabCash));
+
+          // Act
+          await openMenu(tester, entry);
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+          await tap(tester, find.text(AppStrings.tabCatalog));
+          expect(find.text('Ron corregido'), findsOneWidget);
+        });
+      }
+
+      testWidgets("the copies' warning", (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        tester
+            .widget<BackupStatusEntry>(find.byType(BackupStatusEntry))
+            .onOpen!();
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('"Cambiar usuario": "Volver" keeps her signed in', (
+        tester,
+      ) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await openMenu(tester, AppStrings.switchUser);
+
+        // Assert
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+        expect(admin.isSignedIn, isTrue);
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('another tab keeps it, so it does not ask', (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCash));
+        expect(question, findsNothing);
+        await tap(tester, find.text(AppStrings.tabCatalog));
+
+        // Assert
+        expect(question, findsNothing);
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('with nothing changed, nothing asks', (tester) async {
+        // Arrange
+        await openSecondPending(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+
+        // Assert
+        expect(question, findsNothing);
+        expectView(tester, chip: 'Por revisar · 3');
+      });
+    });
   });
 }
 

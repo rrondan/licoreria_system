@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
@@ -84,6 +85,8 @@ import 'package:licoreria_system/features/users/presentation/pages/users_page.da
 /// [CurrentUser] and the [StorePresence], and `getIt` is not called from here
 /// (ADR-0005 rule 5): `main()` resolves them and passes them in.
 GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
+  final leaveQuestions = LeaveQuestions();
+
   Widget restricted(Permission permission, Widget page) =>
       currentUser.can(permission) ? page : const NeedsAdministratorScreen();
 
@@ -131,16 +134,25 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(
           navigationShell: navigationShell,
+          leaveQuestions: leaveQuestions,
           backupStatus: BackupStatusEntry(
             onOpen: currentUser.can(Permission.manageBackups)
-                ? () => context.go('/backup')
+                ? () async {
+                    if (!await leaveQuestions.mayReplace(AppShell.catalogTab)) {
+                      return;
+                    }
+                    if (context.mounted) context.go('/backup');
+                  }
                 : null,
           ),
           printStatus: const PrintStatusEntry(),
           cashStatus: CashStatusEntry(
             offersToOpen: state.uri.toString() != setupEndLocation,
           ),
-          userMenu: UserMenu(currentUser: currentUser),
+          userMenu: UserMenu(
+            currentUser: currentUser,
+            leaveQuestions: leaveQuestions,
+          ),
         ),
         branches: [
           StatefulShellBranch(
@@ -274,7 +286,7 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
               // with the administrator's PIN (BR-115), and the page shows her
               // only the authorization panel until then (BR-110). The page
               // creates its bloc, so "Cambiar usuario", which leaves the
-              // shell, discards the purchase being written.
+              // shell, discards the purchase being written once she says so.
               GoRoute(
                 path: '/purchases',
                 builder: (context, state) => const PurchasePage(),

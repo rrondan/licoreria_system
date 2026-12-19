@@ -10,6 +10,7 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/search_query.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/purchases/constants/purchases_strings.dart';
@@ -20,7 +21,8 @@ import 'package:licoreria_system/features/purchases/presentation/widgets/widgets
 /// each product's cost.
 ///
 /// The bloc is the page's own, created here: "Cambiar usuario" leaves the
-/// shell, and the purchase being written goes with it (BR-115). Leaving for
+/// shell, and the purchase being written goes with it, once she says so
+/// (BR-115). Leaving for
 /// another tab keeps it, since the shell keeps the tab built.
 class PurchasePage extends StatelessWidget {
   const PurchasePage({super.key});
@@ -92,7 +94,7 @@ class _Writing extends StatefulWidget {
   State<_Writing> createState() => _WritingState();
 }
 
-class _WritingState extends State<_Writing> {
+class _WritingState extends State<_Writing> with AsksBeforeLeaving {
   late final _search = TextEditingController(text: widget.state.query);
   late final _searchFocus = FocusNode(onKeyEvent: _onSearchKey);
   late final AppLifecycleListener _exit;
@@ -162,24 +164,23 @@ class _WritingState extends State<_Writing> {
   }
 
   Future<void> _discard() async {
-    if (!await _mayLose()) return;
+    if (!await mayLeave()) return;
     if (mounted) _bloc.add(const PurchaseEvent.discarded());
   }
 
-  /// Closing the program loses the purchase, as discarding it does, so it asks
-  /// the same. Also from another tab: the shell keeps this one built.
-  ///
-  /// While it records there is nothing to ask: the window stays for the moment
-  /// it takes, and then shows the summary or why it was refused.
-  Future<AppExitResponse> _onExitRequested() async {
-    final mayClose = !widget.state.recording && await _mayLose();
-    return mayClose ? AppExitResponse.exit : AppExitResponse.cancel;
-  }
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
 
-  /// Whether the purchase may be lost: asks when it has a line. A second close
-  /// while it asks leaves the question as it is.
-  Future<bool> _mayLose() async {
-    if (_isAsking) return false;
+  /// Whether the purchase may be lost: asks when it has a line. Closing the
+  /// program and "Cambiar usuario" lose it, as discarding it does, so they ask
+  /// the same (BR-115). Also from another tab: the shell keeps this one built.
+  /// A second request while it asks leaves the question as it is.
+  ///
+  /// While it records there is nothing to ask: everything stays for the moment
+  /// it takes, and then shows the summary or why it was refused.
+  @override
+  Future<bool> mayLeave() async {
+    if (_isAsking || widget.state.recording) return false;
     final lines = widget.state.lines.length;
     if (lines == 0) return true;
     _isAsking = true;

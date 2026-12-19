@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
 
 import '../../support/user_fixtures.dart';
@@ -27,7 +28,14 @@ void main() {
         GoRoute(
           path: '/',
           builder: (_, _) => Scaffold(
-            appBar: AppBar(actions: [UserMenu(currentUser: currentUser)]),
+            appBar: AppBar(
+              actions: [
+                UserMenu(
+                  currentUser: currentUser,
+                  leaveQuestions: LeaveQuestions(),
+                ),
+              ],
+            ),
           ),
         ),
         GoRoute(
