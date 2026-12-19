@@ -30,12 +30,14 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
@@ -450,6 +452,17 @@ void _purchaseTests() {
             SaveProductUseCase(repository, currentUser),
           ),
         )
+        ..registerFactory(
+          () => QuickAddBloc(
+            repository,
+            QuickAddProductUseCase(
+              repository,
+              SaveProductUseCase(repository, currentUser),
+              currentUser,
+            ),
+            SetProductActiveUseCase(repository, currentUser),
+          ),
+        )
         ..registerFactory(() => SaleBloc(sales, recordSale))
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
@@ -481,6 +494,7 @@ void _purchaseTests() {
       await getIt.unregister<CashSessionBloc>();
       await getIt.unregister<SignInBloc>();
       await getIt.unregister<SaleBloc>();
+      await getIt.unregister<QuickAddBloc>();
       await getIt.unregister<PurchaseBloc>();
       await getIt.unregister<SuppliersBloc>();
       router.dispose();
@@ -861,6 +875,36 @@ void _purchaseTests() {
           isTrue,
         );
         expect(saleFieldHasFocus(tester), isFalse);
+      }, variant: onWindows);
+
+      testWidgets('BR-93: tapping "Venta" over quick add goes back to the sale '
+          'with its cart, and it can charge', (tester) async {
+        // Arrange — a product in the cart, and quick add for an unknown code.
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+        await scan(tester, '9990000000110');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(QuickAddPage), findsOneWidget);
+
+        // Act
+        await click(tester, find.text(AppStrings.tabSale));
+
+        // Assert — the sale, its cart, and the field ready for the next scan.
+        expect(find.byType(QuickAddPage), findsNothing);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(saleFieldHasFocus(tester), isTrue);
+        await scan(tester, '7750182000123');
+
+        // Act
+        await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(
+          find.widgetWithText(Dialog, SalesStrings.checkoutTitle),
+          findsOneWidget,
+        );
       }, variant: onWindows);
 
       testWidgets('does not ask with an empty cart', (tester) async {

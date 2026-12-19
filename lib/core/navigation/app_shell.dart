@@ -52,10 +52,20 @@ class AppShell extends StatelessWidget {
 
   /// Tapping the open tab again goes back to its first screen, which drops the
   /// one over it: that one is asked first (D47.2).
+  ///
+  /// A screen pushed over it, as quick add over a sale, is popped: `go` would
+  /// take it away without an answer to whoever pushed it, and the sale would
+  /// wait for it for good, unable to charge.
   Future<void> _openTab(BuildContext context, int index) async {
     final isOpen = index == navigationShell.currentIndex;
     if (isOpen && !await leaveQuestions.mayReplace(index)) return;
     if (!context.mounted) return;
+    final router = GoRouter.of(context);
+    if (isOpen &&
+        router.routerDelegate.currentConfiguration.last
+            is ImperativeRouteMatch) {
+      router.pop();
+    }
     navigationShell.goBranch(index, initialLocation: isOpen);
   }
 
