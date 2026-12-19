@@ -353,6 +353,57 @@ void main() {
     );
 
     blocTest<ProductFormBloc, ProductFormState>(
+      'should save back a packaging that quick add reactivated while the form '
+      'was open',
+      build: build,
+      setUp: () {
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) async {
+        await open(bloc);
+        // The sale scans p2's code twice: quick add brings it back, and the
+        // form is still open in the Catálogo tab.
+        catalog.add([entry]);
+        await Future<void>.delayed(Duration.zero);
+        bloc
+          ..add(const ProductFormEvent.nameChanged('Otro nombre'))
+          ..add(const ProductFormEvent.submitted());
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      },
+      verify: (bloc) {
+        final params =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        expect(params.packagings, entry.packagings);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should keep the price she typed, and the flag quick add changed, on '
+      'the same packaging',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            stored.packagings[1].copyWith(price: 999, updatedAt: 5),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        catalog.add([entry]);
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        expect(p(bloc, 'p2').price, 999);
+        expect(p(bloc, 'p2').isActive, isTrue);
+        expect(bloc.state.hasUnsavedChanges, isTrue);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
       'D46.2, INV-01: setting the default aside should hand it to the active '
       'packaging of smallest factor, in the draft',
       build: build,
@@ -583,6 +634,56 @@ void main() {
         ]),
         isFalse,
       );
+    });
+
+    test('should be false when only the store changed: quick add reactivated '
+        'a packaging and a sale moved the stock', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      bloc.add(const ProductFormEvent.opened('prod-1'));
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([
+        entry.copyWith(
+          packagings: [
+            entry.packagings[0],
+            entry.packagings[1].copyWith(isActive: false),
+          ],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([
+        entry.copyWith(
+          product: entry.product.copyWith(
+            currentStock: entry.product.currentStock - 1,
+          ),
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.hasUnsavedChanges, isFalse);
+    });
+
+    test('should be false after saving a new packaging that the stream then '
+        'lists in another place', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      final sixPack = buildPackaging(
+        id: 'p3',
+        factor: 6,
+        isDefault: false,
+        barcode: null,
+      );
+      await after(bloc, [
+        ProductFormEvent.packagingSaved(sixPack, const []),
+        const ProductFormEvent.submitted(),
+      ]);
+      // Drafted last, listed by factor.
+      catalog.add([
+        entry.copyWith(
+          packagings: [entry.packagings[0], sixPack, entry.packagings[1]],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.hasUnsavedChanges, isFalse);
     });
 
     test('should be false again after a save', () async {

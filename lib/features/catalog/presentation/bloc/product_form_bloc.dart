@@ -39,8 +39,10 @@ part 'product_form_state.dart';
 ///
 /// The state keeps what the form loaded, so the page can ask before leaving
 /// drops the draft ([ProductFormReady.hasUnsavedChanges]). Once seeded, the
-/// catalog stream refreshes only the returnable products the dialog offers:
-/// every packaging field is hers until she saves.
+/// catalog stream refreshes the returnable products the dialog offers and the
+/// packagings she has not touched: the form stays open in its tab while a
+/// sale is made, and quick add can reactivate one of them there. What she
+/// changed is hers until she saves.
 @injectable
 class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
   ProductFormBloc(this._repository, this._saveProduct)
@@ -137,34 +139,70 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
         if (entry.product.isReturnable) entry.product,
     ];
 
+    final match = event.products
+        .where((entry) => entry.product.id == _productId)
+        .firstOrNull;
     final current = state;
 
     if (!_seeded) {
-      final match = event.products
-          .where((entry) => entry.product.id == _productId)
-          .toList();
-      if (match.isEmpty) return;
+      if (match == null) return;
       _seeded = true;
       emit(
         ProductFormState.ready(
-          product: match.single.product,
-          packagings: match.single.packagings,
+          product: match.product,
+          packagings: match.packagings,
           returnableLinksByPackagingId: _storedLinks,
           returnableProducts: returnableProducts,
           categories: _latestCategories,
-          stored: match.single,
+          stored: match,
           storedLinks: _storedLinks,
         ),
       );
       return;
     }
 
-    // Nothing in the draft is taken from the stream any more: since D45.3 no
-    // packaging field is written before "Guardar", so a new emission has
-    // nothing of hers to report, and taking it would clobber an unsaved edit.
-    if (current is ProductFormReady) {
+    if (current is! ProductFormReady) return;
+    final stored = current.stored;
+    if (match == null || stored == null) {
       emit(current.copyWith(returnableProducts: returnableProducts));
+      return;
     }
+
+    // `saveProduct` writes every packaging of the draft back whole, so one
+    // left as the form opened would undo what quick add stored since. Only
+    // [stored]'s packagings move: its product does not, because a sale changes
+    // the stock and leaving would then ask about a change she did not make.
+    final before = {for (final p in stored.packagings) p.id: p};
+    final now = {for (final p in match.packagings) p.id: p};
+    emit(
+      current.copyWith(
+        returnableProducts: returnableProducts,
+        packagings: [
+          for (final draft in current.packagings)
+            _refreshed(draft, before: before[draft.id], now: now[draft.id]),
+        ],
+        stored: stored.copyWith(packagings: match.packagings),
+      ),
+    );
+  }
+
+  /// [draft] after the stream reports its row as [now], when it was [before].
+  ///
+  /// Untouched, it is the row. Changed, it stays hers, but for an active flag
+  /// she did not switch: that is the one field written outside this form, and
+  /// her new price must not set aside again what quick add brought back.
+  static Packaging _refreshed(
+    Packaging draft, {
+    required Packaging? before,
+    required Packaging? now,
+  }) {
+    if (before == null || now == null) return draft;
+    if (draft.copyWith(updatedAt: 0) == before.copyWith(updatedAt: 0)) {
+      return now;
+    }
+    return draft.isActive == before.isActive
+        ? draft.copyWith(isActive: now.isActive)
+        : draft;
   }
 
   void _onNameChanged(

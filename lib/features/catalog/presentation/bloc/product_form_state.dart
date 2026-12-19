@@ -50,7 +50,8 @@ sealed class ProductFormState with _$ProductFormState {
   ///
   /// A packaging the dialog returned unchanged does not count: the dialog
   /// stamps its `updatedAt` on every return, and gives a packaging with no
-  /// links an empty list where the stored map has no entry.
+  /// links an empty list where the stored map has no entry. Nor does the order:
+  /// the draft keeps a new packaging last, and the catalog lists by factor.
   bool get hasUnsavedChanges {
     final ready = this;
     if (ready is! ProductFormReady) return false;
@@ -66,9 +67,10 @@ sealed class ProductFormState with _$ProductFormState {
 
   static const _equality = DeepCollectionEquality();
 
-  static List<Packaging> _unstamped(List<Packaging> packagings) => [
-    for (final packaging in packagings) packaging.copyWith(updatedAt: 0),
-  ];
+  static Map<String, Packaging> _unstamped(List<Packaging> packagings) => {
+    for (final packaging in packagings)
+      packaging.id: packaging.copyWith(updatedAt: 0),
+  };
 
   static bool _sameLinks(
     Map<String, List<PackagingReturnable>> draft,
