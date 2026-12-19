@@ -27,6 +27,13 @@ sealed class ProductFormState with _$ProductFormState {
     /// it between consecutive states the same way `QuickAddBloc.saveToken`
     /// does.
     @Default(0) int saveToken,
+
+    /// What the form loaded, or last saved: what leaving would go back to.
+    /// `null` only in a state built by hand, which then has nothing to lose.
+    ProductWithPackagings? stored,
+
+    /// The returnable links [stored] had, by packaging id.
+    @Default({}) Map<String, List<PackagingReturnable>> storedLinks,
   }) = ProductFormReady;
 
   /// The form could not load what it needs to be safe to edit — today, the
@@ -37,6 +44,49 @@ sealed class ProductFormState with _$ProductFormState {
       ProductFormFailure;
 
   const ProductFormState._();
+
+  /// Whether leaving now drops something she changed (D45.3): a field of the
+  /// product, a packaging, or its returnable links.
+  ///
+  /// A packaging the dialog returned unchanged does not count: the dialog
+  /// stamps its `updatedAt` on every return, and gives a packaging with no
+  /// links an empty list where the stored map has no entry. Nor does the order:
+  /// the draft keeps a new packaging last, and the catalog lists by factor.
+  bool get hasUnsavedChanges {
+    final ready = this;
+    if (ready is! ProductFormReady) return false;
+    final stored = ready.stored;
+    if (stored == null) return false;
+    return ready.product != stored.product ||
+        !_equality.equals(
+          _unstamped(ready.packagings),
+          _unstamped(stored.packagings),
+        ) ||
+        !_sameLinks(ready.returnableLinksByPackagingId, ready.storedLinks);
+  }
+
+  static const _equality = DeepCollectionEquality();
+
+  static Map<String, Packaging> _unstamped(List<Packaging> packagings) => {
+    for (final packaging in packagings)
+      packaging.id: packaging.copyWith(updatedAt: 0),
+  };
+
+  static bool _sameLinks(
+    Map<String, List<PackagingReturnable>> draft,
+    Map<String, List<PackagingReturnable>> stored,
+  ) {
+    Map<String, List<PackagingReturnable>> nonEmpty(
+      Map<String, List<PackagingReturnable>> links,
+    ) => {
+      for (final entry in links.entries)
+        if (entry.value.isNotEmpty) entry.key: entry.value,
+    };
+    final a = nonEmpty(draft);
+    final b = nonEmpty(stored);
+    return a.length == b.length &&
+        a.entries.every((entry) => _equality.equals(entry.value, b[entry.key]));
+  }
 
   /// The packaging INV-02 requires and this form will not let her remove or
   /// re-factor — first in the list and marked base, per the 2026-08-16

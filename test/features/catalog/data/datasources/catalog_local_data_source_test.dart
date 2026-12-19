@@ -1083,6 +1083,142 @@ void main() {
       expect(await db.select(db.packagingReturnablesTable).get(), isEmpty);
     });
 
+    test('D46.4, INV-01: should move the default to a packaging of smaller '
+        'factor', () async {
+      // Arrange — the crate is the default. The draft is ordered by factor,
+      // so the unit, which takes the default, is written before the crate
+      // gives it up.
+      final product = buildProduct(id: 'prod-1');
+      final unit = buildPackaging(id: 'pack-unit', isDefault: false);
+      final crate = buildPackaging(
+        id: 'pack-crate',
+        name: 'Jaba x12',
+        factor: 12,
+        barcode: null,
+        price: 4200,
+        isDefault: true,
+      );
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [unit, crate],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final entry = await dataSource.saveProduct(
+        product: product,
+        isNew: false,
+        packagings: [
+          unit.copyWith(isDefault: true),
+          crate.copyWith(isDefault: false),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      final defaults = {for (final p in entry.packagings) p.id: p.isDefault};
+      expect(defaults, {'pack-unit': true, 'pack-crate': false});
+    });
+
+    test('INV-03: should give a packaging the factor of one switched off in '
+        'the same save', () async {
+      // Arrange — the pack is written before the six-pack it takes the factor
+      // from, because the draft keeps the order it was loaded in.
+      final product = buildProduct(id: 'prod-1');
+      final unit = buildPackaging(id: 'pack-unit');
+      final pack = buildPackaging(
+        id: 'pack-four',
+        name: 'Pack x4',
+        factor: 4,
+        barcode: null,
+        price: 1500,
+        isDefault: false,
+      );
+      final sixPack = buildPackaging(
+        id: 'pack-six',
+        name: 'Six-pack',
+        factor: 6,
+        barcode: null,
+        price: 2200,
+        isDefault: false,
+      );
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [unit, pack, sixPack],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final entry = await dataSource.saveProduct(
+        product: product,
+        isNew: false,
+        packagings: [
+          unit,
+          pack.copyWith(name: 'Pack x6', factor: 6),
+          sixPack.copyWith(isActive: false),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      final saved = {
+        for (final p in entry.packagings) p.id: (p.factor, p.isActive),
+      };
+      expect(saved, {
+        'pack-unit': (1, true),
+        'pack-four': (6, true),
+        'pack-six': (6, false),
+      });
+    });
+
+    test('INV-03: should swap which of two packagings of the same factor is '
+        'active', () async {
+      // Arrange — two six-packs, one set aside when the other replaced it.
+      final product = buildProduct(id: 'prod-1');
+      final unit = buildPackaging(id: 'pack-unit');
+      final old = buildPackaging(
+        id: 'pack-old',
+        name: 'Six-pack',
+        factor: 6,
+        barcode: null,
+        price: 2200,
+        isDefault: false,
+        isActive: false,
+      );
+      final current = buildPackaging(
+        id: 'pack-new',
+        name: 'Six-pack lata',
+        factor: 6,
+        barcode: null,
+        price: 2300,
+        isDefault: false,
+      );
+      await dataSource.saveProduct(
+        product: product,
+        isNew: true,
+        packagings: [unit, old, current],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Act
+      final entry = await dataSource.saveProduct(
+        product: product,
+        isNew: false,
+        packagings: [
+          unit,
+          old.copyWith(isActive: true),
+          current.copyWith(isActive: false),
+        ],
+        returnableLinksByPackagingId: const {},
+      );
+
+      // Assert
+      final active = {for (final p in entry.packagings) p.id: p.isActive};
+      expect(active, {'pack-unit': true, 'pack-old': true, 'pack-new': false});
+    });
+
     test('ADR-0029: rolls back the outbox row together with the entity it '
         'describes when the transaction fails', () async {
       // Arrange — the second packaging violates INV-03 (same active factor
@@ -1272,6 +1408,37 @@ void main() {
       expect(p1.isActive, isFalse);
       expect(p1.isDefault, isFalse);
       expect(p2.isDefault, isTrue);
+    });
+
+    test('ADR-0029: writes an outbox row for the packaging promoted to '
+        'default, as well as for the one set aside', () async {
+      // Arrange
+      await db.into(db.productsTable).insert(buildProduct().toInsertable());
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(id: 'p1', factor: 1, isDefault: true).toInsertable(),
+          );
+      await db
+          .into(db.packagingsTable)
+          .insert(
+            buildPackaging(
+              id: 'p2',
+              factor: 12,
+              barcode: null,
+              isDefault: false,
+            ).toInsertable(),
+          );
+
+      // Act
+      await dataSource.setPackagingActive('p1', isActive: false);
+
+      // Assert
+      final outbox = await db.select(db.syncOutboxTable).get();
+      expect(outbox.map((row) => (row.entity, row.entityId)), [
+        ('packagings', 'p1'),
+        ('packagings', 'p2'),
+      ]);
     });
 
     test('reactivating a packaging does not restore its former default '

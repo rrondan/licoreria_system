@@ -10,8 +10,8 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_retu
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/packaging_default_rule.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
-import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 
 part 'product_form_bloc.freezed.dart';
 part 'product_form_event.dart';
@@ -28,29 +28,24 @@ part 'product_form_state.dart';
 /// orphaned packagings in the database. `SaveProductUseCase.call` is the one
 /// transaction that commits it all.
 ///
-/// The one exception, and why it is one: a **stored** packaging's active flag.
-/// When the packaging dialog comes back with that flag changed,
-/// [ProductFormPackagingSaved] calls the repository **immediately**, the same
-/// as deactivating the product itself from the catalog — reversible,
-/// single-field, and it needs INV-01's live promotion query, which only the
-/// repository can run against what is actually in the database right now.
-/// The dialog's other fields still wait for [ProductFormSubmitted]. A
-/// packaging that exists only in the draft has no row to toggle, so its flag
-/// is drafted like any other field.
+/// **A stored packaging's active flag is drafted too**, since 2026-12-18
+/// (D45.3, decided by the owner on the audit of #45). Until then it went to
+/// the repository as soon as the packaging dialog closed, because INV-01's
+/// promotion of another default was a query only the repository ran, and
+/// leaving the form without "Guardar" kept that one change. The promotion is
+/// now [PackagingDefaultRule], read here against the draft and by the
+/// repository against the rows, so the table shows the new default before she
+/// saves (D46.2) and nothing at all is written until she does.
 ///
-/// **The BLoC does not predict the promotion locally** — an earlier version
-/// did, duplicating the rule, corrected 2026-08-16. The draft picks up what
-/// the datasource decided from the next `watchCatalog` emission, reconciled
-/// in `_onCatalogUpdated`: the active flags always, the default only when
-/// the server moved it and she has not picked one of her own (PR #3 review
-/// B2 — reconciling every default lost a choice made in the same dialog).
-///
-/// One event decides both halves, so a dialog result reaches the draft and
-/// the repository in one known order that `bloc_test` can see (PR #3 review
-/// S2); the page only forwards the result.
+/// The state keeps what the form loaded, so the page can ask before leaving
+/// drops the draft ([ProductFormReady.hasUnsavedChanges]). Once seeded, the
+/// catalog stream refreshes the returnable products the dialog offers and the
+/// packagings she has not touched: the form stays open in its tab while a
+/// sale is made, and quick add can reactivate one of them there. What she
+/// changed is hers until she saves.
 @injectable
 class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
-  ProductFormBloc(this._repository, this._saveProduct, this._setPackagingActive)
+  ProductFormBloc(this._repository, this._saveProduct)
     : super(const ProductFormState.loading()) {
     on<ProductFormOpened>(_onOpened);
     on<ProductFormCatalogUpdated>(_onCatalogUpdated);
@@ -69,7 +64,6 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
 
   final CatalogRepository _repository;
   final SaveProductUseCase _saveProduct;
-  final SetPackagingActiveUseCase _setPackagingActive;
 
   StreamSubscription<List<ProductWithPackagings>>? _catalogSubscription;
   StreamSubscription<List<Category>>? _categoriesSubscription;
@@ -77,14 +71,6 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
   bool _seeded = false;
   List<Category> _latestCategories = const [];
   Map<String, List<PackagingReturnable>> _storedLinks = const {};
-
-  /// The packagings the database has for this product, as of the last
-  /// catalog emission: the ones whose active flag the repository can change.
-  Set<String> _storedPackagingIds = const {};
-
-  /// The database's default packaging as of the last catalog emission, so a
-  /// new emission can tell whether the server moved it.
-  String? _storedDefaultId;
 
   Future<void> _onOpened(
     ProductFormOpened event,
@@ -153,95 +139,70 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
         if (entry.product.isReturnable) entry.product,
     ];
 
+    final match = event.products
+        .where((entry) => entry.product.id == _productId)
+        .firstOrNull;
     final current = state;
 
     if (!_seeded) {
-      final match = event.products
-          .where((entry) => entry.product.id == _productId)
-          .toList();
-      if (match.isEmpty) return;
+      if (match == null) return;
       _seeded = true;
-      _remember(match.single.packagings);
       emit(
         ProductFormState.ready(
-          product: match.single.product,
-          packagings: match.single.packagings,
+          product: match.product,
+          packagings: match.packagings,
           returnableLinksByPackagingId: _storedLinks,
           returnableProducts: returnableProducts,
           categories: _latestCategories,
+          stored: match,
+          storedLinks: _storedLinks,
         ),
       );
       return;
     }
 
     if (current is! ProductFormReady) return;
-    // Only what an immediate action can change is reconciled from the
-    // stream; everything else stays what the draft has, so an unsaved edit is
-    // never clobbered by an unrelated write elsewhere. The active flags are
-    // the repository's alone, so they are always taken. The default is
-    // drafted too, so it is taken only when the server moved it (INV-01's
-    // promotion) and she has not picked one of her own (PR #3 review B2).
-    final fresh = event.products
-        .where((entry) => entry.product.id == current.product.id)
-        .toList();
-    if (fresh.isEmpty) return;
-    final freshById = {for (final p in fresh.single.packagings) p.id: p};
-    final previousDefaultId = _storedDefaultId;
-    _remember(fresh.single.packagings);
+    final stored = current.stored;
+    if (match == null || stored == null) {
+      emit(current.copyWith(returnableProducts: returnableProducts));
+      return;
+    }
 
-    final withServerFlags = [
-      for (final packaging in current.packagings)
-        if (freshById[packaging.id] case final serverPackaging?)
-          packaging.copyWith(isActive: serverPackaging.isActive)
-        else
-          packaging,
-    ];
-
+    // `saveProduct` writes every packaging of the draft back whole, so one
+    // left as the form opened would undo what quick add stored since. Only
+    // [stored]'s packagings move: its product does not, because a sale changes
+    // the stock and leaving would then ask about a change she did not make.
+    final before = {for (final p in stored.packagings) p.id: p};
+    final now = {for (final p in match.packagings) p.id: p};
     emit(
       current.copyWith(
         returnableProducts: returnableProducts,
-        packagings: _reconcileDefault(
-          withServerFlags,
-          previousDefaultId: previousDefaultId,
-        ),
+        packagings: [
+          for (final draft in current.packagings)
+            _refreshed(draft, before: before[draft.id], now: now[draft.id]),
+        ],
+        stored: stored.copyWith(packagings: match.packagings),
       ),
     );
   }
 
-  void _remember(List<Packaging> stored) {
-    _storedPackagingIds = {for (final p in stored) p.id};
-    _storedDefaultId = stored
-        .where((p) => p.isActive && p.isDefault)
-        .firstOrNull
-        ?.id;
-  }
-
-  /// Keeps her default when it is still a choice the draft can save, and
-  /// otherwise takes the server's.
+  /// [draft] after the stream reports its row as [now], when it was [before].
   ///
-  /// Hers wins when the server has not moved its default since
-  /// [previousDefaultId], or when she picked a different one herself: either
-  /// way, the server is not reporting a decision she has not seen. It loses
-  /// when it is no longer active — INV-01 needs an active default — or when
-  /// there is none, which is what deactivating the default leaves behind
-  /// until the repository promotes a sibling.
-  List<Packaging> _reconcileDefault(
-    List<Packaging> draft, {
-    required String? previousDefaultId,
+  /// Untouched, it is the row. Changed, it stays hers, but for an active flag
+  /// she did not switch: that is the one field written outside this form, and
+  /// her new price must not set aside again what quick add brought back.
+  static Packaging _refreshed(
+    Packaging draft, {
+    required Packaging? before,
+    required Packaging? now,
   }) {
-    final draftDefault = draft
-        .where((p) => p.isActive && p.isDefault)
-        .firstOrNull;
-    final serverMoved = _storedDefaultId != previousDefaultId;
-    final pickedHerself =
-        draftDefault != null && draftDefault.id != previousDefaultId;
-    if (draftDefault != null && (!serverMoved || pickedHerself)) return draft;
-
-    final serverDefaultId = _storedDefaultId;
-    return [
-      for (final packaging in draft)
-        packaging.copyWith(isDefault: packaging.id == serverDefaultId),
-    ];
+    if (before == null || now == null) return draft;
+    if (draft.copyWith(updatedAt: 0) == before.copyWith(updatedAt: 0)) {
+      return now;
+    }
+    return draft.isActive == before.isActive
+        ? draft.copyWith(isActive: now.isActive)
+        : draft;
   }
 
   void _onNameChanged(
@@ -291,80 +252,57 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
   );
 
   /// Adds a new draft packaging or replaces an existing one by `id` — the
-  /// packaging dialog's result, whichever it was.
+  /// packaging dialog's result, whichever it was. Drafted whole, the active
+  /// flag too (D45.3).
   ///
-  /// Everything but a stored packaging's active flag goes into the draft and
-  /// waits for [ProductFormSubmitted]. That flag goes to the repository now,
-  /// and the draft keeps the old value until the stream reports the new one,
-  /// so a rejected change never shows as applied (see the class doc).
-  Future<void> _onPackagingSaved(
+  /// Setting the default aside, which the dialog does by switching it off,
+  /// hands the default to [PackagingDefaultRule.successor] in the draft, the
+  /// same as the repository does to the rows (D46.2).
+  void _onPackagingSaved(
     ProductFormPackagingSaved event,
     Emitter<ProductFormState> emit,
-  ) async {
-    final current = state;
-    if (current is! ProductFormReady) return;
+  ) {
     final incoming = event.packaging;
-    final previous = current.packagings
-        .where((p) => p.id == incoming.id)
-        .firstOrNull;
-    final storedFlagChanged =
-        previous != null &&
-        previous.isActive != incoming.isActive &&
-        _storedPackagingIds.contains(incoming.id);
-    final drafted = storedFlagChanged
-        ? incoming.copyWith(isActive: previous.isActive)
-        : incoming;
-
     _update(emit, (r) {
-      final packagings = [
+      final previous = r.packagings
+          .where((p) => p.id == incoming.id)
+          .firstOrNull;
+      var packagings = [
         // The default is a radio: picking one here un-picks the others, so
         // the draft never holds two and Guardar never meets INV-01's error
         // for a choice she made correctly.
         for (final packaging in r.packagings)
-          if (packaging.id == drafted.id)
-            drafted
-          else if (drafted.isDefault && packaging.isDefault)
+          if (packaging.id == incoming.id)
+            incoming
+          else if (incoming.isDefault && packaging.isDefault)
             packaging.copyWith(isDefault: false)
           else
             packaging,
-        if (previous == null) drafted,
+        if (previous == null) incoming,
       ];
+      final setAside =
+          previous != null &&
+          previous.isDefault &&
+          previous.isActive &&
+          !incoming.isActive;
+      if (setAside) {
+        final successor = PackagingDefaultRule.successor(packagings);
+        if (successor != null) {
+          packagings = [
+            for (final packaging in packagings)
+              packaging.id == successor.id
+                  ? packaging.copyWith(isDefault: true)
+                  : packaging,
+          ];
+        }
+      }
       final links = {...r.returnableLinksByPackagingId};
-      links[drafted.id] = event.returnableLinks;
+      links[incoming.id] = event.returnableLinks;
       return r.copyWith(
         packagings: packagings,
         returnableLinksByPackagingId: links,
       );
     });
-    if (!storedFlagChanged) return;
-
-    final result = await _setPackagingActive(
-      SetPackagingActiveParams(
-        packagingId: incoming.id,
-        isActive: incoming.isActive,
-      ),
-    );
-
-    // On success, nothing to patch here on purpose (2026-08-16 decision,
-    // which corrected an earlier version that duplicated INV-01's promotion
-    // rule locally). Whether a sibling was promoted is what the subscribed
-    // `watchCatalog` stream reports next, reconciled by `_onCatalogUpdated`.
-    if (result case Error(:final error)) {
-      // Read again: a catalog emission or a field edit may have landed during
-      // the await. A default she gave to a packaging that stayed inactive
-      // cannot be saved, so the stored one comes back.
-      final latest = state;
-      if (latest is! ProductFormReady) return;
-      emit(
-        latest.copyWith(
-          errorMessage: error.message,
-          packagings: _reconcileDefault(
-            latest.packagings,
-            previousDefaultId: _storedDefaultId,
-          ),
-        ),
-      );
-    }
   }
 
   Future<void> _onSubmitted(
@@ -444,8 +382,17 @@ class ProductFormBloc extends Bloc<ProductFormEvent, ProductFormState> {
 
     switch (result) {
       case Success():
+        // The draft is what is stored now, so leaving asks nothing.
         emit(
-          current.copyWith(isSaving: false, saveToken: current.saveToken + 1),
+          current.copyWith(
+            isSaving: false,
+            saveToken: current.saveToken + 1,
+            stored: ProductWithPackagings(
+              product: current.product,
+              packagings: current.packagings,
+            ),
+            storedLinks: current.returnableLinksByPackagingId,
+          ),
         );
       case Error(:final error):
         emit(current.copyWith(isSaving: false, errorMessage: error.message));

@@ -16,12 +16,7 @@ import 'package:licoreria_system/features/catalog/presentation/forms/catalog_fie
 /// Add or edit one packaging — a cancellable overlay over the product form
 /// (ADR-0013 rule 4), not a route: it does not change context, and its result
 /// is not persisted until the product form itself is saved (2026-08-16
-/// decision).
-///
-/// The one exception is the active switch of a stored packaging:
-/// `ProductFormBloc` applies a change to it at once, as the row action it
-/// replaced did, because the repository owns the INV-01 promotion that
-/// deactivating the default packaging triggers.
+/// decision), the active switch of a stored packaging included (ADR-0042).
 ///
 /// Returns `(Packaging, List<PackagingReturnable>)` via `Navigator.pop`, or
 /// `null` if cancelled.

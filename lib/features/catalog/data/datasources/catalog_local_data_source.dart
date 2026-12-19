@@ -16,6 +16,7 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_retu
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/packaging_default_rule.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/stock_exit_rules.dart';
 
 /// The catalog's only conversation with drift.
@@ -292,6 +293,42 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
       final existingPackagingIds = existingPackagingRows
           .map((row) => row.id)
           .toSet();
+
+      // D46.4: the default given up first. The rows below are written in the
+      // draft's order, which follows `factor`, and `idx_packaging_default` is
+      // checked on each one: moving the default from a crate to the unit
+      // wrote the unit as default while the crate still was, and the save was
+      // refused. Only a packaging the draft writes again is touched, so its
+      // outbox row is the one written below.
+      final givingUpDefault = [
+        for (final packaging in packagings)
+          if (!packaging.isDefault &&
+              existingPackagingIds.contains(packaging.id))
+            packaging.id,
+      ];
+      if (givingUpDefault.isNotEmpty) {
+        await (database.update(database.packagingsTable)..where(
+              (row) =>
+                  row.id.isIn(givingUpDefault) & row.isDefault.equals(true),
+            ))
+            .write(const PackagingsTableCompanion(isDefault: Value(false)));
+      }
+
+      // The same for the flag, and for `idx_packaging_factor` (INV-03): since
+      // D45.3 a packaging is switched off in this save, so another one can
+      // take its factor in the same draft and be written before it.
+      final switchedOff = [
+        for (final packaging in packagings)
+          if (!packaging.isActive &&
+              existingPackagingIds.contains(packaging.id))
+            packaging.id,
+      ];
+      if (switchedOff.isNotEmpty) {
+        await (database.update(database.packagingsTable)..where(
+              (row) => row.id.isIn(switchedOff) & row.isActive.equals(true),
+            ))
+            .write(const PackagingsTableCompanion(isActive: Value(false)));
+      }
 
       for (final packaging in packagings) {
         final packagingIsNew = !existingPackagingIds.contains(packaging.id);
@@ -674,36 +711,38 @@ class CatalogLocalDataSource extends BaseLocalDataSource {
         ),
       );
 
-      if (loseDefault) {
-        final candidate =
-            await (database.select(database.packagingsTable)
-                  ..where(
-                    (row) =>
-                        row.productId.equals(packaging.productId) &
-                        row.id.equals(packagingId).not() &
-                        row.isActive.equals(true) &
-                        row.deletedAt.isNull(),
-                  )
-                  ..orderBy([(row) => OrderingTerm(expression: row.factor)])
-                  ..limit(1))
-                .getSingleOrNull();
-        if (candidate != null) {
-          await (database.update(
-            database.packagingsTable,
-          )..where((row) => row.id.equals(candidate.id))).write(
-            PackagingsTableCompanion(
-              isDefault: const Value(true),
-              updatedAt: Value(now),
-            ),
-          );
-        }
-      }
-
       await _writeOutboxById(
         entity: 'packagings',
         entityId: packagingId,
         operation: 'update',
       );
+
+      if (loseDefault) {
+        // Read after the write above, so the packaging set aside is no
+        // longer a candidate. The rule is the one the product form's draft
+        // follows (D46.2).
+        final siblings = await (database.select(
+          database.packagingsTable,
+        )..where((row) => row.productId.equals(packaging.productId))).get();
+        final successor = PackagingDefaultRule.successor(siblings);
+        if (successor != null) {
+          await (database.update(
+            database.packagingsTable,
+          )..where((row) => row.id.equals(successor.id))).write(
+            PackagingsTableCompanion(
+              isDefault: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+          // Its own row: until 2026-12-18 only the packaging set aside had
+          // one, and a sync would never have learnt of the new default.
+          await _writeOutboxById(
+            entity: 'packagings',
+            entityId: successor.id,
+            operation: 'update',
+          );
+        }
+      }
     }, context: 'setPackagingActive');
   }
 

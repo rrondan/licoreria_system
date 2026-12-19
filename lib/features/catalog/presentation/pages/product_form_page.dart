@@ -1,4 +1,7 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
@@ -7,6 +10,7 @@ import 'package:licoreria_system/core/design_system/forms/validated_submit.dart'
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
+import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
@@ -53,8 +57,75 @@ class ProductFormPageBody extends StatefulWidget {
 /// them first and writes each error under its field (ADR-0039). What the
 /// BLoC reports that belongs to no field (an invariant, a failed save) stays
 /// in the notice at the top of the page, right under the Save button.
+///
+/// Leaving with something unsaved asks first (D45.3): by the back arrow, and
+/// by closing the program, as the purchase does (D35). Nothing is stored before
+/// "Guardar", so the answer covers every change.
 class _ProductFormPageBodyState extends State<ProductFormPageBody> {
   final _formKey = GlobalKey<FormState>();
+  late final AppLifecycleListener _exit;
+  bool _isAsking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    super.dispose();
+  }
+
+  /// While it saves there is nothing to ask: the window stays for the moment
+  /// it takes, and then the form has nothing left unsaved.
+  Future<AppExitResponse> _onExitRequested() async {
+    final state = context.read<ProductFormBloc>().state;
+    final saving = state is ProductFormReady && state.isSaving;
+    final mayClose = !saving && await _mayLeave();
+    return mayClose ? AppExitResponse.exit : AppExitResponse.cancel;
+  }
+
+  Future<void> _leave() async {
+    if (await _mayLeave() && mounted) context.go('/');
+  }
+
+  /// Whether the draft may be dropped: asks when it has a change. A second
+  /// request while it asks leaves the question as it is.
+  Future<bool> _mayLeave() async {
+    if (_isAsking) return false;
+    if (!context.read<ProductFormBloc>().state.hasUnsavedChanges) return true;
+    _isAsking = true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => DialogShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).pop(false),
+        },
+        child: AlertDialog(
+          content: const Text(
+            CatalogStrings.leaveProductFormQuestion,
+            style: AppTextStyles.body,
+          ),
+          actionsPadding: AppSpacing.paddingLg,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(CatalogStrings.leaveProductFormBack),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(CatalogStrings.leaveProductFormConfirm),
+            ),
+          ],
+        ),
+      ),
+    );
+    _isAsking = false;
+    return confirmed ?? false;
+  }
 
   void _save(ProductFormBloc bloc) {
     // No form built means nothing checked, so nothing is saved (PR #8 review,
@@ -83,8 +154,8 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
     );
     if (result == null) return;
-    // The BLoC decides what is drafted and what goes to the repository now
-    // (PR #3 review S2); the page only forwards the result.
+    // All of it is drafted (ADR-0042). What it changes in the other packagings
+    // is the BLoC's to decide; the page only forwards the result.
     bloc.add(ProductFormEvent.packagingSaved(result.$1, result.$2));
   }
 
@@ -163,110 +234,120 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
       },
       builder: (context, state) {
         final bloc = context.read<ProductFormBloc>();
-        return Scaffold(
-          appBar: AppBar(
-            leading: BackButton(onPressed: () => context.go('/')),
-            title: const Text(CatalogStrings.editProductTitle),
-            actions: [
-              // Saving commits, so it is the teja filled button, never a
-              // blue link (ADR-0037 semantic rule 3).
-              if (state is ProductFormReady)
-                Padding(
-                  padding: AppSpacing.horizontalPaddingLg,
-                  child: FilledButton(
-                    onPressed: state.isSaving ? null : () => _save(bloc),
-                    child: Text(
-                      state.isSaving
-                          ? CatalogStrings.loading
-                          : CatalogStrings.saveProduct,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          body: switch (state) {
-            ProductFormLoading() => const Center(
-              child: Text(CatalogStrings.loading),
-            ),
-            // Nothing to edit: a draft without its stored returnable links
-            // would delete them on save. Retry reads them again — the failure
-            // may be transient (PR #1 follow-up review); the back button is
-            // the other way out.
-            ProductFormFailure(:final message) => Padding(
-              padding: AppSpacing.pagePadding,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: CatalogNotice(
-                  message: message,
-                  isError: true,
-                  actionLabel: AppStrings.retry,
-                  onAction: () =>
-                      bloc.add(const ProductFormEvent.retryRequested()),
-                ),
-              ),
-            ),
-            // Two columns at 1366×768 (ADR-0038): what the product is on the
-            // left, in a fixed 360 px panel; what it is sold in on the right,
-            // where the table has the width its seven columns need.
-            ProductFormReady() => Padding(
-              padding: AppSpacing.pagePadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (state.errorMessage != null) ...[
-                    CatalogNotice(message: state.errorMessage!, isError: true),
-                    AppSpacing.verticalMd,
-                  ],
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: AppSpacing.formColumnWidth,
-                          child: Form(
-                            key: _formKey,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteractionIfError,
-                            child: _ProductFields(state: state),
-                          ),
-                        ),
-                        AppSpacing.horizontalLg,
-                        Expanded(
-                          child: ListView(
-                            children: [
-                              PackagingsTable(
-                                packagings: state.packagings,
-                                basePackagingId: state.basePackaging?.id,
-                                onAdd: () =>
-                                    _openPackagingDialog(context, state),
-                                onEdit: (packaging) => _openPackagingDialog(
-                                  context,
-                                  state,
-                                  existing: packaging,
-                                ),
-                              ),
-                              AppSpacing.verticalLg,
-                              ReturnableLinksPanel(
-                                packagings: state.packagings,
-                                linksByPackagingId:
-                                    state.returnableLinksByPackagingId,
-                                returnableProducts: state.returnableProducts,
-                                onAdd: (packaging) => _openPackagingDialog(
-                                  context,
-                                  state,
-                                  existing: packaging,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) async {
+            if (didPop) return;
+            await _leave();
           },
+          child: Scaffold(
+            appBar: AppBar(
+              leading: BackButton(onPressed: _leave),
+              title: const Text(CatalogStrings.editProductTitle),
+              actions: [
+                // Saving commits, so it is the teja filled button, never a
+                // blue link (ADR-0037 semantic rule 3).
+                if (state is ProductFormReady)
+                  Padding(
+                    padding: AppSpacing.horizontalPaddingLg,
+                    child: FilledButton(
+                      onPressed: state.isSaving ? null : () => _save(bloc),
+                      child: Text(
+                        state.isSaving
+                            ? CatalogStrings.loading
+                            : CatalogStrings.saveProduct,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            body: switch (state) {
+              ProductFormLoading() => const Center(
+                child: Text(CatalogStrings.loading),
+              ),
+              // Nothing to edit: a draft without its stored returnable links
+              // would delete them on save. Retry reads them again — the failure
+              // may be transient (PR #1 follow-up review); the back button is
+              // the other way out.
+              ProductFormFailure(:final message) => Padding(
+                padding: AppSpacing.pagePadding,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: CatalogNotice(
+                    message: message,
+                    isError: true,
+                    actionLabel: AppStrings.retry,
+                    onAction: () =>
+                        bloc.add(const ProductFormEvent.retryRequested()),
+                  ),
+                ),
+              ),
+              // Two columns at 1366×768 (ADR-0038): what the product is on the
+              // left, in a fixed 360 px panel; what it is sold in on the right,
+              // where the table has the width its seven columns need.
+              ProductFormReady() => Padding(
+                padding: AppSpacing.pagePadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (state.errorMessage != null) ...[
+                      CatalogNotice(
+                        message: state.errorMessage!,
+                        isError: true,
+                      ),
+                      AppSpacing.verticalMd,
+                    ],
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: AppSpacing.formColumnWidth,
+                            child: Form(
+                              key: _formKey,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteractionIfError,
+                              child: _ProductFields(state: state),
+                            ),
+                          ),
+                          AppSpacing.horizontalLg,
+                          Expanded(
+                            child: ListView(
+                              children: [
+                                PackagingsTable(
+                                  packagings: state.packagings,
+                                  basePackagingId: state.basePackaging?.id,
+                                  onAdd: () =>
+                                      _openPackagingDialog(context, state),
+                                  onEdit: (packaging) => _openPackagingDialog(
+                                    context,
+                                    state,
+                                    existing: packaging,
+                                  ),
+                                ),
+                                AppSpacing.verticalLg,
+                                ReturnableLinksPanel(
+                                  packagings: state.packagings,
+                                  linksByPackagingId:
+                                      state.returnableLinksByPackagingId,
+                                  returnableProducts: state.returnableProducts,
+                                  onAdd: (packaging) => _openPackagingDialog(
+                                    context,
+                                    state,
+                                    existing: packaging,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            },
+          ),
         );
       },
     );

@@ -251,6 +251,13 @@ abstract final class CatalogStrings {
 
   static const String editProductTitle = 'Editar producto';
 
+  /// Asked before leaving "Editar producto" drops what was not saved (D45.3):
+  /// by the back arrow, or by closing the program.
+  static const String leaveProductFormQuestion =
+      '¿Salir sin guardar? Se pierden los cambios de este producto.';
+  static const String leaveProductFormConfirm = 'Salir sin guardar';
+  static const String leaveProductFormBack = 'Volver';
+
   static const String nameLabel = 'Nombre';
 
   static const String categoryLabel = 'Categoría';

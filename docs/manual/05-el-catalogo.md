@@ -92,7 +92,8 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 ### Qué no se puede deshacer
 
-- **Si sales de «Editar producto» sin presionar «Guardar», lo que cambiaste se pierde sin aviso.** Eso incluye las presentaciones que guardaste con «Guardar presentación», menos una cosa: en una presentación que ya existía, activar o desactivar «Presentación activa» queda guardado en el momento en que presionas «Guardar presentación», aunque después no presiones «Guardar». Para deshacerlo, abre su fila, vuelve a cambiarlo y presiona «Guardar presentación». Si desactivaste la presentación por defecto, otra pasó a serlo, y volver a activarla no la devuelve: abre su fila, activa «Presentación activa», marca «Presentación por defecto», presiona «Guardar presentación» y después «Guardar».
+- **Nada de lo que cambias en «Editar producto» queda guardado hasta que presionas «Guardar»**: tampoco lo que guardaste con «Guardar presentación», ni activar o desactivar una presentación. Si sales antes con la flecha de atrás, o cierras el programa, sale «¿Salir sin guardar? Se pierden los cambios de este producto.». «Volver» te deja seguir donde estabas, y «Salir sin guardar» deja el producto como estaba.
+- **«Cambiar usuario», o presionar otra vez «Catálogo» arriba, sale sin esa pregunta**, y lo que cambiaste se pierde. Presiona «Guardar» antes.
 - Un precio nuevo vale para las ventas de ahora en adelante. Las ventas pasadas guardan el precio que tenían.
 
 ## Agregar o cambiar una presentación
@@ -119,7 +120,8 @@ Una presentación es una forma de vender o comprar el producto: «Unidad», «Si
 
 ### Qué no se puede deshacer
 
-- Una presentación no se borra. Si ya no la usas, desactiva «Presentación activa»: deja de ofrecerse y su historial se conserva.
+- Una presentación no se borra. Si ya no la usas, desactiva «Presentación activa» y presiona «Guardar presentación», y después «Guardar»: deja de ofrecerse y su historial se conserva.
+- Si desactivas la presentación por defecto, en ese momento la tabla pasa el punto de la columna «Por defecto» a otra: la activa de menos unidades. Si prefieres otra, abre su fila y marca «Presentación por defecto» antes de «Guardar». Volver a activar una presentación no la hace otra vez la de por defecto.
 - «Unidad», la presentación base, siempre está activa.
 
 ## Los envases de una presentación

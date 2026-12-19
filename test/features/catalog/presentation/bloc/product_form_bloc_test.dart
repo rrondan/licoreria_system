@@ -8,12 +8,10 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
-import 'package:licoreria_system/features/catalog/domain/usecases/set_packaging_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
-import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
@@ -27,7 +25,21 @@ void main() {
     product: buildProduct(id: 'prod-1'),
     packagings: [
       buildPackaging(id: 'p1', factor: 1, isDefault: true),
-      buildPackaging(id: 'p2', factor: 12, isDefault: false, barcode: null),
+      buildPackaging(
+        id: 'p2',
+        factor: 12,
+        isDefault: false,
+        barcode: '7750182001026',
+      ),
+    ],
+  );
+
+  // [entry] once quick add, finding p2 by its code, brought it back: the
+  // repository stamps the row it reactivates.
+  final reactivated = entry.copyWith(
+    packagings: [
+      entry.packagings[0],
+      entry.packagings[1].copyWith(updatedAt: 50),
     ],
   );
 
@@ -55,11 +67,7 @@ void main() {
         .thenAnswer((_) async => const Success([]));
   });
 
-  ProductFormBloc build() => ProductFormBloc(
-    repository,
-    saveProduct,
-    SetPackagingActiveUseCase(repository, signedInAdmin()),
-  );
+  ProductFormBloc build() => ProductFormBloc(repository, saveProduct);
 
   group('opened', () {
     blocTest<ProductFormBloc, ProductFormState>(
@@ -265,227 +273,445 @@ void main() {
     );
   });
 
-  group(
-    'packagingSaved — the active flag and the default, PR #3 review B2',
-    () {
-      late StreamController<List<ProductWithPackagings>> catalog;
+  group('packagingSaved — the active flag is drafted, D45.3 and D46.2', () {
+    late StreamController<List<ProductWithPackagings>> catalog;
 
-      // p2 starts inactive, so the dialog can bring it back.
-      final stored = buildEntry(
-        product: entry.product,
-        packagings: [
-          entry.packagings[0],
-          entry.packagings[1].copyWith(isActive: false),
-        ],
+    // p2 starts inactive, so the dialog can bring it back.
+    final stored = buildEntry(
+      product: entry.product,
+      packagings: [
+        entry.packagings[0],
+        entry.packagings[1].copyWith(isActive: false),
+      ],
+    );
+
+    // Both active, and the crate is the default.
+    final crateDefault = buildEntry(
+      product: entry.product,
+      packagings: [
+        entry.packagings[0].copyWith(isDefault: false),
+        entry.packagings[1].copyWith(isDefault: true),
+      ],
+    );
+
+    setUp(() {
+      catalog = StreamController<List<ProductWithPackagings>>();
+      when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+    });
+
+    tearDown(() => catalog.close());
+
+    Future<void> open(
+      ProductFormBloc bloc, [
+      ProductWithPackagings? opening,
+    ]) async {
+      bloc.add(const ProductFormEvent.opened('prod-1'));
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([opening ?? stored]);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    Packaging p(ProductFormBloc bloc, String id) =>
+        (bloc.state as ProductFormReady).packagings.firstWhere(
+          (packaging) => packaging.id == id,
+        );
+
+    void verifyNothingWritten() {
+      verifyNever(
+        () => repository.setPackagingActive(
+          any(),
+          isActive: any(named: 'isActive'),
+        ),
       );
+      verifyNever(() => saveProduct(any()));
+    }
 
-      setUp(() {
-        catalog = StreamController<List<ProductWithPackagings>>();
-        when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
-        when(
-          () => repository.setPackagingActive(
-            any(),
-            isActive: any(named: 'isActive'),
+    blocTest<ProductFormBloc, ProductFormState>(
+      'D45.3: should draft a stored packaging\'s new flag with the rest, and '
+      'write nothing',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            stored.packagings[1].copyWith(isActive: true, price: 999),
+            const [],
           ),
-        ).thenAnswer((_) async => const Success(null));
-      });
+        );
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        verifyNothingWritten();
+        expect(p(bloc, 'p2').price, 999);
+        expect(p(bloc, 'p2').isActive, isTrue);
+      },
+    );
 
-      tearDown(() => catalog.close());
+    blocTest<ProductFormBloc, ProductFormState>(
+      'D45.3: should keep an unsaved flag through a catalog emission',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            stored.packagings[1].copyWith(isActive: true),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        // Something else was written: the stored p2 is still inactive.
+        catalog.add([stored]);
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) => expect(p(bloc, 'p2').isActive, isTrue),
+    );
 
-      Future<void> open(ProductFormBloc bloc) async {
-        bloc.add(const ProductFormEvent.opened('prod-1'));
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should save back a packaging that quick add reactivated while the form '
+      'was open',
+      build: build,
+      setUp: () {
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) async {
+        await open(bloc);
+        // The sale scans p2's code twice: quick add brings it back, and the
+        // form is still open in the Catálogo tab.
+        catalog.add([reactivated]);
+        await Future<void>.delayed(Duration.zero);
+        bloc
+          ..add(const ProductFormEvent.nameChanged('Otro nombre'))
+          ..add(const ProductFormEvent.submitted());
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      },
+      verify: (bloc) {
+        final params =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        expect(params.packagings, reactivated.packagings);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should keep the price she typed, and the flag quick add changed, on '
+      'the same packaging',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            stored.packagings[1].copyWith(price: 999, updatedAt: 5),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        catalog.add([reactivated]);
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        expect(p(bloc, 'p2').price, 999);
+        expect(p(bloc, 'p2').isActive, isTrue);
+        expect(bloc.state.hasUnsavedChanges, isTrue);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'D46.2, INV-01: setting the default aside should hand it to the active '
+      'packaging of smallest factor, in the draft',
+      build: build,
+      act: (bloc) async {
+        await open(bloc, crateDefault);
+        // The dialog un-ticks the default when its switch goes off.
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            crateDefault.packagings[1].copyWith(
+              isActive: false,
+              isDefault: false,
+            ),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        verifyNothingWritten();
+        expect(p(bloc, 'p2').isActive, isFalse);
+        expect(p(bloc, 'p2').isDefault, isFalse);
+        expect(p(bloc, 'p1').isDefault, isTrue);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'D46.2, INV-01: should save the default it handed on, one active '
+      'default in all',
+      build: build,
+      setUp: () {
+        when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
+      },
+      act: (bloc) async {
+        await open(bloc, crateDefault);
+        bloc
+          ..add(
+            ProductFormEvent.packagingSaved(
+              crateDefault.packagings[1].copyWith(
+                isActive: false,
+                isDefault: false,
+              ),
+              const [],
+            ),
+          )
+          ..add(const ProductFormEvent.submitted());
+        // The save reads the linking packagings first, then saves.
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      },
+      verify: (_) {
+        final params =
+            verify(() => saveProduct(captureAny())).captured.single
+                as SaveProductParams;
+        final defaults = [
+          for (final packaging in params.packagings)
+            if (packaging.isActive && packaging.isDefault) packaging.id,
+        ];
+        expect(defaults, ['p1']);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should hand nothing on when the packaging set aside was not the '
+      'default',
+      build: build,
+      act: (bloc) async {
+        await open(bloc, entry);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            entry.packagings[1].copyWith(isActive: false),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        expect(p(bloc, 'p1').isDefault, isTrue);
+        expect(p(bloc, 'p2').isDefault, isFalse);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should keep the default she picked in the same dialog that '
+      'reactivates the packaging',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            stored.packagings[1].copyWith(isActive: true, isDefault: true),
+            const [],
+          ),
+        );
         await Future<void>.delayed(Duration.zero);
         catalog.add([stored]);
         await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        expect(p(bloc, 'p2').isActive, isTrue);
+        expect(p(bloc, 'p2').isDefault, isTrue);
+        expect(p(bloc, 'p1').isDefault, isFalse);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should keep her default through a catalog emission that moved nothing',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        bloc.add(
+          ProductFormEvent.packagingSaved(
+            buildPackaging(id: 'p3', factor: 6, barcode: null),
+            const [],
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        catalog.add([stored]);
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        // A radio: picking p3 un-picked p1, and the re-emission kept it so.
+        expect(p(bloc, 'p3').isDefault, isTrue);
+        expect(p(bloc, 'p1').isDefault, isFalse);
+      },
+    );
+
+    blocTest<ProductFormBloc, ProductFormState>(
+      'should draft the flag of a packaging the database does not have',
+      build: build,
+      act: (bloc) async {
+        await open(bloc);
+        final draftOnly = buildPackaging(
+          id: 'p3',
+          factor: 6,
+          isDefault: false,
+          barcode: null,
+        );
+        bloc
+          ..add(ProductFormEvent.packagingSaved(draftOnly, const []))
+          ..add(
+            ProductFormEvent.packagingSaved(
+              draftOnly.copyWith(isActive: false),
+              const [],
+            ),
+          );
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        verifyNothingWritten();
+        expect(p(bloc, 'p3').isActive, isFalse);
+      },
+    );
+  });
+
+  group('hasUnsavedChanges — D45.3', () {
+    late StreamController<List<ProductWithPackagings>> catalog;
+
+    setUp(() {
+      catalog = StreamController<List<ProductWithPackagings>>();
+      when(() => repository.watchCatalog()).thenAnswer((_) => catalog.stream);
+      when(() => saveProduct(any())).thenAnswer((_) async => Success(entry));
+    });
+
+    tearDown(() => catalog.close());
+
+    Future<void> open(ProductFormBloc bloc) async {
+      bloc.add(const ProductFormEvent.opened('prod-1'));
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([entry]);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    Future<bool> after(
+      ProductFormBloc bloc,
+      List<ProductFormEvent> events,
+    ) async {
+      await open(bloc);
+      events.forEach(bloc.add);
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
       }
+      return bloc.state.hasUnsavedChanges;
+    }
 
-      Packaging p(ProductFormBloc bloc, String id) =>
-          (bloc.state as ProductFormReady).packagings.firstWhere(
-            (packaging) => packaging.id == id,
-          );
+    test('should be false as the form opens', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      expect(await after(bloc, const []), isFalse);
+    });
 
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should send a stored packaging\'s new flag to the repository now, '
-        'and draft the rest',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          bloc.add(
+    test('should be true once a field of the product changes', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      expect(
+        await after(bloc, const [ProductFormEvent.nameChanged('Otro nombre')]),
+        isTrue,
+      );
+    });
+
+    test(
+      'should be true once a stored packaging\'s flag is switched',
+      () async {
+        final bloc = build();
+        addTearDown(bloc.close);
+        expect(
+          await after(bloc, [
             ProductFormEvent.packagingSaved(
-              stored.packagings[1].copyWith(isActive: true, price: 999),
+              entry.packagings[1].copyWith(isActive: false),
               const [],
             ),
-          );
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          verify(() => repository.setPackagingActive('p2', isActive: true))
-              .called(1);
-          // The price is drafted; the flag waits for the stream to report it,
-          // so a rejected change never shows as applied.
-          expect(p(bloc, 'p2').price, 999);
-          expect(p(bloc, 'p2').isActive, isFalse);
-        },
-      );
+          ]),
+          isTrue,
+        );
+      },
+    );
 
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should keep the default she picked in the same dialog that '
-        'reactivates the packaging',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          bloc.add(
-            ProductFormEvent.packagingSaved(
-              stored.packagings[1].copyWith(isActive: true, isDefault: true),
-              const [],
-            ),
-          );
-          await Future<void>.delayed(Duration.zero);
-          // The repository reactivated p2 and left the stored default on p1.
-          catalog.add([entry]);
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          expect(p(bloc, 'p2').isActive, isTrue);
-          expect(p(bloc, 'p2').isDefault, isTrue);
-          expect(p(bloc, 'p1').isDefault, isFalse);
-        },
+    test('should be false for a packaging the dialog gave back unchanged, '
+        'stamped and with an empty list of links', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      expect(
+        await after(bloc, [
+          ProductFormEvent.packagingSaved(
+            entry.packagings[1].copyWith(updatedAt: 999),
+            const [],
+          ),
+        ]),
+        isFalse,
       );
+    });
 
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should keep her default through a catalog emission that moved nothing',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          bloc.add(
-            ProductFormEvent.packagingSaved(
-              buildPackaging(id: 'p3', factor: 6, barcode: null),
-              const [],
-            ),
-          );
-          await Future<void>.delayed(Duration.zero);
-          catalog.add([stored]);
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          // A radio: picking p3 un-picked p1, and the re-emission kept it so.
-          expect(p(bloc, 'p3').isDefault, isTrue);
-          expect(p(bloc, 'p1').isDefault, isFalse);
-        },
-      );
-
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should adopt a default the repository promoted',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          catalog.add([
-            buildEntry(
-              product: entry.product,
-              packagings: [
-                entry.packagings[0].copyWith(isActive: false, isDefault: false),
-                entry.packagings[1].copyWith(isDefault: true),
-              ],
-            ),
-          ]);
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          expect(p(bloc, 'p1').isActive, isFalse);
-          expect(p(bloc, 'p1').isDefault, isFalse);
-          expect(p(bloc, 'p2').isDefault, isTrue);
-        },
-      );
-
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should draft the flag of a packaging the database does not have',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          final draftOnly = buildPackaging(
-            id: 'p3',
-            factor: 6,
-            isDefault: false,
-            barcode: null,
-          );
-          bloc
-            ..add(ProductFormEvent.packagingSaved(draftOnly, const []))
-            ..add(
-              ProductFormEvent.packagingSaved(
-                draftOnly.copyWith(isActive: false),
-                const [],
-              ),
-            );
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          verifyNever(
-            () => repository.setPackagingActive(
-              any(),
-              isActive: any(named: 'isActive'),
-            ),
-          );
-          expect(p(bloc, 'p3').isActive, isFalse);
-        },
-      );
-
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should leave the repository alone when the flag is unchanged',
-        build: build,
-        act: (bloc) async {
-          await open(bloc);
-          bloc.add(
-            ProductFormEvent.packagingSaved(
-              entry.packagings[0].copyWith(price: 450),
-              const [],
-            ),
-          );
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (_) => verifyNever(
-          () => repository.setPackagingActive(
-            any(),
-            isActive: any(named: 'isActive'),
+    test('should be false when only the store changed: quick add reactivated '
+        'a packaging and a sale moved the stock', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      bloc.add(const ProductFormEvent.opened('prod-1'));
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([
+        entry.copyWith(
+          packagings: [
+            entry.packagings[0],
+            entry.packagings[1].copyWith(isActive: false),
+          ],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      catalog.add([
+        reactivated.copyWith(
+          product: entry.product.copyWith(
+            currentStock: entry.product.currentStock - 1,
           ),
         ),
-      );
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.hasUnsavedChanges, isFalse);
+    });
 
-      blocTest<ProductFormBloc, ProductFormState>(
-        'should surface a rejection and give back the stored default',
-        build: build,
-        setUp: () {
-          when(() => repository.setPackagingActive('p2', isActive: true))
-              .thenAnswer(
-                (_) async => const Error(
-                  AppError.persistence(
-                    message: 'La base de datos está ocupada.',
-                    code: '5',
-                    context: 'setPackagingActive',
-                  ),
-                ),
-              );
-        },
-        act: (bloc) async {
-          await open(bloc);
-          bloc.add(
-            ProductFormEvent.packagingSaved(
-              stored.packagings[1].copyWith(isActive: true, isDefault: true),
-              const [],
-            ),
-          );
-          await Future<void>.delayed(Duration.zero);
-        },
-        verify: (bloc) {
-          final state = bloc.state as ProductFormReady;
-          expect(state.errorMessage, 'La base de datos está ocupada.');
-          // p2 stayed inactive, so it cannot be the default: p1 is again.
-          expect(p(bloc, 'p2').isActive, isFalse);
-          expect(p(bloc, 'p2').isDefault, isFalse);
-          expect(p(bloc, 'p1').isDefault, isTrue);
-        },
+    test('should be false after saving a new packaging that the stream then '
+        'lists in another place', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      final sixPack = buildPackaging(
+        id: 'p3',
+        factor: 6,
+        isDefault: false,
+        barcode: null,
       );
-    },
-  );
+      await after(bloc, [
+        ProductFormEvent.packagingSaved(sixPack, const []),
+        const ProductFormEvent.submitted(),
+      ]);
+      // Drafted last, listed by factor.
+      catalog.add([
+        entry.copyWith(
+          packagings: [entry.packagings[0], sixPack, entry.packagings[1]],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.hasUnsavedChanges, isFalse);
+    });
+
+    test('should be false again after a save', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+      expect(
+        await after(bloc, const [
+          ProductFormEvent.nameChanged('Otro nombre'),
+          ProductFormEvent.submitted(),
+        ]),
+        isFalse,
+      );
+    });
+  });
 
   group('submitted', () {
     blocTest<ProductFormBloc, ProductFormState>(

@@ -56,10 +56,11 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0035 | Develop and deploy on Windows, keep macOS compiling in CI | Accepted; triggers refined by 0040 |
 | 0036 | Model two user roles with a PIN, sharing one cash session | Accepted |
 | 0037 | Adopt the Cusco visual identity | Accepted |
-| 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted |
+| 0038 | Lay out the Phase 1 screens for 1366×768, following the design canvas | Accepted; §5 item 10 superseded by 0042 |
 | 0039 | Validate forms per field, on Save, then live while she fixes them | Accepted |
 | 0040 | Run CI once per change, and not for changes to documents only | Accepted |
 | 0041 | Back up with `VACUUM INTO`, check each copy, and recognize the stick by its folder | Accepted |
+| 0042 | Save a packaging's active flag with the product form | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -74,6 +75,8 @@ ADR was `Proposed` after that until **0039**, which waited on the cash-session p
 with the exit condition written in its header. It held on 2026-12-10, when PR #6 was approved and
 merged. **0040** was accepted by the project owner on 2026-12-11, before its pull request was opened, and
 **0041** on 2026-12-13, with the plan of the backup.
+**0042** was accepted by the project owner on 2026-12-19, before the commits that answer the audit of its pull
+request (#46) were pushed.
 No ADR is `Proposed` today.
 
 ## How to add an ADR
