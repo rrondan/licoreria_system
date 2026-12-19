@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
@@ -12,6 +14,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
@@ -42,6 +45,9 @@ import 'package:licoreria_system/features/purchases/domain/usecases/save_supplie
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/suppliers_bloc.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
@@ -349,9 +355,17 @@ void _purchaseTests() {
     late CurrentUser currentUser;
     late GoRouter router;
     late _CatalogInMemory catalog;
+    late MockRecordSaleUseCase recordSale;
+
+    setUpAll(
+      () => registerFallbackValue(
+        const RecordSaleParams(change: 0, cart: Cart(), payments: []),
+      ),
+    );
 
     setUp(() {
       currentUser = signedInAssistant();
+      recordSale = MockRecordSaleUseCase();
       router = buildAppRouter(currentUser, StorePresence(isSetUp: true));
       catalog = _CatalogInMemory([buildEntry()]);
       final repository = catalog.repository;
@@ -435,7 +449,7 @@ void _purchaseTests() {
             SaveProductUseCase(repository, currentUser),
           ),
         )
-        ..registerFactory(() => SaleBloc(sales, MockRecordSaleUseCase()))
+        ..registerFactory(() => SaleBloc(sales, recordSale))
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
         ..registerFactory<CashSessionBloc>(() => cash)
@@ -807,6 +821,72 @@ void _purchaseTests() {
         // Assert
         expect(currentUser.isSignedIn, isFalse);
       });
+    });
+
+    testWidgets('D38.1: a sale recorded under the closing question leaves the '
+        'keyboard to the question, and "Volver" gives it back to the sale', (
+      tester,
+    ) async {
+      // Arrange — a purchase with a line, and a sale being recorded.
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      final field = find.widgetWithText(TextField, SalesStrings.searchHint);
+      bool fieldHasFocus() => tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasPrimaryFocus;
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      await tap(tester, find.text(AppStrings.tabSale));
+      await tester.enterText(field, '7751234000011');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).last, '50');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      verify(() => recordSale(any())).called(1);
+
+      // Act — she closes the program, and then the sale answers.
+      final closing = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(question, findsOneWidget);
+      answer.complete(
+        const Success(
+          RecordedSale(
+            id: 'sale-1',
+            receiptNumber: 12,
+            total: 3200,
+            occurredAt: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert — the sale is recorded, and F1 does not reach it.
+      expect(question, findsOneWidget);
+      expect(fieldHasFocus(), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+
+      // Act
+      await tap(tester, find.text(PurchasesStrings.discardBack));
+
+      // Assert — Flutter asks every listener it had when she closed, the one
+      // of the checkout's text field too, gone by now. It complains in debug
+      // alone, and goes on.
+      expect(await closing, AppExitResponse.cancel);
+      expect(
+        tester.takeException().toString(),
+        contains('AppLifecycleListener was used after being disposed'),
+      );
+      expect(fieldHasFocus(), isTrue);
     });
 
     testWidgets('D47.1: with a product edited too, both are asked about, and '

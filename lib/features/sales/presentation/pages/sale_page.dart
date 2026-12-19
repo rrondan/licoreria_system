@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/widgets/question_dialog.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/is_covered.dart';
 import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
@@ -225,6 +226,10 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
     return KeyEventResult.ignored;
   }
 
+  /// Runs [action], and then the field takes the focus back. Not under a
+  /// question opened meanwhile, as closing the program asks (D38.1): a scan
+  /// would go into the cart, and F1 open the help over the question. Closing
+  /// the question gives the field its focus back.
   Future<void> _whileBusy(Future<void> Function() action) async {
     if (_busy) return;
     _busy = true;
@@ -232,7 +237,7 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
       await action();
     } finally {
       _busy = false;
-      if (mounted) _fieldFocus.requestFocus();
+      if (mounted && !isCovered(context)) _fieldFocus.requestFocus();
     }
   }
 
