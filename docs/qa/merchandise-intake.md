@@ -25,8 +25,8 @@ Keys the driver accepts: `key~enter`, `key~numpad enter`, `key~escape`. The text
 out what cannot be tapped; use a screenshot to show what is on screen.
 
 To "scan" a code: in the Compras search field type the code and press Enter. To "switch user": user menu →
-"Cambiar usuario", then sign in as the user the case names, and press "Ahora no" if it asks for the opening
-float. On a purchase line, "Empaque" is the picker, "Empaques" the packs and "Costo por empaque" the cost.
+"Cambiar usuario", "Descartar" if it asks about the purchase, then sign in as the user the case names, and press
+"Ahora no" if it asks for the opening float. On a purchase line, "Empaque" is the picker, "Empaques" the packs and "Costo por empaque" the cost.
 
 ## Setup: packs a purchase can take
 
@@ -90,19 +90,21 @@ Expected:
 - Step 5: the purchase opens as in C1, with "Autorizada por Dueña Demo" beside "Nueva compra".
 - Step 6: Dueña Demo has `failed_pin_attempts` 0.
 
-### C3: "Cambiar usuario" discards the purchase being written
+### C3: "Cambiar usuario" asks, then discards the purchase being written
 
 Rule: BR-115
 
 1. As the authorized Asistente Demo, scan 7751271005017. Type 1 in "Empaques" and 6.50 in "Costo por empaque".
    Take a screenshot.
-2. Switch user to Dueña Demo and open "Compras". Take a screenshot.
+2. Open the user menu and press "Cambiar usuario". Take a screenshot. Press "Volver". Then switch user to Dueña
+   Demo, pressing "Descartar", and open "Compras". Take a screenshot.
 3. Switch user to Asistente Demo and open "Compras". Take a screenshot.
 4. Switch user to Dueña Demo and open "Compras".
 
 Expected:
 - Step 1: a line "Gaseosa Kola Real 3L" with "Unidad (1 u.)" chosen, and "Costo por unidad: S/ 0.00 → S/ 6.50".
-- Step 2: no question was asked on leaving. The purchase is empty: "Escanea una unidad del primer producto que
+- Step 2 *(since 2026-12-19; until then no question was asked)*: "¿Descartar esta compra? Se pierde su línea."
+  "Volver" keeps the assistant signed in and the line as it was. After "Descartar", the purchase is empty: "Escanea una unidad del primer producto que
   llegó.", "Sin documento", total S/ 0.00.
 - Step 3: the authorization panel again: the authorization went with the purchase.
 - Kola Real still has stock 24 in the catalog: nothing was recorded.

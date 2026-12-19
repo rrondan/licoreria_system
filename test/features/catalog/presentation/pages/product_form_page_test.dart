@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
@@ -39,7 +41,14 @@ void main() {
       isReturnable: true,
       isChillable: false,
     ),
-    packagings: [buildPackaging(id: 'p-crate', productId: 'prod-crate')],
+    // Not chillable, so no surcharge (INV-05).
+    packagings: [
+      buildPackaging(
+        id: 'p-crate',
+        productId: 'prod-crate',
+        chilledSurcharge: null,
+      ),
+    ],
   );
   final linking = [
     buildEntry(
@@ -290,6 +299,9 @@ void main() {
       productId: 'prod-crate',
       name: 'Pack x6',
       factor: 6,
+      // The unit has the code (INV-04), and no surcharge (INV-05).
+      barcode: null,
+      chilledSurcharge: null,
       isDefault: false,
     );
 
@@ -488,6 +500,156 @@ void main() {
         expect(await kept, AppExitResponse.cancel);
         expect(await closed, AppExitResponse.exit);
         verifyNothingWritten();
+      });
+
+      final ways = <String, Future<void> Function(WidgetTester)>{
+        'the back arrow': (tester) => tester.tap(find.byType(BackButton)),
+        'closing the program': (tester) async {
+          final answer = tester.binding.handleRequestAppExit();
+          await tester.pump();
+          // Before the answer, which would never come while it asks.
+          expect(question, findsNothing);
+          expect(await answer, AppExitResponse.cancel);
+        },
+      };
+      for (final MapEntry(key: way, value: leave) in ways.entries) {
+        testWidgets('D49.1: while it saves, $way asks nothing and leaves '
+            'nothing', (tester) async {
+          // Arrange — a save that has not answered yet.
+          final saving = Completer<Result<ProductWithPackagings, AppError>>();
+          when(() => saveProduct(any())).thenAnswer((_) => saving.future);
+          await pumpForm(tester);
+          await switchOffSixPack(tester);
+          await tester.tap(find.text(CatalogStrings.saveProduct));
+          await tester.pump();
+
+          // Act
+          await leave(tester);
+          await tester.pump();
+
+          // Assert
+          expect(question, findsNothing);
+          expect(find.text(CatalogStrings.editProductTitle), findsOneWidget);
+
+          // Act — it answers, and the form leaves by itself.
+          saving.complete(Success(crate));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsNothing);
+          expect(find.text(_catalogStandIn), findsOneWidget);
+        });
+      }
+
+      group('D48.3: closing the program with the packaging dialog open', () {
+        final price = find.widgetWithText(
+          TextFormField,
+          CatalogStrings.priceLabel,
+        );
+        final title = find.text(CatalogStrings.editPackagingTitle);
+
+        testWidgets('asks when something was typed: "Volver" goes back to the '
+            'dialog as it was, "Salir sin guardar" closes it', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.enterText(price, '31.50');
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(await kept, AppExitResponse.cancel);
+          expect(title, findsOneWidget);
+          expect(find.text('31.50'), findsOneWidget);
+
+          // Act
+          final closed = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(CatalogStrings.leaveProductFormConfirm));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(await closed, AppExitResponse.exit);
+          verifyNothingWritten();
+        });
+
+        testWidgets('asks when only the switch was moved', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.tap(activeToggle);
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+          expect(await kept, AppExitResponse.cancel);
+        });
+
+        testWidgets('does not ask with nothing typed, nor once the dialog was '
+            'closed with "Cancelar"', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+
+          // Act & Assert — open, as it came.
+          final untouched = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsNothing);
+          expect(await untouched, AppExitResponse.exit);
+
+          // Act & Assert — typed, and given up.
+          await tester.enterText(price, '31.50');
+          await tester.tap(find.text(AppStrings.cancel));
+          await tester.pumpAndSettle();
+          final cancelled = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsNothing);
+          expect(await cancelled, AppExitResponse.exit);
+        });
+
+        testWidgets('asks about a dialog opened while the one before it was '
+            'still closing', (tester) async {
+          // Arrange — "Cancelar", and the next row before its animation ends.
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.tap(find.text(AppStrings.cancel));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
+          await tester.tap(
+            find.descendant(
+              of: find.byType(PackagingsTable),
+              matching: find.text('Unidad'),
+            ),
+          );
+          await tester.pump();
+          expect(title, findsNWidgets(2));
+          await tester.pumpAndSettle();
+          expect(title, findsOneWidget);
+          await tester.enterText(price, '31.50');
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+          expect(await kept, AppExitResponse.cancel);
+        });
       });
 
       testWidgets('closing the program with nothing changed does not ask', (

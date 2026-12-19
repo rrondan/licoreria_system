@@ -13,6 +13,7 @@ import 'package:licoreria_system/core/design_system/widgets/bar_alert_chip.dart'
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/navigation/user_menu.dart';
 import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
@@ -84,6 +85,10 @@ void main() {
       expect(AppStrings.tabPurchases, 'Compras');
     });
 
+    test('D47: the tab the user menu opens its screens in is Catálogo', () {
+      expect(ShellBar.tabs[AppShell.catalogTab], AppStrings.tabCatalog);
+    });
+
     testWidgets('the open tab is n0 and bold; the others n100', (tester) async {
       await pumpBar(tester, current: 1);
 
@@ -123,7 +128,10 @@ void main() {
               backupStatus: chip(BackupStrings.barFailed),
               printStatus: chip('99 tickets sin imprimir · Reintentar'),
               cashStatus: const BarAlertChip(child: Text('Caja del 30 sept.')),
-              userMenu: UserMenu(currentUser: signedInAdmin()),
+              userMenu: UserMenu(
+                currentUser: signedInAdmin(),
+                leaveQuestions: LeaveQuestions(),
+              ),
             ),
           ],
         ),
@@ -174,6 +182,7 @@ void main() {
           StatefulShellRoute.indexedStack(
             builder: (context, state, navigationShell) => AppShell(
               navigationShell: navigationShell,
+              leaveQuestions: LeaveQuestions(),
               backupStatus: const SizedBox.shrink(),
               printStatus: const SizedBox.shrink(),
               cashStatus: cashStatus,
