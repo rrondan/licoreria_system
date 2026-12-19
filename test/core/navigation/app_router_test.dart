@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -496,6 +497,27 @@ void _purchaseTests() {
       await tap(tester, find.text(AppStrings.switchUser));
     }
 
+    // The store's PC: there a click outside a field takes the focus from it. A
+    // plain `tester.tap` is a touch on Android, where Flutter leaves it.
+    final onWindows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    Future<void> click(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+    }
+
+    /// The sale's one field, also while another tab hides it.
+    bool saleFieldHasFocus(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(SalePage, skipOffstage: false),
+            matching: find.byType(EditableText, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .focusNode
+        .hasPrimaryFocus;
+
     /// The whole app at the store PC's size, open on Compras.
     Future<void> openPurchases(WidgetTester tester) async {
       tester.view
@@ -764,32 +786,23 @@ void _purchaseTests() {
         // Arrange
         await openSale(tester);
         await scan(tester, '7751234000011');
+        expect(saleFieldHasFocus(tester), isTrue);
 
         // Act
-        await switchUser(tester);
+        await click(tester, find.byType(UserMenu));
+        await click(tester, find.text(AppStrings.switchUser));
 
         // Assert
         expect(find.text(SalesStrings.discardQuestionOne), findsOneWidget);
         expect(currentUser.isSignedIn, isTrue);
 
         // Act
-        await tap(tester, find.text(SalesStrings.discardBack));
+        await click(tester, find.text(SalesStrings.discardBack));
 
         // Assert
         expect(currentUser.isSignedIn, isTrue);
         expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
-        expect(
-          tester
-              .widget<EditableText>(
-                find.descendant(
-                  of: find.byType(SalePage),
-                  matching: find.byType(EditableText),
-                ),
-              )
-              .focusNode
-              .hasPrimaryFocus,
-          isTrue,
-        );
+        expect(saleFieldHasFocus(tester), isTrue);
 
         // Act — with a second line, which the question counts.
         await scan(tester, '7750182000123');
@@ -809,7 +822,46 @@ void _purchaseTests() {
         await tap(tester, find.text(AppStrings.tabSale));
         expect(find.text('Ron Cartavio 750ml'), findsNothing);
         expect(find.text(SalesStrings.emptyCartTitle), findsOneWidget);
-      });
+      }, variant: onWindows);
+
+      testWidgets('another tab takes the keyboard from the sale, and a click '
+          'on its field gives it to that field', (tester) async {
+        // Arrange — the administrator, who has Compras' field with no PIN.
+        currentUser.signIn(buildUser());
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+        expect(saleFieldHasFocus(tester), isTrue);
+
+        // Act & Assert — Caja has no field: the hidden sale must not hear F1.
+        await click(tester, find.text(AppStrings.tabCash));
+        expect(saleFieldHasFocus(tester), isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+
+        // Act & Assert — back on the sale, and from it to Compras' field.
+        await click(tester, find.text(AppStrings.tabSale));
+        expect(saleFieldHasFocus(tester), isTrue);
+        await click(tester, find.text(AppStrings.tabPurchases));
+        final search = find.widgetWithText(
+          TextField,
+          PurchasesStrings.searchHint,
+        );
+        await click(tester, search);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: search,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .focusNode
+              .hasPrimaryFocus,
+          isTrue,
+        );
+        expect(saleFieldHasFocus(tester), isFalse);
+      }, variant: onWindows);
 
       testWidgets('does not ask with an empty cart', (tester) async {
         // Arrange
@@ -831,21 +883,15 @@ void _purchaseTests() {
       final answer = Completer<Result<RecordedSale, AppError>>();
       when(() => recordSale(any())).thenAnswer((_) => answer.future);
       final field = find.widgetWithText(TextField, SalesStrings.searchHint);
-      bool fieldHasFocus() => tester
-          .widget<EditableText>(
-            find.descendant(of: field, matching: find.byType(EditableText)),
-          )
-          .focusNode
-          .hasPrimaryFocus;
       currentUser.signIn(buildUser());
       await openPurchases(tester);
       await scanRum(tester);
-      await tap(tester, find.text(AppStrings.tabSale));
+      await click(tester, find.text(AppStrings.tabSale));
       await tester.enterText(field, '7751234000011');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      // With the mouse: the click must not take the focus from the field.
+      await click(tester, find.text(SalesStrings.checkout));
       await tester.enterText(find.byType(TextFormField).last, '50');
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -870,13 +916,13 @@ void _purchaseTests() {
 
       // Assert — the sale is recorded, and F1 does not reach it.
       expect(question, findsOneWidget);
-      expect(fieldHasFocus(), isFalse);
+      expect(saleFieldHasFocus(tester), isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.f1);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
 
       // Act
-      await tap(tester, find.text(PurchasesStrings.discardBack));
+      await click(tester, find.text(PurchasesStrings.discardBack));
 
       // Assert — Flutter asks every listener it had when she closed, the one
       // of the checkout's text field too, gone by now. It complains in debug
@@ -886,8 +932,8 @@ void _purchaseTests() {
         tester.takeException().toString(),
         contains('AppLifecycleListener was used after being disposed'),
       );
-      expect(fieldHasFocus(), isTrue);
-    });
+      expect(saleFieldHasFocus(tester), isTrue);
+    }, variant: onWindows);
 
     testWidgets('D47.1: with a product edited too, both are asked about, and '
         '"Volver" on the second loses neither', (tester) async {
