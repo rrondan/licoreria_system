@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
@@ -20,6 +21,9 @@ import 'package:licoreria_system/features/catalog/presentation/forms/catalog_fie
 ///
 /// Returns `(Packaging, List<PackagingReturnable>)` via `Navigator.pop`, or
 /// `null` if cancelled.
+///
+/// [watch] tells the page, while the dialog is open, whether it holds something
+/// typed that closing the program would lose (D48.3).
 Future<(Packaging, List<PackagingReturnable>)?> showPackagingDialog(
   BuildContext context, {
   required String productId,
@@ -28,6 +32,7 @@ Future<(Packaging, List<PackagingReturnable>)?> showPackagingDialog(
   Packaging? existing,
   bool isBasePackaging = false,
   List<PackagingReturnable> existingLinks = const [],
+  PackagingDialogWatch? watch,
 }) {
   return showDialog<(Packaging, List<PackagingReturnable>)>(
     context: context,
@@ -38,8 +43,18 @@ Future<(Packaging, List<PackagingReturnable>)?> showPackagingDialog(
       existing: existing,
       isBasePackaging: isBasePackaging,
       existingLinks: existingLinks,
+      watch: watch,
     ),
   );
+}
+
+/// What the open packaging dialog holds, for the page under it.
+class PackagingDialogWatch {
+  bool Function()? _hasChanges;
+
+  /// Whether something in the dialog differs from what it opened with. False
+  /// with no dialog open.
+  bool get hasChanges => _hasChanges?.call() ?? false;
 }
 
 class _PackagingDialog extends StatefulWidget {
@@ -50,6 +65,7 @@ class _PackagingDialog extends StatefulWidget {
     required this.existing,
     required this.isBasePackaging,
     required this.existingLinks,
+    required this.watch,
   });
 
   final String productId;
@@ -58,6 +74,7 @@ class _PackagingDialog extends StatefulWidget {
   final Packaging? existing;
   final bool isBasePackaging;
   final List<PackagingReturnable> existingLinks;
+  final PackagingDialogWatch? watch;
 
   @override
   State<_PackagingDialog> createState() => _PackagingDialogState();
@@ -74,6 +91,9 @@ class _PackagingDialogState extends State<_PackagingDialog> {
   late bool _isActive;
   late List<PackagingReturnable> _links;
   final _formKey = GlobalKey<FormState>();
+
+  /// Every field as the dialog opened.
+  late final Object _opened;
 
   @override
   void initState() {
@@ -96,10 +116,27 @@ class _PackagingDialogState extends State<_PackagingDialog> {
     _isDefault = existing?.isDefault ?? false;
     _isActive = existing?.isActive ?? true;
     _links = [...widget.existingLinks];
+    _opened = _fields;
+    widget.watch?._hasChanges = _hasChanges;
   }
+
+  Object get _fields => (
+    _name.text,
+    _factor.text,
+    _barcode.text,
+    _price.text,
+    _surcharge.text,
+    _type,
+    _isDefault,
+    _isActive,
+  );
+
+  bool _hasChanges() =>
+      _fields != _opened || !listEquals(_links, widget.existingLinks);
 
   @override
   void dispose() {
+    widget.watch?._hasChanges = null;
     _name.dispose();
     _factor.dispose();
     _barcode.dispose();

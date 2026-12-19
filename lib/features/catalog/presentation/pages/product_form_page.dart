@@ -67,6 +67,7 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
   final _formKey = GlobalKey<FormState>();
   late final AppLifecycleListener _exit;
   bool _isAsking = false;
+  final _packagingDialog = PackagingDialogWatch();
 
   @override
   int get leaveTab => AppShell.catalogTab;
@@ -90,7 +91,9 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
     if (await mayLeave() && mounted) context.go('/');
   }
 
-  /// Whether the draft may be dropped: asks when it has a change. A second
+  /// Whether the draft may be dropped: asks when it has a change, or when an
+  /// open packaging dialog does, which only closing the program can reach
+  /// (D48.3). A second
   /// request while it asks leaves the question as it is.
   ///
   /// While it saves there is nothing to ask: the form stays for the moment it
@@ -99,7 +102,7 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
   Future<bool> mayLeave() async {
     final state = context.read<ProductFormBloc>().state;
     if (_isAsking || state is ProductFormReady && state.isSaving) return false;
-    if (!state.hasUnsavedChanges) return true;
+    if (!state.hasUnsavedChanges && !_packagingDialog.hasChanges) return true;
     _isAsking = true;
     final confirmed = await showQuestionDialog(
       context,
@@ -136,6 +139,7 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
       existingLinks: existing == null
           ? const []
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
+      watch: _packagingDialog,
     );
     if (result == null) return;
     // All of it is drafted (ADR-0042). What it changes in the other packagings

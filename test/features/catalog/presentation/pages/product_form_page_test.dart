@@ -531,6 +531,85 @@ void main() {
         });
       }
 
+      group('D48.3: closing the program with the packaging dialog open', () {
+        final price = find.widgetWithText(
+          TextFormField,
+          CatalogStrings.priceLabel,
+        );
+        final title = find.text(CatalogStrings.editPackagingTitle);
+
+        testWidgets('asks when something was typed: "Volver" goes back to the '
+            'dialog as it was, "Salir sin guardar" closes it', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.enterText(price, '31.50');
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(await kept, AppExitResponse.cancel);
+          expect(title, findsOneWidget);
+          expect(find.text('31.50'), findsOneWidget);
+
+          // Act
+          final closed = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(CatalogStrings.leaveProductFormConfirm));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(await closed, AppExitResponse.exit);
+          verifyNothingWritten();
+        });
+
+        testWidgets('asks when only the switch was moved', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.tap(activeToggle);
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+          expect(await kept, AppExitResponse.cancel);
+        });
+
+        testWidgets('does not ask with nothing typed, nor once the dialog was '
+            'closed with "Cancelar"', (tester) async {
+          // Arrange
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+
+          // Act & Assert — open, as it came.
+          final untouched = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsNothing);
+          expect(await untouched, AppExitResponse.exit);
+
+          // Act & Assert — typed, and given up.
+          await tester.enterText(price, '31.50');
+          await tester.tap(find.text(AppStrings.cancel));
+          await tester.pumpAndSettle();
+          final cancelled = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+          expect(question, findsNothing);
+          expect(await cancelled, AppExitResponse.exit);
+        });
+      });
+
       testWidgets('closing the program with nothing changed does not ask', (
         tester,
       ) async {
