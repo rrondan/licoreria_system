@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Thirty-one findings are open: D4 (partially closed this session), D6
+Thirty-two findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -636,7 +636,8 @@ dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its th
 amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D49 (the second audit of
 PR #46, its four suggestions, left by the owner for after the merge) was opened the same day, on
 `fix/before-store-install`, where it was closed with D47, and where D50 (quick add, bulk load and the cart: what is
-still dropped without asking; the cart's row closed the same day) was opened. D3, open since Phase 0,
+still dropped without asking; the cart's row closed the same day) was opened, and D51 (the PR #47 audit, a fixture, and
+the widget tests that run as Android) too. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -649,7 +650,7 @@ sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then ei
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
 closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
-thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened. D1 and
+thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1356,6 +1357,19 @@ Left out of D47 by the owner on 2026-12-19, who took the purchase, the product f
 `lib/core/navigation/leave_questions.dart`), and listens to the program closing as the purchase does, with a widget test
 of each way, and chapter 05 in the same change; D50.4 as its row says.
 
+### D51 — What the audit of PR #47 left, and the widget tests that run as Android — opened 2026-12-19
+
+The audit of `75cbeb7` (PR #47, https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7867224878) found one
+blocking problem and made five suggestions. The problem and suggestions 1 to 4 were answered on
+`fix/before-store-install`, see Decisions made. The owner left these two on 2026-12-19.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
+| D51.2 | **Widget tests run as Android, and the app runs on Windows.** `flutter test` takes Android as the platform and a plain `tester.tap` is a touch, and there Flutter leaves the focus in a field when something else is tapped. On Windows it takes it away. The test of "Volver" on the cart's question passed for that reason while the scan was lost in the app. | The widget tests reviewed to decide which should use Windows (`TargetPlatformVariant.only(TargetPlatform.windows)` and `PointerDeviceKind.mouse`), starting with those that check the focus, and those changed. |
+
+**Closes with:** each row as said.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1730,6 +1744,20 @@ schema change.
    which the demo does not show; and closing the window with the packaging dialog open. D38.1 and D49.1 last only while
    a save is being written, so they are covered by widget tests alone. Every test of items 1 to 5 was seen to fail
    without its fix.
+
+**The audit of PR #47** (`75cbeb7`) was answered on the same branch the same day. The owner took its blocking problem
+and suggestions 1, 3 and 4, counted suggestion 2 as solved with the first, and left the fifth as D51.
+
+10. **The sale's field keeps the focus when something else is clicked** (`onTapOutside` in `SaleSearchField`). On Windows
+    a click took it away and the route forgot it, so "Volver" on the cart's question left the next scan nowhere. A click
+    on another field still moves the focus there.
+11. **Tapping the open "Venta" tab over quick add goes back to the sale as the back arrow does**: `AppShell` pops a pushed
+    screen. Before, the sale waited for its answer for good and could not charge. What was typed in quick add is
+    dropped without asking, as with the arrow (D50.1), and a tap while it saves does what the arrow does (D38.3).
+12. **Two short windows closed**: a packaging dialog that finishes closing no longer erases the watch of the next one,
+    and a page that has gone while another one asks is not asked.
+13. **Items 10 and 11 were seen in the app** with the demo data, through the `verify` driver: both failed before the fixes
+    and passed after them, up to a sale recorded. The tests of items 10 to 12 were seen to fail without their fix.
 
 ### 2026-12-18 — The product form before the store install (D46.4, D46.2 and D45.3 closed, D47 opened)
 

@@ -114,7 +114,8 @@ Everything else in the 2026-12-10 amendment holds for six tabs as for three.
 > ask. The pages with something to lose register their question with the shell (`LeaveQuestions`,
 > `lib/core/navigation/leave_questions.dart`), and the bar asks it before it acts (BR-111, BR-115). go_router's
 > `GoRoute.onExit` does not fit: it also runs when another tab opens, which keeps the page, and on "Cambiar
-> usuario" it runs after the user has signed out.
+> usuario" it runs after the user has signed out. The one screen the open tab does pop is a pushed one, quick add:
+> whoever pushed it waits for its answer, and `go` never gives it.
 
 ## Alternatives considered
 
