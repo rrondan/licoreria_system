@@ -20,7 +20,8 @@ abstract final class SalesStrings {
   static const String loadFailed =
       'No se pudo leer el catálogo. Sal de la venta y vuelve a entrar.';
 
-  /// "Cambiar usuario" with products in the cart (BR-111). `{n}`: how many
+  /// "Cambiar usuario", or closing the program, with products in the cart
+  /// (BR-111). `{n}`: how many
   /// lines, two or more.
   static const String discardQuestion =
       '¿Descartar esta venta? Se pierden sus {n} líneas.';

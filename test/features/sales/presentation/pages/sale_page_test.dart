@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -744,6 +745,119 @@ void main() {
 
     // Assert
     expect(tester.takeException(), isNull);
+  });
+
+  group('BR-111, D50.3: closing the program', () {
+    final question = find.text(SalesStrings.discardQuestionOne);
+
+    /// What Windows asks the app when she closes its window.
+    Future<AppExitResponse> closeWindow(WidgetTester tester) async {
+      final answer = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      // Before the answer, which would never come while it asks.
+      expect(question, findsNothing);
+      return answer;
+    }
+
+    testWidgets('with products in the cart asks first: "Volver" keeps the '
+        'program and the cart, "Descartar" closes it', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+
+      // Act
+      final kept = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      await tester.tap(find.text(SalesStrings.discardBack));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await kept, AppExitResponse.cancel);
+      expect(state().cart.total, 3200);
+
+      // Act
+      final closed = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(SalesStrings.discardConfirm));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await closed, AppExitResponse.exit);
+    });
+
+    testWidgets('asks from another tab too, and once', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await setTabShown(tester, shown: false);
+
+      // Act
+      final first = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      final second = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsOneWidget);
+      expect(await second, AppExitResponse.cancel);
+      await tester.tap(find.text(SalesStrings.discardBack));
+      await tester.pumpAndSettle();
+      expect(await first, AppExitResponse.cancel);
+    });
+
+    testWidgets('over the checkout, "Volver" goes back to it as it was', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+      await tester.enterText(find.byType(TextFormField), '50');
+      await tester.pumpAndSettle();
+
+      // Act
+      final answer = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      await tester.tap(find.text(SalesStrings.discardBack).last);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await answer, AppExitResponse.cancel);
+      expect(find.text(SalesStrings.change), findsOneWidget);
+      expect(find.text('50'), findsOneWidget);
+    });
+
+    testWidgets('while the sale is recorded it does not close nor ask, and '
+        'then it closes', (tester) async {
+      // Arrange — a sale that has not answered yet.
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+      await press(tester, LogicalKeyboardKey.f12);
+      await press(tester, LogicalKeyboardKey.f6);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(state().isSaving, isTrue);
+
+      // Act & Assert
+      expect(await closeWindow(tester), AppExitResponse.cancel);
+
+      // Act — recorded: the cart is empty.
+      answer.complete(const Success(recorded));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(state().lastSale, recorded);
+      expect(await closeWindow(tester), AppExitResponse.exit);
+    });
+
+    testWidgets('with an empty cart closes without asking', (tester) async {
+      await pumpPage(tester);
+
+      expect(await closeWindow(tester), AppExitResponse.exit);
+    });
   });
 
   group('checkout: the Boleta — BR-41 to BR-43', () {

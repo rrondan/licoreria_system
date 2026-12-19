@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -64,6 +66,8 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
   final _controller = TextEditingController();
   late final _fieldFocus = FocusNode(onKeyEvent: _onFieldKey);
   final _detector = ScanDetector();
+  late final AppLifecycleListener _exit;
+  bool _isAsking = false;
 
   /// True while a dialog or quick add is open, so a second key press does
   /// not open another on top.
@@ -72,6 +76,12 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
   /// Whether the Venta tab is the one shown: the shell keeps the others built,
   /// with their tickers off.
   bool _isShown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
 
   @override
   void didChangeDependencies() {
@@ -87,17 +97,23 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
 
   SaleBloc get _bloc => context.read<SaleBloc>();
 
-  /// BR-111: "Cambiar usuario" leaves the shell, and the cart goes with it, so
-  /// it asks when there is one. Other tabs, and the screens over this one, keep
-  /// it. A sale being recorded stays until it answers.
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
+
+  /// BR-111: "Cambiar usuario" and closing the program lose the cart, so they
+  /// ask when there is one. Other tabs, and the screens over this one, keep it.
+  /// A sale being recorded stays until it answers. A second request while it
+  /// asks leaves the question as it is.
   @override
   Future<bool> mayLeave() async {
+    if (_isAsking) return false;
     final ready = _ready;
     if (ready == null) return true;
     if (ready.isSaving) return false;
     final lines = ready.cart.lines.length;
     if (lines == 0) return true;
-    return showQuestionDialog(
+    _isAsking = true;
+    final confirmed = await showQuestionDialog(
       context,
       question: lines == 1
           ? SalesStrings.discardQuestionOne
@@ -105,6 +121,8 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
       back: SalesStrings.discardBack,
       confirm: SalesStrings.discardConfirm,
     );
+    _isAsking = false;
+    return confirmed;
   }
 
   SaleReady? get _ready => switch (_bloc.state) {
@@ -114,6 +132,7 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
 
   @override
   void dispose() {
+    _exit.dispose();
     _controller.dispose();
     _fieldFocus.dispose();
     super.dispose();
