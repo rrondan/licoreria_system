@@ -154,8 +154,8 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
     );
     if (result == null) return;
-    // The BLoC decides what is drafted and what goes to the repository now
-    // (PR #3 review S2); the page only forwards the result.
+    // All of it is drafted (ADR-0042). What it changes in the other packagings
+    // is the BLoC's to decide; the page only forwards the result.
     bloc.add(ProductFormEvent.packagingSaved(result.$1, result.$2));
   }
 

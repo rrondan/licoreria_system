@@ -25,7 +25,21 @@ void main() {
     product: buildProduct(id: 'prod-1'),
     packagings: [
       buildPackaging(id: 'p1', factor: 1, isDefault: true),
-      buildPackaging(id: 'p2', factor: 12, isDefault: false, barcode: null),
+      buildPackaging(
+        id: 'p2',
+        factor: 12,
+        isDefault: false,
+        barcode: '7750182001026',
+      ),
+    ],
+  );
+
+  // [entry] once quick add, finding p2 by its code, brought it back: the
+  // repository stamps the row it reactivates.
+  final reactivated = entry.copyWith(
+    packagings: [
+      entry.packagings[0],
+      entry.packagings[1].copyWith(updatedAt: 50),
     ],
   );
 
@@ -363,7 +377,7 @@ void main() {
         await open(bloc);
         // The sale scans p2's code twice: quick add brings it back, and the
         // form is still open in the Catálogo tab.
-        catalog.add([entry]);
+        catalog.add([reactivated]);
         await Future<void>.delayed(Duration.zero);
         bloc
           ..add(const ProductFormEvent.nameChanged('Otro nombre'))
@@ -376,7 +390,7 @@ void main() {
         final params =
             verify(() => saveProduct(captureAny())).captured.single
                 as SaveProductParams;
-        expect(params.packagings, entry.packagings);
+        expect(params.packagings, reactivated.packagings);
       },
     );
 
@@ -393,7 +407,7 @@ void main() {
           ),
         );
         await Future<void>.delayed(Duration.zero);
-        catalog.add([entry]);
+        catalog.add([reactivated]);
         await Future<void>.delayed(Duration.zero);
       },
       verify: (bloc) {
@@ -652,7 +666,7 @@ void main() {
       ]);
       await Future<void>.delayed(Duration.zero);
       catalog.add([
-        entry.copyWith(
+        reactivated.copyWith(
           product: entry.product.copyWith(
             currentStock: entry.product.currentStock - 1,
           ),
