@@ -764,6 +764,84 @@ void _purchaseTests() {
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
     });
 
+    group('BR-115: the search of Compras under the mouse', () {
+      final search = find.widgetWithText(
+        TextField,
+        PurchasesStrings.searchHint,
+      );
+
+      bool hasFocus(WidgetTester tester, Finder field) => tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasPrimaryFocus;
+
+      /// A line written to its cost, whose Enter goes back to the search.
+      Future<void> writeLine(WidgetTester tester) async {
+        currentUser.signIn(buildUser());
+        await openPurchases(tester);
+        await scanRum(tester);
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(
+            TextFormField,
+            PurchasesStrings.columnCostPerPack,
+          ),
+          '25',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(hasFocus(tester, search), isTrue);
+      }
+
+      testWidgets('after "Cambiar usuario" and "Volver" the next scan lands '
+          'in it', (tester) async {
+        // Arrange
+        await writeLine(tester);
+
+        // Act
+        await click(tester, find.byType(UserMenu));
+        await click(tester, find.text(AppStrings.switchUser));
+        expect(question, findsOneWidget);
+        await click(tester, find.text(PurchasesStrings.discardBack));
+
+        // Assert
+        expect(currentUser.isSignedIn, isTrue);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(hasFocus(tester, search), isTrue);
+      }, variant: onWindows);
+
+      for (final (name, label) in [
+        ('the document number', PurchasesStrings.documentNumber),
+        ('the packs of a line', PurchasesStrings.columnPacks),
+        ('the cost of a line', PurchasesStrings.columnCostPerPack),
+      ]) {
+        testWidgets('a click on $name moves the focus there', (tester) async {
+          // Arrange — with an invoice, whose number is asked for.
+          await writeLine(tester);
+          await click(
+            tester,
+            find.widgetWithText(ChoiceButton, PurchasesStrings.documentInvoice),
+          );
+          await click(tester, search);
+          expect(hasFocus(tester, search), isTrue);
+          final field = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(TextField),
+          );
+
+          // Act
+          await click(tester, field);
+
+          // Assert
+          expect(hasFocus(tester, field), isTrue);
+          expect(hasFocus(tester, search), isFalse);
+        }, variant: onWindows);
+      }
+    });
+
     testWidgets('ADR-0013: opening Compras again, or another tab, keeps the '
         'purchase, so it does not ask', (tester) async {
       // Arrange

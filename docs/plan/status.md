@@ -1075,6 +1075,12 @@ It is what the spec of the suppliers asks for, in its notes ("choosing a supplie
 search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
 "Empaques", since the QA of merchandise intake.
 
+**Since 2026-12-19 the search keeps the focus when something else is clicked** (`fix/before-store-install`, see Decisions
+made), so after "Nuevo proveedor" the keyboard is back in it, if it was there before. Choosing a supplier still leaves
+it on the picker. One more case is open, seen in the app that day: with the cursor in a field of a line, "Cambiar
+usuario" and "Volver" leave the keyboard nowhere, and a product scanned next is lost. The search is not the only answer
+there: she may have been writing that line.
+
 **The catalog has the same gap**, noticed by the QA of the stock exits the same day. After "Registrar salida" or "Contar",
 opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
 scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
@@ -1758,6 +1764,10 @@ and suggestions 1, 3 and 4, counted suggestion 2 as solved with the first, and l
     and a page that has gone while another one asks is not asked.
 13. **Items 10 and 11 were seen in the app** with the demo data, through the `verify` driver: both failed before the fixes
     and passed after them, up to a sale recorded. The tests of items 10 to 12 were seen to fail without their fix.
+14. **Compras' search field keeps the focus the same way**, added by the owner the same day: this branch made "Cambiar
+    usuario" ask about the purchase too, so "Volver" lost the next scan there as well. Its test was seen to fail
+    without the fix, and the app to lose the scan before it and take it after. A click on the document number, the
+    packs or the cost of a line still moves the focus there. What is left of Compras' focus is in D31.
 
 ### 2026-12-18 — The product form before the store install (D46.4, D46.2 and D45.3 closed, D47 opened)
 

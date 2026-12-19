@@ -291,6 +291,10 @@ class _WritingState extends State<_Writing> with AsksBeforeLeaving {
             controller: _search,
             focusNode: _searchFocus,
             autofocus: true,
+            // As the sale's field: on Windows a click anywhere else takes the
+            // focus away, and after a question the next scan was lost. A click
+            // on another field still moves it there.
+            onTapOutside: (_) {},
             inputFormatters: [LengthLimitingTextInputFormatter(_searchLength)],
             decoration: const InputDecoration(
               hintText: PurchasesStrings.searchHint,
