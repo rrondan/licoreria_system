@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Thirty-one findings are open: D4 (partially closed this session), D6
+Thirty-two findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -633,7 +633,9 @@ manual's screenshot rule and four gaps in its text) was opened and closed on 202
 day. D46 (the cold review and the audit of #45's fixes, left by the owner for the next branch) was opened on
 2026-12-18 too, and pasted in on `fix/product-form-before-install`, where D47 (two ways out that do not ask before
 dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its three suggestions, how an ADR may be
-amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D3, open since Phase 0,
+amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D49 (the second audit of
+PR #46, its four suggestions, left by the owner for after the merge) was opened the same day, on
+`fix/before-store-install`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -645,7 +647,8 @@ had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed,
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
-closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48. D1 and
+closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
+thirty-two with D49. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1316,6 +1319,20 @@ the owner on 2026-12-19. Row 4 came up while answering its third finding, and ro
 | D48.5 | **Moving a factor or a barcode between two packagings in one edit can be refused** by `idx_packaging_factor` (INV-03) or `idx_packaging_barcode` (INV-04), with «Ese dato ya está registrado…», which names neither. `saveProduct` writes the rows one by one, and frees first only the default and the active flag. Older than PR #46, and seen on 2026-12-19 in a test not kept: «Pack x4» taking factor 6 while the six-pack goes to 8, both active; and a code cleared from one and typed on the other. Saving in two steps works, but a swap needs three. The same message comes when quick add reactivates a packaging whose factor the open draft has given to another: there the draft does break INV-03, and one of the two has to be switched off. Found by the review of the fixes, before they were pushed. | The factor and the barcode freed first too, with a test each; and a message that names the two packagings when the draft really has two active with one factor, for example from `SaveProductUseCase`. |
 
 **Closes with:** each row as said; D48.3 with the next change to the product form, which may be D47's.
+
+### D49 — Suggestions of the second PR #46 audit, left for after the merge — opened 2026-12-19
+
+The audit of `50b357d` (PR #46, https://github.com/rrondan/licoreria_system/pull/46#issuecomment-7866300107) found
+nothing that blocks and made four suggestions. All four hold, and the owner left them for after the merge on 2026-12-19.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D49.1 | **The back arrow during a save asks a question whose answer is false.** `_onExitRequested` in `product_form_page.dart` checks `isSaving`, and `_leave` does not: «¿Salir sin guardar? Se pierden los cambios de este producto.» can open while the changes are being stored. Suggestion 1. | The check moved into `_mayLeave`, which both ways out use, with a page test of each with a save in progress. |
+| D49.2 | **BR-114 does not say that saving the form after only switching a packaging clears «Por revisar».** It says that activating or deactivating a packaging does not, which was true while the switch was stored on its own. The owner confirmed the new effect on 2026-12-19: saving the product form clears the mark, whatever changed. `pending_review_test.dart` still deactivates through `setPackagingActive`, which no screen does. Suggestion 2. | BR-114 saying so with that date, its exception left for quick add's reactivation, and a test that saves the form's use case with only the flag changed. No change in the code. |
+| D49.3 | **Three texts describe the old way to deactivate a packaging**: the doc of `packagingSaved` in `product_form_event.dart`, the doc of `saveProduct` in `catalog_repository.dart`, and INV-02's second test in `04-invariants.md`. INV-01 does not name the "D46.2, INV-01" tests of `product_form_bloc_test.dart`. Suggestion 3. | The three texts corrected, and those tests named in INV-01. |
+| D49.4 | **The packaging rows of `product_form_page_test.dart` use a product the store cannot hold**: not chillable with a chilled surcharge (INV-05), and two packagings with one barcode (INV-04). The dialog returns no surcharge, so the draft differs even if the flag is ignored. Older than PR #46. Suggestion 4. | `chilledSurcharge: null` on both packagings and `barcode: null` on the six-pack, and the leaving tests seen to fail when `hasUnsavedChanges` ignores the flag. |
+
+**Closes with:** each row as said, with the next change to the product form.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
