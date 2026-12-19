@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
@@ -40,6 +41,8 @@ import 'package:licoreria_system/features/purchases/domain/usecases/record_purch
 import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/suppliers_bloc.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
@@ -53,6 +56,8 @@ import '../../support/cash_mocks.dart';
 import '../../support/catalog_fixtures.dart';
 import '../../support/purchases_fixtures.dart';
 import '../../support/purchases_mocks.dart';
+import '../../support/sales_fixtures.dart';
+import '../../support/sales_mocks.dart';
 import '../../support/store_fixtures.dart';
 import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
@@ -360,6 +365,12 @@ void _purchaseTests() {
       final users = MockUsersRepository();
       when(users.watchUsers).thenAnswer((_) => Stream.value([buildUser()]));
 
+      final sales = MockSalesRepository();
+      when(sales.watchSellablePackagings)
+          .thenAnswer((_) => Stream.value([pilsenBottle(), rum()]));
+      when(sales.watchSellingStatus)
+          .thenAnswer((_) => Stream.value(const SellingStatus.open()));
+
       final purchases = MockPurchasesRepository();
       when(purchases.watchPurchasableProducts).thenAnswer(
         (_) => Stream.value([
@@ -424,6 +435,7 @@ void _purchaseTests() {
             SaveProductUseCase(repository, currentUser),
           ),
         )
+        ..registerFactory(() => SaleBloc(sales, MockRecordSaleUseCase()))
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
         ..registerFactory<CashSessionBloc>(() => cash)
@@ -453,6 +465,7 @@ void _purchaseTests() {
       await getIt.unregister<PrintQueueBloc>();
       await getIt.unregister<CashSessionBloc>();
       await getIt.unregister<SignInBloc>();
+      await getIt.unregister<SaleBloc>();
       await getIt.unregister<PurchaseBloc>();
       await getIt.unregister<SuppliersBloc>();
       router.dispose();
@@ -715,6 +728,85 @@ void _purchaseTests() {
       }
       await tap(tester, find.text(AppStrings.tabPurchases));
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+
+    group('BR-111: "Cambiar usuario" with a sale half built', () {
+      Future<void> scan(WidgetTester tester, String barcode) async {
+        await tester.enterText(
+          find.widgetWithText(TextField, SalesStrings.searchHint),
+          barcode,
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openSale(WidgetTester tester) async {
+        await openPurchases(tester);
+        await tap(tester, find.text(AppStrings.tabSale));
+      }
+
+      testWidgets('asks before it discards the cart: "Volver" keeps it and the '
+          'next scan lands in it, "Descartar" signs out', (tester) async {
+        // Arrange
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+
+        // Act
+        await switchUser(tester);
+
+        // Assert
+        expect(find.text(SalesStrings.discardQuestionOne), findsOneWidget);
+        expect(currentUser.isSignedIn, isTrue);
+
+        // Act
+        await tap(tester, find.text(SalesStrings.discardBack));
+
+        // Assert
+        expect(currentUser.isSignedIn, isTrue);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: find.byType(SalePage),
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .focusNode
+              .hasPrimaryFocus,
+          isTrue,
+        );
+
+        // Act — with a second line, which the question counts.
+        await scan(tester, '7750182000123');
+        await switchUser(tester);
+        expect(
+          find.text(
+            AppStrings.replace(SalesStrings.discardQuestion, {'n': '2'}),
+          ),
+          findsOneWidget,
+        );
+        await tap(tester, find.text(SalesStrings.discardConfirm));
+
+        // Assert — signed out, and the next user finds it empty.
+        expect(currentUser.isSignedIn, isFalse);
+        currentUser.signIn(buildUser());
+        await tester.pumpAndSettle();
+        await tap(tester, find.text(AppStrings.tabSale));
+        expect(find.text('Ron Cartavio 750ml'), findsNothing);
+        expect(find.text(SalesStrings.emptyCartTitle), findsOneWidget);
+      });
+
+      testWidgets('does not ask with an empty cart', (tester) async {
+        // Arrange
+        await openSale(tester);
+
+        // Act
+        await switchUser(tester);
+
+        // Assert
+        expect(currentUser.isSignedIn, isFalse);
+      });
     });
 
     testWidgets('D47.1: with a product edited too, both are asked about, and '

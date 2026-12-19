@@ -20,6 +20,17 @@ abstract final class SalesStrings {
   static const String loadFailed =
       'No se pudo leer el catálogo. Sal de la venta y vuelve a entrar.';
 
+  /// "Cambiar usuario" with products in the cart (BR-111). `{n}`: how many
+  /// lines, two or more.
+  static const String discardQuestion =
+      '¿Descartar esta venta? Se pierden sus {n} líneas.';
+
+  /// [discardQuestion] for a cart of one line.
+  static const String discardQuestionOne =
+      '¿Descartar esta venta? Se pierde su línea.';
+  static const String discardConfirm = 'Descartar';
+  static const String discardBack = 'Volver';
+
   /// The quantity typed before the code (`6*`), shown inside the field.
   /// `{count}`.
   static const String quantityChip = 'Cantidad: {count}';

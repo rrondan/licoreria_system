@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/widgets/question_dialog.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -57,7 +59,7 @@ class SalePageBody extends StatefulWidget {
   State<SalePageBody> createState() => _SalePageBodyState();
 }
 
-class _SalePageBodyState extends State<SalePageBody> {
+class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
   final _controller = TextEditingController();
   late final _fieldFocus = FocusNode(onKeyEvent: _onFieldKey);
   final _detector = ScanDetector();
@@ -83,6 +85,26 @@ class _SalePageBodyState extends State<SalePageBody> {
   }
 
   SaleBloc get _bloc => context.read<SaleBloc>();
+
+  /// BR-111: "Cambiar usuario" leaves the shell, and the cart goes with it, so
+  /// it asks when there is one. Other tabs, and the screens over this one, keep
+  /// it. A sale being recorded stays until it answers.
+  @override
+  Future<bool> mayLeave() async {
+    final ready = _ready;
+    if (ready == null) return true;
+    if (ready.isSaving) return false;
+    final lines = ready.cart.lines.length;
+    if (lines == 0) return true;
+    return showQuestionDialog(
+      context,
+      question: lines == 1
+          ? SalesStrings.discardQuestionOne
+          : AppStrings.replace(SalesStrings.discardQuestion, {'n': '$lines'}),
+      back: SalesStrings.discardBack,
+      confirm: SalesStrings.discardConfirm,
+    );
+  }
 
   SaleReady? get _ready => switch (_bloc.state) {
     final SaleReady ready => ready,
