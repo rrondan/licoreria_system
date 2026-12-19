@@ -76,3 +76,5 @@ below.
 - **`setPackagingActive` can still move a default, and nothing in the app asks it to**: quick add only reactivates.
   Recorded as debt in `docs/plan/status.md` (D48).
 - **Two ways out still do not ask**: "Cambiar usuario", and tapping the open «Catálogo» tab again (D47).
+  *Note, 2026-12-19: both ask since D47 was closed, and so do the user menu's screens, the copies' warning, and closing
+  the program with the packaging dialog open. The decision does not change.*

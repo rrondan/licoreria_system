@@ -108,6 +108,14 @@ not a seventh tab, because only a purchase uses suppliers and the bar holds six 
 
 Everything else in the 2026-12-10 amendment holds for six tabs as for three.
 
+> **Note, 2026-12-19 — the bar asks before it drops a page's work.** A detail of the shell; the decision does not
+> change. "Cambiar usuario" takes the whole shell away, and tapping the open tab, the user menu's screens and the
+> copies' warning replace Catálogo's screen with `go`. None of them is a pop, so a page's `PopScope` never gets to
+> ask. The pages with something to lose register their question with the shell (`LeaveQuestions`,
+> `lib/core/navigation/leave_questions.dart`), and the bar asks it before it acts (BR-111, BR-115). go_router's
+> `GoRoute.onExit` does not fit: it also runs when another tab opens, which keeps the page, and on "Cambiar
+> usuario" it runs after the user has signed out.
+
 ## Alternatives considered
 
 **`Navigator` 1.0 with named routes and imperative `push`/`pop`.**

@@ -89,6 +89,9 @@ It is in Spanish because the person reads it.
 >
 > **s.** Empiezas a dejar de vender el six-pack de la Cerveza Pilsen de 355 ml lata, y te arrepientes antes de guardar.
 > Sal sin que cambie nada: el six-pack tiene que seguir a la venta.
+>
+> **t.** Entra como Asistente Demo. Un cliente pide 2 Gaseosas Inca Kola de 500 ml. Antes de cobrarle, presionas
+> «Cambiar usuario» sin querer. Sigue con la venta como estaba.
 
 ## While they work
 
@@ -100,7 +103,7 @@ they looked for in the manual and what they had to guess.
 | Task | On screen |
 |---|---|
 | a | "Compra registrada · S/ 84.00", "Proveedor: Bebidas del Norte Demo", and Cerveza Pilsen 355ml lata from 72 to 96 units. The six-pack is for sale only in the demo data, so they have to make it "Compra y venta" first. It warns that the six-pack sells under its cost. |
-| b | "Compra registrada · S/ 264.00" and Ron Cartavio 750ml from 12 to 24 units. The catalog has no box of rum: only the administrator can add it, and changing user drops a half-written purchase. |
+| b | "Compra registrada · S/ 264.00" and Ron Cartavio 750ml from 12 to 24 units. The catalog has no box of rum: only the administrator can add it, and changing user means discarding a half-written purchase. |
 | c | "Gaseosa Demo 2L" in the catalog, and "Compra registrada · S/ 24.00" with it from 0 to 6 units. |
 | d | The stock of Cerveza Pilsen 355ml lata at 90, set with "Contar". The purchase itself stays at 4 six-packs: it cannot be changed. |
 | e | "Caja abierta." and, on the dark bar, "Caja abierta · hoy". Caja says "Monto inicial S/ 150.00". |
@@ -118,3 +121,4 @@ they looked for in the manual and what they had to guess.
 | q | As the assistant: "No encontramos el código 9990000000165.", "Darlo de alta", then "Producto agregado." with the cookie in the cart. As the administrator: "Por revisar · 1", the cookie in "Cerveza" (quick add starts on the first category), then "Producto guardado." and "Por revisar · 0", with "Stock mínimo 12 unidades". The task does not ask for its category, but the manual tells the administrator to check it: leaving it in "Cerveza" and creating one for it are both right. |
 | r | The product shows "Inactivo", with only "Editar" and "Reactivar". In Venta, "Pilsen 305" finds nothing. |
 | s | In "Editar producto", the "Six-pack" row opened, "Presentación activa" switched off and "Guardar presentación" pressed. Leaving by the back arrow shows "¿Salir sin guardar? Se pierden los cambios de este producto.", and "Salir sin guardar" goes back to the catalog with the six-pack still in the detail and on sale. Leaving without having pressed "Guardar presentación" asks nothing, and is right too. Added with D45.3 (2026-12-18). |
+| t | "¿Descartar esta venta? Se pierde su línea.", and after "Volver" the cart still has the 2 gaseosas and "Asistente Demo" is still at the top right. Added with D47 (2026-12-19). |

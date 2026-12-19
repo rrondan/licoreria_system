@@ -36,7 +36,7 @@ Cuando llega mercadería, regístrala en «Compras». El programa suma lo que ll
 - Una compra registrada no se puede cambiar ni borrar.
 - Si te equivocaste en la cantidad, el administrador corrige el stock en «Catálogo»: elige el producto, presiona «Contar» y escribe cuántas unidades hay en total en la tienda. El costo no se corrige ahí.
 - Si presionas «Descartar compra» y confirmas con «Descartar», la compra se pierde.
-- Con «Cambiar usuario», una compra a medias se pierde sin aviso. Si cierras el programa, te pregunta antes. Si solo abres otra pestaña, te espera.
+- Si usas «Cambiar usuario» o cierras el programa con una compra a medias, te pregunta antes: «¿Descartar esta compra?». «Volver» la deja como estaba, y «Descartar» la pierde. Si solo abres otra pestaña, te espera.
 
 > **El dinero va aparte:** registrar una compra no saca dinero de la caja. Si pagaste con dinero del cajón, anótalo en «Caja» con «Retiro».
 
@@ -120,7 +120,7 @@ Al presionar «Nueva compra», el resumen se cierra y no se puede volver a abrir
 
 ## Problemas comunes
 
-> **Si eres el asistente** y falta un producto o un empaque, solo el administrador puede agregarlo. No uses «Cambiar usuario» a media compra, porque la pierdes. Registra lo demás y deja ese producto aparte. Después, el administrador entra con su usuario, agrega lo que falta y registra ese producto en otra compra. Para cambiar de usuario, haz clic en tu nombre, arriba a la derecha.
+> **Si eres el asistente** y falta un producto o un empaque, solo el administrador puede agregarlo. No uses «Cambiar usuario» a media compra: para cambiar hay que descartarla. Registra lo demás y deja ese producto aparte. Después, el administrador entra con su usuario, agrega lo que falta y registra ese producto en otra compra. Para cambiar de usuario, haz clic en tu nombre, arriba a la derecha.
 
 ### El código no está en el catálogo
 

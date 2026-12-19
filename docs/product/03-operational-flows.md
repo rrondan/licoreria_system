@@ -43,6 +43,11 @@ scan replaces the code instead.
 Minimum fields: name, category, unit price. Everything else is completed later. On save, the
 product goes into the cart and the sale continues.
 
+### Variant: switching user in the middle of a sale
+
+"Cambiar usuario" with products in the cart asks before discarding it. "Volver" goes back to the sale
+as it was (BR-111). Decided 2026-12-19.
+
 ---
 
 ## F2 — Sale with chilled surcharge
@@ -197,11 +202,11 @@ administrator who authorized it.
 
 The authorization is good for **one purchase**, with no time limit. The assistant sees its summary
 after recording; "Nueva compra" returns them to the panel. Discarding the purchase also ends it.
-**"Cambiar usuario" discards the purchase being written** without asking, so its costs do not stay
-on screen for the next person.
+**"Cambiar usuario" with a purchase that has a line asks first**, as "Descartar compra" does, and
+discards it if she accepts, so its costs do not stay on screen for the next person (BR-115). Decided
+2026-12-19; until then it did not ask.
 
-Closing the program with a purchase that has a line asks first, as "Descartar compra" does. Decided
-2026-12-17.
+Closing the program with a purchase that has a line asks the same. Decided 2026-12-17.
 
 ---
 

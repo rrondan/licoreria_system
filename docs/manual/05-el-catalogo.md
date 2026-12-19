@@ -92,8 +92,8 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 ### Qué no se puede deshacer
 
-- **Nada de lo que cambias en «Editar producto» queda guardado hasta que presionas «Guardar»**: tampoco lo que guardaste con «Guardar presentación», ni activar o desactivar una presentación. Si sales antes con la flecha de atrás, o cierras el programa, sale «¿Salir sin guardar? Se pierden los cambios de este producto.». «Volver» te deja seguir donde estabas, y «Salir sin guardar» deja el producto como estaba.
-- **«Cambiar usuario», o presionar otra vez «Catálogo» arriba, sale sin esa pregunta**, y lo que cambiaste se pierde. Presiona «Guardar» antes.
+- **Nada de lo que cambias en «Editar producto» queda guardado hasta que presionas «Guardar»**: tampoco lo que guardaste con «Guardar presentación», ni activar o desactivar una presentación. Si sales antes, sale «¿Salir sin guardar? Se pierden los cambios de este producto.». «Volver» te deja seguir donde estabas, y «Salir sin guardar» deja el producto como estaba.
+- Te lo pregunta con la flecha de atrás, si presionas otra vez «Catálogo» arriba, con «Cambiar usuario» y las otras opciones del menú de tu nombre, con el aviso del respaldo, y si cierras el programa, también con una presentación a medio escribir. Si solo abres otra pestaña, el producto te espera como lo dejaste.
 - Un precio nuevo vale para las ventas de ahora en adelante. Las ventas pasadas guardan el precio que tenían.
 
 ## Agregar o cambiar una presentación

@@ -25,8 +25,8 @@ Keys the driver accepts: `key~enter`, `key~numpad enter`, `key~escape`. The text
 out what cannot be tapped; use a screenshot to show what is on screen.
 
 To "scan" a code: in the Compras search field type the code and press Enter. A scan of a beer's code chooses its
-"Unidad (1 u.)" by itself. To "switch user": user menu → "Cambiar usuario", then sign in as the user the case
-names, and press "Ahora no" if it asks for the opening float. On a purchase line, "Empaque" is the picker,
+"Unidad (1 u.)" by itself. To "switch user": user menu → "Cambiar usuario", "Descartar" if it asks, then sign in
+as the user the case names, and press "Ahora no" if it asks for the opening float. On a purchase line, "Empaque" is the picker,
 "Empaques" the packs and "Costo por empaque" the cost. In "Envases entregados al proveedor", a returnable's
 "Entregados" is the field on that returnable's row. To "discard": press "Descartar compra", then "Descartar".
 
