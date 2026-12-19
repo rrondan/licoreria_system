@@ -632,8 +632,8 @@ manual's screenshot rule and four gaps in its text) was opened and closed on 202
 `docs/user-manual-catalog-stock`, and D45 (screen details found writing that branch's chapters) was opened the same
 day. D46 (the cold review and the audit of #45's fixes, left by the owner for the next branch) was opened on
 2026-12-18 too, and pasted in on `fix/product-form-before-install`, where D47 (two ways out that do not ask before
-dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its three suggestions and how an ADR may be
-amended) was opened on 2026-12-19, on that branch. D3, open since Phase 0,
+dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its three suggestions, how an ADR may be
+amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -1305,14 +1305,15 @@ rewritten in the same change. go_router's `GoRoute.onExit` is a candidate mechan
 
 The audit of `d007bd4` (PR #46, https://github.com/rrondan/licoreria_system/pull/46#issuecomment-7847996987) found
 three blocking problems, fixed on `fix/product-form-before-install`, and made three suggestions, rows 1 to 3, left by
-the owner on 2026-12-19. Row 4 came up while answering its third finding.
+the owner on 2026-12-19. Row 4 came up while answering its third finding, and row 5 in the review of the fixes.
 
 | # | What happens | Closes with |
 |---|---|---|
-| D48.1 | **The packaging that takes the default keeps its old `updated_at`** when the product form hands it on. `ProductFormBloc._onPackagingSaved` changes only `isDefault`, and `saveProduct` writes the row, and its outbox payload, as the draft has it. `setPackagingActive` stamps its own. Phase 6's last-write-wins relies on `updated_at` moving. Suggestion 1. | The promoted packaging stamped, by the form or by `saveProduct` for every packaging it changes, with a test. Before Phase 6 at the latest. |
+| D48.1 | **The packaging that takes the default keeps its old `updated_at`** when the product form hands it on. `ProductFormBloc._onPackagingSaved` changes only `isDefault`, and `saveProduct` writes the row, and its outbox payload, as the draft has it. `setPackagingActive` stamps its own. Phase 6's last-write-wins relies on `updated_at` moving. Suggestion 1. The same happens to a packaging she has changed and quick add then reactivates: the draft keeps the time of her change, older than the stored row's, and «Guardar» takes `updated_at` back. Found by the review of the fixes, before they were pushed. | The promoted packaging stamped, by the form or by `saveProduct` for every packaging it changes, with a test. Before Phase 6 at the latest. |
 | D48.2 | **Two new tests use states the store cannot reach, and one branch has no caller.** "ADR-0029: writes an outbox row for the packaging promoted to default…" switches off the base packaging, which the dialog locks on (INV-02), and `packaging_default_rule_test.dart` uses an inactive and a deleted «Unidad». The `loseDefault` branch of `setPackagingActive` no longer runs in the app: quick add only reactivates. Suggestion 2. | The tests on a crate that is the default and is switched off, with «Unidad» taking it; and that branch removed, or kept with its reason written. |
 | D48.3 | **Closing the program with the packaging dialog open asks nothing.** `hasUnsavedChanges` sees the form's draft, not what is typed in a dialog not yet confirmed, while chapter 05 says that closing the program asks. Suggestion 3. | The dialog counted when the program closes, with a widget test, or chapter 05 saying that the dialog does not count. |
 | D48.4 | **`REVIEW.md` and ADR-0038's three dated amendments do not agree.** `REVIEW.md` blocks a change that contradicts an accepted ADR "unless the pull request supersedes it with a new one". ADR-0038 was amended in place instead, twice on 2026-12-14 ("Por revisar" and the kept view; "Contar") and once on 2026-12-17 (the pane's two rows of buttons). The README of the ADRs sits between the two: a dated note may clarify or record a detail decided later, and a changed decision gets a new ADR. Nothing says which of the three were details. ADR-0013 has dated amendments too. For #46 the owner chose a new ADR (ADR-0042). | The owner deciding one rule, written the same in `REVIEW.md` and in that README, and what to do with the amendments already there: keep them as they are, or move the ones that changed a decision to an ADR. |
+| D48.5 | **Moving a factor or a barcode between two packagings in one edit can be refused** by `idx_packaging_factor` (INV-03) or `idx_packaging_barcode` (INV-04), with «Ese dato ya está registrado…», which names neither. `saveProduct` writes the rows one by one, and frees first only the default and the active flag. Older than PR #46, and seen on 2026-12-19 in a test not kept: «Pack x4» taking factor 6 while the six-pack goes to 8, both active; and a code cleared from one and typed on the other. Saving in two steps works, but a swap needs three. The same message comes when quick add reactivates a packaging whose factor the open draft has given to another: there the draft does break INV-03, and one of the two has to be switched off. Found by the review of the fixes, before they were pushed. | The factor and the barcode freed first too, with a test each; and a message that names the two packagings when the draft really has two active with one factor, for example from `SaveProductUseCase`. |
 
 **Closes with:** each row as said; D48.3 with the next change to the product form, which may be D47's.
 
@@ -1652,12 +1653,12 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 41, two are superseded (ADR-0008 by
+All design-phase decisions are recorded as ADRs. Of the 42, two are superseded (ADR-0008 by
 ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
-palette and typography values amended by ADR-0037. ADR-0037 and ADR-0038 were `Proposed` until PR
+palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of its §5 superseded by ADR-0042. ADR-0037 and ADR-0038 were `Proposed` until PR
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
-took a dated amendment of ADR-0013 rather than an ADR of their own. Modelling decisions worth revisiting
+took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
 ### 2026-12-18 — The product form before the store install (D46.4, D46.2 and D45.3 closed, D47 opened)
@@ -1711,7 +1712,7 @@ store.** No schema change.
      touched stays hers, except for a flag she did not switch. Only the packagings of `stored` follow the stream, so a
      sale that moves the stock does not count as her change. `hasUnsavedChanges` compares by id, not by order.
    - **ADR-0038 §5 item 10 said the opposite.** ADR-0042 supersedes it, a new ADR and not an amendment by the owner's
-     decision of 2026-12-19.
+     decision of 2026-12-19, who accepted its text the same day.
 
    Both fixes were seen in the app with the demo data on 2026-12-19, on Cerveza Pilsen 355ml lata: a «Pack x4» taking
    factor 6 while the six-pack was switched off, saved; and the six-pack reactivated from Venta with the form open,
