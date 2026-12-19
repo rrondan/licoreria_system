@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
@@ -489,6 +491,45 @@ void main() {
         expect(await closed, AppExitResponse.exit);
         verifyNothingWritten();
       });
+
+      final ways = <String, Future<void> Function(WidgetTester)>{
+        'the back arrow': (tester) => tester.tap(find.byType(BackButton)),
+        'closing the program': (tester) async {
+          final answer = tester.binding.handleRequestAppExit();
+          await tester.pump();
+          // Before the answer, which would never come while it asks.
+          expect(question, findsNothing);
+          expect(await answer, AppExitResponse.cancel);
+        },
+      };
+      for (final MapEntry(key: way, value: leave) in ways.entries) {
+        testWidgets('D49.1: while it saves, $way asks nothing and leaves '
+            'nothing', (tester) async {
+          // Arrange — a save that has not answered yet.
+          final saving = Completer<Result<ProductWithPackagings, AppError>>();
+          when(() => saveProduct(any())).thenAnswer((_) => saving.future);
+          await pumpForm(tester);
+          await switchOffSixPack(tester);
+          await tester.tap(find.text(CatalogStrings.saveProduct));
+          await tester.pump();
+
+          // Act
+          await leave(tester);
+          await tester.pump();
+
+          // Assert
+          expect(question, findsNothing);
+          expect(find.text(CatalogStrings.editProductTitle), findsOneWidget);
+
+          // Act — it answers, and the form leaves by itself.
+          saving.complete(Success(crate));
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsNothing);
+          expect(find.text(_catalogStandIn), findsOneWidget);
+        });
+      }
 
       testWidgets('closing the program with nothing changed does not ask', (
         tester,

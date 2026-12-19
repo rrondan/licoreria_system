@@ -83,14 +83,8 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
     super.dispose();
   }
 
-  /// While it saves there is nothing to ask: the window stays for the moment
-  /// it takes, and then the form has nothing left unsaved.
-  Future<AppExitResponse> _onExitRequested() async {
-    final state = context.read<ProductFormBloc>().state;
-    final saving = state is ProductFormReady && state.isSaving;
-    final mayClose = !saving && await mayLeave();
-    return mayClose ? AppExitResponse.exit : AppExitResponse.cancel;
-  }
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
 
   Future<void> _leave() async {
     if (await mayLeave() && mounted) context.go('/');
@@ -98,10 +92,14 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody>
 
   /// Whether the draft may be dropped: asks when it has a change. A second
   /// request while it asks leaves the question as it is.
+  ///
+  /// While it saves there is nothing to ask: the form stays for the moment it
+  /// takes, and then has nothing left unsaved (D49.1).
   @override
   Future<bool> mayLeave() async {
-    if (_isAsking) return false;
-    if (!context.read<ProductFormBloc>().state.hasUnsavedChanges) return true;
+    final state = context.read<ProductFormBloc>().state;
+    if (_isAsking || state is ProductFormReady && state.isSaving) return false;
+    if (!state.hasUnsavedChanges) return true;
     _isAsking = true;
     final confirmed = await showQuestionDialog(
       context,
