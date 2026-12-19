@@ -136,7 +136,10 @@ class _PackagingDialogState extends State<_PackagingDialog> {
 
   @override
   void dispose() {
-    widget.watch?._hasChanges = null;
+    // It goes after its closing animation, when the next dialog may be open:
+    // that one's callback stays.
+    final watch = widget.watch;
+    if (watch?._hasChanges == _hasChanges) watch?._hasChanges = null;
     _name.dispose();
     _factor.dispose();
     _barcode.dispose();

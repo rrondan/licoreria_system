@@ -618,6 +618,38 @@ void main() {
           expect(question, findsNothing);
           expect(await cancelled, AppExitResponse.exit);
         });
+
+        testWidgets('asks about a dialog opened while the one before it was '
+            'still closing', (tester) async {
+          // Arrange — "Cancelar", and the next row before its animation ends.
+          await pumpForm(tester);
+          await openRow(tester, 'Pack x6');
+          await tester.tap(find.text(AppStrings.cancel));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
+          await tester.tap(
+            find.descendant(
+              of: find.byType(PackagingsTable),
+              matching: find.text('Unidad'),
+            ),
+          );
+          await tester.pump();
+          expect(title, findsNWidgets(2));
+          await tester.pumpAndSettle();
+          expect(title, findsOneWidget);
+          await tester.enterText(price, '31.50');
+          await tester.pumpAndSettle();
+
+          // Act
+          final kept = tester.binding.handleRequestAppExit();
+          await tester.pumpAndSettle();
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tester.tap(find.text(CatalogStrings.leaveProductFormBack));
+          await tester.pumpAndSettle();
+          expect(await kept, AppExitResponse.cancel);
+        });
       });
 
       testWidgets('closing the program with nothing changed does not ask', (
