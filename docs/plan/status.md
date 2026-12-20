@@ -1085,9 +1085,14 @@ there: she may have been writing that line.
 opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
 scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
 
+**"Volver" in the catalog has it too** (audit of `294bec5`, PR #47, suggestion 1). With a cart waiting, "Cambiar usuario"
+and "Volver" clicked from "Catálogo" leave its search without the focus, and a product scanned next is lost.
+`CatalogSearchField` has no `onTapOutside`, which Venta and Compras got on 2026-12-19. Read in the code, not tried.
+Adding it would also give the keyboard back to the search after the two dialogs, if it was there before.
+
 **Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
 keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is. The same
-decision covers the catalog's two dialogs.
+decision covers the catalog's two dialogs and its "Volver".
 
 ### D32 — What the audit of PR #38 suggested and was left — opened 2026-12-17
 
@@ -1367,12 +1372,15 @@ of each way, and chapter 05 in the same change; D50.4 as its row says.
 
 The audit of `75cbeb7` (PR #47, https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7867224878) found one
 blocking problem and made five suggestions. The problem and suggestions 1 to 4 were answered on
-`fix/before-store-install`, see Decisions made. The owner left these two on 2026-12-19.
+`fix/before-store-install`, see Decisions made. The owner left D51.1 and D51.2 on 2026-12-19. The audit of `294bec5`
+(https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7879667001) added D51.3, and `p-crate-6` to D51.1, the
+same day.
 
 | # | What happens | Closes with |
 |---|---|---|
-| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
+| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. `p-crate-6`, in a test of the same file (line 706), shares that barcode too, and has a chilled surcharge on a product that is not chillable (INV-05). No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
 | D51.2 | **Widget tests run as Android, and the app runs on Windows.** `flutter test` takes Android as the platform and a plain `tester.tap` is a touch, and there Flutter leaves the focus in a field when something else is tapped. On Windows it takes it away. The test of "Volver" on the cart's question passed for that reason while the scan was lost in the app. | The widget tests reviewed to decide which should use Windows (`TargetPlatformVariant.only(TargetPlatform.windows)` and `PointerDeviceKind.mouse`), starting with those that check the focus, and those changed. |
+| D51.3 | **No test sees the copies' warning open its screen** (`app_router_test.dart`, "the copies' warning"): it answers only "Volver", so the navigation after the question could stop working with the tests green. Suggestion 2 of the audit of `294bec5`. | The test also answers "Salir sin guardar" and expects the backup screen. |
 
 **Closes with:** each row as said.
 
