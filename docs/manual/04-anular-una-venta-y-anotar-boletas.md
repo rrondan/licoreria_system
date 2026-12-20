@@ -28,7 +28,7 @@ Se anula una venta cuando el cliente se arrepiente o cuando se registró mal. Lo
 1. En «Ventas», elige la venta.
 2. Presiona «Anular venta», abajo a la derecha.
 3. Lee «Devuelve al cliente». El efectivo sale de la caja. Lo pagado con Yape, Plin o tarjeta se devuelve por ese mismo medio, fuera del programa.
-4. Si la venta fue al fiado, sale «Se quita del fiado»: esa parte se descuenta de lo que debe el cliente. Si ya la había pagado, le queda a su favor.
+4. Si la venta fue al fiado, sale «Se quita del fiado»: esa parte se descuenta de lo que debe el cliente. Si ya la había pagado, le queda a su favor, como explica el capítulo «Cobrar el fiado».
 5. Escribe el «Motivo», por ejemplo «El cliente se arrepintió». Es obligatorio.
 6. Presiona «Anular venta».
 7. Devuélvele al cliente lo que dijo el cuadro.

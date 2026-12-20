@@ -117,7 +117,7 @@ Cuando el cliente paga una parte de una forma y otra parte de otra, por ejemplo 
 
 ## Venta al fiado
 
-El cliente se lleva lo que compra y lo paga después. Solo se puede fiar a un cliente que el administrador registró con fiado, en «Clientes».
+El cliente se lleva lo que compra y lo paga después. Solo se puede fiar a un cliente que el administrador registró con fiado, en «Clientes», como explica el capítulo «Registrar clientes».
 
 **Quién puede:** el administrador y el asistente.
 
@@ -127,11 +127,12 @@ El cliente se lleva lo que compra y lo paga después. Solo se puede fiar a un cl
 2. En «¿A quién le fías?», escribe el nombre del cliente. Elige con ↑ y ↓ y presiona Enter.
 3. Revisa «Debe …», lo que ya debía, y «Con esta venta deberá …».
 4. Si sale «Pasa su límite de …. Puedes fiarle igual.», decide si le fías. Si no, presiona «Volver» y cobra de otra forma.
-5. Presiona Enter, «Confirmar cobro».
+5. Si sale «Venta de más de S/ 5.00: corresponde darle boleta al cliente.», la venta al fiado también lleva su boleta: mira [Anotar la boleta al cobrar](#anotar-la-boleta-al-cobrar).
+6. Presiona Enter, «Confirmar cobro».
 
 ### Qué debes ver al final
 
-«Venta N° … registrada» y «Fiado: S/ …». El cliente debe ese monto en «Clientes».
+«Venta N° … registrada» y «Fiado: S/ …». El cliente debe ese monto en «Clientes». Cuando lo pague, regístralo como explica el capítulo «Cobrar el fiado».
 
 ### Qué no se puede deshacer
 
@@ -209,7 +210,7 @@ Dos productos tienen el mismo código. Busca el producto por su nombre y avísal
 
 La venta ya está registrada aunque el ticket no salga. En la barra de arriba sale «1 ticket sin imprimir · Reintentar».
 
-**Quién puede:** el administrador y el asistente. Solo el administrador elige la impresora, en «Impresora».
+**Quién puede:** el administrador y el asistente. Solo el administrador elige la impresora: hace clic en su nombre, arriba a la derecha, y abre «Impresora».
 
 1. Revisa el papel y el cable de la impresora.
 2. Presiona «Reintentar», en la barra de arriba.
