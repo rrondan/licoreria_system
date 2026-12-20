@@ -102,9 +102,9 @@ La venta la registró otra persona. El asistente no puede anularla.
 
 **Al final:** la venta dice «Anulada», con el nombre del administrador.
 
-### Sale «La caja abierta es de un día anterior: ciérrala antes de anular.»
+### Sale «Esta venta es de un día anterior y ya no se puede anular.»
 
-Cierra la caja del día anterior, como explica el capítulo «Abrir y cerrar la caja». Después de cerrarla, sus ventas ya no se pueden anular.
+La caja abierta es de un día anterior, y las ventas de un día anterior ya no se anulan, tampoco después de cerrar esa caja. Cierra la caja como explica el capítulo «Abrir y cerrar la caja» para poder vender hoy.
 
 ### Sale «La boleta … ya está anotada en …»
 

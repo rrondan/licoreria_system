@@ -99,7 +99,7 @@ El cliente no debe nada. Revisa que hayas elegido al cliente correcto.
 - Si es una «Deuda anterior», solo la anula el administrador.
 - Si es un pago de una caja que ya se cerró, no se puede anular. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 - Si dice «Anulado por …», ya está anulado.
-- Si dice «La caja abierta es de un día anterior: ciérrala antes de anular.», ese pago ya no se puede anular, tampoco después de cerrar esa caja. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
+- Si dice «Este pago es de un día anterior y ya no se puede anular.», no se anula, tampoco después de cerrar esa caja. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 
 ### Un pago está mal y la caja ya se cerró
 
