@@ -59,10 +59,33 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
 
   StreamSubscription<List<Category>>? _categoriesSubscription;
 
+  /// The code the form opened with: a scan that sent her here, not something
+  /// she wrote.
+  String? _openedBarcode;
+
+  /// Whether the form holds something she typed or scanned and has not saved
+  /// (D50). The code it opened with does not count, nor the category and the
+  /// chilled switch a bulk-load session carries over.
+  bool get hasWrittenInput => switch (state) {
+    QuickAddLoading() => false,
+    QuickAddReady(
+      :final name,
+      :final priceInput,
+      :final surchargeInput,
+      :final barcode,
+    ) =>
+      name.trim().isNotEmpty ||
+          priceInput.trim().isNotEmpty ||
+          surchargeInput.trim().isNotEmpty ||
+          (barcode ?? '').trim().isNotEmpty &&
+              (barcode ?? '').trim() != (_openedBarcode ?? '').trim(),
+  };
+
   Future<void> _onOpened(
     QuickAddOpened event,
     Emitter<QuickAddState> emit,
   ) async {
+    _openedBarcode = event.barcode;
     await _categoriesSubscription?.cancel();
     _categoriesSubscription = _repository.watchCategories().listen(
       (categories) => add(QuickAddEvent.categoriesUpdated(categories)),

@@ -27,6 +27,9 @@ class AppShell extends StatelessWidget {
     super.key,
   });
 
+  /// Venta's place among the branches. Quick add is pushed over it.
+  static const int saleTab = 0;
+
   /// Catálogo's place among the branches. The user menu's screens and the
   /// copies' open in it, over whatever it shows.
   static const int catalogTab = 1;

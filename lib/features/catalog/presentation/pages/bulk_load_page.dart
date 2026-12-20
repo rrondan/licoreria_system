@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,8 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
@@ -33,14 +37,46 @@ class BulkLoadPage extends StatelessWidget {
   }
 }
 
-class BulkLoadPageBody extends StatelessWidget {
+class BulkLoadPageBody extends StatefulWidget {
   const BulkLoadPageBody({super.key});
 
-  Future<bool> _confirmExit(BuildContext context, QuickAddState state) async {
-    final hasUnsavedInput =
-        state is QuickAddReady && (state.name.trim().isNotEmpty);
-    if (!hasUnsavedInput) return true;
+  @override
+  State<BulkLoadPageBody> createState() => _BulkLoadPageBodyState();
+}
 
+/// Leaving with a product half written asks first, whichever way (D50.2): the
+/// back arrow, "Salir", closing the program and the dark bar. The products
+/// already saved stay, so only what is in the form is at stake.
+class _BulkLoadPageBodyState extends State<BulkLoadPageBody>
+    with AsksBeforeLeaving {
+  late final AppLifecycleListener _exit;
+  bool _isAsking = false;
+
+  @override
+  int get leaveTab => AppShell.catalogTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    super.dispose();
+  }
+
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
+
+  /// Whether the form may be dropped: asks when it holds something. A second
+  /// request while it asks leaves the question as it is.
+  @override
+  Future<bool> mayLeave() async {
+    if (_isAsking) return false;
+    if (!context.read<QuickAddBloc>().hasWrittenInput) return true;
+    _isAsking = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -58,13 +94,12 @@ class BulkLoadPageBody extends StatelessWidget {
         ],
       ),
     );
+    _isAsking = false;
     return confirmed ?? false;
   }
 
-  Future<void> _exit(BuildContext context, QuickAddState state) async {
-    if (await _confirmExit(context, state)) {
-      if (context.mounted) context.go('/');
-    }
+  Future<void> _leave() async {
+    if (await mayLeave() && mounted) context.go('/');
   }
 
   @override
@@ -85,11 +120,11 @@ class BulkLoadPageBody extends StatelessWidget {
           canPop: false,
           onPopInvokedWithResult: (didPop, result) async {
             if (didPop) return;
-            await _exit(context, state);
+            await _leave();
           },
           child: Scaffold(
             appBar: AppBar(
-              leading: BackButton(onPressed: () => _exit(context, state)),
+              leading: BackButton(onPressed: _leave),
               title: const Text(CatalogStrings.bulkLoadTitle),
               actions: [
                 if (state is QuickAddReady)
@@ -104,7 +139,7 @@ class BulkLoadPageBody extends StatelessWidget {
                   ),
                 AppSpacing.horizontalMd,
                 OutlinedButton(
-                  onPressed: () => _exit(context, state),
+                  onPressed: _leave,
                   child: const Text(CatalogStrings.bulkLoadExit),
                 ),
                 AppSpacing.horizontalXl,

@@ -1380,8 +1380,8 @@ Left out of D47 by the owner on 2026-12-19, who took the purchase, the product f
 
 | # | What happens |
 |---|---|
-| D50.1 | **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
-| D50.2 | **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
+| ~~D50.1~~ | **Closed 2026-12-20**, see Decisions made. **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
+| ~~D50.2~~ | **Closed 2026-12-20**, see Decisions made. **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
 | ~~D50.3~~ | **Closed 2026-12-19** on the same branch, see Decisions made. **Closing the program with products in the cart asks nothing**, while a purchase and the product form do. Seen in the app on 2026-12-19. Chapter 03 of the manual warns about it. It was not part of what the owner decided on the cart: ask. |
 | D50.4 | **Closing the program with two things half done asks the second question even after "Volver" on the first.** Each page listens to the closing by itself, and Flutter asks every listener though one already said no. Nothing is lost: one "Volver" keeps the program open. "Cambiar usuario" stops at the first "Volver". Seen in the app on 2026-12-19 with a cart and a purchase; a purchase and a product edit did the same before. Closes with one listener in the shell that asks `LeaveQuestions`. |
 
@@ -1787,6 +1787,21 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-20 — D50.1 and D50.2 closed: "Alta rápida" and "Carga masiva" ask before dropping what was typed
+
+**Done on `rrondan/issue-55`** (issue #55, no schema change). Both pages register with the shell (`AsksBeforeLeaving`)
+and listen to the program closing, as the product form does, so every way out asks when something is written: the back
+arrow, "Cancelar" (quick add), "Salir" (bulk load), "Cambiar usuario", closing the program, the open "Catálogo" tab and
+the user menu's screens. Over a sale, quick add answers to the open "Venta" tab instead.
+
+1. **What counts as "written", decided by the owner on 2026-12-20**: the name, the price or the surcharge filled in, or a
+   code that is not the one the page opened with. A code that came from a scan or a sale is not something she wrote, and
+   neither are the category and "Permite frío" that bulk load carries over. Bulk load used the name alone before.
+2. **While quick add saves, nothing is asked**, as before (D38.3): going back then is how she leaves while it answers.
+3. Bulk load keeps its own question ("¿Salir de la carga masiva?"); quick add gets the product form's wording.
+4. Chapter 05 of the manual and task **z** of `docs/qa/user-manual.md` say it. D50.4 (two questions on closing) stays
+   open.
 
 ### 2026-12-19 — D52.4 closed: an earlier-day payment or sale says it can no longer be voided
 
