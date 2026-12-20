@@ -86,4 +86,50 @@ void main() {
     expect(find.text('Producto 14'), findsOneWidget);
     expect(bloc.state.sessionCount, 15);
   });
+
+  testWidgets('should say the counter in the singular after one product', (
+    tester,
+  ) async {
+    repository = _MockCatalogRepository();
+    final quickAdd = _MockQuickAddProductUseCase();
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    when(() => quickAdd(any())).thenAnswer((invocation) async {
+      final params =
+          invocation.positionalArguments.single as QuickAddProductParams;
+      return Success(
+        buildEntry(
+          product: buildProduct(id: 'new-1', name: params.name),
+        ),
+      );
+    });
+    final bloc = QuickAddBloc(
+      repository,
+      quickAdd,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const QuickAddEvent.opened(barcode: null, chained: true));
+    addTearDown(bloc.close);
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: BlocProvider.value(value: bloc, child: const BulkLoadPageBody()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    bloc
+      ..add(const QuickAddEvent.nameChanged('Producto 0'))
+      ..add(const QuickAddEvent.categorySelected('cat-1'))
+      ..add(const QuickAddEvent.priceChanged('2.50'))
+      ..add(const QuickAddEvent.submitted());
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 producto agregado en esta sesión'), findsOneWidget);
+    expect(find.textContaining('1 productos'), findsNothing);
+  });
 }
