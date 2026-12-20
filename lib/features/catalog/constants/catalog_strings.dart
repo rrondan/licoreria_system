@@ -258,6 +258,13 @@ abstract final class CatalogStrings {
   static const String leaveProductFormConfirm = 'Salir sin guardar';
   static const String leaveProductFormBack = 'Volver';
 
+  /// Asked before "Alta rápida" drops what was typed (D50.1): by the back
+  /// arrow, "Cancelar", closing the program and the dark bar.
+  static const String leaveQuickAddQuestion =
+      '¿Salir sin guardar? Se pierde este producto.';
+  static const String leaveQuickAddConfirm = 'Salir sin guardar';
+  static const String leaveQuickAddBack = 'Volver';
+
   static const String nameLabel = 'Nombre';
 
   static const String categoryLabel = 'Categoría';

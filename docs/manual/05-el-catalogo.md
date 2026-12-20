@@ -90,6 +90,8 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 «Producto guardado.», y el detalle del producto con lo que cambiaste.
 
+> **Si sales de «Alta rápida» con algo escrito** —con la flecha de atrás, con «Cancelar», con «Cambiar usuario», con otra opción del menú de tu nombre, si presionas otra vez «Catálogo» arriba o si cierras el programa—, sale «¿Salir sin guardar? Se pierde este producto.». «Volver» te deja seguir, y «Salir sin guardar» lo descarta. Si no escribiste nada, sales sin preguntas.
+
 ### Qué no se puede deshacer
 
 - **Nada de lo que cambias en «Editar producto» queda guardado hasta que presionas «Guardar»**: tampoco lo que guardaste con «Guardar presentación», ni activar o desactivar una presentación. Si sales antes, sale «¿Salir sin guardar? Se pierden los cambios de este producto.». «Volver» te deja seguir donde estabas, y «Salir sin guardar» deja el producto como estaba.
@@ -216,7 +218,7 @@ Las categorías agrupan los productos: Cerveza, Gaseosa, Agua.
 2. Llena el producto como en [Agregar un producto nuevo](#agregar-un-producto-nuevo), y presiona «Guardar y seguir».
 3. Sale el siguiente. La categoría y «Permite frío» vienen del anterior, con la marca «Heredado»: revísalos.
 4. A la derecha, en «Agregados en esta sesión», sale cada producto guardado, el último arriba. Si el último está mal, presiona «Deshacer último»: el producto se desactiva y pasa a «Inactivos». Si vuelves a escanear su código, el programa lo reactiva tal como estaba, sin lo que escribiste: corrígelo después con [Editar](#cambiar-un-producto).
-5. Cuando termines, presiona «Salir». Si dejaste un producto a medias, te pregunta antes de perderlo.
+5. Cuando termines, presiona «Salir». Si dejaste un producto a medias, te pregunta antes de perderlo: «¿Salir de la carga masiva?». Lo mismo pasa con la flecha de atrás, con «Cambiar usuario», con el menú de tu nombre, si presionas otra vez «Catálogo» arriba y si cierras el programa. Los productos que ya guardaste se quedan.
 
 ### Qué debes ver al final
 

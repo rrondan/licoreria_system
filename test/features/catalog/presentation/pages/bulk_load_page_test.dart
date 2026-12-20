@@ -1,7 +1,13 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
@@ -131,5 +137,239 @@ void main() {
 
     expect(find.text('1 producto agregado en esta sesión'), findsOneWidget);
     expect(find.textContaining('1 productos'), findsNothing);
+  });
+
+  group('D50.2: leaving with something written asks first', () {
+    final question = find.text(CatalogStrings.bulkLoadExitConfirmMessage);
+    final stayButton = find.text(AppStrings.cancel);
+    final leaveButton = find.widgetWithText(
+      FilledButton,
+      CatalogStrings.bulkLoadExit,
+    );
+    late LeaveQuestions questions;
+    late QuickAddBloc bloc;
+
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      QuickAddProductUseCase? quickAdd,
+    }) async {
+      repository = _MockCatalogRepository();
+      when(() => repository.watchCategories())
+          .thenAnswer((_) => Stream.value([buildCategory()]));
+      questions = LeaveQuestions();
+      bloc = QuickAddBloc(
+        repository,
+        quickAdd ?? _MockQuickAddProductUseCase(),
+        SetProductActiveUseCase(repository, signedInAdmin()),
+      )..add(const QuickAddEvent.opened(barcode: null, chained: true));
+      addTearDown(bloc.close);
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        initialLocation: '/bulk-load',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const Text('catalog'),
+            routes: [
+              GoRoute(
+                path: 'bulk-load',
+                builder: (context, state) => BlocProvider.value(
+                  value: bloc,
+                  child: const BulkLoadPageBody(),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+          builder: (context, child) =>
+              LeaveQuestionsScope(questions: questions, child: child!),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> write(WidgetTester tester, QuickAddEvent event) async {
+      bloc.add(event);
+      await tester.pumpAndSettle();
+    }
+
+    final ways = <String, Finder>{
+      'the back arrow': find.byType(BackButton),
+      '"Salir"': find.widgetWithText(
+        OutlinedButton,
+        CatalogStrings.bulkLoadExit,
+      ),
+    };
+
+    for (final MapEntry(key: way, value: button) in ways.entries) {
+      testWidgets('$way asks once the name is typed, and "Cancelar" keeps '
+          'it', (tester) async {
+        // Arrange
+        await pumpPage(tester);
+        await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+        // Act
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+
+        // Act
+        await tester.tap(stayButton);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(find.text(CatalogStrings.bulkLoadTitle), findsOneWidget);
+        expect((bloc.state as QuickAddReady).name, 'Ron');
+
+        // Act
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(leaveButton);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(find.text('catalog'), findsOneWidget);
+      });
+
+      testWidgets('$way leaves without asking when nothing is written', (
+        tester,
+      ) async {
+        // Arrange
+        await pumpPage(tester);
+
+        // Act
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsNothing);
+        expect(find.text('catalog'), findsOneWidget);
+      });
+    }
+
+    for (final (field, event) in [
+      ('a price', const QuickAddEvent.priceChanged('4')),
+      ('a surcharge', const QuickAddEvent.surchargeChanged('1')),
+      ('a scanned code', const QuickAddEvent.barcodeChanged('7750000000111')),
+    ]) {
+      testWidgets('should ask with only $field written', (tester) async {
+        // Arrange
+        await pumpPage(tester);
+        await write(tester, event);
+
+        // Act
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+      });
+    }
+
+    testWidgets('closing the program asks, and answers for it', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+      // Act
+      final kept = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      await tester.tap(stayButton);
+      await tester.pumpAndSettle();
+      final closed = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      await tester.tap(leaveButton);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await kept, AppExitResponse.cancel);
+      expect(await closed, AppExitResponse.exit);
+    });
+
+    testWidgets('closing the program with nothing written does not ask', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(tester);
+
+      // Act
+      final answer = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsNothing);
+      expect(await answer, AppExitResponse.exit);
+    });
+
+    testWidgets('the dark bar asks before "Cambiar usuario" and before the '
+        'open Catálogo tab replaces it', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+      // Act
+      final signOut = questions.maySignOut();
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsOneWidget);
+      await tester.tap(stayButton);
+      await tester.pumpAndSettle();
+      expect(await signOut, isFalse);
+
+      // Act
+      final replace = questions.mayReplace(AppShell.catalogTab);
+      await tester.pumpAndSettle();
+      await tester.tap(leaveButton);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await replace, isTrue);
+    });
+
+    testWidgets('after a product is saved, nothing is left to ask about', (
+      tester,
+    ) async {
+      // Arrange — the form is blank again, with its session list kept.
+      final quickAdd = _MockQuickAddProductUseCase();
+      registerFallbackValue(
+        const QuickAddProductParams(
+          barcode: '',
+          name: '',
+          categoryId: '',
+          price: 0,
+          isChillable: false,
+        ),
+      );
+      when(() => quickAdd(any())).thenAnswer(
+        (_) async => Success(
+          buildEntry(product: buildProduct(id: 'new-1', name: 'Ron')),
+        ),
+      );
+      await pumpPage(tester, quickAdd: quickAdd);
+      bloc
+        ..add(const QuickAddEvent.nameChanged('Ron'))
+        ..add(const QuickAddEvent.priceChanged('2.50'))
+        ..add(const QuickAddEvent.submitted());
+      await tester.pumpAndSettle();
+
+      // Act
+      final may = await questions.maySignOut();
+
+      // Assert
+      expect(question, findsNothing);
+      expect(may, isTrue);
+    });
   });
 }

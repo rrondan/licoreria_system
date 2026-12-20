@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
@@ -432,4 +436,290 @@ void main() {
       expect(returned, [if (returnsToSale) false else null]);
     });
   }
+
+  group('D50.1: leaving with something written asks first', () {
+    final question = find.text(CatalogStrings.leaveQuickAddQuestion);
+    late LeaveQuestions questions;
+    late QuickAddBloc bloc;
+    late GoRouter router;
+    late List<Object?> returned;
+
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      String? barcode,
+      bool returnsToSale = false,
+      QuickAddProductUseCase? quickAdd,
+    }) async {
+      repository = _MockCatalogRepository();
+      when(() => repository.watchCategories())
+          .thenAnswer((_) => Stream.value([buildCategory()]));
+      questions = LeaveQuestions();
+      returned = [];
+      bloc = QuickAddBloc(
+        repository,
+        quickAdd ?? _MockQuickAddProductUseCase(),
+        SetProductActiveUseCase(repository, signedInAdmin()),
+      )..add(QuickAddEvent.opened(barcode: barcode, chained: false));
+      addTearDown(bloc.close);
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: TextButton(
+                onPressed: () async =>
+                    returned.add(await context.push<Object>('/new')),
+                child: const Text('origin'),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, state) => BlocProvider.value(
+                  value: bloc,
+                  child: QuickAddPageBody(returnsToSale: returnsToSale),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+          builder: (context, child) =>
+              LeaveQuestionsScope(questions: questions, child: child!),
+        ),
+      );
+      await tester.tap(find.text('origin'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> write(WidgetTester tester, QuickAddEvent event) async {
+      bloc.add(event);
+      await tester.pumpAndSettle();
+    }
+
+    final ways = <String, Future<bool> Function(WidgetTester)>{
+      'the back arrow': (tester) async {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        return !tester.any(find.text(CatalogStrings.quickAddTitle));
+      },
+      '"Cancelar"': (tester) async {
+        await tester.tap(find.text(AppStrings.cancel));
+        await tester.pumpAndSettle();
+        return !tester.any(find.text(CatalogStrings.quickAddTitle));
+      },
+    };
+
+    for (final MapEntry(key: way, value: leave) in ways.entries) {
+      testWidgets('$way asks once the name is typed, "Volver" keeps it, and '
+          '"Salir sin guardar" leaves with none saved', (tester) async {
+        // Arrange
+        await pumpPage(tester);
+        await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+        // Act
+        final left = await leave(tester);
+
+        // Assert
+        expect(question, findsOneWidget);
+        expect(left, isFalse);
+
+        // Act
+        await tester.tap(find.text(CatalogStrings.leaveQuickAddBack));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(find.text(CatalogStrings.quickAddTitle), findsOneWidget);
+        expect(bloc.state, isA<QuickAddReady>());
+        expect((bloc.state as QuickAddReady).name, 'Ron');
+
+        // Act
+        await leave(tester);
+        await tester.tap(find.text(CatalogStrings.leaveQuickAddConfirm));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(find.text('origin'), findsOneWidget);
+        expect(returned, [null]);
+      });
+
+      testWidgets('$way leaves without asking when nothing is written', (
+        tester,
+      ) async {
+        // Arrange
+        await pumpPage(tester, barcode: '7750000000999');
+
+        // Act
+        final left = await leave(tester);
+
+        // Assert — the code it came with is not something she wrote.
+        expect(question, findsNothing);
+        expect(left, isTrue);
+      });
+    }
+
+    for (final (field, event) in [
+      ('a price', const QuickAddEvent.priceChanged('4')),
+      ('a surcharge', const QuickAddEvent.surchargeChanged('1')),
+      ('a scanned code', const QuickAddEvent.barcodeChanged('7750000000111')),
+    ]) {
+      testWidgets('should ask with only $field written', (tester) async {
+        // Arrange
+        await pumpPage(tester);
+        await write(tester, event);
+
+        // Act
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+      });
+    }
+
+    testWidgets('a code that came with the page, changed by her, asks', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(tester, barcode: '7750000000999');
+      await write(tester, const QuickAddEvent.barcodeChanged('7750000000111'));
+
+      // Act
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsOneWidget);
+    });
+
+    testWidgets('closing the program asks, and answers for it', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+      // Act
+      final kept = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(CatalogStrings.leaveQuickAddBack));
+      await tester.pumpAndSettle();
+      final closed = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(CatalogStrings.leaveQuickAddConfirm));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await kept, AppExitResponse.cancel);
+      expect(await closed, AppExitResponse.exit);
+    });
+
+    testWidgets('closing the program with nothing written does not ask', (
+      tester,
+    ) async {
+      // Arrange
+      await pumpPage(tester);
+
+      // Act
+      final answer = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsNothing);
+      expect(await answer, AppExitResponse.exit);
+    });
+
+    testWidgets('the dark bar asks before "Cambiar usuario" and before the '
+        'open Catálogo tab replaces it', (tester) async {
+      // Arrange
+      await pumpPage(tester);
+      await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+      // Act
+      final signOut = questions.maySignOut();
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(question, findsOneWidget);
+      await tester.tap(find.text(CatalogStrings.leaveQuickAddBack));
+      await tester.pumpAndSettle();
+      expect(await signOut, isFalse);
+
+      // Act
+      final replace = questions.mayReplace(AppShell.catalogTab);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(CatalogStrings.leaveQuickAddConfirm));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(await replace, isTrue);
+    });
+
+    testWidgets('over a sale, the open Venta tab asks and the Catálogo one '
+        'does not', (tester) async {
+      // Arrange
+      await pumpPage(tester, returnsToSale: true);
+      await write(tester, const QuickAddEvent.nameChanged('Ron'));
+
+      // Act
+      final catalog = await questions.mayReplace(AppShell.catalogTab);
+      final sale = questions.mayReplace(AppShell.saleTab);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(catalog, isTrue);
+      expect(question, findsOneWidget);
+      await tester.tap(find.text(CatalogStrings.leaveQuickAddBack));
+      await tester.pumpAndSettle();
+      expect(await sale, isFalse);
+    });
+
+    testWidgets('while it saves, the way out asks nothing', (tester) async {
+      // Arrange — a save that has not answered yet.
+      final saving = Completer<Result<ProductWithPackagings, AppError>>();
+      final quickAdd = _MockQuickAddProductUseCase();
+      registerFallbackValue(
+        const QuickAddProductParams(
+          barcode: '',
+          name: '',
+          categoryId: '',
+          price: 0,
+          isChillable: false,
+        ),
+      );
+      when(() => quickAdd(any())).thenAnswer((_) => saving.future);
+      await pumpPage(tester, quickAdd: quickAdd);
+      bloc
+        ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.priceChanged('6.00'))
+        ..add(const QuickAddEvent.submitted());
+      await tester.pump();
+
+      // Act
+      final answer = tester.binding.handleRequestAppExit();
+      await tester.pump();
+
+      // Assert
+      expect(question, findsNothing);
+      expect(await answer, AppExitResponse.exit);
+
+      // Let the save answer: closing the BLoC waits for it.
+      saving.complete(
+        Success(
+          buildEntry(
+            product: buildProduct(id: 'p-new', name: 'Nuevo'),
+            packagings: [buildPackaging(productId: 'p-new', barcode: null)],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+  });
 }

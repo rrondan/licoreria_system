@@ -108,6 +108,10 @@ It is in Spanish because the person reads it.
 >
 > **y.** Entra como Dueña Demo. Cliente Dos no te paga: haz que no pueda llevar más al fiado. ¿Todavía puede pagar lo
 > que debe?
+>
+> **z.** Entra como Dueña Demo. En «Catálogo» empiezas a agregar un producto nuevo y escribes su nombre, y sin querer
+> presionas «Cambiar usuario». Sigue con el producto como estaba. Después, en «Carga masiva», escribe el nombre de otro
+> y sal sin guardarlo.
 
 ## While they work
 
@@ -143,3 +147,4 @@ they looked for in the manual and what they had to guess.
 | w | "Pago de S/ 20.00 de Cliente Uno registrado." and "Debe S/ 25.00", with "Pago · Yape" in the movements. The expected cash does not change. |
 | x | The S/ 30.00 payment of Cliente Dos voided with a reason, "Movimiento anulado.", and Cliente Dos owing S/ 120.00 again. Then the same payment in cash from Cliente Cuatro, who owes S/ 33.00. The void dialog says to give the money back, but it is Cliente Cuatro's and stays in the drawer. The expected cash ends S/ 30.00 above where it was before the task. |
 | y | In "Editar cliente", "Puede llevar fiado" off. The detail says "No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.", and Cliente Dos still owes S/ 120.00. The list goes on saying "Pasó su límite", not "Sin fiado" (D52). The answer is yes: "Cobrar fiado" is still there. |
+| z | "¿Salir sin guardar? Se pierde este producto." after "Cambiar usuario", and after "Volver" the name is still written and the owner still signed in. In "Carga masiva", "¿Salir de la carga masiva?" on "Salir", and "Salir" there goes back to the catalog with nothing saved. Added with D50.1 and D50.2 (2026-12-20). |
