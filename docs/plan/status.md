@@ -619,7 +619,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Thirty-three findings are open: D4 (partially closed this session), D6
+Thirty-four findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -648,7 +648,8 @@ PR #46, its four suggestions, left by the owner for after the merge) was opened 
 `fix/before-store-install`, where it was closed with D47, and where D50 (quick add, bulk load and the cart: what is
 still dropped without asking; the cart's row closed the same day) was opened, and D51 (the PR #47 audit, a fixture, and
 the widget tests that run as Android) too. D52 (screen details found writing the manual's customers and tab chapters)
-was opened the same day, on `docs/user-manual-customers-tab`. D3, open since Phase 0,
+was opened the same day, on `docs/user-manual-customers-tab`, and D53 (the audit of PR #48, two gaps in the manual's tab
+chapter) after its merge. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -661,7 +662,8 @@ sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then ei
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
 closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
-thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51, then thirty-three with D52. D1 and
+thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51, then thirty-three with D52, then thirty-four with D53. A finding tracked in an issue
+still counts as open until the issue is closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -928,6 +930,8 @@ agreed for D18, and nothing is recorded wrong: "Confirmar cobro" still works wit
 
 ### D21 — "Olvidé mi PIN" can lose the new recovery code — opened 2026-12-12
 
+**Tracked in [#54](https://github.com/rrondan/licoreria_system/issues/54) since 2026-12-19.**
+
 Recovering a PIN saves the new PIN and the new recovery code **before** showing the code
 (`recover_admin_pin_usecase.dart`). If the app closes on that screen, nobody has the code, and the old one no
 longer works. The PIN does work, so she can still sign in. The first-run wizard had the same defect and no
@@ -990,6 +994,8 @@ checked one by one.
 does; and a test: good read, failed read, the same good read.
 
 ### D25 — Reactivating by barcode discards what was typed — opened 2026-12-14
+
+**Tracked in [#57](https://github.com/rrondan/licoreria_system/issues/57) since 2026-12-19.**
 
 Typing the barcode of an inactive product in "Nuevo producto" says the code is not in the catalog, asks for a name
 and a price, and then reactivates the product with its old data: what was typed is discarded
@@ -1073,6 +1079,8 @@ build one from `test/`.
 **Closes with:** moving it to `test/support`, with the next change to `lib/core/auth/administrator_pin.dart`.
 
 ### D31 — Choosing a supplier leaves the keyboard on the picker — opened 2026-12-17
+
+**Tracked in [#59](https://github.com/rrondan/licoreria_system/issues/59) since 2026-12-19.**
 
 The QA run of the suppliers on 2026-12-17 noticed it; no case asks about it. After a supplier is chosen on a
 purchase, the keyboard stays on the "Proveedor" picker
@@ -1189,7 +1197,7 @@ audit promised this record for the first commit of the next branch
 |---|---|---|
 | ~~D38.1~~ | **Closed 2026-12-19** on `fix/before-store-install`, see Decisions made. **The sale's field takes the focus under the closing question.** `_whileBusy` in `sale_page.dart` asks for the sale field's focus while the question still covers it: a scan goes into the cart, and F1 opens the help over the question. **To fix before the app is installed at the store.** | The focus asked for only once nothing covers the sale, and a widget test with the question open. |
 | D38.2 | **`closeOwnDialog` assumes nothing of the dialog's own is open over it** (a dropdown, a picker) while it saves. If one is, it removes the dialog under it. Its comment does not say so. | The assumption said in its comment, or the dialog's own routes closed with it. |
-| D38.3 | **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
+| D38.3 | **Tracked in [#56](https://github.com/rrondan/licoreria_system/issues/56).** **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
 | D38.4 | **The manual's step for an unknown code does not say to choose «Todas» first** (`docs/manual/01-ingreso-de-mercaderia.md`, "El código no está en el catálogo", step 3), so an inactive product may not be listed. | The step saying it, checked in the app. |
 | D38.5 | **The new quick add tests save a product with another price than the one they type**, and repeat their setup. | The tests' fixtures made to agree, and the setup shared. |
 | D38.6 | **Why quick add pops its own navigator is only in a comment**, not in ADR-0013, which is where navigation is decided. | A paragraph in ADR-0013. |
@@ -1199,6 +1207,8 @@ audit promised this record for the first commit of the next branch
 **Closes with:** each row with the next change to its screen; D38.1 before the app is installed at the store.
 
 ### D39 — The designs do not draw the screens of Phase 4's steps 2 to 4 — opened 2026-12-17
+
+**Tracked in [#53](https://github.com/rrondan/licoreria_system/issues/53) since 2026-12-19.**
 
 `docs/specs/suppliers.screens.md`, `docs/specs/stock-adjustments.screens.md` and
 `docs/specs/empties-to-supplier.screens.md` each say that "the designs are updated from them after QA passes". The QA
@@ -1288,7 +1298,7 @@ fixed, because that branch changes no code.
 
 | # | What happens |
 |---|---|
-| ~~D45.1~~ | **Closed 2026-12-19** on `fix/bulk-load-counter-singular`: the counter says "1 producto agregado en esta sesión" (`CatalogStrings.bulkLoadCounterOne`), with a widget test in `bulk_load_page_test.dart`. **"1 productos agregados en esta sesión"** in "Carga masiva" after the first product (`CatalogStrings.bulkLoadCounter` had no singular), as D33 was in the purchase. |
+| ~~D45.1~~ | **Closed 2026-12-19** on `fix/bulk-load-counter-singular`: the counter says "1 producto agregado en esta sesión" (`CatalogStrings.bulkLoadCounterOne`), with a widget test in `bulk_load_page_test.dart`, see Decisions made. Until then "Carga masiva" said **"1 productos agregados en esta sesión"** after the first product (`CatalogStrings.bulkLoadCounter` had no singular), as D33 did in the purchase. |
 | D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
 | ~~D45.3~~ | **Closed 2026-12-18** on `fix/product-form-before-install`, see Decisions made. **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too, except one: on a packaging already stored, "Presentación activa" is written to the database as soon as "Guardar presentación" is pressed (`ProductFormBloc._onPackagingSaved`), and leaving does not undo it. If that packaging was the default, INV-01 has already moved the default to another one. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold and names the exception. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. **The fix moves that flag into the draft**, decided by the owner on 2026-12-18 on the audit of #45: nothing is stored until "Guardar", so the warning covers every change. `ProductFormBloc`'s class doc gives the reason the flag was made immediate (INV-01's promotion read from the database), and the fix answers it. *Until the audit of #45 this row said every change was dropped, the flag too.* |
 | D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
@@ -1370,8 +1380,8 @@ Left out of D47 by the owner on 2026-12-19, who took the purchase, the product f
 
 | # | What happens |
 |---|---|
-| D50.1 | **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
-| D50.2 | **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
+| D50.1 | **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
+| D50.2 | **Tracked in [#55](https://github.com/rrondan/licoreria_system/issues/55).** **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
 | ~~D50.3~~ | **Closed 2026-12-19** on the same branch, see Decisions made. **Closing the program with products in the cart asks nothing**, while a purchase and the product form do. Seen in the app on 2026-12-19. Chapter 03 of the manual warns about it. It was not part of what the owner decided on the cart: ask. |
 | D50.4 | **Closing the program with two things half done asks the second question even after "Volver" on the first.** Each page listens to the closing by itself, and Flutter asks every listener though one already said no. Nothing is lost: one "Volver" keeps the program open. "Cambiar usuario" stops at the first "Volver". Seen in the app on 2026-12-19 with a cart and a purchase; a purchase and a product edit did the same before. Closes with one listener in the shell that asks `LeaveQuestions`. |
 
@@ -1406,6 +1416,19 @@ three were seen in the app with the demo data.
 | D52.2 | **Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to. | A text that leaves room for both cases, agreed with the owner. |
 | D52.3 | **In Clientes, the first arrow key after a dialog closes does nothing**; the second one moves the selection. Seen twice, with the keys of the `verify` driver, not with a keyboard. | Trying it with a real keyboard and, if it holds, giving the focus back when the dialog closes. D31 is about the same kind of loss. |
 | D52.4 | **"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app. | A text that says it can no longer be voided, in both screens. |
+
+**Closes with:** each row as said.
+
+### D53 — What the audit of PR #48 suggested for the manual and was left — opened 2026-12-19
+
+The audit of `74e8c1b` (PR #48, https://github.com/rrondan/licoreria_system/pull/48#issuecomment-7880015916) found
+nothing blocking and made two suggestions. Both hold, checked in the code. The owner left them on 2026-12-19 for the
+first commit of the manual's next pull request, before the store install of 2026-12-27.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D53.1 | **Chapter 09 does not say when "el mismo día" ends** (`09-cobrar-el-fiado.md`, lines 38 and 106). The void compares business days (`customers_local_data_source.dart:283`), with the cutoff at 05:00 by default, so at 00:20 a payment of 23:30 can still be voided, and the reader may think that it cannot. Suggestion 1. | A sentence in "Anular un pago mal registrado": the day ends at the store's cutoff hour, not at midnight. |
+| D53.2 | **The note on not enough cash is wrong for a cash payment recorded on the wrong customer** (`09-cobrar-el-fiado.md`, line 52). It says that the difference will show at the close, but recording the right payment in cash puts the amount back and none is left. Suggestion 2. | The note says that "Anular igual" is right in this case too, and that no difference is left once the right payment is recorded. |
 
 **Closes with:** each row as said.
 
@@ -1466,9 +1489,16 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
    down (item 10 of "Rules not yet decided")."*
    *Placed 2026-12-17; see Decisions made. Until then it was "still to place", after the steps: "It becomes a step of
    its own, or part of step 3."*
-5. **The restocking panel** by reorder level (BR-64). *It was step 4 until 2026-12-17.*
+5. **The restocking panel** by reorder level (BR-64). Tracked in [#50](https://github.com/rrondan/licoreria_system/issues/50). *It was step 4 until 2026-12-17.*
 
 ## Next concrete step
+
+**Since 2026-12-19 the pending work that is ready to be taken is in the repository's
+[issues](https://github.com/rrondan/licoreria_system/issues)**, see Decisions made: the restocking panel ([#50](https://github.com/rrondan/licoreria_system/issues/50)),
+the timed QA case with the scanner ([#51](https://github.com/rrondan/licoreria_system/issues/51)) and the checks at the store ([#52](https://github.com/rrondan/licoreria_system/issues/52)).
+
+**Done 2026-12-18:** the step this section asked for before. PR #43 was merged into `main` as `0a71191`. That step's text is
+kept below.
 
 **Audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
 supplier (BR-32), written on the purchase, its QA passed. Step 5, the restocking panel (BR-64), comes after it.
@@ -1781,6 +1811,24 @@ requests (item 2 of the entry of 2026-12-18 on the cash, sale and voiding chapte
    The agent did not try the corrected text again. A person has not tried these chapters yet.
 7. **That a payment recorded on the wrong customer is voided without giving the money back is the manual's advice**,
    confirmed by the owner on 2026-12-19: the void and the right payment leave the expected cash where it was.
+
+### 2026-12-19 — Pending work goes to GitHub Issues
+
+**Decided by the owner on 2026-12-19.** The pending work that can be taken is an issue of the repository, so that there is
+one list to choose from. The phases, the rules, the ADRs, the specs and the decisions stay here.
+
+1. **The first ten are [#50](https://github.com/rrondan/licoreria_system/issues/50) to [#59](https://github.com/rrondan/licoreria_system/issues/59)**: the restocking panel, the
+   timed case with the scanner, the store's checks, and the records D21, D25, D31, D38.3, D39, D50.1, D50.2 and D52.4.
+   The other open records have no issue yet.
+2. **A record keeps its text here and links to its issue.** When the issue is closed, the record is closed here too, with
+   its date and reason.
+3. **The repository is public**: an issue never carries the store's data.
+
+### 2026-12-19 — The bulk-load counter in the singular (D45.1 closed)
+
+**Done on `fix/bulk-load-counter-singular`** (PR #49). After the first product, "Carga masiva" says "1 producto agregado en
+esta sesión"; any other count keeps the plural. Same reason as D33 in the purchase: "1 productos" is wrong
+Spanish. The two suggestions of its audit are answered by this entry and by the row's new wording.
 
 ### 2026-12-19 — What was left before the store install (D47, D49, D38.1, D48.3 and D50.3 closed, D50 opened)
 
