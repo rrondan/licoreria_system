@@ -562,6 +562,16 @@ it at 100% margin. **Every product starts that way**: the opening quantities are
 carries no cost, and only a purchase sets one (BR-61, decided 2026-12-16). Deciding it needs: whether the report
 leaves those lines out, marks them, or something else, before Phase 5 writes the margin report.
 
+### 14. How is a tab payment recorded wrong corrected once its cash session has closed, or is of an earlier day? — open since 2026-12-19, does not block
+
+Found writing the manual's chapter on collecting the tab. A payment can be voided only while its session
+is open and is still of today's business day: the cash of an earlier day refuses it even before it is closed (BR-83,
+BR-76, `customers_local_data_source.dart:283`). Nothing corrects it after that: the wrong customer keeps the payment,
+or the wrong amount stays taken off the debt. Recording the right payment the next day would bring into that day's cash money that came in before.
+**For now**, decided by the owner on 2026-12-19, the manual asks to check the day's tab payments before closing and,
+if it has closed already or is of an earlier day, to tell the administrator; it gives no correction. Deciding it needs:
+who may correct it, and how it shows in the cash, when the session it belongs to has already been counted.
+
 ### ~~12. What cost does counted stock have?~~ — opened 2026-12-14, closed 2026-12-16
 
 **Decided by the project owner: an average cost of 0 means no cost yet** — see Decisions made. Original text kept:
@@ -609,7 +619,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Thirty-two findings are open: D4 (partially closed this session), D6
+Thirty-three findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -637,7 +647,8 @@ amended and a factor moved between packagings) was opened on 2026-12-19, on that
 PR #46, its four suggestions, left by the owner for after the merge) was opened the same day, on
 `fix/before-store-install`, where it was closed with D47, and where D50 (quick add, bulk load and the cart: what is
 still dropped without asking; the cart's row closed the same day) was opened, and D51 (the PR #47 audit, a fixture, and
-the widget tests that run as Android) too. D3, open since Phase 0,
+the widget tests that run as Android) too. D52 (screen details found writing the manual's customers and tab chapters)
+was opened the same day, on `docs/user-manual-customers-tab`. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -650,7 +661,7 @@ sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then ei
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
 closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
-thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51. D1 and
+thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51, then thirty-three with D52. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1085,9 +1096,14 @@ there: she may have been writing that line.
 opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
 scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
 
+**"Volver" in the catalog has it too** (audit of `294bec5`, PR #47, suggestion 1). With a cart waiting, "Cambiar usuario"
+and "Volver" clicked from "Catálogo" leave its search without the focus, and a product scanned next is lost.
+`CatalogSearchField` has no `onTapOutside`, which Venta and Compras got on 2026-12-19. Read in the code, not tried.
+Adding it would also give the keyboard back to the search after the two dialogs, if it was there before.
+
 **Closes with:** the owner's decision with the barcode scanner in hand, when it arrives on 2026-12-27: either the
 keyboard goes to the search field after choosing a supplier, with the spec amended, or it stays as it is. The same
-decision covers the catalog's two dialogs.
+decision covers the catalog's two dialogs and its "Volver".
 
 ### D32 — What the audit of PR #38 suggested and was left — opened 2026-12-17
 
@@ -1367,12 +1383,29 @@ of each way, and chapter 05 in the same change; D50.4 as its row says.
 
 The audit of `75cbeb7` (PR #47, https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7867224878) found one
 blocking problem and made five suggestions. The problem and suggestions 1 to 4 were answered on
-`fix/before-store-install`, see Decisions made. The owner left these two on 2026-12-19.
+`fix/before-store-install`, see Decisions made. The owner left D51.1 and D51.2 on 2026-12-19. The audit of `294bec5`
+(https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7879667001) added D51.3, and `p-crate-6` to D51.1, the
+same day.
 
 | # | What happens | Closes with |
 |---|---|---|
-| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
+| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. `p-crate-6`, in a test of the same file (line 706), shares that barcode too, and has a chilled surcharge on a product that is not chillable (INV-05). No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
 | D51.2 | **Widget tests run as Android, and the app runs on Windows.** `flutter test` takes Android as the platform and a plain `tester.tap` is a touch, and there Flutter leaves the focus in a field when something else is tapped. On Windows it takes it away. The test of "Volver" on the cart's question passed for that reason while the scan was lost in the app. | The widget tests reviewed to decide which should use Windows (`TargetPlatformVariant.only(TargetPlatform.windows)` and `PointerDeviceKind.mouse`), starting with those that check the focus, and those changed. |
+| D51.3 | **No test sees the copies' warning open its screen** (`app_router_test.dart`, "the copies' warning"): it answers only "Volver", so the navigation after the question could stop working with the tests green. Suggestion 2 of the audit of `294bec5`. | The test also answers "Salir sin guardar" and expects the backup screen. |
+
+**Closes with:** each row as said.
+
+### D52 — What writing the manual's customers and tab chapters noticed in the app — opened 2026-12-19
+
+Screen details, none of which changes anything recorded. Not fixed on the manual's branch, as the owner asked. The first
+three were seen in the app with the demo data.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D52.1 | **In the list, a customer who is over their limit and no longer allowed a tab says only "Pasó su límite"**, never "Sin fiado" (`customer_list_row.dart:27`: the first mark wins). The detail does say it. Chapter 08 explains it meanwhile. | Both marks, or "Sin fiado" first, with a test. |
+| D52.2 | **Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to. | A text that leaves room for both cases, agreed with the owner. |
+| D52.3 | **In Clientes, the first arrow key after a dialog closes does nothing**; the second one moves the selection. Seen twice, with the keys of the `verify` driver, not with a keyboard. | Trying it with a real keyboard and, if it holds, giving the focus back when the dialog closes. D31 is about the same kind of loss. |
+| D52.4 | **"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app. | A text that says it can no longer be voided, in both screens. |
 
 **Closes with:** each row as said.
 
@@ -1441,6 +1474,11 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 supplier (BR-32), written on the purchase, its QA passed. Step 5, the restocking panel (BR-64), comes after it.
 **Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner arrives, on
 2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
+
+**To check at the store, at the installation from 2026-12-27: how the cash drawer opens with no sale.** The system
+opens it only with the receipt of a cash sale (BR-94). A tab payment in cash, a withdrawal and a deposit print
+nothing, so it stays shut, and the app has no button to open it. Until it is seen there, the manual only says "guarda
+el efectivo en el cajón". Asked by the owner on 2026-12-19.
 
 **Done 2026-12-18:** the step this section asked for before, in part: the screenshot was taken again on 2026-12-17
 and the QA cases passed on 2026-12-18; the audit and the merge are the step above. That step's text is kept below.
@@ -1719,6 +1757,30 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-19 — The user manual's customers and tab chapters (D52 and question 14 opened)
+
+**Decided by the owner on 2026-12-19**, on `docs/user-manual-customers-tab`, the third of the manual's four pull
+requests (item 2 of the entry of 2026-12-18 on the cash, sale and voiding chapters).
+
+1. **Two chapters**: 08, registering customers; 09, collecting the tab. Selling on the tab stays in chapter 03. Every
+   step was done in the app on demo data, except the notices of a session left open from an earlier day, which need
+   the clock of Windows moved: their texts come from the code.
+2. **A balance in the customer's favour**: the manual says that it stays for their next purchase on the tab, that the
+   program does not record giving it back yet, and to ask the administrator. Question 9 stays open.
+3. **A payment recorded wrong and the session already closed, or open from an earlier day**: check the payments each day
+   before closing; after it, tell the administrator. Recorded as question 14.
+4. **The drawer**: the manual says only "guarda el efectivo en el cajón". How it opens with no sale is checked at the
+   store, see "Next concrete step".
+5. **Five screenshots, at 1.5 pixels for each one of the app**: `clientes.png`, a whole screen at 2049×1152, and
+   `nuevo-cliente.png`, `deuda-anterior.png`, `cobrar-fiado.png` and `anular-pago.png`, dialogs cropped to their edges.
+6. **The first-day try of chapters 08 and 09** was run once, by an agent that had only the manual and the app with new
+   demo data: tasks u to y of `docs/qa/user-manual.md`. It finished all five, each on what the sheet expects. It found
+   that chapter 09, read to the letter, had the money given back to the wrong customer; that a tab sale's Boleta was
+   not said; and that where "Impresora" and "Cambiar usuario" are was hard to find. Each was answered in the manual.
+   The agent did not try the corrected text again. A person has not tried these chapters yet.
+7. **That a payment recorded on the wrong customer is voided without giving the money back is the manual's advice**,
+   confirmed by the owner on 2026-12-19: the void and the right payment leave the expected cash where it was.
 
 ### 2026-12-19 — What was left before the store install (D47, D49, D38.1, D48.3 and D50.3 closed, D50 opened)
 

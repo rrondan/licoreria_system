@@ -92,6 +92,22 @@ It is in Spanish because the person reads it.
 >
 > **t.** Entra como Asistente Demo. Un cliente pide 2 Gaseosas Inca Kola de 500 ml. Antes de cobrarle, presionas
 > «Cambiar usuario» sin querer. Sigue con la venta como estaba.
+>
+> **u.** Entra como Dueña Demo. Si pregunta por la venta de la tarea **t**, descártala. Vas a empezar a fiarle a un
+> vecino. Regístralo y anota lo que ya te debía.
+> *Datos:* "Cliente Cuatro". Quieres que el programa avise cuando deba más de S/ 50.00. En el cuaderno de noviembre
+> debe S/ 35.00.
+>
+> **v.** Entra como Asistente Demo. Cliente Cuatro se lleva al fiado un Ron Cartavio de 750 ml. Regístralo.
+> *Si necesitas abrir la caja:* en el cajón hay S/ 150.00.
+>
+> **w.** Cliente Uno paga S/ 20.00 de lo que debe, con Yape. Regístralo. ¿Cuánto debe ahora?
+>
+> **x.** Registra que Cliente Dos pagó S/ 30.00 de su fiado en efectivo. Después te das cuenta de que quien te dio ese
+> dinero fue Cliente Cuatro. Corrígelo.
+>
+> **y.** Entra como Dueña Demo. Cliente Dos no te paga: haz que no pueda llevar más al fiado. ¿Todavía puede pagar lo
+> que debe?
 
 ## While they work
 
@@ -122,3 +138,8 @@ they looked for in the manual and what they had to guess.
 | r | The product shows "Inactivo", with only "Editar" and "Reactivar". In Venta, "Pilsen 305" finds nothing. |
 | s | In "Editar producto", the "Six-pack" row opened, "Presentación activa" switched off and "Guardar presentación" pressed. Leaving by the back arrow shows "¿Salir sin guardar? Se pierden los cambios de este producto.", and "Salir sin guardar" goes back to the catalog with the six-pack still in the detail and on sale. Leaving without having pressed "Guardar presentación" asks nothing, and is right too. Added with D45.3 (2026-12-18). |
 | t | "¿Descartar esta venta? Se pierde su línea.", and after "Volver" the cart still has the 2 gaseosas and "Asistente Demo" is still at the top right. Added with D47 (2026-12-19). |
+| u | "Datos de Cliente Cuatro guardados.", then "Deuda anterior de S/ 35.00 anotada a Cliente Cuatro.". The detail shows "Debe S/ 35.00" and "Límite S/ 50.00", and the movement its note. It needs no open cash. |
+| v | At checkout, "Con esta venta deberá S/ 63.00" and "Pasa su límite de S/ 50.00. Puedes fiarle igual.". Then "Venta N° … registrada" and "Fiado: S/ 28.00". Clientes shows "Debe S/ 63.00" and "Pasó su límite". The checkout says that a Boleta corresponds; recording one or not are both right. |
+| w | "Pago de S/ 20.00 de Cliente Uno registrado." and "Debe S/ 25.00", with "Pago · Yape" in the movements. The expected cash does not change. |
+| x | The S/ 30.00 payment of Cliente Dos voided with a reason, "Movimiento anulado.", and Cliente Dos owing S/ 120.00 again. Then the same payment in cash from Cliente Cuatro, who owes S/ 33.00. The void dialog says to give the money back, but it is Cliente Cuatro's and stays in the drawer. The expected cash ends S/ 30.00 above where it was before the task. |
+| y | In "Editar cliente", "Puede llevar fiado" off. The detail says "No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.", and Cliente Dos still owes S/ 120.00. The list goes on saying "Pasó su límite", not "Sin fiado" (D52). The answer is yes: "Cobrar fiado" is still there. |
