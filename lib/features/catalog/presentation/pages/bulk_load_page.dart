@@ -94,9 +94,11 @@ class BulkLoadPageBody extends StatelessWidget {
               actions: [
                 if (state is QuickAddReady)
                   InfoChip(
-                    label: AppStrings.replace(CatalogStrings.bulkLoadCounter, {
-                      'count': '${state.sessionCount}',
-                    }),
+                    label: state.sessionCount == 1
+                        ? CatalogStrings.bulkLoadCounterOne
+                        : AppStrings.replace(CatalogStrings.bulkLoadCounter, {
+                            'count': '${state.sessionCount}',
+                          }),
                     color: AppColors.success,
                     background: AppColors.successSurface,
                   ),
