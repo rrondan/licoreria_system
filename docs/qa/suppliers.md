@@ -20,7 +20,7 @@ The cases run in order, and each one starts where the one before left the app. A
 may cover buttons for a few seconds: wait for it to go.
 
 To "scan" a code: in the Compras search field type the code and press Enter. To "switch user": user menu →
-"Cambiar usuario", then sign in as the user the case names, and press "Ahora no" if it asks for the opening
+"Cambiar usuario", "Descartar" if it asks, then sign in as the user the case names, and press "Ahora no" if it asks for the opening
 float. To "add one Kola Real": scan 7751271005017, then type 1 in "Empaques" and 6.00 in "Costo por empaque";
 "Unidad (1 u.)" is chosen by itself. To "choose" a supplier: open the "Proveedor" picker and press the option.
 "Nuevo proveedor" is both a button and the dialog's title: the button is the one to press. The picker opens by

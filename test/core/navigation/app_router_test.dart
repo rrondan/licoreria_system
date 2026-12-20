@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/administrator_pin.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/user_role.dart';
+import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
@@ -25,12 +30,14 @@ import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:licoreria_system/features/catalog/domain/usecases/quick_add_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stocktake_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/save_product_usecase.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/set_product_active_usecase.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/product_form_bloc.dart';
+import 'package:licoreria_system/features/catalog/presentation/bloc/quick_add_bloc.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
@@ -40,6 +47,11 @@ import 'package:licoreria_system/features/purchases/domain/usecases/record_purch
 import 'package:licoreria_system/features/purchases/domain/usecases/save_supplier_usecase.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/purchase_bloc.dart';
 import 'package:licoreria_system/features/purchases/presentation/bloc/suppliers_bloc.dart';
+import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
+import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
+import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
+import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
+import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/store/constants/store_strings.dart';
 import 'package:licoreria_system/features/store/domain/usecases/save_store_usecase.dart';
@@ -53,6 +65,8 @@ import '../../support/cash_mocks.dart';
 import '../../support/catalog_fixtures.dart';
 import '../../support/purchases_fixtures.dart';
 import '../../support/purchases_mocks.dart';
+import '../../support/sales_fixtures.dart';
+import '../../support/sales_mocks.dart';
 import '../../support/store_fixtures.dart';
 import '../../support/store_mocks.dart';
 import '../../support/user_fixtures.dart';
@@ -344,11 +358,19 @@ void _purchaseTests() {
     late CurrentUser currentUser;
     late GoRouter router;
     late _CatalogInMemory catalog;
+    late MockRecordSaleUseCase recordSale;
+
+    setUpAll(
+      () => registerFallbackValue(
+        const RecordSaleParams(change: 0, cart: Cart(), payments: []),
+      ),
+    );
 
     setUp(() {
       currentUser = signedInAssistant();
+      recordSale = MockRecordSaleUseCase();
       router = buildAppRouter(currentUser, StorePresence(isSetUp: true));
-      catalog = _CatalogInMemory([]);
+      catalog = _CatalogInMemory([buildEntry()]);
       final repository = catalog.repository;
 
       final backup = _MockBackupBloc();
@@ -359,6 +381,12 @@ void _purchaseTests() {
       when(() => cash.state).thenReturn(const CashSessionState.loading());
       final users = MockUsersRepository();
       when(users.watchUsers).thenAnswer((_) => Stream.value([buildUser()]));
+
+      final sales = MockSalesRepository();
+      when(sales.watchSellablePackagings)
+          .thenAnswer((_) => Stream.value([pilsenBottle(), rum()]));
+      when(sales.watchSellingStatus)
+          .thenAnswer((_) => Stream.value(const SellingStatus.open()));
 
       final purchases = MockPurchasesRepository();
       when(purchases.watchPurchasableProducts).thenAnswer(
@@ -418,6 +446,24 @@ void _purchaseTests() {
             RecordStockExitUseCase(repository, currentUser),
           ),
         )
+        ..registerFactory(
+          () => ProductFormBloc(
+            repository,
+            SaveProductUseCase(repository, currentUser),
+          ),
+        )
+        ..registerFactory(
+          () => QuickAddBloc(
+            repository,
+            QuickAddProductUseCase(
+              repository,
+              SaveProductUseCase(repository, currentUser),
+              currentUser,
+            ),
+            SetProductActiveUseCase(repository, currentUser),
+          ),
+        )
+        ..registerFactory(() => SaleBloc(sales, recordSale))
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
         ..registerFactory<CashSessionBloc>(() => cash)
@@ -442,10 +488,13 @@ void _purchaseTests() {
 
     tearDown(() async {
       await getIt.unregister<CatalogBloc>();
+      await getIt.unregister<ProductFormBloc>();
       await getIt.unregister<BackupBloc>();
       await getIt.unregister<PrintQueueBloc>();
       await getIt.unregister<CashSessionBloc>();
       await getIt.unregister<SignInBloc>();
+      await getIt.unregister<SaleBloc>();
+      await getIt.unregister<QuickAddBloc>();
       await getIt.unregister<PurchaseBloc>();
       await getIt.unregister<SuppliersBloc>();
       router.dispose();
@@ -456,6 +505,32 @@ void _purchaseTests() {
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
+
+    Future<void> switchUser(WidgetTester tester) async {
+      await tap(tester, find.byType(UserMenu));
+      await tap(tester, find.text(AppStrings.switchUser));
+    }
+
+    // The store's PC: there a click outside a field takes the focus from it. A
+    // plain `tester.tap` is a touch on Android, where Flutter leaves it.
+    final onWindows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    Future<void> click(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+    }
+
+    /// The sale's one field, also while another tab hides it.
+    bool saleFieldHasFocus(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(SalePage, skipOffstage: false),
+            matching: find.byType(EditableText, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .focusNode
+        .hasPrimaryFocus;
 
     /// The whole app at the store PC's size, open on Compras.
     Future<void> openPurchases(WidgetTester tester) async {
@@ -564,9 +639,9 @@ void _purchaseTests() {
       await chooseDemo(tester);
       expect(chosenSupplier(tester), 'supplier-1');
 
-      // Act — "Cambiar usuario", and she signs in again.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      // Act — "Cambiar usuario", and she signs in again. With no line there is
+      // nothing to ask.
+      await switchUser(tester);
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -609,8 +684,8 @@ void _purchaseTests() {
       expect(countText(), '5');
 
       // Act — "Cambiar usuario", and she signs in again.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -646,8 +721,8 @@ void _purchaseTests() {
       expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
 
       // Act — "Cambiar usuario", and the administrator signs in.
-      await tap(tester, find.byType(UserMenu));
-      await tap(tester, find.text(AppStrings.switchUser));
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
       currentUser.signIn(buildUser());
       await tester.pumpAndSettle();
       await tap(tester, find.text(AppStrings.tabPurchases));
@@ -661,6 +736,362 @@ void _purchaseTests() {
         ),
         findsNothing,
       );
+    });
+
+    final question = find.text(PurchasesStrings.discardQuestionOne);
+
+    testWidgets('BR-115: "Cambiar usuario" asks before it discards a purchase, '
+        'from any tab, and "Volver" keeps both', (tester) async {
+      // Arrange — a line written, and another tab open.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      await tap(tester, find.text(AppStrings.tabCatalog));
+
+      // Act
+      await switchUser(tester);
+
+      // Assert
+      expect(question, findsOneWidget);
+      expect(currentUser.isSignedIn, isTrue);
+
+      // Act
+      await tap(tester, find.text(PurchasesStrings.discardBack));
+
+      // Assert
+      expect(currentUser.isSignedIn, isTrue);
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+
+    group('BR-115: the search of Compras under the mouse', () {
+      final search = find.widgetWithText(
+        TextField,
+        PurchasesStrings.searchHint,
+      );
+
+      bool hasFocus(WidgetTester tester, Finder field) => tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasPrimaryFocus;
+
+      /// A line written to its cost, whose Enter goes back to the search.
+      Future<void> writeLine(WidgetTester tester) async {
+        currentUser.signIn(buildUser());
+        await openPurchases(tester);
+        await scanRum(tester);
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(
+            TextFormField,
+            PurchasesStrings.columnCostPerPack,
+          ),
+          '25',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(hasFocus(tester, search), isTrue);
+      }
+
+      testWidgets('after "Cambiar usuario" and "Volver" the next scan lands '
+          'in it', (tester) async {
+        // Arrange
+        await writeLine(tester);
+
+        // Act
+        await click(tester, find.byType(UserMenu));
+        await click(tester, find.text(AppStrings.switchUser));
+        expect(question, findsOneWidget);
+        await click(tester, find.text(PurchasesStrings.discardBack));
+
+        // Assert
+        expect(currentUser.isSignedIn, isTrue);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(hasFocus(tester, search), isTrue);
+      }, variant: onWindows);
+
+      for (final (name, label) in [
+        ('the document number', PurchasesStrings.documentNumber),
+        ('the packs of a line', PurchasesStrings.columnPacks),
+        ('the cost of a line', PurchasesStrings.columnCostPerPack),
+      ]) {
+        testWidgets('a click on $name moves the focus there', (tester) async {
+          // Arrange — with an invoice, whose number is asked for.
+          await writeLine(tester);
+          await click(
+            tester,
+            find.widgetWithText(ChoiceButton, PurchasesStrings.documentInvoice),
+          );
+          await click(tester, search);
+          expect(hasFocus(tester, search), isTrue);
+          final field = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(TextField),
+          );
+
+          // Act
+          await click(tester, field);
+
+          // Assert
+          expect(hasFocus(tester, field), isTrue);
+          expect(hasFocus(tester, search), isFalse);
+        }, variant: onWindows);
+      }
+    });
+
+    testWidgets('ADR-0013: opening Compras again, or another tab, keeps the '
+        'purchase, so it does not ask', (tester) async {
+      // Arrange
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+
+      // Act & Assert
+      for (final tab in [AppStrings.tabPurchases, AppStrings.tabCash]) {
+        await tap(tester, find.text(tab));
+        expect(question, findsNothing);
+      }
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    });
+
+    group('BR-111: "Cambiar usuario" with a sale half built', () {
+      Future<void> scan(WidgetTester tester, String barcode) async {
+        await tester.enterText(
+          find.widgetWithText(TextField, SalesStrings.searchHint),
+          barcode,
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openSale(WidgetTester tester) async {
+        await openPurchases(tester);
+        await tap(tester, find.text(AppStrings.tabSale));
+      }
+
+      testWidgets('asks before it discards the cart: "Volver" keeps it and the '
+          'next scan lands in it, "Descartar" signs out', (tester) async {
+        // Arrange
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+        expect(saleFieldHasFocus(tester), isTrue);
+
+        // Act
+        await click(tester, find.byType(UserMenu));
+        await click(tester, find.text(AppStrings.switchUser));
+
+        // Assert
+        expect(find.text(SalesStrings.discardQuestionOne), findsOneWidget);
+        expect(currentUser.isSignedIn, isTrue);
+
+        // Act
+        await click(tester, find.text(SalesStrings.discardBack));
+
+        // Assert
+        expect(currentUser.isSignedIn, isTrue);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(saleFieldHasFocus(tester), isTrue);
+
+        // Act — with a second line, which the question counts.
+        await scan(tester, '7750182000123');
+        await switchUser(tester);
+        expect(
+          find.text(
+            AppStrings.replace(SalesStrings.discardQuestion, {'n': '2'}),
+          ),
+          findsOneWidget,
+        );
+        await tap(tester, find.text(SalesStrings.discardConfirm));
+
+        // Assert — signed out, and the next user finds it empty.
+        expect(currentUser.isSignedIn, isFalse);
+        currentUser.signIn(buildUser());
+        await tester.pumpAndSettle();
+        await tap(tester, find.text(AppStrings.tabSale));
+        expect(find.text('Ron Cartavio 750ml'), findsNothing);
+        expect(find.text(SalesStrings.emptyCartTitle), findsOneWidget);
+      }, variant: onWindows);
+
+      testWidgets('another tab takes the keyboard from the sale, and a click '
+          'on its field gives it to that field', (tester) async {
+        // Arrange — the administrator, who has Compras' field with no PIN.
+        currentUser.signIn(buildUser());
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+        expect(saleFieldHasFocus(tester), isTrue);
+
+        // Act & Assert — Caja has no field: the hidden sale must not hear F1.
+        await click(tester, find.text(AppStrings.tabCash));
+        expect(saleFieldHasFocus(tester), isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+
+        // Act & Assert — back on the sale, and from it to Compras' field.
+        await click(tester, find.text(AppStrings.tabSale));
+        expect(saleFieldHasFocus(tester), isTrue);
+        await click(tester, find.text(AppStrings.tabPurchases));
+        final search = find.widgetWithText(
+          TextField,
+          PurchasesStrings.searchHint,
+        );
+        await click(tester, search);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: search,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .focusNode
+              .hasPrimaryFocus,
+          isTrue,
+        );
+        expect(saleFieldHasFocus(tester), isFalse);
+      }, variant: onWindows);
+
+      testWidgets('BR-93: tapping "Venta" over quick add goes back to the sale '
+          'with its cart, and it can charge', (tester) async {
+        // Arrange — a product in the cart, and quick add for an unknown code.
+        await openSale(tester);
+        await scan(tester, '7751234000011');
+        await scan(tester, '9990000000110');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(QuickAddPage), findsOneWidget);
+
+        // Act
+        await click(tester, find.text(AppStrings.tabSale));
+
+        // Assert — the sale, its cart, and the field ready for the next scan.
+        expect(find.byType(QuickAddPage), findsNothing);
+        expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+        expect(saleFieldHasFocus(tester), isTrue);
+        await scan(tester, '7750182000123');
+
+        // Act
+        await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(
+          find.widgetWithText(Dialog, SalesStrings.checkoutTitle),
+          findsOneWidget,
+        );
+      }, variant: onWindows);
+
+      testWidgets('does not ask with an empty cart', (tester) async {
+        // Arrange
+        await openSale(tester);
+
+        // Act
+        await switchUser(tester);
+
+        // Assert
+        expect(currentUser.isSignedIn, isFalse);
+      });
+    });
+
+    testWidgets('D38.1: a sale recorded under the closing question leaves the '
+        'keyboard to the question, and "Volver" gives it back to the sale', (
+      tester,
+    ) async {
+      // Arrange — a purchase with a line, and a sale being recorded.
+      final answer = Completer<Result<RecordedSale, AppError>>();
+      when(() => recordSale(any())).thenAnswer((_) => answer.future);
+      final field = find.widgetWithText(TextField, SalesStrings.searchHint);
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      await click(tester, find.text(AppStrings.tabSale));
+      await tester.enterText(field, '7751234000011');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      // With the mouse: the click must not take the focus from the field.
+      await click(tester, find.text(SalesStrings.checkout));
+      await tester.enterText(find.byType(TextFormField).last, '50');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      verify(() => recordSale(any())).called(1);
+
+      // Act — she closes the program, and then the sale answers.
+      final closing = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(question, findsOneWidget);
+      answer.complete(
+        const Success(
+          RecordedSale(
+            id: 'sale-1',
+            receiptNumber: 12,
+            total: 3200,
+            occurredAt: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert — the sale is recorded, and F1 does not reach it.
+      expect(question, findsOneWidget);
+      expect(saleFieldHasFocus(tester), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+
+      // Act
+      await click(tester, find.text(PurchasesStrings.discardBack));
+
+      // Assert — Flutter asks every listener it had when she closed, the one
+      // of the checkout's text field too, gone by now. It complains in debug
+      // alone, and goes on.
+      expect(await closing, AppExitResponse.cancel);
+      expect(
+        tester.takeException().toString(),
+        contains('AppLifecycleListener was used after being disposed'),
+      );
+      expect(saleFieldHasFocus(tester), isTrue);
+    }, variant: onWindows);
+
+    testWidgets('D47.1: with a product edited too, both are asked about, and '
+        '"Volver" on the second loses neither', (tester) async {
+      // Arrange — a purchase with a line, then a product with a new name.
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      await scanRum(tester);
+      router.go('/products/prod-1/edit');
+      await tester.pumpAndSettle();
+      final name = find.widgetWithText(TextFormField, CatalogStrings.nameLabel);
+      await tester.enterText(name, 'Otro nombre');
+      await tester.pumpAndSettle();
+
+      // Act
+      await switchUser(tester);
+      expect(question, findsOneWidget);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
+      expect(
+        find.text(CatalogStrings.leaveProductFormQuestion),
+        findsOneWidget,
+      );
+      await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+
+      // Assert
+      expect(currentUser.isSignedIn, isTrue);
+      expect(find.text('Otro nombre'), findsOneWidget);
+      await tap(tester, find.text(AppStrings.tabPurchases));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+
+      // Act — and accepting both signs her out.
+      await switchUser(tester);
+      await tap(tester, find.text(PurchasesStrings.discardConfirm));
+      await tap(tester, find.text(CatalogStrings.leaveProductFormConfirm));
+
+      // Assert
+      expect(currentUser.isSignedIn, isFalse);
     });
   });
 }
@@ -800,11 +1231,12 @@ void _restrictedTests() {
 /// stood in for.
 void _catalogViewTests() {
   group('BR-114, ADR-0038: the view kept', () {
+    late CurrentUser admin;
     late GoRouter router;
     late _CatalogInMemory catalog;
 
     setUp(() {
-      final admin = signedInAdmin();
+      admin = signedInAdmin();
       router = buildAppRouter(admin, StorePresence(isSetUp: true));
       catalog = _CatalogInMemory([
         for (final (id, name, barcode, pending) in [
@@ -976,6 +1408,126 @@ void _catalogViewTests() {
         expect(inPane(find.text('Ron viejo')), findsOneWidget);
       },
     );
+
+    group('D47: the dark bar asks before it drops a product being edited', () {
+      final question = find.text(CatalogStrings.leaveProductFormQuestion);
+      final name = find.widgetWithText(TextFormField, CatalogStrings.nameLabel);
+
+      Future<void> editName(WidgetTester tester) async {
+        await openSecondPending(tester);
+        await tester.enterText(name, 'Ron corregido');
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openMenu(WidgetTester tester, String entry) async {
+        await tap(tester, find.byType(UserMenu));
+        await tap(tester, find.text(entry));
+      }
+
+      testWidgets('tapping the open Catálogo tab: "Volver" stays, "Salir sin '
+          'guardar" goes to the list', (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+
+        // Assert
+        expect(find.text('Ron corregido'), findsOneWidget);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+        await tap(tester, find.text(CatalogStrings.leaveProductFormConfirm));
+
+        // Assert
+        expectView(tester, chip: 'Por revisar · 3');
+        expect(inTable(find.text('Ron viejo')), findsOneWidget);
+      });
+
+      for (final entry in [
+        AppStrings.manageUsers,
+        AppStrings.printerSettings,
+        AppStrings.storeData,
+        AppStrings.backup,
+      ]) {
+        testWidgets('"$entry" in the user menu, from another tab too', (
+          tester,
+        ) async {
+          // Arrange
+          await editName(tester);
+          await tap(tester, find.text(AppStrings.tabCash));
+
+          // Act
+          await openMenu(tester, entry);
+
+          // Assert
+          expect(question, findsOneWidget);
+          await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+          await tap(tester, find.text(AppStrings.tabCatalog));
+          expect(find.text('Ron corregido'), findsOneWidget);
+        });
+      }
+
+      testWidgets("the copies' warning", (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        tester
+            .widget<BackupStatusEntry>(find.byType(BackupStatusEntry))
+            .onOpen!();
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('"Cambiar usuario": "Volver" keeps her signed in', (
+        tester,
+      ) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await openMenu(tester, AppStrings.switchUser);
+
+        // Assert
+        expect(question, findsOneWidget);
+        await tap(tester, find.text(CatalogStrings.leaveProductFormBack));
+        expect(admin.isSignedIn, isTrue);
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('another tab keeps it, so it does not ask', (tester) async {
+        // Arrange
+        await editName(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCash));
+        expect(question, findsNothing);
+        await tap(tester, find.text(AppStrings.tabCatalog));
+
+        // Assert
+        expect(question, findsNothing);
+        expect(find.text('Ron corregido'), findsOneWidget);
+      });
+
+      testWidgets('with nothing changed, nothing asks', (tester) async {
+        // Arrange
+        await openSecondPending(tester);
+
+        // Act
+        await tap(tester, find.text(AppStrings.tabCatalog));
+
+        // Assert
+        expect(question, findsNothing);
+        expectView(tester, chip: 'Por revisar · 3');
+      });
+    });
   });
 }
 

@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/widgets/question_dialog.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/is_covered.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
@@ -57,10 +62,12 @@ class SalePageBody extends StatefulWidget {
   State<SalePageBody> createState() => _SalePageBodyState();
 }
 
-class _SalePageBodyState extends State<SalePageBody> {
+class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
   final _controller = TextEditingController();
   late final _fieldFocus = FocusNode(onKeyEvent: _onFieldKey);
   final _detector = ScanDetector();
+  late final AppLifecycleListener _exit;
+  bool _isAsking = false;
 
   /// True while a dialog or quick add is open, so a second key press does
   /// not open another on top.
@@ -69,6 +76,12 @@ class _SalePageBodyState extends State<SalePageBody> {
   /// Whether the Venta tab is the one shown: the shell keeps the others built,
   /// with their tickers off.
   bool _isShown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
 
   @override
   void didChangeDependencies() {
@@ -84,6 +97,34 @@ class _SalePageBodyState extends State<SalePageBody> {
 
   SaleBloc get _bloc => context.read<SaleBloc>();
 
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
+
+  /// BR-111: "Cambiar usuario" and closing the program lose the cart, so they
+  /// ask when there is one. Other tabs, and the screens over this one, keep it.
+  /// A sale being recorded stays until it answers. A second request while it
+  /// asks leaves the question as it is.
+  @override
+  Future<bool> mayLeave() async {
+    if (_isAsking) return false;
+    final ready = _ready;
+    if (ready == null) return true;
+    if (ready.isSaving) return false;
+    final lines = ready.cart.lines.length;
+    if (lines == 0) return true;
+    _isAsking = true;
+    final confirmed = await showQuestionDialog(
+      context,
+      question: lines == 1
+          ? SalesStrings.discardQuestionOne
+          : AppStrings.replace(SalesStrings.discardQuestion, {'n': '$lines'}),
+      back: SalesStrings.discardBack,
+      confirm: SalesStrings.discardConfirm,
+    );
+    _isAsking = false;
+    return confirmed;
+  }
+
   SaleReady? get _ready => switch (_bloc.state) {
     final SaleReady ready => ready,
     _ => null,
@@ -91,6 +132,7 @@ class _SalePageBodyState extends State<SalePageBody> {
 
   @override
   void dispose() {
+    _exit.dispose();
     _controller.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -203,6 +245,10 @@ class _SalePageBodyState extends State<SalePageBody> {
     return KeyEventResult.ignored;
   }
 
+  /// Runs [action], and then the field takes the focus back. Not under a
+  /// question opened meanwhile, as closing the program asks (D38.1): a scan
+  /// would go into the cart, and F1 open the help over the question. Closing
+  /// the question gives the field its focus back.
   Future<void> _whileBusy(Future<void> Function() action) async {
     if (_busy) return;
     _busy = true;
@@ -210,7 +256,7 @@ class _SalePageBodyState extends State<SalePageBody> {
       await action();
     } finally {
       _busy = false;
-      if (mounted) _fieldFocus.requestFocus();
+      if (mounted && !isCovered(context)) _fieldFocus.requestFocus();
     }
   }
 

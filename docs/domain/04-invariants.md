@@ -40,6 +40,9 @@ deactivated, promote another.
 
 **Test:** `INV-01: cannot mark two default packagings for the same product` — **Phase 0**
 **Test:** `INV-01: deactivating the default packaging promotes another automatically` — **Phase 1**
+**Test:** `D46.2, INV-01: setting the default aside should hand it to the active packaging of smallest factor, in the draft` and
+`D46.2, INV-01: should save the default it handed on, one active default in all` — the product form's draft
+(ADR-0042)
 
 The index is Phase 0 because it is part of the v1 schema. The promotion test is Phase 1 because
 deactivating a packaging is a write, and Phase 0 builds only the read path (see the phase-assignment
@@ -56,9 +59,9 @@ packaging in the same transaction; no API exists to create a product without one
 is the only creation path (2026-08-16 decision), and it is what this test exercises.
 
 **Test:** `INV-02: cannot delete the factor-1 packaging of an active product` — **not written**.
-Phase 1 exposes no delete for products or packagings, products included — only `setPackagingActive`
-(deactivate/reactivate), decided 2026-08-16 alongside the rest of the CRUD's UX. There is no delete
-call for this test to reject. It is not removed from this document: when a Phase exposes deletion,
+Phase 1 exposes no delete for products or packagings — they are only deactivated and reactivated, decided
+2026-08-16 alongside the rest of the CRUD's UX. A packaging is deactivated by saving the product form
+(ADR-0042), where the factor-1 one is locked active. There is no delete call for this test to reject. It is not removed from this document: when a Phase exposes deletion,
 this is the test that closes the gap, dated and reasoned rather than silently dropped.
 
 **Phase:** 1 *(was 0 — see the phase-assignment note at the end of this document)*

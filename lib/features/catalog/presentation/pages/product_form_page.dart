@@ -1,7 +1,6 @@
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
@@ -10,8 +9,10 @@ import 'package:licoreria_system/core/design_system/forms/validated_submit.dart'
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
-import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
+import 'package:licoreria_system/core/design_system/widgets/question_dialog.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
@@ -58,13 +59,18 @@ class ProductFormPageBody extends StatefulWidget {
 /// BLoC reports that belongs to no field (an invariant, a failed save) stays
 /// in the notice at the top of the page, right under the Save button.
 ///
-/// Leaving with something unsaved asks first (D45.3): by the back arrow, and
-/// by closing the program, as the purchase does (D35). Nothing is stored before
-/// "Guardar", so the answer covers every change.
-class _ProductFormPageBodyState extends State<ProductFormPageBody> {
+/// Leaving with something unsaved asks first (D45.3): by the back arrow, by
+/// closing the program, as the purchase does (D35), and by the dark bar (D47).
+/// Nothing is stored before "Guardar", so the answer covers every change.
+class _ProductFormPageBodyState extends State<ProductFormPageBody>
+    with AsksBeforeLeaving {
   final _formKey = GlobalKey<FormState>();
   late final AppLifecycleListener _exit;
   bool _isAsking = false;
+  final _packagingDialog = PackagingDialogWatch();
+
+  @override
+  int get leaveTab => AppShell.catalogTab;
 
   @override
   void initState() {
@@ -78,53 +84,34 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
     super.dispose();
   }
 
-  /// While it saves there is nothing to ask: the window stays for the moment
-  /// it takes, and then the form has nothing left unsaved.
-  Future<AppExitResponse> _onExitRequested() async {
-    final state = context.read<ProductFormBloc>().state;
-    final saving = state is ProductFormReady && state.isSaving;
-    final mayClose = !saving && await _mayLeave();
-    return mayClose ? AppExitResponse.exit : AppExitResponse.cancel;
-  }
+  Future<AppExitResponse> _onExitRequested() async =>
+      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
 
   Future<void> _leave() async {
-    if (await _mayLeave() && mounted) context.go('/');
+    if (await mayLeave() && mounted) context.go('/');
   }
 
-  /// Whether the draft may be dropped: asks when it has a change. A second
+  /// Whether the draft may be dropped: asks when it has a change, or when an
+  /// open packaging dialog does, which only closing the program can reach
+  /// (D48.3). A second
   /// request while it asks leaves the question as it is.
-  Future<bool> _mayLeave() async {
-    if (_isAsking) return false;
-    if (!context.read<ProductFormBloc>().state.hasUnsavedChanges) return true;
+  ///
+  /// While it saves there is nothing to ask: the form stays for the moment it
+  /// takes, and then has nothing left unsaved (D49.1).
+  @override
+  Future<bool> mayLeave() async {
+    final state = context.read<ProductFormBloc>().state;
+    if (_isAsking || state is ProductFormReady && state.isSaving) return false;
+    if (!state.hasUnsavedChanges && !_packagingDialog.hasChanges) return true;
     _isAsking = true;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => DialogShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).pop(false),
-        },
-        child: AlertDialog(
-          content: const Text(
-            CatalogStrings.leaveProductFormQuestion,
-            style: AppTextStyles.body,
-          ),
-          actionsPadding: AppSpacing.paddingLg,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text(CatalogStrings.leaveProductFormBack),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text(CatalogStrings.leaveProductFormConfirm),
-            ),
-          ],
-        ),
-      ),
+    final confirmed = await showQuestionDialog(
+      context,
+      question: CatalogStrings.leaveProductFormQuestion,
+      back: CatalogStrings.leaveProductFormBack,
+      confirm: CatalogStrings.leaveProductFormConfirm,
     );
     _isAsking = false;
-    return confirmed ?? false;
+    return confirmed;
   }
 
   void _save(ProductFormBloc bloc) {
@@ -152,6 +139,7 @@ class _ProductFormPageBodyState extends State<ProductFormPageBody> {
       existingLinks: existing == null
           ? const []
           : state.returnableLinksByPackagingId[existing.id] ?? const [],
+      watch: _packagingDialog,
     );
     if (result == null) return;
     // All of it is drafted (ADR-0042). What it changes in the other packagings

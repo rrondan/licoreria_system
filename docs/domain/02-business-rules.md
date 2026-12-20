@@ -631,6 +631,16 @@ from Ventas. Decided by the developer on 2026-12-11 (PR #12 review).
 **BR-111 — Each user signs in with their own 4-digit PIN.**
 The app asks for it on start and on "Cambiar usuario". The PIN is stored only as a salted hash,
 never in plain text and never in `shared_preferences` (ADR-0021 rule 5).
+- **"Cambiar usuario" asks before it discards a sale with products in the cart** (decided by the
+  owner on 2026-12-19; until then it discarded it without asking): "¿Descartar esta venta? Se pierde
+  su línea.", or how many lines it has. "Volver" keeps the same user signed in and the cart as it
+  was. "Descartar" discards the cart and signs out. With an empty cart it does not ask, and while
+  the sale is being recorded it does nothing. Opening another tab keeps the cart, so it does not ask
+  either.
+- **Closing the program with products in the cart asks the same** (decided by the owner on
+  2026-12-19). "Volver" leaves the program open and the cart as it was; "Descartar" closes it. With
+  an empty cart it closes without asking, and while the sale is being recorded it does not close.
+- A purchase being written and an unsaved product are asked about the same way (BR-115).
 
 **BR-112 — One shared cash session; every operation records who did it.**
 The assistant does not open a shift of their own: BR-70's single open session stays. Every sale,
@@ -650,8 +660,10 @@ opens quick add, and the assistant may fill in the name and the price, so the sa
 up (vision: the system never prevents a sale).
 - The product is marked **pending review**.
 - The administrator sees the pending products and confirms or corrects them.
-- Saving such a product in the product form clears the mark. Nothing else does: not selling it,
-  not deactivating or reactivating it, not activating or deactivating a packaging.
+- Saving such a product in the product form clears the mark, whatever was changed: also if only a
+  packaging was activated or deactivated (confirmed by the owner on 2026-12-19), or nothing at all.
+  Nothing else does: not selling it, not deactivating or reactivating it, not reactivating a
+  packaging by its barcode in quick add.
 - Until then the catalog shows it as **"Por revisar"**, active or not, to both users, and the
   "Por revisar" filter lists the active ones (approved by the owner on 2026-12-14).
 
@@ -676,8 +688,14 @@ Decided by the project owner on 2026-12-16 (spec merchandise-intake):
   purchase asks again.
 - **The authorized assistant sees the summary** after recording, costs included: it is still the
   purchase that was authorized. "Nueva compra" then returns them to the authorization panel.
-- **"Cambiar usuario" discards the purchase being written**, and its authorization, without asking,
-  so its costs do not stay on screen for the next person.
+- **"Cambiar usuario" asks before it discards a purchase that has a line**, with the question of
+  "Descartar compra" (decided by the owner on 2026-12-19; until then it discarded without asking).
+  "Volver" keeps the same user signed in and the purchase as it was. "Descartar" discards the
+  purchase and its authorization, and signs out, so its costs do not stay on screen for the next
+  person. With no line, on the summary or on the authorization panel, it does not ask. While the
+  purchase is being recorded, it does nothing.
+- **An unsaved change in "Editar producto" is asked about the same way**, with that form's own
+  question.
 
 **BR-116 — A forgotten administrator PIN is recovered with a one-time recovery code.**
 Decided by the shopkeeper on 2026-12-09.

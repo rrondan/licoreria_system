@@ -52,6 +52,9 @@ class SaleSearchField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       autofocus: true,
+      // On Windows a click anywhere else takes the focus away, and the route
+      // forgets the field: after a menu or a question the next scan was lost.
+      onTapOutside: (_) {},
       inputFormatters: [LengthLimitingTextInputFormatter(_maxLength)],
       decoration: InputDecoration(
         labelText: SalesStrings.searchLabel,

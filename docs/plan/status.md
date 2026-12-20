@@ -609,7 +609,7 @@ rule for win32 code (ADR-0028) still applies unchanged.
 
 ## Debt taken on purpose
 
-Thirty-one findings are open: D4 (partially closed this session), D6
+Thirty-two findings are open: D4 (partially closed this session), D6
 (opened 2026-12-08 by the PR #1 review), D7 (opened 2026-12-09 by the PR #2 review, three of its
 rows closed by the PR #5 slice and its review), D8 (opened 2026-12-09 by the PR #5 review), D12
 (opened 2026-12-10 by the PR #6 review, half closed), D13 (opened 2026-12-10 while closing
@@ -633,7 +633,11 @@ manual's screenshot rule and four gaps in its text) was opened and closed on 202
 day. D46 (the cold review and the audit of #45's fixes, left by the owner for the next branch) was opened on
 2026-12-18 too, and pasted in on `fix/product-form-before-install`, where D47 (two ways out that do not ask before
 dropping unsaved work) was opened the same day. D48 (the audit of PR #46, its three suggestions, how an ADR may be
-amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D3, open since Phase 0,
+amended and a factor moved between packagings) was opened on 2026-12-19, on that branch. D49 (the second audit of
+PR #46, its four suggestions, left by the owner for after the merge) was opened the same day, on
+`fix/before-store-install`, where it was closed with D47, and where D50 (quick add, bulk load and the cart: what is
+still dropped without asking; the cart's row closed the same day) was opened, and D51 (the PR #47 audit, a fixture, and
+the widget tests that run as Android) too. D3, open since Phase 0,
 was closed on 2026-12-16 by BR-127, on `phase-4/suppliers`. D18 and D19 were opened and closed on
 2026-12-12, D22 on 2026-12-12 and 2026-12-13, D26 on 2026-12-14 and 2026-12-15, and D28 on 2026-12-15 and
 2026-12-16. D4 gained a row on 2026-12-11 (the sales widgets,
@@ -645,7 +649,8 @@ had stayed at eleven while D21 to D28 were opened, then sixteen with D28 closed,
 sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then eighteen with D31,
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
-closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48. D1 and
+closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
+thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
 log for why that matters.
@@ -1070,6 +1075,12 @@ It is what the spec of the suppliers asks for, in its notes ("choosing a supplie
 search"), so it is not a defect of the build. Choosing a packaging on a line does move the keyboard on, to
 "Empaques", since the QA of merchandise intake.
 
+**Since 2026-12-19 the search keeps the focus when something else is clicked** (`fix/before-store-install`, see Decisions
+made), so after "Nuevo proveedor" the keyboard is back in it, if it was there before. Choosing a supplier still leaves
+it on the picker. One more case is open, seen in the app that day: with the cursor in a field of a line, "Cambiar
+usuario" and "Volver" leave the keyboard nowhere, and a product scanned next is lost. The search is not the only answer
+there: she may have been writing that line.
+
 **The catalog has the same gap**, noticed by the QA of the stock exits the same day. After "Registrar salida" or "Contar",
 opened with a click, closes, the keyboard does not go back to the search field: an Enter did nothing there, so a product
 scanned next would be lost. No rule and no spec says where it should go. Checked with the keys of the QA driver too.
@@ -1160,7 +1171,7 @@ audit promised this record for the first commit of the next branch
 
 | # | What happens | Closes with |
 |---|---|---|
-| D38.1 | **The sale's field takes the focus under the closing question.** `_whileBusy` in `sale_page.dart` asks for the sale field's focus while the question still covers it: a scan goes into the cart, and F1 opens the help over the question. **To fix before the app is installed at the store.** | The focus asked for only once nothing covers the sale, and a widget test with the question open. |
+| ~~D38.1~~ | **Closed 2026-12-19** on `fix/before-store-install`, see Decisions made. **The sale's field takes the focus under the closing question.** `_whileBusy` in `sale_page.dart` asks for the sale field's focus while the question still covers it: a scan goes into the cart, and F1 opens the help over the question. **To fix before the app is installed at the store.** | The focus asked for only once nothing covers the sale, and a widget test with the question open. |
 | D38.2 | **`closeOwnDialog` assumes nothing of the dialog's own is open over it** (a dropdown, a picker) while it saves. If one is, it removes the dialog under it. Its comment does not say so. | The assumption said in its comment, or the dialog's own routes closed with it. |
 | D38.3 | **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
 | D38.4 | **The manual's step for an unknown code does not say to choose «Todas» first** (`docs/manual/01-ingreso-de-mercaderia.md`, "El código no está en el catálogo", step 3), so an inactive product may not be listed. | The step saying it, checked in the app. |
@@ -1285,7 +1296,10 @@ suggestion 1 is D46.1.
 | D46.5 | **Chapter 07 does not say which correction fixes a wrong cash amount** (`docs/manual/07-registrar-salidas.md`, «Qué no se puede deshacer»): «corrige la caja con un retiro o un ingreso» sends her to chapter 02, which gives the direction only for the opening amount. Suggestion 2 of the audit of `7c32bd6` (#45). | The bullet says it as item 11 decides: «Si anotaste de más, haz un retiro por la diferencia; si anotaste de menos, un ingreso, cada uno con su motivo.» |
 | D46.6 | **QA task n expects a message the manual now avoids** (`docs/qa/user-manual.md`, row n): it says the app first shows «No hay una caja abierta para anotar el cobro…», but step 6 of chapter 07 tells her to open the cash before typing the amount. Suggestion 3 of the audit of `7c32bd6` (#45). | Row n accepts both ways: opening the cash first, or seeing the message and then opening it from Caja. |
 
-### D47 — Two ways out drop unsaved work without asking — opened 2026-12-18
+### ~~D47 — Two ways out drop unsaved work without asking~~ — opened 2026-12-18, closed 2026-12-19
+
+**Closed 2026-12-19** on `fix/before-store-install`, both rows and two more ways found on the way; see Decisions
+made. `GoRoute.onExit` was looked into and does not fit. The record as it was opened:
 
 Left out of `fix/product-form-before-install` by the owner on 2026-12-18, to fix the purchase and the product form
 together. That branch made "Editar producto" ask before the back arrow or closing the program drops a change (D45.3),
@@ -1311,11 +1325,56 @@ the owner on 2026-12-19. Row 4 came up while answering its third finding, and ro
 |---|---|---|
 | D48.1 | **The packaging that takes the default keeps its old `updated_at`** when the product form hands it on. `ProductFormBloc._onPackagingSaved` changes only `isDefault`, and `saveProduct` writes the row, and its outbox payload, as the draft has it. `setPackagingActive` stamps its own. Phase 6's last-write-wins relies on `updated_at` moving. Suggestion 1. The same happens to a packaging she has changed and quick add then reactivates: the draft keeps the time of her change, older than the stored row's, and «Guardar» takes `updated_at` back. Found by the review of the fixes, before they were pushed. | The promoted packaging stamped, by the form or by `saveProduct` for every packaging it changes, with a test. Before Phase 6 at the latest. |
 | D48.2 | **Two new tests use states the store cannot reach, and one branch has no caller.** "ADR-0029: writes an outbox row for the packaging promoted to default…" switches off the base packaging, which the dialog locks on (INV-02), and `packaging_default_rule_test.dart` uses an inactive and a deleted «Unidad». The `loseDefault` branch of `setPackagingActive` no longer runs in the app: quick add only reactivates. Suggestion 2. | The tests on a crate that is the default and is switched off, with «Unidad» taking it; and that branch removed, or kept with its reason written. |
-| D48.3 | **Closing the program with the packaging dialog open asks nothing.** `hasUnsavedChanges` sees the form's draft, not what is typed in a dialog not yet confirmed, while chapter 05 says that closing the program asks. Suggestion 3. | The dialog counted when the program closes, with a widget test, or chapter 05 saying that the dialog does not count. |
+| ~~D48.3~~ | **Closed 2026-12-19** on `fix/before-store-install`, see Decisions made. **Closing the program with the packaging dialog open asks nothing.** `hasUnsavedChanges` sees the form's draft, not what is typed in a dialog not yet confirmed, while chapter 05 says that closing the program asks. Suggestion 3. | The dialog counted when the program closes, with a widget test, or chapter 05 saying that the dialog does not count. |
 | D48.4 | **`REVIEW.md` and ADR-0038's three dated amendments do not agree.** `REVIEW.md` blocks a change that contradicts an accepted ADR "unless the pull request supersedes it with a new one". ADR-0038 was amended in place instead, twice on 2026-12-14 ("Por revisar" and the kept view; "Contar") and once on 2026-12-17 (the pane's two rows of buttons). The README of the ADRs sits between the two: a dated note may clarify or record a detail decided later, and a changed decision gets a new ADR. Nothing says which of the three were details. ADR-0013 has dated amendments too. For #46 the owner chose a new ADR (ADR-0042). | The owner deciding one rule, written the same in `REVIEW.md` and in that README, and what to do with the amendments already there: keep them as they are, or move the ones that changed a decision to an ADR. |
 | D48.5 | **Moving a factor or a barcode between two packagings in one edit can be refused** by `idx_packaging_factor` (INV-03) or `idx_packaging_barcode` (INV-04), with «Ese dato ya está registrado…», which names neither. `saveProduct` writes the rows one by one, and frees first only the default and the active flag. Older than PR #46, and seen on 2026-12-19 in a test not kept: «Pack x4» taking factor 6 while the six-pack goes to 8, both active; and a code cleared from one and typed on the other. Saving in two steps works, but a swap needs three. The same message comes when quick add reactivates a packaging whose factor the open draft has given to another: there the draft does break INV-03, and one of the two has to be switched off. Found by the review of the fixes, before they were pushed. | The factor and the barcode freed first too, with a test each; and a message that names the two packagings when the draft really has two active with one factor, for example from `SaveProductUseCase`. |
 
 **Closes with:** each row as said; D48.3 with the next change to the product form, which may be D47's.
+
+### ~~D49 — Suggestions of the second PR #46 audit, left for after the merge~~ — opened 2026-12-19, closed 2026-12-19
+
+**Closed 2026-12-19** on `fix/before-store-install`, the four rows as each asks; see Decisions made. The record as it
+was opened:
+
+The audit of `50b357d` (PR #46, https://github.com/rrondan/licoreria_system/pull/46#issuecomment-7866300107) found
+nothing that blocks and made four suggestions. All four hold, and the owner left them for after the merge on 2026-12-19.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D49.1 | **The back arrow during a save asks a question whose answer is false.** `_onExitRequested` in `product_form_page.dart` checks `isSaving`, and `_leave` does not: «¿Salir sin guardar? Se pierden los cambios de este producto.» can open while the changes are being stored. Suggestion 1. | The check moved into `_mayLeave`, which both ways out use, with a page test of each with a save in progress. |
+| D49.2 | **BR-114 does not say that saving the form after only switching a packaging clears «Por revisar».** It says that activating or deactivating a packaging does not, which was true while the switch was stored on its own. The owner confirmed the new effect on 2026-12-19: saving the product form clears the mark, whatever changed. `pending_review_test.dart` still deactivates through `setPackagingActive`, which no screen does. Suggestion 2. | BR-114 saying so with that date, its exception left for quick add's reactivation, and a test that saves the form's use case with only the flag changed. No change in the code. |
+| D49.3 | **Three texts describe the old way to deactivate a packaging**: the doc of `packagingSaved` in `product_form_event.dart`, the doc of `saveProduct` in `catalog_repository.dart`, and INV-02's second test in `04-invariants.md`. INV-01 does not name the "D46.2, INV-01" tests of `product_form_bloc_test.dart`. Suggestion 3. | The three texts corrected, and those tests named in INV-01. |
+| D49.4 | **The packaging rows of `product_form_page_test.dart` use a product the store cannot hold**: not chillable with a chilled surcharge (INV-05), and two packagings with one barcode (INV-04). The dialog returns no surcharge, so the draft differs even if the flag is ignored. Older than PR #46. Suggestion 4. | `chilledSurcharge: null` on both packagings and `barcode: null` on the six-pack, and the leaving tests seen to fail when `hasUnsavedChanges` ignores the flag. |
+
+**Closes with:** each row as said, with the next change to the product form.
+
+### D50 — What is still dropped without asking — opened 2026-12-19
+
+Left out of D47 by the owner on 2026-12-19, who took the purchase, the product form and the cart on "Cambiar usuario".
+
+| # | What happens |
+|---|---|
+| D50.1 | **Quick add ("Alta rápida") asks nothing on any way out**: its back arrow, "Cambiar usuario", closing the program, and, from the catalog, tapping the open "Catálogo" tab and the user menu's screens. Read in the code, not tried. |
+| D50.2 | **"Carga masiva" asks on "Salir" and on its back arrow only.** "Cambiar usuario", tapping the open "Catálogo" tab, the user menu's screens and closing the program drop the half-written product. The products already saved stay. Read in the code, not tried. |
+| ~~D50.3~~ | **Closed 2026-12-19** on the same branch, see Decisions made. **Closing the program with products in the cart asks nothing**, while a purchase and the product form do. Seen in the app on 2026-12-19. Chapter 03 of the manual warns about it. It was not part of what the owner decided on the cart: ask. |
+| D50.4 | **Closing the program with two things half done asks the second question even after "Volver" on the first.** Each page listens to the closing by itself, and Flutter asks every listener though one already said no. Nothing is lost: one "Volver" keeps the program open. "Cambiar usuario" stops at the first "Volver". Seen in the app on 2026-12-19 with a cart and a purchase; a purchase and a product edit did the same before. Closes with one listener in the shell that asks `LeaveQuestions`. |
+
+**Closes with:** the owner deciding which ones ask. Each page registers its question with the shell (`AsksBeforeLeaving`,
+`lib/core/navigation/leave_questions.dart`), and listens to the program closing as the purchase does, with a widget test
+of each way, and chapter 05 in the same change; D50.4 as its row says.
+
+### D51 — What the audit of PR #47 left, and the widget tests that run as Android — opened 2026-12-19
+
+The audit of `75cbeb7` (PR #47, https://github.com/rrondan/licoreria_system/pull/47#issuecomment-7867224878) found one
+blocking problem and made five suggestions. The problem and suggestions 1 to 4 were answered on
+`fix/before-store-install`, see Decisions made. The owner left these two on 2026-12-19.
+
+| # | What happens | Closes with |
+|---|---|---|
+| D51.1 | **The fixture D49.4 corrected still breaks INV-04** (`product_form_page_test.dart`): `p-crate`, `pa` and `pb` share the default barcode of `buildPackaging`, and `pa` and `pb` keep `productId: 'prod-1'` under `prod-a` and `prod-b`. No test was found that passes wrongly because of it. Suggestion 5. | Each with its own product, and a barcode of its own or `null`. |
+| D51.2 | **Widget tests run as Android, and the app runs on Windows.** `flutter test` takes Android as the platform and a plain `tester.tap` is a touch, and there Flutter leaves the focus in a field when something else is tapped. On Windows it takes it away. The test of "Volver" on the cart's question passed for that reason while the scan was lost in the app. | The widget tests reviewed to decide which should use Windows (`TargetPlatformVariant.only(TargetPlatform.windows)` and `PointerDeviceKind.mouse`), starting with those that check the focus, and those changed. |
+
+**Closes with:** each row as said.
 
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
@@ -1660,6 +1719,55 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-19 — What was left before the store install (D47, D49, D38.1, D48.3 and D50.3 closed, D50 opened)
+
+**Done on `fix/before-store-install`, because the owner wants them in before the app is installed at the store.** No
+schema change.
+
+1. **D47: the dark bar asks before it drops what a page has half done.** "Cambiar usuario" asks about the purchase and
+   the product form, one question after the other, and drops nothing until every answer is yes. Tapping the open
+   "Catálogo" tab asks about the product form. So do two ways D47 did not name, taken by the owner the same day: the
+   user menu's screens ("Usuarios", "Impresora", "Datos de la tienda", "Respaldo"), also from another tab, and the
+   copies' warning. The pages register their question with the shell (`LeaveQuestions`). D47's candidate,
+   `GoRoute.onExit`, does not fit: go_router 17.5.0 also runs it when another tab opens, and after the sign-out.
+2. **The owner changed BR-115 and BR-114's text, and wrote the cart's rule in BR-111**, all on 2026-12-19. With
+   products in the cart, "Cambiar usuario" asks «¿Descartar esta venta?»; empty, it does not.
+3. **D49.1: while the product saves, no way out asks or leaves.** The check is in `mayLeave`, which all of them use.
+4. **D48.3: what is typed in an open packaging dialog counts when the program closes.** "Volver" goes back to the
+   dialog as it was. "Cancelar" in the dialog still asks nothing.
+5. **D38.1: the sale's field takes the focus only when nothing covers the sale** (`isCovered`,
+   `lib/core/navigation/is_covered.dart`). Closing the question gives it back.
+6. **D49.2 to D49.4**: BR-114's test saves the form with only a packaging switched, the three texts say how a packaging
+   is deactivated today, INV-01 names its "D46.2" tests, and the form's fixture keeps INV-04 and INV-05.
+7. **ADR-0013 and ADR-0042 got a dated note each**, with the detail and no change of decision, as the owner asked.
+   D48.4, the rule for amending an ADR, is still open.
+8. **D50.3: closing the program with products in the cart asks the same as "Cambiar usuario"**, decided by the owner
+   the same day and added to BR-111 and chapter 03. While the sale is being recorded the window stays. Seen in the app:
+   from Venta, from another tab and over the checkout, with both answers.
+9. **Seen in the app** with the demo data on 2026-12-19, through the `verify` driver: the cart's and the purchase's
+   questions from another tab, both answers; the product form's on every way of item 1 except the copies' warning,
+   which the demo does not show; and closing the window with the packaging dialog open. D38.1 and D49.1 last only while
+   a save is being written, so they are covered by widget tests alone. Every test of items 1 to 5 was seen to fail
+   without its fix.
+
+**The audit of PR #47** (`75cbeb7`) was answered on the same branch the same day. The owner took its blocking problem
+and suggestions 1, 3 and 4, counted suggestion 2 as solved with the first, and left the fifth as D51.
+
+10. **The sale's field keeps the focus when something else is clicked** (`onTapOutside` in `SaleSearchField`). On Windows
+    a click took it away and the route forgot it, so "Volver" on the cart's question left the next scan nowhere. A click
+    on another field still moves the focus there.
+11. **Tapping the open "Venta" tab over quick add goes back to the sale as the back arrow does**: `AppShell` pops a pushed
+    screen. Before, the sale waited for its answer for good and could not charge. What was typed in quick add is
+    dropped without asking, as with the arrow (D50.1), and a tap while it saves does what the arrow does (D38.3).
+12. **Two short windows closed**: a packaging dialog that finishes closing no longer erases the watch of the next one,
+    and a page that has gone while another one asks is not asked.
+13. **Items 10 and 11 were seen in the app** with the demo data, through the `verify` driver: both failed before the fixes
+    and passed after them, up to a sale recorded. The tests of items 10 to 12 were seen to fail without their fix.
+14. **Compras' search field keeps the focus the same way**, added by the owner the same day: this branch made "Cambiar
+    usuario" ask about the purchase too, so "Volver" lost the next scan there as well. Its test was seen to fail
+    without the fix, and the app to lose the scan before it and take it after. A click on the document number, the
+    packs or the cost of a line still moves the focus there. What is left of Compras' focus is in D31.
 
 ### 2026-12-18 — The product form before the store install (D46.4, D46.2 and D45.3 closed, D47 opened)
 

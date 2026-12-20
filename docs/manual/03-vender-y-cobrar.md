@@ -24,6 +24,10 @@ La venta se hace con el lector y el teclado, sin mouse: escaneas, escribes, pres
 
 Cada producto en una línea, con su cantidad, precio y subtotal, y el total a la derecha.
 
+### Qué no se puede deshacer
+
+- Si usas «Cambiar usuario» o cierras el programa con productos en el carrito, te pregunta antes: «¿Descartar esta venta?». «Volver» deja el carrito como estaba, y «Descartar» lo pierde. Si solo abres otra pestaña, te espera.
+
 ## Cambiar una línea
 
 La última línea que agregaste queda elegida: tiene un borde y, debajo, sus teclas. Para elegir otra, usa ↑ y ↓. Esc la suelta.

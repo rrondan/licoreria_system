@@ -5,6 +5,7 @@ import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
+import 'package:licoreria_system/core/navigation/leave_questions.dart';
 
 /// The persistent shell of Phase 2 — ADR-0013. A dark bar with the six
 /// sections, the copies that are missing and the receipts not printed (when
@@ -18,6 +19,7 @@ import 'package:licoreria_system/core/design_system/widgets/tocapu_stripe.dart';
 class AppShell extends StatelessWidget {
   const AppShell({
     required this.navigationShell,
+    required this.leaveQuestions,
     required this.backupStatus,
     required this.printStatus,
     required this.cashStatus,
@@ -25,7 +27,14 @@ class AppShell extends StatelessWidget {
     super.key,
   });
 
+  /// Catálogo's place among the branches. The user menu's screens and the
+  /// copies' open in it, over whatever it shows.
+  static const int catalogTab = 1;
+
   final StatefulNavigationShell navigationShell;
+
+  /// What the pages ask before the bar drops their half-done work.
+  final LeaveQuestions leaveQuestions;
 
   /// A copy that failed or is due (BR-125), from the `backup` feature by way of
   /// the router. Empty while all is well.
@@ -41,6 +50,25 @@ class AppShell extends StatelessWidget {
   /// Who is at the counter and "Cambiar usuario".
   final Widget userMenu;
 
+  /// Tapping the open tab again goes back to its first screen, which drops the
+  /// one over it: that one is asked first (D47.2).
+  ///
+  /// A screen pushed over it, as quick add over a sale, is popped: `go` would
+  /// take it away without an answer to whoever pushed it, and the sale would
+  /// wait for it for good, unable to charge.
+  Future<void> _openTab(BuildContext context, int index) async {
+    final isOpen = index == navigationShell.currentIndex;
+    if (isOpen && !await leaveQuestions.mayReplace(index)) return;
+    if (!context.mounted) return;
+    final router = GoRouter.of(context);
+    if (isOpen &&
+        router.routerDelegate.currentConfiguration.last
+            is ImperativeRouteMatch) {
+      router.pop();
+    }
+    navigationShell.goBranch(index, initialLocation: isOpen);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,18 +77,19 @@ class AppShell extends StatelessWidget {
         children: [
           ShellBar(
             currentIndex: navigationShell.currentIndex,
-            // Tapping the open tab again goes back to its first screen.
-            onTabSelected: (index) => navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
-            ),
+            onTabSelected: (index) => _openTab(context, index),
             backupStatus: backupStatus,
             printStatus: printStatus,
             cashStatus: cashStatus,
             userMenu: userMenu,
           ),
           const TocapuStripe(),
-          Expanded(child: navigationShell),
+          Expanded(
+            child: LeaveQuestionsScope(
+              questions: leaveQuestions,
+              child: navigationShell,
+            ),
+          ),
         ],
       ),
     );

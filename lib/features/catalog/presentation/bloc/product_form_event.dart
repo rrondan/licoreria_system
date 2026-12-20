@@ -27,9 +27,8 @@ sealed class ProductFormEvent with _$ProductFormEvent {
       ProductFormChillableToggled;
 
   /// The packaging dialog's result — a new packaging or an edited existing
-  /// one, plus the complete returnable-link set it should have. Drafted,
-  /// except a stored packaging's changed active flag, which goes to the
-  /// repository at once; see the class doc.
+  /// one, plus the complete returnable-link set it should have. All of it is
+  /// drafted, the active flag too, and stored with [submitted] (ADR-0042).
   const factory ProductFormEvent.packagingSaved(
     Packaging packaging,
     List<PackagingReturnable> returnableLinks,
