@@ -662,7 +662,7 @@ sixteen with D3 closed and seventeen again with D30, both on 2026-12-16, then ei
 then nineteen with D32, then twenty-three, counted again on 2026-12-17 after it had left out D33 to D37, then
 twenty-four with D38, then twenty-three with D33 closed, then twenty-four with D39, then twenty-five with D40, then twenty-eight with D41 to D43, then twenty-seven with D42 closed, and still twenty-seven with D44 opened and
 closed, then twenty-eight with D45, then twenty-nine with D46, then thirty with D47, then thirty-one with D48, then
-thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51, then thirty-three with D52, then thirty-four with D53. A finding tracked in an issue
+thirty-two with D49, then thirty-one with D47 and D49 closed and D50 opened, then thirty-two with D51, then thirty-three with D52, then thirty-four with D53, then thirty-three with D53 closed on 2026-12-20. A finding tracked in an issue
 still counts as open until the issue is closed. D1 and
 D2 were retired/resolved in Phase 0, and D5 was opened and closed within this same session — see
 Decisions made, item 8. All are kept in this file's history rather than deleted; see the incident
@@ -1419,7 +1419,10 @@ three were seen in the app with the demo data.
 
 **Closes with:** each row as said.
 
-### D53 — What the audit of PR #48 suggested for the manual and was left — opened 2026-12-19
+### ~~D53 — What the audit of PR #48 suggested for the manual and was left~~ — opened 2026-12-19, closed 2026-12-20
+
+**Closed 2026-12-20** (issue [#64](https://github.com/rrondan/licoreria_system/issues/64)): both rows are in chapter 09 of
+the manual; see Decisions made. The record as it was opened:
 
 The audit of `74e8c1b` (PR #48, https://github.com/rrondan/licoreria_system/pull/48#issuecomment-7880015916) found
 nothing blocking and made two suggestions. Both hold, checked in the code. The owner left them on 2026-12-19 for the
@@ -1500,7 +1503,7 @@ the timed QA case with the scanner ([#51](https://github.com/rrondan/licoreria_s
 **Done 2026-12-18:** the step this section asked for before. PR #43 was merged into `main` as `0a71191`. That step's text is
 kept below.
 
-**Audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
+**Done 2026-12-18 (PR #43, `0a71191`), kept as written: audit and merge `phase-4/empties-to-supplier`.** It is step 4 of Phase 4, see above: the empties handed to the
 supplier (BR-32), written on the purchase, its QA passed. Step 5, the restocking panel (BR-64), comes after it.
 **Then time the QA case "Ten products in packs, timed" of merchandise intake once the barcode scanner arrives, on
 2026-12-27**: until then Phase 4's first exit criterion is not met. D31 is decided with that scanner too.
@@ -1837,11 +1840,24 @@ requests (item 2 of the entry of 2026-12-18 on the cash, sale and voiding chapte
 one list to choose from. The phases, the rules, the ADRs, the specs and the decisions stay here.
 
 1. **The first ten are [#50](https://github.com/rrondan/licoreria_system/issues/50) to [#59](https://github.com/rrondan/licoreria_system/issues/59)**: the restocking panel, the
-   timed case with the scanner, the store's checks, and the records D21, D25, D31, D38.3, D39, D50.1, D50.2 and D52.4.
+   timed case with the scanner, the store's checks, and the records D21, D25, D31, D38.3, D39, D50.1, D50.2 and D52.4 ([#58](https://github.com/rrondan/licoreria_system/issues/58), closed).
    The other open records have no issue yet.
 2. **A record keeps its text here and links to its issue.** When the issue is closed, the record is closed here too, with
    its date and reason.
 3. **The repository is public**: an issue never carries the store's data.
+
+### 2026-12-20 — D53 closed: two corrections to chapter 09 of the manual
+
+**Done on `rrondan/issue-64`** (issue #64), before the store install of 2026-12-27. Documents only.
+
+1. **D53.1**: "Anular un pago mal registrado" says that the day ends at the store's cutoff hour, 05:00 by default, not at
+   midnight, with the example of 00:20 and a payment of 23:30. The record named lines 38 and 106; the expression is also
+   on lines 31 and 98, which the new sentence covers.
+2. **D53.2**: the note on "Según el sistema hay … en caja" says the difference shows at the close only when the money
+   was really given back. For a payment recorded on the wrong customer "Anular igual" is right too, and recording the
+   right payment in cash leaves no difference.
+3. **The wording of the other two points**: D52.4 now links to #58, and the "Next concrete step" paragraph about
+   `phase-4/empties-to-supplier` says it was done (PR #43). Neither was deleted.
 
 ### 2026-12-19 — The bulk-load counter in the singular (D45.1 closed)
 
