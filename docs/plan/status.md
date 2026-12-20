@@ -1795,10 +1795,9 @@ and listen to the program closing, as the product form does, so every way out as
 arrow, "Cancelar" (quick add), "Salir" (bulk load), "Cambiar usuario", closing the program, the open "Catálogo" tab and
 the user menu's screens. Over a sale, quick add answers to the open "Venta" tab instead.
 
-1. **What counts as "written"** was not given by the issue, and the owner's answer to the question did not choose, so the
-   recommended rule stands and is open to correction: the name, the price or the surcharge filled in, or a code that is
-   not the one the page opened with. A code that came from a scan or a sale is not something she wrote, and neither are
-   the category and "Permite frío" that bulk load carries over. Bulk load used the name alone before.
+1. **What counts as "written", decided by the owner on 2026-12-20**: the name, the price or the surcharge filled in, or a
+   code that is not the one the page opened with. A code that came from a scan or a sale is not something she wrote, and
+   neither are the category and "Permite frío" that bulk load carries over. Bulk load used the name alone before.
 2. **While quick add saves, nothing is asked**, as before (D38.3): going back then is how she leaves while it answers.
 3. Bulk load keeps its own question ("¿Salir de la carga masiva?"); quick add gets the product form's wording.
 4. Chapter 05 of the manual and task **z** of `docs/qa/user-manual.md` say it. D50.4 (two questions on closing) stays

@@ -69,6 +69,8 @@ Si el stock no es el que hay en la tienda, el administrador lo corrige con «Con
 
 > **Si escaneas en el buscador un código que no está**, sale «Ningún producto tiene el código …» con el botón «Nuevo producto», que abre «Alta rápida» con el código ya escrito.
 
+> **Si sales de «Alta rápida» con algo escrito** —con la flecha de atrás, con «Cancelar», con «Cambiar usuario», con otra opción del menú de tu nombre, si presionas otra vez «Catálogo» arriba o si cierras el programa—, sale «¿Salir sin guardar? Se pierde este producto.». «Volver» te deja seguir, y «Salir sin guardar» lo descarta. Si no escribiste nada, sales sin preguntas.
+
 ## Cambiar un producto
 
 Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones con sus precios.
@@ -89,8 +91,6 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 ### Qué debes ver al final
 
 «Producto guardado.», y el detalle del producto con lo que cambiaste.
-
-> **Si sales de «Alta rápida» con algo escrito** —con la flecha de atrás, con «Cancelar», con «Cambiar usuario», con otra opción del menú de tu nombre, si presionas otra vez «Catálogo» arriba o si cierras el programa—, sale «¿Salir sin guardar? Se pierde este producto.». «Volver» te deja seguir, y «Salir sin guardar» lo descarta. Si no escribiste nada, sales sin preguntas.
 
 ### Qué no se puede deshacer
 
