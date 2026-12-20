@@ -98,7 +98,9 @@ void main() {
       final params =
           invocation.positionalArguments.single as QuickAddProductParams;
       return Success(
-        buildEntry(product: buildProduct(id: 'new-1', name: params.name)),
+        buildEntry(
+          product: buildProduct(id: 'new-1', name: params.name),
+        ),
       );
     });
     final bloc = QuickAddBloc(

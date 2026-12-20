@@ -538,8 +538,7 @@ abstract final class CatalogStrings {
   /// [bulkLoadCounterOne] is the text for exactly one.
   static const String bulkLoadCounter =
       '{count} productos agregados en esta sesión';
-  static const String bulkLoadCounterOne =
-      '1 producto agregado en esta sesión';
+  static const String bulkLoadCounterOne = '1 producto agregado en esta sesión';
 
   /// Marks a field whose value was carried over from the previous product
   /// rather than typed for this one — 2026-08-16 decision: an inherited
