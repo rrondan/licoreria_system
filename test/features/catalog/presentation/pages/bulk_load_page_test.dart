@@ -354,7 +354,9 @@ void main() {
       );
       when(() => quickAdd(any())).thenAnswer(
         (_) async => Success(
-          buildEntry(product: buildProduct(id: 'new-1', name: 'Ron')),
+          buildEntry(
+            product: buildProduct(id: 'new-1', name: 'Ron'),
+          ),
         ),
       );
       await pumpPage(tester, quickAdd: quickAdd);
