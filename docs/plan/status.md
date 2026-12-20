@@ -562,14 +562,15 @@ it at 100% margin. **Every product starts that way**: the opening quantities are
 carries no cost, and only a purchase sets one (BR-61, decided 2026-12-16). Deciding it needs: whether the report
 leaves those lines out, marks them, or something else, before Phase 5 writes the margin report.
 
-### 14. How is a tab payment recorded wrong corrected once its cash session has closed? — open since 2026-12-19, does not block
+### 14. How is a tab payment recorded wrong corrected once its cash session has closed, or is of an earlier day? — open since 2026-12-19, does not block
 
-Found writing the manual's chapter on collecting the tab. A payment can be voided only while its session is open
-(BR-83), and nothing corrects it after that: the wrong customer keeps the payment, or the wrong amount stays taken
-off the debt. Recording the right payment the next day would bring into that day's cash money that came in before.
+Found writing the manual's chapter on collecting the tab. A payment can be voided only while its session
+is open and is still of today's business day: the cash of an earlier day refuses it even before it is closed (BR-83,
+BR-76, `customers_local_data_source.dart:283`). Nothing corrects it after that: the wrong customer keeps the payment,
+or the wrong amount stays taken off the debt. Recording the right payment the next day would bring into that day's cash money that came in before.
 **For now**, decided by the owner on 2026-12-19, the manual asks to check the day's tab payments before closing and,
-if it has closed already, to tell the administrator; it gives no correction. Deciding it needs: who may correct it,
-and how it shows in the cash, when the session it belongs to has already been counted.
+if it has closed already or is of an earlier day, to tell the administrator; it gives no correction. Deciding it needs:
+who may correct it, and how it shows in the cash, when the session it belongs to has already been counted.
 
 ### ~~12. What cost does counted stock have?~~ — opened 2026-12-14, closed 2026-12-16
 
@@ -1396,14 +1397,15 @@ same day.
 
 ### D52 — What writing the manual's customers and tab chapters noticed in the app — opened 2026-12-19
 
-Screen details, none of which changes anything recorded. Not fixed on the manual's branch, as the owner asked. All three
-were seen in the app with the demo data.
+Screen details, none of which changes anything recorded. Not fixed on the manual's branch, as the owner asked. The first
+three were seen in the app with the demo data.
 
 | # | What happens | Closes with |
 |---|---|---|
 | D52.1 | **In the list, a customer who is over their limit and no longer allowed a tab says only "Pasó su límite"**, never "Sin fiado" (`customer_list_row.dart:27`: the first mark wins). The detail does say it. Chapter 08 explains it meanwhile. | Both marks, or "Sin fiado" first, with a test. |
 | D52.2 | **Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to. | A text that leaves room for both cases, agreed with the owner. |
 | D52.3 | **In Clientes, the first arrow key after a dialog closes does nothing**; the second one moves the selection. Seen twice, with the keys of the `verify` driver, not with a keyboard. | Trying it with a real keyboard and, if it holds, giving the focus back when the dialog closes. D31 is about the same kind of loss. |
+| D52.4 | **"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app. | A text that says it can no longer be voided, in both screens. |
 
 **Closes with:** each row as said.
 
@@ -1766,8 +1768,8 @@ requests (item 2 of the entry of 2026-12-18 on the cash, sale and voiding chapte
    the clock of Windows moved: their texts come from the code.
 2. **A balance in the customer's favour**: the manual says that it stays for their next purchase on the tab, that the
    program does not record giving it back yet, and to ask the administrator. Question 9 stays open.
-3. **A payment recorded wrong and the session already closed**: check the payments before closing; after it, tell the
-   administrator. Recorded as question 14.
+3. **A payment recorded wrong and the session already closed, or open from an earlier day**: check the payments each day
+   before closing; after it, tell the administrator. Recorded as question 14.
 4. **The drawer**: the manual says only "guarda el efectivo en el cajón". How it opens with no sale is checked at the
    store, see "Next concrete step".
 5. **Five screenshots, at 1.5 pixels for each one of the app**: `clientes.png`, a whole screen at 2049×1152, and
@@ -1778,7 +1780,7 @@ requests (item 2 of the entry of 2026-12-18 on the cash, sale and voiding chapte
    not said; and that where "Impresora" and "Cambiar usuario" are was hard to find. Each was answered in the manual.
    The agent did not try the corrected text again. A person has not tried these chapters yet.
 7. **That a payment recorded on the wrong customer is voided without giving the money back is the manual's advice**,
-   for the owner to confirm: the void and the right payment leave the expected cash where it was.
+   confirmed by the owner on 2026-12-19: the void and the right payment leave the expected cash where it was.
 
 ### 2026-12-19 — What was left before the store install (D47, D49, D38.1, D48.3 and D50.3 closed, D50 opened)
 

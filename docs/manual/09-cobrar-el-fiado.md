@@ -28,14 +28,14 @@ Este pago no imprime ticket. Si el cliente quiere comprobarlo, muéstrale sus «
 
 ### Qué no se puede deshacer
 
-- Un pago registrado no se cambia. Si te equivocaste, [anúlalo](#anular-un-pago-mal-registrado) antes de cerrar la caja.
+- Un pago registrado no se cambia. Si te equivocaste, [anúlalo](#anular-un-pago-mal-registrado) el mismo día, antes de cerrar la caja.
 - El pago baja lo que debe en total: no se elige qué venta está pagando.
 
 ## Anular un pago mal registrado
 
 Se anula cuando te equivocaste de cliente, de monto o de forma de pago. Después se registra el correcto.
 
-**Quién puede:** el asistente anula solo los pagos que él cobró. El administrador anula cualquiera. En los dos casos, mientras la caja siga abierta.
+**Quién puede:** el asistente anula solo los pagos que él cobró. El administrador anula cualquiera. En los dos casos, solo mientras siga abierta la caja de ese mismo día.
 
 ### Pasos
 
@@ -58,7 +58,7 @@ Se anula cuando te equivocaste de cliente, de monto o de forma de pago. Después
 ### Qué no se puede deshacer
 
 - Un pago anulado no se recupera. Si fue un error, regístralo otra vez.
-- Cuando la caja se cierra, sus pagos ya no se anulan. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
+- Cuando la caja se cierra, o cuando ya es de un día anterior, sus pagos no se anulan. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 
 ## Problemas comunes
 
@@ -75,7 +75,7 @@ Se anula cuando te equivocaste de cliente, de monto o de forma de pago. Después
 
 ### Sale «La caja abierta es de un día anterior. Ciérrala y abre la de hoy para cobrar el fiado.»
 
-Alguien no cerró la caja de otro día. Antes de cerrarla, revisa los pagos de fiado de esa caja: después ya no se pueden anular.
+Alguien no cerró la caja de otro día. Un pago de fiado de esa caja ya no se puede anular, aunque siga abierta. Si hay uno mal, sigue [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 
 **Quién puede:** el administrador y el asistente.
 
@@ -95,15 +95,15 @@ El cliente no debe nada. Revisa que hayas elegido al cliente correcto.
 ### No sale «Anular» en un movimiento
 
 - Si dice «Venta N° …», se quita anulando la venta en «Ventas», como explica el capítulo «Anular una venta y anotar boletas».
-- Si es un pago que cobró otra persona, el asistente no puede anularlo: pídeselo al administrador, antes de cerrar la caja.
+- Si es un pago que cobró otra persona, el asistente no puede anularlo: pídeselo al administrador, el mismo día, antes de cerrar la caja.
 - Si es una «Deuda anterior», solo la anula el administrador.
-- Si es un pago de una caja que ya se cerró, no se puede anular.
+- Si es un pago de una caja que ya se cerró, no se puede anular. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 - Si dice «Anulado por …», ya está anulado.
-- Si dice «La caja abierta es de un día anterior: ciérrala antes de anular.», al cerrar esa caja ya no se podrá anular. Avísale al administrador.
+- Si dice «La caja abierta es de un día anterior: ciérrala antes de anular.», ese pago ya no se puede anular, tampoco después de cerrar esa caja. Mira [Un pago está mal y la caja ya se cerró](#un-pago-está-mal-y-la-caja-ya-se-cerró).
 
 ### Un pago está mal y la caja ya se cerró
 
-Un pago de una caja cerrada no se anula, y el programa todavía no tiene otra forma de corregirlo. Por eso, revisa los pagos de fiado del día antes de cerrar la caja.
+Un pago solo se anula mientras siga abierta la caja de ese mismo día. Si esa caja ya se cerró, o sigue abierta desde un día anterior, ya no se anula, y el programa todavía no tiene otra forma de corregirlo. Por eso, revisa los pagos de fiado cada día, antes de cerrar la caja.
 
 1. Apunta en un papel el cliente, el monto, la fecha y cuál es el error.
 2. Avísale al administrador.
