@@ -410,7 +410,7 @@ abstract final class SalesStrings {
   static const String cannotVoidOthers =
       'Solo puedes anular tus propias ventas. Pídeselo al administrador.';
   static const String cannotVoidEarlierDay =
-      'La caja abierta es de un día anterior: ciérrala antes de anular.';
+      'Esta venta es de un día anterior y ya no se puede anular.';
 
   /// `{name}`: whose tab a sale went on.
   static const String saleCustomer = 'Fiado a {name}';

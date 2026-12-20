@@ -625,6 +625,15 @@ void main() {
     expect(find.text(CustomersStrings.voidAction), findsOneWidget);
   });
 
+  test('BR-76: the text says it can no longer be voided, not to close', () {
+    // Closing the session does not help: its payments are not voided either.
+    expect(
+      CustomersStrings.voidPaymentEarlierDay.toLowerCase(),
+      isNot(contains('ciérrala')),
+    );
+    expect(CustomersStrings.voidPaymentEarlierDay, contains('ya no se puede'));
+  });
+
   testWidgets('BR-76, BR-110: the assistant is not told to close it for a '
       'payment that is not theirs to void', (tester) async {
     await pumpPage(

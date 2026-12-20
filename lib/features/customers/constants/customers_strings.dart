@@ -185,7 +185,7 @@ abstract final class CustomersStrings {
   static const String voidPaymentOnlyOpenSession =
       'Solo se anula un pago de la caja abierta.';
   static const String voidPaymentEarlierDay =
-      'La caja abierta es de un día anterior: ciérrala antes de anular.';
+      'Este pago es de un día anterior y ya no se puede anular.';
   static const String cannotVoidOthers =
       'Solo puedes anular los pagos que tú cobraste. Pídeselo al '
       'administrador.';

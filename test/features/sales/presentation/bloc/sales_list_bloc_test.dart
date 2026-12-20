@@ -215,6 +215,15 @@ void main() {
       expect(earlier.whyCannotVoid(first), SalesStrings.cannotVoidEarlierDay);
     });
 
+    test('BR-76: the text says it can no longer be voided, not to close', () {
+      // Closing the session does not help: its sales are not voided either.
+      expect(
+        SalesStrings.cannotVoidEarlierDay.toLowerCase(),
+        isNot(contains('ciérrala')),
+      );
+      expect(SalesStrings.cannotVoidEarlierDay, contains('ya no se puede'));
+    });
+
     test('BR-24: a sale with a part on the tab can be voided', () {
       final onTab = buildSale(
         payments: const [

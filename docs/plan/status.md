@@ -1405,7 +1405,7 @@ three were seen in the app with the demo data.
 | D52.1 | **In the list, a customer who is over their limit and no longer allowed a tab says only "Pasó su límite"**, never "Sin fiado" (`customer_list_row.dart:27`: the first mark wins). The detail does say it. Chapter 08 explains it meanwhile. | Both marks, or "Sin fiado" first, with a test. |
 | D52.2 | **Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to. | A text that leaves room for both cases, agreed with the owner. |
 | D52.3 | **In Clientes, the first arrow key after a dialog closes does nothing**; the second one moves the selection. Seen twice, with the keys of the `verify` driver, not with a keyboard. | Trying it with a real keyboard and, if it holds, giving the focus back when the dialog closes. D31 is about the same kind of loss. |
-| D52.4 | **"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app. | A text that says it can no longer be voided, in both screens. |
+| ~~D52.4~~ | ~~**"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app.~~ **Closed 2026-12-19** (issue #58): moved to Decisions made. | Closed. |
 
 **Closes with:** each row as said.
 
@@ -1757,6 +1757,10 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-19 — D52.4 closed: an earlier-day payment or sale says it can no longer be voided
+
+Closed on `rrondan/issue-58-void-earlier-day-text` (issue #58). The refusal of BR-76 told her to close the session first, but a closed session does not let its payment or sale be voided either. Both texts now say it can no longer be voided (`CustomersStrings.voidPaymentEarlierDay`, `SalesStrings.cannotVoidEarlierDay`); the rule does not change. Chapters 04 and 09 of the manual quote the new texts. How such a payment is corrected stays open question 14.
 
 ### 2026-12-19 — The user manual's customers and tab chapters (D52 and question 14 opened)
 
