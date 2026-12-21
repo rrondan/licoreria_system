@@ -129,7 +129,7 @@ Tu propio usuario no tiene «Desactivar».
 3. Escribe el «Código de recuperación» del papel.
 4. Escribe un «PIN nuevo de 4 dígitos» y repítelo.
 5. Presiona «Crear PIN nuevo».
-6. Sale un código nuevo. Anótalo en papel, rompe el anterior, que ya no sirve, y presiona «Ya lo anoté».
+6. Sale un código nuevo. No cierres el programa todavía: tu PIN ya cambió y el código del papel ya no sirve. Anota el nuevo, rompe el anterior y presiona «Ya lo anoté».
 
 ![Recuperar el PIN con el código, con datos de ejemplo.](images/recuperar-pin.png)
 
