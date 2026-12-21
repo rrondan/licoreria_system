@@ -8,6 +8,7 @@ The seeds serve two purposes, and the second matters more than the first.
    with no barcode.
 
 They load with `--dart-define=SEED=demo`. Without that flag the database starts empty.
+`--dart-define=SEED=history` loads the same data and then the "Seeded history" below.
 
 ---
 
@@ -21,7 +22,7 @@ recorded here so the document never describes data the code does not produce.
 | `store`, `parameters`, categories, products, packagings, `packaging_returnables`, customers, suppliers, `opening_stock` movements | **0** | Everything `catalog` reads, plus the eight regulatory rows Phase 0's exit criteria require. |
 | `users` — one administrator and one assistant, see "Users" below | **2** (added 2026-12-09) | Nothing opens without signing in from Phase 2 on (BR-111), so a demo without users is a demo that cannot be used. |
 | What two customers already owed, see "Customers" below | **2** (added 2026-12-12) | The Clientes tab needs a debt to show, and one over its limit. |
-| The 200 sales, the 45 cash sessions, the 6 purchases, and the shrinkage / own-use / external-withdrawal movements | **2** | Deferred, for two reasons below. |
+| The 200 sales, the 45 cash sessions, the 6 purchases, and the shrinkage / own-use / external-withdrawal movements | **2** | Deferred, for two reasons below. Written on 2026-12-21, behind `SEED=history`: see "Seeded history". |
 
 **Why the history is deferred.** The invariants that protect it — INV-10 (payments sum to the
 total), INV-11, INV-12, INV-15 (one open session), INV-17, INV-22, INV-23 — are all Phase 2. A
@@ -169,8 +170,19 @@ every run or test. That is acceptable for these PINs and nowhere else, because t
 
 ## Seeded history
 
-> **Phase 2.** Everything in this section is deferred, and is written through the repositories
-> rather than through raw companions. See "Which blocks exist when" at the top of this document.
+> **Written on 2026-12-21** (spec business-reports), in `history_seed.dart`, behind
+> `--dart-define=SEED=history`. It was deferred until then: see "Which blocks exist when" at the top
+> of this document.
+
+**How it loads.** A flag of its own, so that `SEED=demo` keeps untouched stock, no sales and no open
+session. It loads the demo data, dated before the history, and then the history, only into the demo
+store with no sale and no cash session. It is written through the app's own datasources, in one
+transaction, and leaves no receipt waiting to print. Its dates come from a clock and nothing in it is
+random: two runs at the same moment differ only in their ids. Some sales come before their product's
+first purchase, so that they have no cost, and most after.
+
+**Two things below are not in it:** the returnable refunds, because nothing in the app records one
+yet, and the month-to-date total for the NRUS indicator, which is not in this version.
 
 Without history the reports cannot be tested, and the reports are half the value of the system.
 

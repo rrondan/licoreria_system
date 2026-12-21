@@ -195,6 +195,18 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One QA case is not fully seen in the app: in
+  C1 of `docs/qa/business-reports.md`, the rows of "Por día" for 24 to 30 November 2026 were never on screen, because
+  the driver cannot scroll. The scroll test of `reports_page_test.dart` covers it: it scrolls a long table of
+  "Productos" with the same `ReportTable` that "Por día" uses, and the datasource test checks one row per day. The
+  owner looks at those rows by hand.
+  - ~~The screenshots of `docs/manual/14-los-reportes.md`.~~ **Closed 2026-12-21** — moved to Decisions made. Original
+    text: "One thing its spec asks for is still to do: the screenshots of `docs/manual/14-los-reportes.md`, taken in
+    the app with `SEED=history` on the previous month, at 2049×1152."
+  - ~~The flag `SEED=history` in the project commands of `CLAUDE.md`.~~ **Closed 2026-12-21** — moved to Decisions
+    made. Original text: "Two things its spec asks for are still to do: the screenshots of
+    `docs/manual/14-los-reportes.md`, taken in the app with `SEED=history` on the previous month, at 2049×1152, and the
+    flag `SEED=history` in the project commands of `CLAUDE.md`."
 - ~~**No manual UI walkthrough of the five new screens.**~~ **Closed 2026-12-08** — moved to
   Decisions made. Original text: "See 'What this session's checks prove, and what they do not,'
   above. Not a code gap — a verification gap, and the only one left: `AppLogger` had the same shape
@@ -553,7 +565,9 @@ The second QA run found one case where it cannot even be spent: a customer who i
 tab** cannot be picked at checkout (BR-80), so what they have in their favour is stuck until the tab is
 allowed again. Their detail now says so. Whether they may spend it all the same is part of this question.
 
-### 13. What margin does a sale of a product with no cost yet show? — open since 2026-12-16, needed for Phase 5
+### ~~13. What margin does a sale of a product with no cost yet show?~~ — opened 2026-12-16, closed 2026-12-21
+
+**Decided by the project owner: its lines are left out of the profit and the margin, and the screen says how much was sold with no cost** — see Decisions made. Original text kept:
 
 A sale's line keeps the product's `average_cost` at that moment as its `base_unit_cost`, the snapshot the reports
 read (BR-100). A product with no cost yet —
@@ -1790,6 +1804,24 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-21 — Chapter 14 of the manual has its screenshots
+
+"Resumen" and "Productos" of November 2026, taken in the app with `SEED=history` in a window of 1366×768 at 150 %,
+saved at 2049×1152.
+
+### 2026-12-21 — `SEED=history` is in the project commands of `CLAUDE.md`
+
+The approved spec of the reports asks for it: the flag exists on `rrondan/issue-77` and the command list named only
+`SEED=demo`. The screenshots of chapter 14 stayed open then; they are closed in the entry above.
+
+### 2026-12-21 — Open question 13 closed: a sale with no cost is left out of the profit and the margin
+
+Decided by the project owner (spec business-reports). The lines with no cost yet are in neither the gross profit nor
+the margin, and the screen says how much was sold with no cost; with no line with a cost, both read "—". Counted as
+cost 0 they would show a 100% margin while products still have no purchase. The same spec settles the reports
+(BR-100, BR-101, BR-103), leaves the NRUS indicator out of this version, and builds them in two pull requests: first
+"Reportes" with "Resumen" and "Productos" and the demo history behind `SEED=history`, on `rrondan/issue-77`.
 
 ### 2026-12-21 — D38.4, D46.3, D46.5 and D46.6 closed: the manual and the QA sheet corrected before the install
 

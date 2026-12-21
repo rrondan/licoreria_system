@@ -23,4 +23,22 @@ void main() {
     await setTabShown(tester, shown: false);
     expect(hidden, 2);
   });
+
+  testWidgets('answers each time she comes back to the tab, and not on '
+      'opening it', (tester) async {
+    var shown = 0;
+    await pumpHosted(
+      tester,
+      OnHidden(onShown: () => shown++, child: const Text('tab')),
+    );
+    expect(shown, 0);
+
+    await setTabShown(tester, shown: false);
+    expect(shown, 0);
+    await setTabShown(tester, shown: true);
+    expect(shown, 1);
+    await setTabShown(tester, shown: false);
+    await setTabShown(tester, shown: true);
+    expect(shown, 2);
+  });
 }

@@ -14,6 +14,7 @@ import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_theme.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
+import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
@@ -102,6 +103,7 @@ void main() {
       '/printer': 'printer',
       '/store': 'store',
       '/backup': 'backup',
+      '/reports': 'reports',
     };
 
     for (final MapEntry(key: location, value: routePath)
@@ -1133,6 +1135,7 @@ void _restrictedTests() {
       '/printer',
       '/store',
       '/backup',
+      '/reports',
       '/purchases/suppliers',
     ];
 

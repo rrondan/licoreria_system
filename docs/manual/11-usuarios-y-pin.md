@@ -43,7 +43,7 @@ Solo el administrador puede:
 - Cambiar productos, precios y categorías, contar el stock y registrar salidas.
 - Registrar proveedores y clientes, y anotar deudas anteriores.
 - Anular ventas y pagos de fiado de otra persona.
-- Usar «Usuarios», «Impresora», «Datos de la tienda» y «Respaldo», en el menú de su nombre.
+- Usar «Reportes», «Usuarios», «Impresora», «Datos de la tienda» y «Respaldo», en el menú de su nombre.
 
 ## Agregar un asistente
 

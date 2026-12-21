@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 
-import '../../../../../support/widget_host.dart';
+import '../../../support/widget_host.dart';
 
 void main() {
   testWidgets('should report a tap and say it is selected', (tester) async {

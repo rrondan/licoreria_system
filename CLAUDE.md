@@ -258,6 +258,7 @@ fvm flutter analyze
 fvm dart run tool/check_architecture.dart
 fvm flutter test
 fvm flutter run -d windows --dart-define=SEED=demo
+fvm flutter run -d windows --dart-define=SEED=history          # the demo data and a trading history
 fvm flutter build windows --release
 powershell -ExecutionPolicy Bypass -File installer/build.ps1   # the installer (ADR-0031)
 ```

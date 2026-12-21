@@ -137,6 +137,10 @@ abstract final class AppSpacing {
   /// for "PRECIO UND" on one line and "S/ 1,250.00" in the cell.
   static const double numericColumnWidth = 112;
 
+  /// A figure's column in a report: "-S/ 999,999.99" and "Nunca se
+  /// vendió" read whole.
+  static const double reportColumnWidth = 160;
+
   /// The status column: wide enough for "Stock negativo" as a pill.
   static const double statusColumnWidth = 132;
 

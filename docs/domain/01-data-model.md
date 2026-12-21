@@ -301,7 +301,7 @@ price of the Pilsen goes up tomorrow, March's report does not change.
 |---|---|---|
 | `id` | TEXT PK | |
 | `sale_id` | TEXT FK | |
-| `product_id` | TEXT FK | traceability only, never reports |
+| `product_id` | TEXT FK | traceability, and what the reports group a product's lines by, so a rename does not split it (BR-100). Never a join to `products` for a figure. *Until 2026-12-21: "traceability only, never reports"* |
 | `packaging_id` | TEXT FK | same |
 | `product_name` | TEXT | **snapshot** |
 | `packaging_name` | TEXT | **snapshot** |

@@ -156,7 +156,7 @@ This phase is not code. It is the one that decides whether the project survives.
 - Best sellers and non-moving products
 - Sales by payment method and by hour
 - Revenue attributable to the chilled surcharge
-- NRUS status indicator and threshold alert
+- ~~NRUS status indicator and threshold alert~~ Not in this version (decided 2026-12-21)
 - CSV export
 
 **Exit criteria**
@@ -164,8 +164,8 @@ This phase is not code. It is the one that decides whether the project survives.
   `docs/domain/03-test-data.md`: sales by day/week/month grouped by business day, gross margin,
   best sellers, non-moving products, sales by payment method and by hour, and chilled-surcharge
   revenue
-- The month-to-date total against the threshold turns the status indicator amber with the seeded
-  set (~75%)
+- ~~The month-to-date total against the threshold turns the status indicator amber with the seeded
+  set (~75%)~~ Not in this version, with the NRUS indicator (decided 2026-12-21)
 
 ---
 

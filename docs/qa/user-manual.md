@@ -125,6 +125,8 @@ It is in Spanish because the person reads it.
 > *Datos:* si el programa no acepta el RUC, el tuyo es 20000000001.
 >
 > **dd.** Entra como Dueña Demo. La memoria USB ya está conectada: haz tu primera copia en ella.
+>
+> **ff.** Entra como Dueña Demo. Quieres saber cuánto vendiste hoy, cuánto ganaste y qué producto salió más.
 
 ## While they work
 
@@ -179,4 +181,5 @@ Then close the app, run the first two commands of "Open it" again and then the t
 | bb | "PIN cambiado." for Asistente Demo, who then signs in with 1111. Asistente Dos Demo shows "Inactivo" in "Usuarios" and is not in "¿Quién atiende?". |
 | cc | "Datos guardados.". The demo's RUC, all zeros, is refused first with "Ese RUC no es válido. Revisa cada número.", so the given one is typed. |
 | dd | "Copia guardada en usb-simulado (…). Ya puedes retirarla." and today's date in "Última copia en USB". |
+| ff | In "Reportes", "Día" and "Resumen". With tasks b, f, g, h and v done that day and no other sale: "Vendido S/ 78.00", "Ventas 2", "Ganancia bruta S/ 6.00", "Margen 21%", "Por frío S/ 5.00", "Depósitos cobrados S/ 0.00" and "S/ 50.00 vendidos sin costo conocido no entran en la ganancia.". In "Productos", "Cerveza Pilsen 650ml retornable" heads "Más vendidos" with 12 units. |
 | ee | The three steps, a recovery code written on paper before "Ya lo anoté", and the screen "Impresora" with the person's name and "Administrador" at the top right. |

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
 
 /// The chips above the catalog table: every category with its count, then the
 /// three cross-cutting slices — what needs restocking (BR-64), what awaits

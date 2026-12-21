@@ -9,6 +9,7 @@ import 'package:licoreria_system/core/database/newer_database_exception.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 
 import '../../support/documents_folder.dart';
+import '../../support/fake_clock.dart';
 
 /// What happens on the way in, before drift sees the file.
 void main() {
@@ -70,5 +71,17 @@ void main() {
 
     // Assert
     expect(await database.hasStore(), isFalse);
+  });
+
+  test('should load the demo data and then the history for '
+      'SEED=history', () async {
+    final database = await openAppDatabase(
+      seedDemoData: true,
+      seedHistory: true,
+      clock: FakeClock(DateTime(2026, 12, 21, 12)),
+    );
+    addTearDown(database.close);
+
+    expect(await database.select(database.salesTable).get(), hasLength(200));
   });
 }

@@ -14,4 +14,8 @@ void main() {
   test('numeric puts the day first, as the receipt does', () {
     expect(DayLabel.numeric(DateTime(2026, 12, 3)), '03/12/2026');
   });
+
+  test('weekdayShort shortens the weekday, for a column of days', () {
+    expect(DayLabel.weekdayShort(DateTime(2026, 12, 9)), 'mié 9 dic.');
+  });
 }

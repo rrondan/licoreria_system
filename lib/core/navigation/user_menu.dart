@@ -79,6 +79,14 @@ class UserMenu extends StatelessWidget {
               title: Text(AppStrings.backup),
             ),
           ),
+        if (currentUser.can(Permission.viewReports))
+          PopupMenuItem(
+            value: () => _open(context, '/reports'),
+            child: const ListTile(
+              leading: Icon(Icons.bar_chart),
+              title: Text(AppStrings.reports),
+            ),
+          ),
         PopupMenuItem(
           value: _switchUser,
           child: const ListTile(
