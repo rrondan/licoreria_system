@@ -37,6 +37,8 @@ Se anula cuando te equivocaste de cliente, de monto o de forma de pago. Después
 
 **Quién puede:** el asistente anula solo los pagos que él cobró. El administrador anula cualquiera. En los dos casos, solo mientras siga abierta la caja de ese mismo día.
 
+El día no termina a la medianoche: termina a la hora de corte de la tienda, que suele ser las 5 de la mañana (el administrador la ve en «Datos de la tienda», en «El día de ventas empieza a las»). A las 12:20 de la noche, un pago de las 11:30 todavía es «de hoy» y se puede anular.
+
 ### Pasos
 
 1. En «Clientes», elige al cliente que tiene el pago equivocado.
@@ -49,7 +51,7 @@ Se anula cuando te equivocaste de cliente, de monto o de forma de pago. Después
 
 ![Anular un pago de S/ 30.00 en efectivo de Cliente Dos: dice cuánto pasa a deber y cuánto hay que devolver.](images/anular-pago.png)
 
-> **Si sale «Según el sistema hay … en caja. ¿Devolver … igual?»**, el programa espera menos efectivo en el cajón del que sale con la anulación. Revisa el monto. Si está bien, presiona «Anular igual»: la diferencia saldrá al cerrar la caja.
+> **Si sale «Según el sistema hay … en caja. ¿Devolver … igual?»**, el programa espera menos efectivo en el cajón del que sale con la anulación. Revisa el monto. Si está bien, presiona «Anular igual». Si de verdad le devolviste el dinero, la diferencia saldrá al cerrar la caja. Si solo lo registraste mal, por ejemplo a otro cliente, también es «Anular igual»: al registrar el pago correcto en efectivo, el monto vuelve a la caja y no queda ninguna diferencia.
 
 ### Qué debes ver al final
 
