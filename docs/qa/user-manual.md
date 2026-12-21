@@ -6,8 +6,9 @@ rules have their own cases in this folder.
 
 **Nobody's real data is touched.** The app runs from this repository with its documents folder moved to a new folder
 under Windows' temporary files, as the [`verify` skill](../../.claude/skills/verify/SKILL.md) does. The store's
-database is never opened. Never use `flutter run` without that skill's `driver_main.dart`, nor the installed app: both
-open the database in `Documents\LicoreriaSystem`.
+database is never opened. The first run also needs every USB stick taken out: see below. Never use `flutter run`
+without that skill's `driver_main.dart`, nor the installed app: both open the database in
+`Documents\LicoreriaSystem`.
 
 ## Open it
 
@@ -132,9 +133,13 @@ they looked for in the manual and what they had to guess.
 
 ## The first run
 
-The demo data already has a store and an administrator, so the first run needs an empty database: close the app, run
-the first two commands of "Open it" again and then the third without `--dart-define=SEED=demo`. Then give the person
-this task:
+The demo data already has a store and an administrator, so the first run needs an empty database.
+
+**Take every USB stick out of the PC first, and connect none until the window is closed.** Without the demo flag the
+app sees the real sticks, not `usb-simulado`, and it can copy the test database over the copies of a stick.
+
+Then close the app, run the first two commands of "Open it" again and then the third without
+`--dart-define=SEED=demo`. Then give the person this task:
 
 > **ee.** Es la primera vez que se abre el programa en tu tienda. Prepáralo.
 > *Datos:* "Licorería Demo", RUC 20000000001, "Av. Demo 123", categoría 1 del Nuevo RUS. Usa el nombre y el PIN que
