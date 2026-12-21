@@ -130,7 +130,7 @@ Sale «El código … no está en el catálogo. Dalo de alta en Catálogo y vuel
 
 1. En la misma compra, borra el código y escribe el nombre del producto.
 2. Si sale en la lista, haz clic en él y sigue con la compra. Después, el administrador le pone el «Código de barras», con los pasos de [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
-3. Si no sale, abre «Catálogo» y busca ahí una palabra de su nombre. Si dice «Inactivo», elígelo, presiona «Reactivar» y vuelve al paso 1.
+3. Si no sale, abre «Catálogo», presiona «Todas» y busca ahí una palabra de su nombre. Si dice «Inactivo», elígelo, presiona «Reactivar» y vuelve al paso 1.
 4. Si tampoco sale ahí, es nuevo: borra la búsqueda y presiona «Nuevo producto».
 5. Llena «Código escaneado», «Nombre», «Categoría» y «Precio», y presiona «Guardar».
 6. Si llegó en caja o paquete, agrega ese empaque como se explica en [El empaque no está en la lista](#el-empaque-no-está-en-la-lista).
