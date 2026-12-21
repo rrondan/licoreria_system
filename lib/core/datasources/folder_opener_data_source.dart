@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:injectable/injectable.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
-import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 
 /// Shows a folder in Explorer, or in Finder on the Mac.
 @lazySingleton
@@ -17,7 +17,7 @@ class FolderOpenerDataSource {
       ], mode: ProcessStartMode.detached);
     } on ProcessException catch (exception) {
       throw AppError.unknown(
-        message: BackupStrings.folderNotOpened,
+        message: AppStrings.folderNotOpened,
         code: '${exception.errorCode}',
         context: '$exception',
       );

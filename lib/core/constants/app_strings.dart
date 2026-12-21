@@ -209,6 +209,11 @@ abstract final class AppStrings {
       'No se pudo guardar la información. Vuelve a intentar; si continúa, avisa '
       'al técnico.';
 
+  // ----------------------------------------------------------------- Folders
+
+  /// Explorer did not open the folder of the copies or of the reports.
+  static const String folderNotOpened = 'No se pudo abrir la carpeta.';
+
   // ----------------------------------------------------------------- Startup
   //
   // The only thing on the screen when the app cannot start.
