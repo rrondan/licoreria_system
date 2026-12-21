@@ -49,7 +49,7 @@ BR-110 to BR-113 and ADR-0036. Built in Phase 2.
 - Merchandise intake by pack, with weighted average cost
 - Shrinkage, adjustment, own use and external withdrawals, with a reason
 - Daily, weekly and monthly reports, grouped by **business day**
-- NRUS threshold alert
+- ~~NRUS threshold alert~~ Not in this version (decided 2026-12-21)
 - Automatic database backup to a visible folder
 
 ## What it does NOT do, and will not

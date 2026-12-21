@@ -332,6 +332,50 @@ The moment a new business day begins. Configurable in `store`.
 
 ---
 
+## Reports
+
+**Report** — *"reporte"*
+What the administrator reads of a period, on the screen "Reportes" (BR-101). Added 2026-12-21.
+→ `PeriodReport`
+
+**Period** — *"periodo"*
+The business days a report covers: one day, a week from Monday to Sunday, or a month.
+→ `ReportPeriod`, `ReportPeriodKind`
+
+**Sold** — *"vendido"*
+The merchandise of the completed sales of a period. No deposits, no voided sales.
+→ `sold`
+
+**Gross profit** — *"ganancia bruta"*
+What the lines with a cost sold for, minus their cost.
+→ `grossProfit`
+
+**Margin** — *"margen"*
+The gross profit over what those same lines sold for, as a whole percent.
+→ `marginPercent`
+
+**Sold without cost** — *"vendido sin costo"*
+What was sold of lines with no cost yet, left out of the profit and the margin.
+→ `soldWithoutCost`
+
+**Chilled revenue** — *"por frío"*
+What the chilled surcharge brought in.
+→ `chilledRevenue`
+
+**Deposits collected** — *"depósitos cobrados"*
+The deposits charged in the period's sales, shown apart from what was sold (BR-103).
+→ `depositsCollected`
+
+**Best sellers** — *"más vendidos"*
+The products of the period, ranked by units.
+→ `BestSeller`
+
+**Non-moving product** — *"sin movimiento"*
+An active product with no sale in the last 30 business days, returnables left out.
+→ `NonMovingProduct`
+
+---
+
 ## Cash
 
 **Cash session** — *"sesión de caja"*

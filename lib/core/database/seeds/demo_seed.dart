@@ -22,17 +22,21 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging_type
 /// This is the **Phase 0 instalment**: store, catalog, returnable links, customers,
 /// suppliers and opening stock, plus what two customers owed from before (BR-82, BR-84).
 /// The 200 sales, 45 cash sessions and 6 purchases are
-/// **Phase 2**, and they are deferred for a reason worth keeping written down: the
+/// not here: `HistorySeed` writes them after this data, only with
+/// `--dart-define=SEED=history`, without the returnable refunds (nothing records one)
+/// and without the NRUS month total.
+///
+/// They were deferred for a reason worth keeping written down: the
 /// invariants that protect them — INV-10, 11, 12, 15, 17, 22, 23 — are all Phase 2. A
 /// generator written now would have to uphold them on its own, which is a second,
 /// untested rule set running beside the real one; when the real one arrives and the
 /// two disagree, the defect surfaces in the data and gets investigated in the code.
-/// Nothing in Phase 0 reads a sale anyway. The decision and its conditions are
+/// Nothing in Phase 0 read a sale anyway. The decision and its conditions are
 /// recorded in `03-test-data.md`.
 ///
-/// When Phase 2 writes them, it does so **through the repositories**, not through raw
-/// companions like this file, so the invariants that exist by then protect the seeded
-/// history and seeding doubles as an exercise of the sale-recording path.
+/// The history is written **through the app's own datasources**, not through raw
+/// companions like this file, so the invariants protect it and seeding doubles as an
+/// exercise of the sale-recording path.
 ///
 /// ## What this file owes in the meantime
 ///

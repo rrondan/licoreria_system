@@ -161,6 +161,22 @@ how they land in the code without losing anything.
 | Categoría NRUS | NRUS category | `nrusCategory` |
 | Semáforo | Status indicator | `statusIndicator` |
 
+## 9b. Reports
+
+| Spanish | English | Identifier |
+|---|---|---|
+| Reporte | Report | `PeriodReport` |
+| Periodo | Period | `ReportPeriod`, `ReportPeriodKind` |
+| Vendido | Sold | `sold` |
+| Ganancia bruta | Gross profit | `grossProfit` |
+| Margen | Margin | `marginPercent` |
+| Vendido sin costo | Sold without cost | `soldWithoutCost` |
+| Por frío | Chilled revenue | `chilledRevenue` |
+| Depósitos cobrados | Deposits collected | `depositsCollected` |
+| Por día | By day | `ReportDay` |
+| Más vendidos | Best sellers | `BestSeller` |
+| Sin movimiento | Non-moving product | `NonMovingProduct` |
+
 ## 10. Infrastructure
 
 | Spanish | English | Identifier |

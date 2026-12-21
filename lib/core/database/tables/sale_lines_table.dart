@@ -13,8 +13,10 @@ import 'package:licoreria_system/core/database/tables/sales_table.dart';
 /// a historical report through a live join to `products` is prohibition 9 of
 /// `CLAUDE.md`, and it is the failure that breaks reports silently, months later.
 ///
-/// `product_id` and `packaging_id` are kept for traceability and are never used by a
-/// report.
+/// `product_id` and `packaging_id` are kept for traceability. The reports group a
+/// product's lines by `product_id`, so that a rename does not split it, and name
+/// the row with the latest `product_name` sold (BR-100). That is grouping, never a
+/// join for a figure.
 ///
 /// Line formula:
 /// ```
@@ -34,7 +36,8 @@ class SaleLinesTable extends Table with AuditedTable {
 
   TextColumn get saleId => text().references(SalesTable, #id)();
 
-  /// Traceability only. **Never a report** — prohibition 9.
+  /// Traceability, and what the reports group by. **Never a join to `products`
+  /// for a figure** — prohibition 9.
   TextColumn get productId => text().references(ProductsTable, #id)();
 
   /// Traceability only.

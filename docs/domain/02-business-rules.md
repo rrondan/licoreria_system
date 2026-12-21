@@ -576,10 +576,35 @@ and five receipts that waited for paper would open it five times. Decided by the
 
 **BR-100 — Reports read snapshots, never live joins.**
 Every historical report is built from `sale_lines`.
+Decided by the project owner on 2026-12-21 (spec business-reports):
+- **A product is the same product after a rename.** A report groups its lines by `product_id` and
+  names the row with the latest `product_name` sold in the period. No price, cost or name of
+  `products` changes a figure.
 
 **BR-101 — Minimum reports.**
 Sales by day, week and month (by business day). Gross margin. Best sellers. Non-moving products.
 Sales by payment method. Sales by hour. Revenue from chilled surcharge.
+Decided by the project owner on 2026-12-21 (spec business-reports):
+- **Periods.** A business day, a week from Monday to Sunday, or a month, each made of business days
+  (BR-10); there is no custom range. The reports open on today. Every figure is of the period chosen,
+  except the non-moving products.
+- **Sold** (*"Vendido"*) is the sum of the merchandise lines of the completed sales, and **sales**
+  (*"Ventas"*) is how many there are. Voided sales and deposits are in neither. A sale on the tab
+  counts; a tab payment does not. The discount is not read: it is always 0 (BR-26).
+- **Gross profit** is, over the merchandise lines with a cost, what they sold for minus
+  `base_unit_cost × base_quantity`. It may be negative. **The margin** is that over what those same
+  lines sold for, a whole percent rounded half away from zero.
+- **A line with no cost** (`base_unit_cost` 0, BR-61) is left out of the profit and the margin, and
+  the screen says how much was sold with no cost. With no line with a cost, both read "—". Counted as
+  cost 0, it would show a 100% margin.
+- **Chilled-surcharge revenue** is `applied_chilled_surcharge × packaging_quantity` over the chilled
+  merchandise lines.
+- **By day**, in a week or a month: one row for each business day up to today, also with no sales.
+- **Best sellers** are ranked by units (`base_quantity`), most first, then by name. Deposit lines are
+  left out.
+- **Non-moving** (*"Sin movimiento"*) is an active product, not a returnable, with no merchandise line
+  in a completed sale in the last 30 business days, today included; a product created since is listed
+  too. Most stock first, then by name.
 
 **BR-102 — Every voided sale is excluded from revenue but stays consultable.**
 
@@ -587,6 +612,8 @@ Sales by payment method. Sales by hour. Revenue from chilled surcharge.
 Lines with `is_returnable_line = 1` are reported apart from merchandise revenue. A deposit is
 money that may go back out. The sales list's "N ventas · S/ X" follows this rule too: S/ X is what
 was sold, deposits left out (decided by the developer on 2026-12-11, from the PR #11 review).
+In the reports the deposits collected (*"Depósitos cobrados"*) are a figure of their own, never added
+to what was sold (decided by the project owner on 2026-12-21, spec business-reports).
 
 **BR-104 — Own use and external withdrawals are reported separately.**
 They are not sales, but they do consume stock. A product that "disappears" without a sale must be
