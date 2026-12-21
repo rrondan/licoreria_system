@@ -53,6 +53,14 @@ abstract final class DemoSeed {
   /// The value `--dart-define=SEED` must carry.
   static const String flagValue = 'demo';
 
+  /// The value that also loads the trading history, after this data.
+  static const String historyFlagValue = 'history';
+
+  /// Whether this build was compiled to hold demo data, with either flag.
+  static const bool isDemoBuild =
+      String.fromEnvironment('SEED') == flagValue ||
+      String.fromEnvironment('SEED') == historyFlagValue;
+
   /// Loads the demo data, unless the database already holds some.
   ///
   /// Returns `true` if it seeded anything: the two users, the catalog, or both.
@@ -64,10 +72,13 @@ abstract final class DemoSeed {
   /// Ids are generated at seeding time rather than hardcoded, so seeding twice
   /// produces different data — which is fine, and keeps anything from depending on
   /// a literal id.
-  static Future<bool> apply(AppDatabase database) async {
+  ///
+  /// [at] dates what it loads at another moment than now.
+  static Future<bool> apply(AppDatabase database, {DateTime? at}) async {
     // Relative to the execution date, never absolute. A seed with fixed dates ages
     // and stops testing the business day.
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final now = (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
+    final clock = at == null ? const Clock() : _DatedClock(at);
 
     final existing = await database.select(database.productsTable).get();
     final store = await database.select(database.storeTable).getSingleOrNull();
@@ -103,8 +114,13 @@ abstract final class DemoSeed {
     // datasource the app uses, so the movements and the cached stock are written
     // by the code INV-18 covers rather than by a second path that only the seed
     // knows about.
-    await _seedOpeningStock(database, now, await _productIdsByName(database));
-    await _seedTabs(database, now);
+    await _seedOpeningStock(
+      database,
+      clock,
+      now,
+      await _productIdsByName(database),
+    );
+    await _seedTabs(database, clock, now);
 
     return true;
   }
@@ -580,9 +596,12 @@ abstract final class DemoSeed {
 
   /// What two customers already owed — `03-test-data.md`, "Customers" — as
   /// BR-84 records it, through the writer the app uses, so INV-22 holds.
-  static Future<void> _seedTabs(AppDatabase database, int now) async {
+  static Future<void> _seedTabs(
+    AppDatabase database,
+    Clock clock,
+    int now,
+  ) async {
     const owed = {'Cliente Uno': 4500, 'Cliente Dos': 12000};
-    const clock = Clock();
     final tab = TabLocalDataSource(
       database,
       clock,
@@ -628,6 +647,7 @@ abstract final class DemoSeed {
 
   static Future<void> _seedOpeningStock(
     AppDatabase database,
+    Clock clock,
     int now,
     Map<String, String> products,
   ) async {
@@ -650,9 +670,8 @@ abstract final class DemoSeed {
       'Jaba plástica x12': 20,
     };
 
-    // The real clock and outbox: a demo database is a working database, and its
+    // The real outbox: a demo database is a working database, and its
     // opening stock reaches the outbox like any other movement (ADR-0029).
-    const clock = Clock();
     final inventory = InventoryLocalDataSource(
       database,
       clock,
@@ -715,4 +734,14 @@ class _PackagingDefinition {
   final String? barcode;
   final bool isDefault;
   final PackagingType type;
+}
+
+/// A clock stopped at the moment the data is dated at.
+class _DatedClock implements Clock {
+  const _DatedClock(this.at);
+
+  final DateTime at;
+
+  @override
+  DateTime now() => at;
 }

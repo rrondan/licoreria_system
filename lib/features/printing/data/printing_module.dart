@@ -9,8 +9,8 @@ import 'package:licoreria_system/features/printing/data/datasources/printer_data
 import 'package:licoreria_system/features/printing/data/datasources/windows_printer_data_source.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// `--dart-define=SEED=demo`, as `database_opener.dart` reads it.
-const bool _demo = String.fromEnvironment('SEED') == DemoSeed.flagValue;
+/// `--dart-define=SEED=demo` or `SEED=history`, as `database_opener.dart` reads it.
+const bool _demo = DemoSeed.isDemoBuild;
 
 /// Where the printer is chosen — ADR-0028: the Windows spooler on Windows,
 /// the file printer anywhere else. The demo build on Windows offers both, so

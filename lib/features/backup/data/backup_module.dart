@@ -8,8 +8,8 @@ import 'package:licoreria_system/features/backup/data/datasources/simulated_usb_
 import 'package:licoreria_system/features/backup/data/datasources/usb_drive_data_source.dart';
 import 'package:licoreria_system/features/backup/data/datasources/windows_usb_drive_data_source.dart';
 
-/// `--dart-define=SEED=demo`, as `database_opener.dart` reads it.
-const bool _demo = String.fromEnvironment('SEED') == DemoSeed.flagValue;
+/// `--dart-define=SEED=demo` or `SEED=history`, as `database_opener.dart` reads it.
+const bool _demo = DemoSeed.isDemoBuild;
 
 /// Where the copies go, and which USB sticks are seen: the real ones on
 /// Windows, a simulated one anywhere else and in the demo build (ADR-0041).

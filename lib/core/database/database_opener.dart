@@ -4,6 +4,8 @@ import 'package:licoreria_system/core/database/database_backup.dart';
 import 'package:licoreria_system/core/database/database_location.dart';
 import 'package:licoreria_system/core/database/newer_database_exception.dart';
 import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
+import 'package:licoreria_system/core/database/seeds/history_seed.dart';
+import 'package:licoreria_system/core/utils/clock.dart';
 
 /// Brings the database up, in the order the guarantees require.
 ///
@@ -16,7 +18,8 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 ///    — see `DatabaseBackup` for the whole argument.
 /// 4. Open. `onCreate` builds v1 and seeds the regulatory parameters; `onUpgrade`
 ///    runs whatever steps apply; `beforeOpen` turns foreign keys on.
-/// 5. Load the demo data if `--dart-define=SEED=demo` was passed.
+/// 5. Load the demo data if `--dart-define=SEED=demo` was passed, and after it
+///    the trading history if `SEED=history` was.
 ///
 /// The seed flag is read with `String.fromEnvironment`, which is resolved at **build
 /// time**. A release build compiled without it cannot be talked into seeding at
@@ -24,6 +27,8 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 /// build without the explicit flag".
 Future<AppDatabase> openAppDatabase({
   bool seedDemoData = _seedRequested,
+  bool seedHistory = _historyRequested,
+  Clock clock = const Clock(),
 }) async {
   final file = await DatabaseLocation.resolveFile();
   final backups = await DatabaseLocation.resolveBackupsDirectory();
@@ -45,13 +50,21 @@ Future<AppDatabase> openAppDatabase({
 
   final database = AppDatabase(NativeDatabase.createInBackground(file));
 
-  if (seedDemoData) {
+  if (seedHistory) {
+    // Dated before the history, so that the opening stock comes first.
+    await DemoSeed.apply(database, at: HistorySeed.openingDate(clock.now()));
+    await HistorySeed.apply(database, clock: clock);
+  } else if (seedDemoData) {
     await DemoSeed.apply(database);
   }
 
   return database;
 }
 
-/// Whether this build was compiled with `--dart-define=SEED=demo`.
-const bool _seedRequested =
-    String.fromEnvironment('SEED') == DemoSeed.flagValue;
+/// Whether this build was compiled with `--dart-define=SEED=demo` or
+/// `SEED=history`.
+const bool _seedRequested = DemoSeed.isDemoBuild;
+
+/// Whether it was compiled with `--dart-define=SEED=history`.
+const bool _historyRequested =
+    String.fromEnvironment('SEED') == DemoSeed.historyFlagValue;
