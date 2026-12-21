@@ -43,7 +43,7 @@ would replace the old ones.
    copy you chose was an old one, it could replace today's there.
 7. Open the app and sign in with the same PIN as always.
 8. Check the products in "Catálogo" and the customers in "Clientes". If the cash session was open when the copy
-   was made, it is open again and "Ventas" shows its sales. If the copy was made when the session closed, "Ventas"
+   was made, it is open again and "Ventas" shows its sales. If the copy was made with the session closed, "Ventas"
    shows no sales: they are not lost. Only when all is right, connect the stick again.
 
 On a new PC the printer has to be chosen again in "Impresora": that setting belongs to the PC and is not in the
