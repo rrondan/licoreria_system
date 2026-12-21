@@ -16,12 +16,13 @@ from the repository's folder:
 
 ```powershell
 $root = ($env:TEMP + '\manual-' + (Get-Date -Format yyyyMMdd-HHmmss)) -replace '\\', '/'
-New-Item -ItemType Directory -Force "$root/data", "$root/shots" | Out-Null
+New-Item -ItemType Directory -Force "$root/data/LicoreriaSystem/usb-simulado", "$root/shots" | Out-Null
 fvm dart run tool/build_manual.dart
 fvm flutter run -d windows --dart-define=SEED=demo "--dart-define=VROOT=$root" -t .claude/skills/verify/driver_main.dart
 ```
 
-Every run starts from new demo data. Before handing it over, check that "¿Quién atiende?" offers only **Dueña Demo**
+Every run starts from new demo data. The folder `usb-simulado` plays the USB stick of task **dd**: the demo never
+writes to a real one. Before handing it over, check that "¿Quién atiende?" offers only **Dueña Demo**
 and **Asistente Demo**: any other name means that it is not the demo, so close it. To finish, close the window.
 
 The second command prints the manual with Chrome or Edge, so one of them has to be installed. Give the person
@@ -112,11 +113,32 @@ It is in Spanish because the person reads it.
 > **z.** Entra como Dueña Demo. En «Catálogo» empiezas a agregar un producto nuevo y escribes su nombre, y sin querer
 > presionas «Cambiar usuario». Sigue con el producto como estaba. Después, en «Carga masiva», escribe el nombre de otro
 > y sal sin guardarlo.
+>
+> **aa.** Entra como Dueña Demo. Empieza a ayudarte otra persona, "Asistente Dos Demo". Créale su usuario, con el
+> PIN 2468, y que pruebe entrar.
+>
+> **bb.** Entra como Dueña Demo. Asistente Demo olvidó su PIN: ponle 1111. Asistente Dos Demo ya no va a venir: haz
+> que no pueda entrar.
+>
+> **cc.** Entra como Dueña Demo. Cambia el mensaje del final del ticket a "Gracias, vuelva pronto".
+> *Datos:* si el programa no acepta el RUC, el tuyo es 20000000001.
+>
+> **dd.** Entra como Dueña Demo. La memoria USB ya está conectada: haz tu primera copia en ella.
 
 ## While they work
 
 Do not help and do not name a button. Write down, for each task, whether they finished it, where they stopped, what
 they looked for in the manual and what they had to guess.
+
+## The first run
+
+The demo data already has a store and an administrator, so the first run needs an empty database: close the app, run
+the first two commands of "Open it" again and then the third without `--dart-define=SEED=demo`. Then give the person
+this task:
+
+> **ee.** Es la primera vez que se abre el programa en tu tienda. Prepáralo.
+> *Datos:* "Licorería Demo", RUC 20000000001, "Av. Demo 123", categoría 1 del Nuevo RUS. Usa el nombre y el PIN que
+> quieras.
 
 ## What each task should leave
 
@@ -148,3 +170,8 @@ they looked for in the manual and what they had to guess.
 | x | The S/ 30.00 payment of Cliente Dos voided with a reason, "Movimiento anulado.", and Cliente Dos owing S/ 120.00 again. Then the same payment in cash from Cliente Cuatro, who owes S/ 33.00. The void dialog says to give the money back, but it is Cliente Cuatro's and stays in the drawer. The expected cash ends S/ 30.00 above where it was before the task. |
 | y | In "Editar cliente", "Puede llevar fiado" off. The detail says "No tiene fiado permitido: puede pagar lo que debe, pero no llevar más.", and Cliente Dos still owes S/ 120.00. The list goes on saying "Pasó su límite", not "Sin fiado" (D52). The answer is yes: "Cobrar fiado" is still there. |
 | z | "¿Salir sin guardar? Se pierde este producto." after "Cambiar usuario", and after "Volver" the name is still written and the owner still signed in. In "Carga masiva", "¿Salir de la carga masiva?" on "Salir", and "Salir" there goes back to the catalog with nothing saved. Added with D50.1 and D50.2 (2026-12-20). |
+| aa | "Asistente agregado.", and "Asistente Dos Demo" at the top right with "Asistente" after signing in with 2468. |
+| bb | "PIN cambiado." for Asistente Demo, who then signs in with 1111. Asistente Dos Demo shows "Inactivo" in "Usuarios" and is not in "¿Quién atiende?". |
+| cc | "Datos guardados.". The demo's RUC, all zeros, is refused first with "Ese RUC no es válido. Revisa cada número.", so the given one is typed. |
+| dd | "Copia guardada en usb-simulado (…). Ya puedes retirarla." and today's date in "Última copia en USB". |
+| ee | The three steps, a recovery code written on paper before "Ya lo anoté", and the screen "Impresora" with the person's name and "Administrador" at the top right. |
