@@ -195,9 +195,13 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
-- **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** Two things its spec asks for are still to do:
+- **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One thing its spec asks for is still to do:
   the screenshots of `docs/manual/14-los-reportes.md`, taken in the app with `SEED=history` on the previous month, at
-  2049×1152, and the flag `SEED=history` in the project commands of `CLAUDE.md`.
+  2049×1152.
+  - ~~The flag `SEED=history` in the project commands of `CLAUDE.md`.~~ **Closed 2026-12-21** — moved to Decisions
+    made. Original text: "Two things its spec asks for are still to do: the screenshots of
+    `docs/manual/14-los-reportes.md`, taken in the app with `SEED=history` on the previous month, at 2049×1152, and the
+    flag `SEED=history` in the project commands of `CLAUDE.md`."
 - ~~**No manual UI walkthrough of the five new screens.**~~ **Closed 2026-12-08** — moved to
   Decisions made. Original text: "See 'What this session's checks prove, and what they do not,'
   above. Not a code gap — a verification gap, and the only one left: `AppLogger` had the same shape
@@ -1795,6 +1799,11 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-21 — `SEED=history` is in the project commands of `CLAUDE.md`
+
+The approved spec of the reports asks for it: the flag exists on `rrondan/issue-77` and the command list named only
+`SEED=demo`. The screenshots of chapter 14 stay open, under "What is half-finished".
 
 ### 2026-12-21 — Open question 13 closed: a sale with no cost is left out of the profit and the margin
 
