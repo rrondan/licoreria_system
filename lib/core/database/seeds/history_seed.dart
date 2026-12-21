@@ -112,11 +112,11 @@ const List<String> _everyday = [
 /// product with their cost. Two of the Pilsen, at different costs.
 const List<(int, List<(String, int, int)>)> _purchases = [
   (2, [(_pilsen, 240, 300), (_cusquena, 360, 380)]),
-  (3, [(_can, 240, 250), (_water, 180, 90)]),
-  (4, [(_kola, 96, 420), (_inca, 144, 170)]),
+  (3, [(_can, 240, 250), (_water, 360, 90)]),
+  (4, [(_kola, 96, 420), (_inca, 360, 170)]),
   (5, [(_rum, 96, 2000), (_guarana, 48, 320)]),
   (20, [(_pilsen, 240, 320)]),
-  (32, [(_water, 120, 100), (_inca, 96, 180)]),
+  (32, [(_water, 240, 100), (_inca, 240, 180)]),
 ];
 
 /// The stock exits: day, type, product, units, reason and the cash received.
