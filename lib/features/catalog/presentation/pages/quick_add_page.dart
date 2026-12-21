@@ -90,19 +90,26 @@ class _QuickAddPageBodyState extends State<QuickAddPageBody>
     super.dispose();
   }
 
+  bool get _isSaving {
+    final state = context.read<QuickAddBloc>().state;
+    return state is QuickAddReady && state.isSaving;
+  }
+
+  /// Closing the program goes ahead while it saves, unlike the other ways out.
   Future<AppExitResponse> _onExitRequested() async =>
-      await mayLeave() ? AppExitResponse.exit : AppExitResponse.cancel;
+      _isSaving || await mayLeave()
+      ? AppExitResponse.exit
+      : AppExitResponse.cancel;
 
   /// Whether what was written may be dropped: asks when there is something.
-  /// While it saves nothing is asked, as before: the product is being stored,
-  /// and going back then is how she leaves while it answers (D38.3). A second
-  /// request while it asks leaves the question as it is.
+  /// While it saves the answer is no, and nothing is asked: the save's answer
+  /// leaves with the product, which goes into the cart or is selected in the
+  /// catalog (issue #56). A save that fails keeps her here, with the error. A
+  /// second request while it asks leaves the question as it is.
   @override
   Future<bool> mayLeave() async {
     final bloc = context.read<QuickAddBloc>();
-    final state = bloc.state;
-    if (_isAsking) return false;
-    if (state is QuickAddReady && state.isSaving) return true;
+    if (_isAsking || _isSaving) return false;
     if (!bloc.hasWrittenInput) return true;
     _isAsking = true;
     final confirmed = await showQuestionDialog(
@@ -138,8 +145,8 @@ class _QuickAddPageBodyState extends State<QuickAddPageBody>
   /// open tab, or on a question open over it; and go_router keeps the stack of
   /// a hidden tab as it was, so a page popped there would come back.
   void _leave(BuildContext context, {String? savedId}) {
-    // Already on its way out, as when she went back while it saved: popping
-    // again would close the screen behind, and the cart on it.
+    // Already on its way out: popping again would close the screen behind, and
+    // the cart on it.
     if (!(ModalRoute.of(context)?.isActive ?? false)) return;
     if (!_isShown) {
       _leaving = (savedId: savedId);

@@ -351,10 +351,8 @@ void main() {
 
   for (final returnsToSale in [false, true]) {
     final origin = returnsToSale ? 'sale' : 'catalog';
-    testWidgets('opened from the $origin, a save that answers while she is '
-        'already going back should leave the $origin where it is', (
-      tester,
-    ) async {
+    testWidgets('opened from the $origin, going back while it saves should '
+        'wait for the answer and leave with the product', (tester) async {
       // Arrange
       repository = _MockCatalogRepository();
       when(() => repository.watchCategories())
@@ -417,9 +415,15 @@ void main() {
         ..add(const QuickAddEvent.submitted());
       await tester.pumpAndSettle();
 
-      // Act: back while it saves, and the save answers as the screen goes.
+      // Act: back while it saves.
       await tester.tap(find.byType(BackButton));
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(QuickAddForm), findsOneWidget);
+      expect(returned, isEmpty);
+
+      // Act
       saving.complete(
         Success(
           buildEntry(
@@ -433,9 +437,68 @@ void main() {
       // Assert
       expect(find.text(origin), findsOneWidget);
       expect(router.state.uri.path, '/');
-      expect(returned, [if (returnsToSale) false else null]);
+      expect(returned, [if (returnsToSale) true else 'p-new']);
     });
   }
+
+  testWidgets('a save that fails after she went back should keep the form, '
+      'with what she wrote and the error', (tester) async {
+    // Arrange
+    repository = _MockCatalogRepository();
+    when(() => repository.watchCategories())
+        .thenAnswer((_) => Stream.value([buildCategory()]));
+    registerFallbackValue(
+      const QuickAddProductParams(
+        barcode: '',
+        name: '',
+        categoryId: '',
+        price: 0,
+        isChillable: false,
+      ),
+    );
+    final saving = Completer<Result<ProductWithPackagings, AppError>>();
+    final quickAdd = _MockQuickAddProductUseCase();
+    when(() => quickAdd(any())).thenAnswer((_) => saving.future);
+    final bloc = QuickAddBloc(
+      repository,
+      quickAdd,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const QuickAddEvent.opened(barcode: null, chained: false));
+    addTearDown(bloc.close);
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: BlocProvider.value(value: bloc, child: const QuickAddPageBody()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    bloc
+      ..add(const QuickAddEvent.nameChanged('Nuevo'))
+      ..add(const QuickAddEvent.priceChanged('6.00'))
+      ..add(const QuickAddEvent.submitted());
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    saving.complete(
+      const Error(
+        AppError.persistence(message: 'disk full', code: null, context: null),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    final state = bloc.state as QuickAddReady;
+    expect(find.byType(QuickAddForm), findsOneWidget);
+    expect(state.name, 'Nuevo');
+    expect(state.errorMessage, 'disk full');
+    expect(state.isSaving, isFalse);
+  });
 
   group('D50.1: leaving with something written asks first', () {
     final question = find.text(CatalogStrings.leaveQuickAddQuestion);
@@ -704,11 +767,16 @@ void main() {
 
       // Act
       final answer = tester.binding.handleRequestAppExit();
+      final replaced = questions.mayReplace(AppShell.catalogTab);
+      final signedOut = questions.maySignOut();
       await tester.pump();
 
-      // Assert
+      // Assert — closing the program goes ahead; the dark bar waits for the
+      // product, which leaving would lose (issue #56).
       expect(question, findsNothing);
       expect(await answer, AppExitResponse.exit);
+      expect(await replaced, isFalse);
+      expect(await signedOut, isFalse);
 
       // Let the save answer: closing the BLoC waits for it.
       saving.complete(

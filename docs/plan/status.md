@@ -1197,7 +1197,7 @@ audit promised this record for the first commit of the next branch
 |---|---|---|
 | ~~D38.1~~ | **Closed 2026-12-19** on `fix/before-store-install`, see Decisions made. **The sale's field takes the focus under the closing question.** `_whileBusy` in `sale_page.dart` asks for the sale field's focus while the question still covers it: a scan goes into the cart, and F1 opens the help over the question. **To fix before the app is installed at the store.** | The focus asked for only once nothing covers the sale, and a widget test with the question open. |
 | D38.2 | **`closeOwnDialog` assumes nothing of the dialog's own is open over it** (a dropdown, a picker) while it saves. If one is, it removes the dialog under it. Its comment does not say so. | The assumption said in its comment, or the dialog's own routes closed with it. |
-| D38.3 | **Tracked in [#56](https://github.com/rrondan/licoreria_system/issues/56).** **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
+| ~~D38.3~~ | **Closed 2026-12-21** (issue #56), see Decisions made. **Tracked in [#56](https://github.com/rrondan/licoreria_system/issues/56).** **Quick add, back pressed while it saves, and the save succeeds**: the sale gets `false` and the product does not enter the cart; the catalog gets `null` and selects nothing. **The owner decided on 2026-12-17 that the product still enters the cart.** Whether the catalog selects it is not decided: ask. `quick_add_page_test.dart` asserts the old behaviour and changes with it. | The page returning what was saved when its route is still there to take it, the cart test changed, and the owner's answer for the catalog. |
 | D38.4 | **The manual's step for an unknown code does not say to choose «Todas» first** (`docs/manual/01-ingreso-de-mercaderia.md`, "El código no está en el catálogo", step 3), so an inactive product may not be listed. | The step saying it, checked in the app. |
 | D38.5 | **The new quick add tests save a product with another price than the one they type**, and repeat their setup. | The tests' fixtures made to agree, and the setup shared. |
 | D38.6 | **Why quick add pops its own navigator is only in a comment**, not in ADR-0013, which is where navigation is decided. | A paragraph in ADR-0013. |
@@ -1790,6 +1790,14 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-21 — D38.3 closed: going back while quick add saves no longer loses the product
+
+Closed on `rrondan/issue-56` (issue #56, no schema change). While it saves, the back arrow and "Cancelar" wait for the
+answer, and so do the open tab, the user menu's screens and "Cambiar usuario". A save that succeeds closes the page
+with the product: it goes into the cart (the owner, 2026-12-17) or the catalog selects it and clears the search (the
+owner, 2026-12-20). A save that fails keeps the form, with the error. This amends point 2 of D50.1 below: nothing is
+asked while it saves, and only closing the program still goes ahead.
 
 ### 2026-12-20 — D50.1 and D50.2 closed: "Alta rápida" and "Carga masiva" ask before dropping what was typed
 
