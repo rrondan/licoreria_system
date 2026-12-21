@@ -1,0 +1,21 @@
+part of 'reports_bloc.dart';
+
+/// The sections of the screen.
+enum ReportSection { summary, products }
+
+@freezed
+sealed class ReportsState with _$ReportsState {
+  /// Until today's business day is known.
+  const factory ReportsState.loading() = ReportsLoading;
+
+  const factory ReportsState.ready({
+    required ReportPeriod period,
+
+    /// The business day last read.
+    required DateTime today,
+    required ReportSection section,
+
+    /// `null` while the reports of [period] are being read.
+    required PeriodReport? report,
+  }) = ReportsReady;
+}

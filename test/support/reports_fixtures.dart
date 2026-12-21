@@ -5,6 +5,11 @@ import 'package:licoreria_system/core/datasources/cash_session_local_data_source
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
+import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
+import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
@@ -102,3 +107,30 @@ Cart reportCart(
   if (isChilled) cart = cart.toggleChilled(0);
   return cart.setExchanged(0, exchanged);
 }
+
+/// A report with nothing sold, but for [sold] if given.
+PeriodReport buildReport({
+  int sold = 0,
+  int salesCount = 0,
+  int? grossProfit,
+  int? marginPercent,
+  int soldWithoutCost = 0,
+  int chilledRevenue = 0,
+  int depositsCollected = 0,
+  List<ReportDay> days = const [],
+  List<BestSeller> bestSellers = const [],
+  List<NonMovingProduct> nonMoving = const [],
+}) => PeriodReport(
+  figures: ReportFigures(
+    sold: sold,
+    salesCount: salesCount,
+    grossProfit: grossProfit,
+    marginPercent: marginPercent,
+    soldWithoutCost: soldWithoutCost,
+    chilledRevenue: chilledRevenue,
+    depositsCollected: depositsCollected,
+  ),
+  days: days,
+  bestSellers: bestSellers,
+  nonMoving: nonMoving,
+);
