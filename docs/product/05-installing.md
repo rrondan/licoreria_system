@@ -44,7 +44,8 @@ the front.
 1. Make a copy first: "Respaldo" → "Copiar a USB".
 2. **Close the app.** The installer asks for it if it is open, and never closes it by itself.
 3. Open the new installer and press "Instalar". The data, the users and the chosen printer stay as they were.
-4. Open the app and check the last sale in "Ventas".
+4. Open the app and check the products in "Catálogo" and the customers in "Clientes". "Ventas" shows the sales of
+   the open cash session; with the session closed it shows none, and they are not lost.
 
 If the update changes the database, the app makes a copy of it before, in `backups`, with a name that starts with
 `pre-v`.
