@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';

@@ -5,8 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 
 import '../../../../../support/widget_host.dart';

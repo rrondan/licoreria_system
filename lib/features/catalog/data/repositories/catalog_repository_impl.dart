@@ -1,5 +1,6 @@
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/repositories/base_repository.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
@@ -8,7 +9,6 @@ import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 
 /// The catalog repository — deliberately thin, and thin in a specific way.

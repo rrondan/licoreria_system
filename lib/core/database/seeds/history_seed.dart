@@ -9,12 +9,12 @@ import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart'
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/cash/data/datasources/cash_local_data_source.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
