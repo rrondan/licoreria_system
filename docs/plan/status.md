@@ -195,9 +195,14 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
-- **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One thing its spec asks for is still to do:
-  the screenshots of `docs/manual/14-los-reportes.md`, taken in the app with `SEED=history` on the previous month, at
-  2049×1152.
+- **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One QA case is not fully seen in the app: in
+  C1 of `docs/qa/business-reports.md`, the rows of "Por día" for 24 to 30 November 2026 were never on screen, because
+  the driver cannot scroll. The scroll test of `reports_page_test.dart` covers it: it scrolls a long table of
+  "Productos" with the same `ReportTable` that "Por día" uses, and the datasource test checks one row per day. The
+  owner looks at those rows by hand.
+  - ~~The screenshots of `docs/manual/14-los-reportes.md`.~~ **Closed 2026-12-21** — moved to Decisions made. Original
+    text: "One thing its spec asks for is still to do: the screenshots of `docs/manual/14-los-reportes.md`, taken in
+    the app with `SEED=history` on the previous month, at 2049×1152."
   - ~~The flag `SEED=history` in the project commands of `CLAUDE.md`.~~ **Closed 2026-12-21** — moved to Decisions
     made. Original text: "Two things its spec asks for are still to do: the screenshots of
     `docs/manual/14-los-reportes.md`, taken in the app with `SEED=history` on the previous month, at 2049×1152, and the
@@ -1800,10 +1805,15 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-21 — Chapter 14 of the manual has its screenshots
+
+"Resumen" and "Productos" of November 2026, taken in the app with `SEED=history` in a window of 1366×768 at 150 %,
+saved at 2049×1152.
+
 ### 2026-12-21 — `SEED=history` is in the project commands of `CLAUDE.md`
 
 The approved spec of the reports asks for it: the flag exists on `rrondan/issue-77` and the command list named only
-`SEED=demo`. The screenshots of chapter 14 stay open, under "What is half-finished".
+`SEED=demo`. The screenshots of chapter 14 stayed open then; they are closed in the entry above.
 
 ### 2026-12-21 — Open question 13 closed: a sale with no cost is left out of the profit and the margin
 

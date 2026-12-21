@@ -26,6 +26,8 @@ Arriba, el nombre de lo que estás viendo, y debajo sus cifras. Si registras o a
 
 **Quién puede:** el administrador.
 
+![El resumen de un mes: las seis cifras, lo vendido sin costo y la tabla «Por día».](images/reportes-resumen.png)
+
 ### Qué dice cada cifra
 
 - **«Vendido»:** lo que vendiste de mercadería, también al fiado. No cuenta las ventas anuladas, los depósitos de envases ni los pagos de fiado.
@@ -46,6 +48,8 @@ Para que las próximas ventas de un producto cuenten en la ganancia, registra su
 ## Productos
 
 **Quién puede:** el administrador.
+
+![Los productos de un mes: «Más vendidos» y, debajo, «Sin movimiento en 30 días».](images/reportes-productos.png)
 
 ### Qué muestra
 
