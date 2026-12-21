@@ -20,7 +20,7 @@ Son los datos que salen en cada ticket, la categoría del Nuevo RUS y la hora en
 
 ### Qué no se puede deshacer
 
-- Un ticket ya impreso, o que estaba esperando a la impresora, sale con los datos de antes.
+- Un ticket ya impreso, o que estaba esperando a la impresora, se queda con los datos de antes. Si después usas «Reimprimir ticket», la copia sale con los datos nuevos.
 
 ## La hora en que empieza el día de ventas
 
