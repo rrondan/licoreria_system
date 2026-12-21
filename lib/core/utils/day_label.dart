@@ -13,6 +13,14 @@ abstract final class DayLabel {
     'month': AppStrings.monthsShort[day.month - 1],
   });
 
+  /// "mié 9 dic.", for a column of days.
+  static String weekdayShort(DateTime day) =>
+      AppStrings.replace(AppStrings.dayFormat, {
+        'weekday': AppStrings.weekdaysShort[day.weekday - 1],
+        'day': '${day.day}',
+        'month': AppStrings.monthsShort[day.month - 1],
+      });
+
   static String short(DateTime day) => AppStrings.replace(
     AppStrings.shortDayFormat,
     {'day': '${day.day}', 'month': AppStrings.monthsShort[day.month - 1]},

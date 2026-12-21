@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc.dart';
-import 'package:licoreria_system/features/catalog/presentation/widgets/atoms.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 
 import '../../../../../support/catalog_fixtures.dart';

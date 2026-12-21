@@ -24,6 +24,7 @@ import 'package:licoreria_system/features/printing/presentation/pages/print_stat
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/suppliers_page.dart';
+import 'package:licoreria_system/features/reports/presentation/pages/reports_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:licoreria_system/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:licoreria_system/features/store/presentation/pages/store_settings_page.dart';
@@ -244,6 +245,11 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
                       Permission.manageBackups,
                       const BackupPage(),
                     ),
+                  ),
+                  GoRoute(
+                    path: 'reports',
+                    builder: (context, state) =>
+                        restricted(Permission.viewReports, const ReportsPage()),
                   ),
                 ],
               ),

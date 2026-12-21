@@ -49,6 +49,7 @@ abstract final class AppStrings {
   static const String printerSettings = 'Impresora';
   static const String storeData = 'Datos de la tienda';
   static const String backup = 'Respaldo';
+  static const String reports = 'Reportes';
 
   static const String roleAdmin = 'Administrador';
 
@@ -112,6 +113,33 @@ abstract final class AppStrings {
     'viernes',
     'sábado',
     'domingo',
+  ];
+
+  /// Monday first, as [weekdays].
+  static const List<String> weekdaysShort = [
+    'lun',
+    'mar',
+    'mié',
+    'jue',
+    'vie',
+    'sáb',
+    'dom',
+  ];
+
+  /// January first; "setiembre" is how Peru writes septiembre.
+  static const List<String> months = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'setiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
   ];
 
   /// January first; "set." is how Peru shortens septiembre.
