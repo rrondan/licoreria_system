@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
-import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
