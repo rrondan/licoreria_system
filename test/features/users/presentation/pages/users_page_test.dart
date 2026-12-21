@@ -143,6 +143,23 @@ void main() {
     expect(find.text(UsersStrings.assistantAdded), findsOneWidget);
   });
 
+  testWidgets('BR-110: should say an assistant voids only their own sales', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpUsers(tester);
+
+    // Act
+    await tester.tap(find.text(UsersStrings.addAssistant));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.textContaining('anular sus propias ventas de la caja abierta'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('should keep the dialog open when the two PINs differ', (
     tester,
   ) async {

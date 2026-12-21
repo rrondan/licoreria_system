@@ -52,9 +52,9 @@ abstract final class UsersStrings {
   static const String addAssistant = 'Agregar asistente';
   static const String addAssistantTitle = 'Nuevo asistente';
   static const String addAssistantHelp =
-      'Puede vender, anular ventas de la caja abierta, registrar retiros e '
-      'ingresos, y abrir y cerrar la caja. No puede editar productos ni '
-      'precios, ni ver reportes.';
+      'Puede vender, anular sus propias ventas de la caja abierta, registrar '
+      'retiros e ingresos, y abrir y cerrar la caja. No puede editar productos '
+      'ni precios, ni ver reportes.';
   static const String changePin = 'Cambiar PIN';
   static const String changePinTitle = 'Cambiar PIN de {name}';
   static const String currentPinLabel = 'PIN actual';
