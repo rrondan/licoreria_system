@@ -66,7 +66,7 @@ El programa copia los datos al cerrar la caja y cada día que se abre. Guarda un
 
 ### Qué debes ver al final
 
-El programa abre con tu PIN de siempre, con tu última venta en «Ventas».
+El programa abre con tu PIN de siempre, con tus productos en «Catálogo» y tus clientes en «Clientes». Si la copia se hizo con la caja abierta, la caja sigue abierta y «Ventas» muestra sus ventas. Si se hizo al cerrar la caja, «Ventas» sale sin ventas: no se han perdido.
 
 ### Qué no se puede deshacer
 
