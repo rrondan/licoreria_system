@@ -30,7 +30,7 @@ Una salida es mercadería que deja la tienda sin una venta: se rompió, se la to
 
 ### Qué no se puede deshacer
 
-- Una salida guardada no se borra ni se cambia. Si sacaste unidades de más o de menos, cuenta el producto, como explica el capítulo «Contar el stock». Si escribiste mal el monto cobrado, corrige la caja con un retiro o un ingreso, como explica el capítulo «Abrir y cerrar la caja».
+- Una salida guardada no se borra ni se cambia. Si sacaste unidades de más o de menos, cuenta el producto, como explica el capítulo «Contar el stock». Si escribiste mal el monto cobrado, corrige la caja, como explica el capítulo «Abrir y cerrar la caja». Si anotaste de más, haz un retiro por la diferencia; si anotaste de menos, un ingreso, cada uno con su motivo.
 - La salida queda guardada con su tipo y su motivo, aunque después cuentes el producto.
 
 ## Problemas comunes

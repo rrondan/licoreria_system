@@ -51,11 +51,12 @@ Tu nombre arriba a la derecha, con «Administrador», y la pantalla «Impresora�
 
 ### Pasos
 
-1. Registra tus productos con «Carga masiva», como explica el capítulo «El catálogo».
-2. Pon cuántas unidades tienes de cada uno, como explica el capítulo «Contar el stock».
-3. Si alguien te ayuda en el mostrador, crea su usuario, como explica el capítulo «Usuarios y PIN».
-4. Haz tu primera copia en una memoria USB, como explica el capítulo «Respaldo».
-5. Registra a los clientes que ya te deben, como explica el capítulo «Registrar clientes».
+1. Crea las categorías de tus productos, por ejemplo «Cerveza» o «Gaseosa», como explica «Crear o renombrar una categoría», en el capítulo «El catálogo». Sin una categoría no se guarda ningún producto.
+2. Registra tus productos con «Carga masiva», como explica el capítulo «El catálogo».
+3. Pon cuántas unidades tienes de cada uno, como explica el capítulo «Contar el stock».
+4. Si alguien te ayuda en el mostrador, crea su usuario, como explica el capítulo «Usuarios y PIN».
+5. Haz tu primera copia en una memoria USB, como explica el capítulo «Respaldo».
+6. Registra a los clientes que ya te deben, como explica el capítulo «Registrar clientes».
 
 ### Qué debes ver al final
 

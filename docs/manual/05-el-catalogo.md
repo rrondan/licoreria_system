@@ -48,7 +48,7 @@ Si el stock no es el que hay en la tienda, el administrador lo corrige con «Con
 2. Presiona «Nuevo producto». Sale «Alta rápida».
 3. En «Código escaneado», escanea el código del producto. Si no tiene, déjalo vacío.
 4. Escribe el «Nombre», con la marca y el tamaño, por ejemplo «Gaseosa Inca Kola 1L».
-5. En «Categoría», haz clic en la suya. La primera ya viene elegida: cámbiala si no es esa. Si no está, [créala](#crear-o-renombrar-una-categoría) antes.
+5. En «Categoría», haz clic en la suya. Si ya hay categorías, la primera viene elegida: cámbiala si no es esa. Si la suya no está, o todavía no hay ninguna, [créala](#crear-o-renombrar-una-categoría) antes: sin categoría no se puede guardar.
 6. Escribe el «Precio» de una unidad.
 7. Si también se vende helado, activa «Permite frío».
 8. Presiona «Guardar».
@@ -81,7 +81,7 @@ Aquí se cambia el nombre, la categoría, el stock mínimo y las presentaciones 
 
 1. Elige el producto y presiona «Editar». Sale «Editar producto».
 2. Cambia el «Nombre» o la «Categoría» si hace falta.
-3. En «Stock mínimo (en unidades)», escribe con cuántas unidades quieres que salga «Bajo el mínimo». Con 0, solo sale «Sin stock», cuando se acaba.
+3. En «Stock mínimo (en unidades)», escribe con cuántas unidades quieres que salga «Bajo el mínimo». Con 0, nunca sale «Bajo el mínimo».
 4. «Es un envase» va activado solo en botellas o jabas vacías que se cobran como depósito, nunca en la bebida que viene en ellas.
 5. Para cambiar un precio o un código, haz clic en la fila de su presentación, como explica [Agregar o cambiar una presentación](#agregar-o-cambiar-una-presentación).
 6. Presiona «Guardar», arriba a la derecha.
