@@ -13,10 +13,14 @@ says, with `SEED=history` in place of `SEED=demo` and `VROOT` = the `app` folder
 1234 (administrator); Asistente Demo, PIN 5678 (assistant).
 
 The queries below run on the run's own database, `VROOT/data/LicoreriaSystem/licoreria.sqlite`, opened read-only with
-any SQLite browser. Amounts in it are in céntimos. They take the cutoff hour of the demo store, 05:00.
+any SQLite client, such as `node:sqlite` of Node 22 with `readOnly: true`. Amounts in it are in céntimos. They take the
+cutoff hour of the demo store, 05:00.
 
 The CSV files go to `VROOT/data/LicoreriaSystem/reports`, never to the real `Documents`. "Abrir carpeta" opens that
-folder on the desktop.
+folder on the desktop. In Excel, save nothing and close only the files opened by the run.
+
+The arrows "Anterior" and "Siguiente" have only an icon, so the driver does not find them by name: reach them with
+`key~tab` and press them with `key~enter`.
 
 ### C1: Each period and section shows the same sales
 
@@ -135,3 +139,163 @@ Expected:
 - "Salidas sin venta" shows it with its date and time, "Salida externa", the product, 2 units, its cost and its reason.
 - "Costo de salidas externas" is that cost, and "Cobrado en efectivo" is S/ 5.00. The other two stay at S/ 0.00.
 - In "Resumen", "Vendido" does not change.
+
+### C8: The figures of a month are what the rules say
+
+Rule: BR-18, BR-22, BR-61, BR-101, BR-103
+
+1. As Dueña Demo, in "Reportes", "Mes" on the previous month, "Resumen". Take a screenshot.
+2. Press "Pagos y horas". Take a screenshot of each table.
+3. Run the three queries below with the first and the last day of that month.
+
+```sql
+SELECT SUM(CASE WHEN l.is_returnable_line = 0 AND l.base_unit_cost > 0
+             THEN l.subtotal - l.base_unit_cost * l.base_quantity END) AS profit,
+  SUM(CASE WHEN l.is_returnable_line = 0 AND l.base_unit_cost > 0 THEN l.subtotal END) AS sold_with_cost,
+  SUM(CASE WHEN l.is_returnable_line = 0 AND l.base_unit_cost = 0 THEN l.subtotal ELSE 0 END) AS sold_without_cost,
+  SUM(CASE WHEN l.is_returnable_line = 0 AND l.is_chilled = 1
+        THEN l.applied_chilled_surcharge * l.packaging_quantity ELSE 0 END) AS chilled,
+  SUM(CASE WHEN l.is_returnable_line = 1 THEN l.subtotal ELSE 0 END) AS deposits
+FROM sales s JOIN sale_lines l ON l.sale_id = s.id
+WHERE s.status = 'completed'
+  AND date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>';
+
+SELECT p.method, SUM(p.amount) AS amount
+FROM sales s JOIN sale_payments p ON p.sale_id = s.id
+WHERE s.status = 'completed'
+  AND date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>'
+GROUP BY p.method;
+
+SELECT strftime('%H:00', s.occurred_at / 1000, 'unixepoch', 'localtime') AS hour,
+  COUNT(DISTINCT s.id) AS sales, SUM(CASE WHEN l.is_returnable_line = 0 THEN l.subtotal ELSE 0 END) AS sold
+FROM sales s JOIN sale_lines l ON l.sale_id = s.id
+WHERE s.status = 'completed'
+  AND date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>'
+GROUP BY hour;
+```
+
+Expected:
+- "Ganancia bruta", "Por frío" and "Depósitos cobrados" are `profit`, `chilled` and `deposits`.
+- "Margen" is `profit` ÷ `sold_with_cost`, as a whole percent, a half rounded away from zero.
+- The line under the figures says `sold_without_cost`. If that is 0, there is no line.
+- "Por método de pago" lists Efectivo (`cash`), Yape, Plin, Tarjeta (`card`) and Fiado (`tab`) with those amounts,
+  S/ 0.00 for a method the query does not give.
+- "Por hora" has the hours of the query and no other, with those figures, from 05:00 on; 00:00 and 01:00 come last.
+
+### C9: The products of a month, and the ones that do not move
+
+Rule: BR-100, BR-101
+
+1. In "Reportes", "Mes" on the previous month, press "Productos". Take a screenshot of each table.
+2. Run the two queries below, the first one with the first and the last day of that month.
+
+```sql
+SELECT l.product_id, MAX(l.product_name) AS name, SUM(l.base_quantity) AS units, SUM(l.subtotal) AS sold,
+  SUM(CASE WHEN l.base_unit_cost > 0 THEN l.subtotal - l.base_unit_cost * l.base_quantity END) AS profit
+FROM sales s JOIN sale_lines l ON l.sale_id = s.id
+WHERE s.status = 'completed' AND l.is_returnable_line = 0
+  AND date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>'
+GROUP BY l.product_id ORDER BY units DESC, name;
+
+SELECT * FROM (
+  SELECT p.name, p.current_stock,
+    (SELECT MAX(date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours'))
+     FROM sales s JOIN sale_lines l ON l.sale_id = s.id
+     WHERE l.product_id = p.id AND l.is_returnable_line = 0 AND s.status = 'completed') AS last_sale
+  FROM products p
+  WHERE p.is_active = 1 AND p.is_returnable = 0 AND p.deleted_at IS NULL)
+WHERE last_sale IS NULL OR last_sale < date('now', 'localtime', '-5 hours', '-29 days')
+ORDER BY current_stock DESC, name;
+```
+
+Expected:
+- "Más vendidos" has the rows of the first query, in its order, with its units, "Vendido" and "Ganancia". An empty
+  `profit` reads "—". "Botella 650ml retornable" and "Jaba plástica x12" are not there.
+- "Sin movimiento en 30 días" has the rows of the second query, in its order, with its stock and the day of the last
+  sale. An empty `last_sale` reads "Nunca se vendió".
+
+### C10: The voided sales and the exits of a month
+
+Rule: BR-62, BR-63, BR-102, BR-104
+
+1. In "Reportes", "Mes" on the previous month, press "Anuladas y salidas". Take a screenshot of each table.
+2. Run the three queries below with the first and the last day of that month.
+
+```sql
+SELECT s.receipt_number, datetime(s.occurred_at / 1000, 'unixepoch', 'localtime') AS at, s.total, s.void_reason, u.name
+FROM sales s JOIN users u ON u.id = s.voided_by_user_id
+WHERE s.status = 'voided'
+  AND date(s.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>'
+ORDER BY s.occurred_at DESC;
+
+SELECT datetime(m.occurred_at / 1000, 'unixepoch', 'localtime') AS at, m.type, p.name, -m.base_quantity AS units,
+  -m.base_quantity * m.base_unit_cost AS cost, m.reason
+FROM stock_movements m JOIN products p ON p.id = m.product_id
+WHERE m.type IN ('shrinkage', 'own_use', 'external_withdrawal')
+  AND date(m.occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>'
+ORDER BY m.occurred_at DESC;
+
+SELECT COALESCE(SUM(amount), 0) AS cash FROM cash_movements
+WHERE type = 'external_withdrawal'
+  AND date(occurred_at / 1000, 'unixepoch', 'localtime', '-5 hours') BETWEEN '<first day>' AND '<last day>';
+```
+
+Expected:
+- "Ventas anuladas" has the rows of the first query, in its order: number, the clock's date and time, total, reason
+  and who voided it.
+- "Salidas sin venta" has the rows of the second one, in its order, with "Merma" (`shrinkage`), "Autoconsumo"
+  (`own_use`) or "Salida externa" (`external_withdrawal`). Units and cost are positive, and a cost of 0 reads "Sin
+  costo".
+- The three costs above are the sums of `cost` by type, and "Cobrado en efectivo" is `cash`.
+
+### C11: Shrinkage and own use of today, with no cost and with a long reason
+
+Rule: BR-61, BR-62, BR-65, BR-104
+
+It goes after C7. "The long reason" is this text, of 200 characters:
+`Se rompieron al bajar la caja del estante alto de la izquierda, junto a la puerta, porque el piso estaba mojado y la escalera se movió; se limpió todo y se avisó a la dueña ese mismo día por la tarde.`
+
+1. Run the first query below. Choose A, a product with a cost, and B, one with `average_cost` 0.
+2. In "Catálogo", record a "Merma" of 3 units of A with the long reason, and an "Autoconsumo" of 1 unit of B with the
+   reason `=1+1; "prueba"`.
+3. Press "Contar" on A and save one unit fewer than its stock.
+4. In "Reportes", "Día" on today, "Anuladas y salidas". Take a screenshot.
+5. Press "Exportar CSV" and read the `salidas` and `salidas-totales` files of today as text.
+
+```sql
+SELECT name, current_stock, average_cost FROM products WHERE is_active = 1 ORDER BY name;
+```
+
+Expected:
+- Step 4: the two exits are above the one of C7, the "Autoconsumo" first. The "Merma" costs 3 × the `average_cost` of
+  A and its reason is on one line, cut with "…". The "Autoconsumo" reads "Sin costo". The count is not listed.
+- Step 4: "Costo de mermas" is the cost of the "Merma", "Costo de autoconsumo" is S/ 0.00, and the other two are as C7
+  left them.
+- Step 5: the long reason is whole. The cost of the "Autoconsumo" is empty, and its reason is `"'=1+1; ""prueba"""`.
+  The totals are those of the screen, as `1234.50`, with no "S/".
+
+### C12: The limits of a period, and what is kept on leaving
+
+Rule: BR-10, BR-101, spec R2, R16 and R18
+
+1. In "Reportes", press "Semana" and go to the current one. Take a screenshot. Try to press "Siguiente".
+2. The same with "Mes".
+3. Press "Anterior", then "Productos", then "Exportar CSV". Take a screenshot.
+4. Open the tab "Venta" and go back to "Reportes" through the tab "Catálogo" or the user menu. Take a screenshot.
+
+Expected:
+- Step 1: the label is "Del … al …", from the Monday to the Sunday of this week, also when it has not ended. "Por día"
+  has one row for each day from Monday to today. "Siguiente" is disabled: nothing changes.
+- Step 2: the label is the month and the year, such as "diciembre 2026". "Por día" goes from the 1st to today.
+  "Siguiente" is disabled.
+- Step 3: the notice with the folder shows.
+- Step 4: it is still the previous month, in "Productos", and the notice is gone.
+
+## Not covered
+
+- The tooltip with the whole reason, and "Abrir carpeta" failing: the driver has no pointer to hover with, and no
+  screen makes the folder fail. Widget tests cover them; the owner can check the tooltip by hand.
+- A full disk, and "Exportar CSV" disabled while it writes: it lasts too little to see. Tests cover them.
+- The period moving to a new business day, and another cutoff hour: they need the clock to pass the cutoff, or a store
+  with no session yet. Tests cover them.
+- A product renamed between two sales of a period, and a sale at a loss: tests against a real database cover them.
