@@ -83,6 +83,25 @@ abstract final class ReportsStrings {
   static const String noVoided = 'No hay ventas anuladas en este periodo.';
   static const String noExits = 'No hay salidas en este periodo.';
 
+  // --------------------------------------------------------------- CSV files
+
+  static const String columnSoldWithoutCost = 'Vendido sin costo';
+
+  /// `{table}`, and the `{first}` and `{last}` day of the period.
+  static const String fileName = '{table}_{first}_{last}.csv';
+
+  /// `{today}`: this table is of the last 30 days, not of the period.
+  static const String fileNonMoving = 'sin-movimiento_{today}.csv';
+
+  static const String fileSummary = 'resumen';
+  static const String fileByDay = 'por-dia';
+  static const String fileProducts = 'productos';
+  static const String filePayments = 'pagos';
+  static const String fileHours = 'horas';
+  static const String fileVoided = 'anuladas';
+  static const String fileExits = 'salidas';
+  static const String fileExitTotals = 'salidas-totales';
+
   /// "17:00", for the hour 17.
   static String hourLabel(int hourOfDay) =>
       AppStrings.replace(hour, {'hour': '$hourOfDay'.padLeft(2, '0')});
