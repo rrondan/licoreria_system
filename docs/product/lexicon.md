@@ -176,6 +176,13 @@ how they land in the code without losing anything.
 | Por día | By day | `ReportDay` |
 | Más vendidos | Best sellers | `BestSeller` |
 | Sin movimiento | Non-moving product | `NonMovingProduct` |
+| Por método de pago | By payment method | `PaymentTotal` |
+| Por hora | By hour | `ReportHour` |
+| Venta anulada | Voided sale | `VoidedSale` |
+| Salidas sin venta | Exits without a sale | `StockExit` |
+| Costo de mermas / de autoconsumo / de salidas externas | Shrinkage / own use / external withdrawal cost | `shrinkageCost`, `ownUseCost`, `externalWithdrawalCost` |
+| Cobrado en efectivo | Cash received | `cashReceived` |
+| Exportar | Export | `exportReport` |
 
 ## 10. Infrastructure
 

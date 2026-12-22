@@ -320,10 +320,12 @@ triggers retroactive exclusion, with penalties and interest.
 **BR-51 — Monthly status indicator.**
 Month-to-date against S/8,000: green <70%, amber 70–90%, red >90%. And against the current
 category's threshold, to advise whether declaring category 2 is warranted.
+*Not in this version (decided by the project owner on 2026-12-21).*
 
 **BR-52 — Warning on exceeding the threshold.**
 A persistent notice stating that the regime should change from the following month and that she
 must consult her accountant. It is not a block.
+*Not in this version, with the indicator (decided by the project owner on 2026-12-21).*
 
 **BR-53 — The values are configurable.**
 Thresholds and flat fees live in the `parameters` table, not hardcoded. They change by regulation.
@@ -580,6 +582,8 @@ Decided by the project owner on 2026-12-21 (spec business-reports):
 - **A product is the same product after a rename.** A report groups its lines by `product_id` and
   names the row with the latest `product_name` sold in the period. No price, cost or name of
   `products` changes a figure.
+- **The one exception is "Salidas sin venta"** (BR-104). It reads the product's name, and nothing
+  else, from `products`, because `stock_movements` keeps none: a stock exit shows today's name.
 
 **BR-101 — Minimum reports.**
 Sales by day, week and month (by business day). Gross margin. Best sellers. Non-moving products.
@@ -605,8 +609,25 @@ Decided by the project owner on 2026-12-21 (spec business-reports):
 - **Non-moving** (*"Sin movimiento"*) is an active product, not a returnable, with no merchandise line
   in a completed sale in the last 30 business days, today included; a product created since is listed
   too. Most stock first, then by name.
+- **By payment method** is what the completed sales were paid with: cash, Yape, Plin, card and tab,
+  all five always listed, and their total. It includes the deposits, so the total is what was sold
+  plus the deposits collected (BR-103).
+- **By hour** is how many sales there were, and what was sold, in each hour of the clock over the whole
+  period. Only hours with a sale are listed, starting at the cutoff hour: with 05:00, 00:00 comes after
+  23:00.
+- **"Exportar CSV"** saves the figures on the screen, one file per table, in
+  `Documents\LicoreriaSystem\reports\` (ADR-0031). The name of a file says its table and the first and
+  last day of the period; the non-moving products carry today's date. A file of the same name is
+  replaced whole, and one that fails leaves the earlier file as it was. The export stops at the first
+  file that cannot be saved and names it; the ones already saved stay. Columns are separated by
+  semicolons, because a spreadsheet with Windows in Spanish (Peru) opens a file with commas in one
+  column.
 
 **BR-102 — Every voided sale is excluded from revenue but stays consultable.**
+Decided by the project owner on 2026-12-21 (spec business-reports): the reports list them in
+*"Ventas anuladas"*, newest first, in the period the sale was made in, whenever it was voided. Each
+one shows its number, date and time, total with its deposits, reason and who voided it. The date and
+time are the clock's: a sale made at 00:30 on the 10th is listed on the 9th and says the 10th, 00:30.
 
 **BR-103 — Returnable deposits are not revenue.**
 Lines with `is_returnable_line = 1` are reported apart from merchandise revenue. A deposit is
@@ -618,6 +639,14 @@ to what was sold (decided by the project owner on 2026-12-21, spec business-repo
 **BR-104 — Own use and external withdrawals are reported separately.**
 They are not sales, but they do consume stock. A product that "disappears" without a sale must be
 visible.
+Decided by the project owner on 2026-12-21 (spec business-reports):
+- The reports list them in *"Salidas sin venta"* with the shrinkage, newest first, by business day.
+  Each one shows its date and time by the clock (as BR-102), type, product, units, cost and reason.
+  The adjustments of a stocktake are not listed.
+- **The cost is the one kept when it left** (BR-62), times the units. With no cost yet it reads "Sin
+  costo" and adds nothing to the totals.
+- Above the list, the total cost of each of the three types, and the cash received for external
+  withdrawals (BR-63).
 
 ---
 

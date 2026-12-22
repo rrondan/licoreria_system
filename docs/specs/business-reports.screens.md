@@ -28,3 +28,29 @@ updated from them after QA passes.
 - The month is named "setiembre" for September, as the app already shortens it.
 - "Última venta" is written as "mié 9 dic.", with no year.
 - Negative stock in "Sin movimiento" is marked in solid danger, as in the catalog.
+
+## 2026-12-21, at `6d9f743`
+
+### The screen
+
+- "Exportar CSV" is an outlined button with a download icon, at the right end of the row of the periods.
+- What the export said goes under the section pills and above the line, so it stays visible while the tables scroll:
+  the notice in bold with "Abrir carpeta" beside it, or the error in its place, in the colour of errors.
+- While the files are being written the button is disabled, with no progress indicator.
+- Choosing another section keeps the notice, and so does pressing the period already chosen.
+- Pressing "Abrir carpeta" again takes away the error of the time before.
+
+### Pagos y horas
+
+- "Total" is the last row of the table, in bold, and the note about the deposits is under the table.
+- The five methods go in the order of the checkout: Efectivo, Yape, Plin, Tarjeta, Fiado.
+- The first column takes the room left, as in the other tables.
+
+### Anuladas y salidas
+
+- The four totals of the exits are tiles as those of "Resumen", in one row between the title and the table. With no
+  exits they show over the empty text.
+- The reason takes the room left; in the exits it shares it in halves with the product.
+- "Anuló" has a fixed width, and a longer name ends in "…". Only the reason has a tooltip.
+- "Anuló" is the user's name today.
+- "Sin costo" is written as plain text, not as an amount.

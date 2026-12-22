@@ -195,6 +195,10 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- **The screenshots of chapter 14 of the manual (`rrondan/issue-84`, 2026-12-21).** The chapter now explains "Pagos y
+  horas", "Anuladas y salidas" and "Exportar a Excel", but `reportes-resumen.png` and `reportes-productos.png` are from
+  before the four section pills and "Exportar CSV", and the two new sections have no image. They are taken in the app
+  with `SEED=history` on the previous month, at 2049×1152, with no image showing the path of the notice.
 - **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One QA case is not fully seen in the app: in
   C1 of `docs/qa/business-reports.md`, the rows of "Por día" for 24 to 30 November 2026 were never on screen, because
   the driver cannot scroll. The scroll test of `reports_page_test.dart` covers it: it scrolls a long table of

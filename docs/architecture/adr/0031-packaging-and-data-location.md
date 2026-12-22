@@ -33,6 +33,10 @@ with `licoreria.sqlite` and `backups\` inside it.
   after the first installation.*
 - *Nobody signs it, and it does not start with Windows.*
 
+*Note, 2026-12-21 (decided by the project owner, spec business-reports): `reports\` joins `backups\` in the same
+folder. It holds the CSV files of "Exportar CSV", and the first export creates it. Nothing deletes the old files, and
+the factory reset leaves the folder, as it leaves `backups\`.*
+
 ## Alternatives considered
 
 **MSIX.** It is the modern Windows format and supports updates. Rejected because installing outside
