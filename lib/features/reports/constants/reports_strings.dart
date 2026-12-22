@@ -85,6 +85,11 @@ abstract final class ReportsStrings {
 
   // --------------------------------------------------------------- CSV files
 
+  /// `{file}`: there are nine, and she has to know which one to close.
+  static const String exportFailed =
+      'No se pudo guardar {file}. Ciérralo si está abierto y vuelve a '
+      'intentarlo.';
+
   static const String columnSoldWithoutCost = 'Vendido sin costo';
 
   /// `{table}`, and the `{first}` and `{last}` day of the period.

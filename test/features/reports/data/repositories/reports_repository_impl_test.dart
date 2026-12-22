@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Table, TableInfo;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/datasources/folder_opener_data_source.dart';
+import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -9,16 +13,20 @@ import 'package:licoreria_system/features/catalog/data/datasources/catalog_local
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
+import 'package:licoreria_system/features/reports/data/datasources/report_files_data_source.dart';
 import 'package:licoreria_system/features/reports/data/datasources/reports_local_data_source.dart';
 import 'package:licoreria_system/features/reports/data/repositories/reports_repository_impl.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fake_clock.dart';
 import '../../../../support/reports_fixtures.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/test_database.dart';
+
+class _MockFolders extends Mock implements FolderOpenerDataSource {}
 
 /// The reports update by themselves, and only when they change (ADR-0022,
 /// ADR-0033).
@@ -26,13 +34,22 @@ void main() {
   late AppDatabase database;
   late FakeClock clock;
   late ReportTill till;
+  late Directory root;
+  late _MockFolders folders;
   late ReportsRepositoryImpl repository;
 
   setUp(() async {
     database = openTestDatabase();
     clock = FakeClock();
     till = ReportTill(database, clock);
-    repository = ReportsRepositoryImpl(ReportsLocalDataSource(database, clock));
+    root = Directory.systemTemp.createTempSync('reports_test');
+    addTearDown(() => root.deleteSync(recursive: true));
+    folders = _MockFolders();
+    repository = ReportsRepositoryImpl(
+      ReportsLocalDataSource(database, clock),
+      ReportFilesDataSource(Directory('${root.path}/reports')),
+      folders,
+    );
     await seedSalesCatalog(database);
   });
 
@@ -205,6 +222,67 @@ void main() {
 
       expect(seen, hasLength(2));
       expect(seen.last.voidedSales.single.voidedByName, 'Rosa María');
+    });
+  });
+
+  group('the export', () {
+    final day = DateTime(2026, 12, 9);
+    Future<Result<String, AppError>> export() => repository.exportReport(
+      period: ReportPeriod.of(ReportPeriodKind.day, day),
+      today: day,
+      report: buildReport(sold: 1250),
+    );
+
+    test('should write the nine files and answer their folder', () async {
+      final result = await export();
+
+      final folder = '${root.path}/reports';
+      expect((result as Success<String, AppError>).data, folder);
+      expect(Directory(folder).listSync(), hasLength(9));
+      expect(
+        File('$folder/resumen_2026-12-09_2026-12-09.csv').readAsStringSync(),
+        contains('12.50;0;;;0.00;0.00;0.00'),
+      );
+    });
+
+    test('should answer a failure as it came', () async {
+      Directory('${root.path}/reports/pagos_2026-12-09_2026-12-09.csv')
+          .createSync(recursive: true);
+
+      final result = await export();
+
+      expect(
+        result,
+        isA<Error<String, AppError>>().having(
+          (e) => e.error.message,
+          'message',
+          'No se pudo guardar pagos_2026-12-09_2026-12-09.csv. Ciérralo si '
+              'está abierto y vuelve a intentarlo.',
+        ),
+      );
+    });
+
+    test('should open that folder, and answer when it does not open', () async {
+      registerFallbackValue(Directory(''));
+      when(() => folders.open(any())).thenAnswer((_) async {});
+
+      expect(await repository.openFolder(), isA<Success<void, AppError>>());
+
+      final opened =
+          verify(() => folders.open(captureAny())).captured.single as Directory;
+      expect(opened.path, '${root.path}/reports');
+
+      const failure = AppError.unknown(
+        message: 'No se pudo abrir la carpeta.',
+        code: null,
+        context: null,
+      );
+      when(() => folders.open(any())).thenThrow(failure);
+
+      expect(
+        await repository.openFolder(),
+        isA<Error<void, AppError>>().having((e) => e.error, 'error', failure),
+      );
     });
   });
 
