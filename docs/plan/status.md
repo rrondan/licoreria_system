@@ -1432,7 +1432,7 @@ three were seen in the app with the demo data.
 | # | What happens | Closes with |
 |---|---|---|
 | D52.1 | **In the list, a customer who is over their limit and no longer allowed a tab says only "Pasó su límite"**, never "Sin fiado" (`customer_list_row.dart:27`: the first mark wins). The detail does say it. Chapter 08 explains it meanwhile. | Both marks, or "Sin fiado" first, with a test. |
-| D52.2 | **Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to. | A text that leaves room for both cases, agreed with the owner. |
+| ~~D52.2~~ | ~~**Voiding a tab payment always says "Devuélvele …"**, also when the payment was only recorded on the wrong customer and no money has to be given back. Chapter 09 says when not to.~~ **Closed 2026-12-21** (issue #71): moved to Decisions made. | Closed. |
 | D52.3 | **In Clientes, the first arrow key after a dialog closes does nothing**; the second one moves the selection. Seen twice, with the keys of the `verify` driver, not with a keyboard. | Trying it with a real keyboard and, if it holds, giving the focus back when the dialog closes. D31 is about the same kind of loss. |
 | ~~D52.4~~ | ~~**"La caja abierta es de un día anterior: ciérrala antes de anular." tells her to do something that does not help**: once that session is closed, its payment cannot be voided either. Ventas says the same of a sale. Read in the code (`customers_strings.dart:188`, `sales_strings.dart:413`), not seen in the app.~~ **Closed 2026-12-19** (issue #58): moved to Decisions made. | Closed. |
 
@@ -1809,6 +1809,15 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-21 — D52.2 closed: voiding a tab payment no longer always says to give the money back
+
+Closed on `rrondan/issue-71` (issue [#71](https://github.com/rrondan/licoreria_system/issues/71)). The text told her to hand
+back the money also when the payment was only recorded on the wrong customer. **Decided by the owner on 2026-12-21**: it now
+says to give it back if the customer wants it, and to give nothing back and record the payment on who paid if it was the
+wrong customer (`CustomersStrings.voidPaymentCash`, `voidPaymentOther`). No rule changes. Step 4 of "Anular un pago mal
+registrado" in chapter 09, its screenshot `anular-pago.png` and task x of the QA sheet agree with it. That re-recording a
+cash payment leaves no difference is still to be checked at the store, from 2026-12-27.
 
 ### 2026-12-21 — Chapter 14 of the manual shows its four sections
 

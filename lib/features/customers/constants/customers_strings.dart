@@ -133,13 +133,18 @@ abstract final class CustomersStrings {
   static const String willOweNothing = '{name} queda sin deuda.';
   static const String willBeInFavour = '{name} queda con {amount} a su favor.';
 
-  /// `{amount}`: given back from the drawer.
+  /// `{amount}`: from the drawer. Both texts leave room for a payment recorded
+  /// on the wrong customer, where nothing is given back.
   static const String voidPaymentCash =
-      'Devuélvele {amount} en efectivo, de la caja.';
+      'Si el cliente quiere su dinero, devuélvele {amount} de la caja. Si te '
+      'equivocaste de cliente, no devuelvas nada y registra el pago a quien '
+      'pagó.';
 
   /// `{amount}`, `{method}`.
   static const String voidPaymentOther =
-      'Devuélvele {amount} por {method}, fuera del sistema.';
+      'Si el cliente quiere su dinero, devuélvele {amount} por {method}, fuera '
+      'del sistema. Si te equivocaste de cliente, no devuelvas nada y registra '
+      'el pago a quien pagó.';
   static const String reasonLabel = 'Motivo';
   static const String reasonHint = 'Por ejemplo: me equivoqué de cliente';
   static const String voidAnyway = 'Anular igual';
