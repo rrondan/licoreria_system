@@ -60,6 +60,8 @@ Para que las próximas ventas de un producto cuenten en la ganancia, registra su
 
 **Quién puede:** el administrador.
 
+![Los pagos de un mes: «Por método de pago», con su total, y debajo «Por hora».](images/reportes-pagos-y-horas.png)
+
 ### Qué muestra
 
 - **«Por método de pago»:** cuánto de lo vendido se pagó con efectivo, Yape, Plin y tarjeta, y cuánto quedó al fiado. Incluye los depósitos de envases: por eso el «Total» es lo «Vendido» más los «Depósitos cobrados» del «Resumen». Lo que un cliente te paga después de su fiado no sale aquí.
@@ -68,6 +70,8 @@ Para que las próximas ventas de un producto cuenten en la ganancia, registra su
 ## Anuladas y salidas
 
 **Quién puede:** el administrador.
+
+![«Ventas anuladas» y «Salidas sin venta» de un mes, con las cuatro cifras de lo que salió.](images/reportes-anuladas-y-salidas.png)
 
 ### Qué muestra
 
