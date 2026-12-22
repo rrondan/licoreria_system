@@ -291,7 +291,6 @@ class CustomersLocalDataSource extends BaseLocalDataSource {
       throw _refusal(
         AppStrings.replace(CustomersStrings.voidOverdraw, {
           'expected': Money.format(short),
-          'amount': Money.format(cash),
         }),
         'BR-77',
       );
