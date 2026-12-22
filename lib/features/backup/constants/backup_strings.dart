@@ -16,9 +16,6 @@ abstract final class BackupStrings {
   static const String lastUsbCopy = 'Última copia en USB';
   static const String never = 'Todavía ninguna';
 
-  /// "sábado 12 dic., 22:40".
-  static const String dayAndTime = '{day}, {time}';
-
   /// Under the last USB copy, once a week has gone by (BR-125).
   static const String usbDueHelp =
       'Hace más de una semana que no se copia. Conecta tu memoria USB.';

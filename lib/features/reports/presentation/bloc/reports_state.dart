@@ -1,7 +1,7 @@
 part of 'reports_bloc.dart';
 
 /// The sections of the screen.
-enum ReportSection { summary, products }
+enum ReportSection { summary, products, paymentsAndHours, voidsAndExits }
 
 @freezed
 sealed class ReportsState with _$ReportsState {

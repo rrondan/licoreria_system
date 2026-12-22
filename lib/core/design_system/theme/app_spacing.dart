@@ -141,6 +141,10 @@ abstract final class AppSpacing {
   /// vendió" read whole.
   static const double reportColumnWidth = 160;
 
+  /// Who did something, in a report beside a reason: a longer name ends in
+  /// "…".
+  static const double reportNameWidth = 200;
+
   /// The status column: wide enough for "Stock negativo" as a pill.
   static const double statusColumnWidth = 132;
 

@@ -104,6 +104,9 @@ abstract final class AppStrings {
   /// "9 dic.": `{day}`, `{month}`.
   static const String shortDayFormat = '{day} {month}';
 
+  /// "sábado 12 dic., 22:40": `{day}`, `{time}`.
+  static const String dayAndTime = '{day}, {time}';
+
   /// Monday first, as `DateTime.weekday` counts (1 to 7).
   static const List<String> weekdays = [
     'lunes',

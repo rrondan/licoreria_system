@@ -91,6 +91,10 @@ class _Ready extends StatelessWidget {
                         ReportSection.summary => ReportsStrings.summarySection,
                         ReportSection.products =>
                           ReportsStrings.productsSection,
+                        ReportSection.paymentsAndHours =>
+                          ReportsStrings.paymentsSection,
+                        ReportSection.voidsAndExits =>
+                          ReportsStrings.exitsSection,
                       },
                       isSelected: section == state.section,
                       onPressed: () =>
@@ -117,6 +121,12 @@ class _Ready extends StatelessWidget {
                           listsDays: state.period.kind != ReportPeriodKind.day,
                         ),
                         ReportSection.products => ProductsSection(
+                          report: report,
+                        ),
+                        ReportSection.paymentsAndHours => PaymentsSection(
+                          report: report,
+                        ),
+                        ReportSection.voidsAndExits => ExitsSection(
                           report: report,
                         ),
                       },

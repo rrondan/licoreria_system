@@ -23,7 +23,7 @@ class LastCopyRow extends StatelessWidget {
   final String? problem;
 
   static String _whenOf(DateTime at) => AppStrings.replace(
-    BackupStrings.dayAndTime,
+    AppStrings.dayAndTime,
     {'day': DayLabel.long(at), 'time': DateFormat.Hm().format(at)},
   );
 

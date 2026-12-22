@@ -3,12 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
+import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
+import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
 import 'package:licoreria_system/features/reports/domain/usecases/watch_report_usecase.dart';
 import 'package:licoreria_system/features/reports/presentation/bloc/reports_bloc.dart';
 import 'package:licoreria_system/features/reports/presentation/pages/reports_page.dart';
@@ -296,14 +303,280 @@ void main() {
     expect(find.text('No hay productos sin movimiento.'), findsOneWidget);
   });
 
-  testWidgets('should have two sections and no export', (tester) async {
-    await pump(tester, ready());
+  testWidgets('should have four sections, each with its own tables', (
+    tester,
+  ) async {
+    const pills = [
+      'Resumen',
+      'Productos',
+      'Pagos y horas',
+      'Anuladas y salidas',
+    ];
+    const titles = {
+      ReportSection.summary: ['Por día'],
+      ReportSection.products: ['Más vendidos', 'Sin movimiento en 30 días'],
+      ReportSection.paymentsAndHours: ['Por método de pago', 'Por hora'],
+      ReportSection.voidsAndExits: ['Ventas anuladas', 'Salidas sin venta'],
+    };
 
-    expect(find.text('Resumen'), findsOneWidget);
-    expect(find.text('Productos'), findsOneWidget);
-    expect(find.text('Pagos y horas'), findsNothing);
-    expect(find.text('Anuladas y salidas'), findsNothing);
-    expect(find.text('Exportar CSV'), findsNothing);
+    for (final section in ReportSection.values) {
+      await pump(tester, ready(kind: ReportPeriodKind.week, section: section));
+
+      expect(inOrder(tester, pills), pills);
+      for (final MapEntry(key: owner, value: tables) in titles.entries) {
+        for (final title in tables) {
+          expect(
+            find.text(title),
+            owner == section ? findsOneWidget : findsNothing,
+            reason: '$title in $section',
+          );
+        }
+      }
+    }
+  });
+
+  group('"Pagos y horas"', () {
+    const section = ReportSection.paymentsAndHours;
+
+    testWidgets('should list the five methods, their total and the note, and '
+        'say there is no hour, with no sales', (tester) async {
+      await pump(tester, ready(section: section));
+
+      for (final text in [
+        'Método',
+        'Monto',
+        'Efectivo',
+        'Yape',
+        'Plin',
+        'Tarjeta',
+        'Fiado',
+        'Total',
+        'Incluye los depósitos cobrados.',
+        'No hay ventas en este periodo.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('S/ 0.00'), findsNWidgets(6));
+      expect(find.text('Hora'), findsNothing);
+    });
+
+    testWidgets('should show each amount, the total and the hours in the '
+        'order given', (tester) async {
+      await pump(
+        tester,
+        ready(
+          section: section,
+          report: buildReport(
+            payments: const {PaymentMethod.cash: 123450, PaymentMethod.tab: 50},
+            hours: const [
+              ReportHour(hour: 9, salesCount: 1, sold: 700),
+              ReportHour(hour: 17, salesCount: 1200, sold: 2500),
+              ReportHour(hour: 0, salesCount: 2, sold: 300),
+            ],
+          ),
+        ),
+      );
+
+      for (final text in [
+        'S/ 1,234.50',
+        'S/ 0.50',
+        'S/ 1,235.00',
+        '1,200',
+        'S/ 25.00',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      const hours = ['09:00', '17:00', '00:00'];
+      double topOf(String hour) => tester.getTopLeft(find.text(hour)).dy;
+      expect([...hours]..sort((a, b) => topOf(a).compareTo(topOf(b))), hours);
+    });
+  });
+
+  group('"Anuladas y salidas"', () {
+    const section = ReportSection.voidsAndExits;
+
+    VoidedSale voided({
+      int number = 1128,
+      String reason = 'Se equivocó',
+      String who = 'Rosa',
+    }) => VoidedSale(
+      id: 'sale-$number',
+      receiptNumber: number,
+      occurredAt: DateTime(2026, 12, 10, 0, 30),
+      total: 500,
+      reason: reason,
+      voidedByName: who,
+    );
+
+    StockExit exit({
+      StockExitType type = StockExitType.shrinkage,
+      String product = 'Ron Cartavio 750ml',
+      int? cost = 4800,
+      String reason = 'Se rompió',
+    }) => StockExit(
+      id: 'exit',
+      occurredAt: DateTime(2026, 12, 9, 17, 5),
+      type: type,
+      productName: product,
+      units: 2,
+      cost: cost,
+      reason: reason,
+    );
+
+    testWidgets('should show a voided sale with its own date and time, its '
+        'number alone, its total, why and who', (tester) async {
+      await pump(
+        tester,
+        ready(
+          section: section,
+          report: buildReport(voidedSales: [voided()]),
+        ),
+      );
+
+      for (final text in [
+        'N.º',
+        'Fecha',
+        'Total',
+        'Motivo',
+        'Anuló',
+        '1128',
+        'jue 10 dic., 00:30',
+        'S/ 5.00',
+        'Se equivocó',
+        'Rosa',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    testWidgets('should show the four totals at zero and say that both tables '
+        'are empty', (tester) async {
+      await pump(tester, ready(section: section));
+
+      expect(
+        find.text('No hay ventas anuladas en este periodo.'),
+        findsOneWidget,
+      );
+      expect(find.text('No hay salidas en este periodo.'), findsOneWidget);
+      const totals = [
+        'Costo de mermas',
+        'Costo de autoconsumo',
+        'Costo de salidas externas',
+        'Cobrado en efectivo',
+      ];
+      expect(inOrder(tester, totals), totals);
+      expect(find.text('S/ 0.00'), findsNWidgets(4));
+    });
+
+    testWidgets('should show the totals and each exit, "Sin costo" when it is '
+        'not known', (tester) async {
+      await pump(
+        tester,
+        ready(
+          section: section,
+          report: buildReport(
+            stockExits: [
+              exit(),
+              exit(type: StockExitType.ownUse, cost: null),
+              exit(type: StockExitType.externalWithdrawal, cost: 960),
+            ],
+            exitTotals: const StockExitTotals(
+              shrinkageCost: 100,
+              ownUseCost: 200,
+              externalWithdrawalCost: 300,
+              cashReceived: 400,
+            ),
+          ),
+        ),
+      );
+
+      for (final text in [
+        'Tipo',
+        'Producto',
+        'Unidades',
+        'Costo',
+        'Merma',
+        'Autoconsumo',
+        'Salida externa',
+        'S/ 48.00',
+        'Sin costo',
+        'S/ 9.60',
+        'S/ 1.00',
+        'S/ 2.00',
+        'S/ 3.00',
+        'S/ 4.00',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('2'), findsNWidgets(3));
+      expect(find.text('mié 9 dic., 17:05'), findsNWidgets(3));
+    });
+
+    testWidgets('should keep a long reason and long names on one line, the '
+        'whole reason in a tooltip', (tester) async {
+      await loadAppFont(tester);
+      final voidReason = 'Se equivocó de producto ' * 8 + 'y ya no';
+      final exitReason = 'Se cayó del estante ' * 9 + 'anoche, tarde';
+      final name = 'Cerveza de nombre largo ' * 2 + 'con más letra';
+      await pump(
+        tester,
+        ready(
+          section: section,
+          report: buildReport(
+            voidedSales: [
+              voided(number: 999999, reason: voidReason, who: name),
+            ],
+            stockExits: [
+              exit(
+                type: StockExitType.externalWithdrawal,
+                product: name,
+                cost: 99999999,
+                reason: exitReason,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final text in [voidReason, exitReason, name]) {
+        for (final line in find.text(text).evaluate()) {
+          expect(line.size!.height, lessThan(AppSpacing.xl), reason: text);
+        }
+      }
+      for (final reason in [voidReason, exitReason]) {
+        expect(find.byTooltip(reason), findsOneWidget);
+      }
+    });
+
+    testWidgets('should scroll its long tables under the selector, which '
+        'stays', (tester) async {
+      await pump(
+        tester,
+        ready(
+          section: section,
+          report: buildReport(
+            voidedSales: [for (var i = 1; i <= 60; i++) voided(number: i)],
+            stockExits: [
+              for (var i = 0; i < 60; i++) exit(),
+              exit(product: 'El último'),
+            ],
+          ),
+        ),
+      );
+      final selector = tester.getTopLeft(find.text('Semana'));
+      expect(find.text('El último'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('El último'),
+        600,
+        scrollable: find.byType(Scrollable).last,
+      );
+
+      expect(find.text('El último'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Semana')), selector);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('should scroll a long table under the selector, which '
