@@ -709,7 +709,11 @@ void main() {
     // Act
     await tap(tester, find.text(CustomersStrings.voidAction));
     expect(
-      find.text('Devuélvele S/ 10.00 en efectivo, de la caja.'),
+      find.text(
+        'Si el cliente quiere su dinero, devuélvele S/ 10.00 de la caja. '
+        'Si te equivocaste de cliente, no devuelvas nada y registra el pago '
+        'a quien pagó.',
+      ),
       findsOneWidget,
     );
     await tester.enterText(field(CustomersStrings.reasonLabel), 'Era otro');
@@ -722,6 +726,25 @@ void main() {
     expect(find.text(CustomersStrings.voided), findsOneWidget);
   });
 
+  testWidgets('BR-83: voiding a payment by another method says to give it back '
+      'outside the system, or nothing if it was the wrong customer', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      movements: [buildTabPayment(method: PaymentMethod.yape)],
+    );
+    await tap(tester, find.text(CustomersStrings.voidAction));
+    expect(
+      find.text(
+        'Si el cliente quiere su dinero, devuélvele S/ 10.00 por Yape, fuera '
+        'del sistema. Si te equivocaste de cliente, no devuelvas nada y '
+        'registra el pago a quien pagó.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('BR-84: voiding a prior debt says it is no longer owed', (
     tester,
   ) async {
@@ -732,7 +755,7 @@ void main() {
     await tap(tester, find.text(CustomersStrings.voidAction));
     expect(find.text(CustomersStrings.voidPriorDebtTitle), findsOneWidget);
     expect(find.text('Ana pasa a deber S/ 13.00.'), findsOneWidget);
-    expect(find.textContaining('Devuélvele'), findsNothing);
+    expect(find.textContaining('devuélvele'), findsNothing);
   });
 
   testWidgets('ADR-0038: the page and its tallest dialog fit the store '
