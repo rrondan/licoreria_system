@@ -165,6 +165,62 @@ void main() {
     ]);
   });
 
+  test('what was paid with each method in a day, the week and the month '
+      'before', () async {
+    Future<List<int>> paid(Future<PeriodReport> report) async => [
+      for (final p in (await report).payments) p.amount,
+      (await report).paymentsTotal,
+    ];
+
+    // Efectivo, Yape, Plin, Tarjeta and Fiado, and the total of the sales.
+    expect(await paid(aDay()), [12900, 0, 0, 6000, 0, 18900]);
+    expect(await paid(lastWeek()), [63975, 11975, 17350, 7500, 1700, 102500]);
+    expect(await paid(lastMonth()), [
+      232300,
+      98500,
+      61300,
+      30450,
+      9400,
+      431950,
+    ]);
+  });
+
+  test('what sold in each hour of a day, the week and the month '
+      'before', () async {
+    Future<List<(int, int, int)>> byHour(Future<PeriodReport> report) async => [
+      for (final h in (await report).hours) (h.hour, h.salesCount, h.sold),
+    ];
+
+    expect(await byHour(aDay()), [
+      (10, 1, 5800),
+      (12, 1, 2600),
+      (15, 1, 5000),
+      (1, 1, 1500),
+    ]);
+    expect(await byHour(lastWeek()), [
+      (10, 6, 19200),
+      (12, 6, 22200),
+      (13, 1, 6000),
+      (15, 7, 15150),
+      (17, 3, 9900),
+      (18, 1, 5600),
+      (20, 1, 7800),
+      (0, 2, 750),
+      (1, 2, 6700),
+    ]);
+    expect(await byHour(lastMonth()), [
+      (10, 24, 130100),
+      (12, 21, 73300),
+      (13, 3, 15800),
+      (15, 24, 62600),
+      (17, 14, 37700),
+      (18, 4, 17600),
+      (20, 6, 27450),
+      (0, 9, 29450),
+      (1, 4, 7550),
+    ]);
+  });
+
   test('what has not sold in the last 30 business days', () async {
     expect(
       [

@@ -1,8 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
+import 'package:licoreria_system/features/reports/domain/entities/payment_total.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
 
 part 'period_report.freezed.dart';
 
@@ -18,5 +20,18 @@ sealed class PeriodReport with _$PeriodReport {
 
     /// The one list the period does not change.
     required List<NonMovingProduct> nonMoving,
+
+    /// Every method, in the order the app lists them, at 0 when unused.
+    required List<PaymentTotal> payments,
+
+    /// Only the hours with a sale, from the store's cutoff on.
+    required List<ReportHour> hours,
   }) = _PeriodReport;
+
+  const PeriodReport._();
+
+  /// What the sales were paid in all: what was sold and the deposits (BR-22,
+  /// BR-103).
+  int get paymentsTotal =>
+      payments.fold(0, (total, payment) => total + payment.amount);
 }

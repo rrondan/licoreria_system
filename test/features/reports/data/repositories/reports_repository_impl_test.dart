@@ -1,7 +1,9 @@
+import 'package:drift/drift.dart' show Table, TableInfo;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
 import 'package:licoreria_system/core/database/outbox_writer.dart';
 import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
@@ -11,6 +13,7 @@ import 'package:licoreria_system/features/reports/data/datasources/reports_local
 import 'package:licoreria_system/features/reports/data/repositories/reports_repository_impl.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
+import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 
 import '../../../../support/fake_clock.dart';
 import '../../../../support/reports_fixtures.dart';
@@ -114,6 +117,50 @@ void main() {
 
     expect(seen, hasLength(emissions));
     await subscription.cancel();
+  });
+
+  group('a write to one table alone', () {
+    final day = DateTime(2026, 12, 10);
+
+    /// Runs [write], says that only [table] changed, and answers what came out
+    /// before it, after it, and after saying so again with nothing changed.
+    Future<List<PeriodReport>> after(
+      TableInfo<Table, Object?> table,
+      String write,
+    ) async {
+      final seen = <PeriodReport>[];
+      final subscription = repository
+          .watchReport(ReportPeriod.of(ReportPeriodKind.day, day), day)
+          .listen(seen.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(seen, hasLength(1));
+      await database.customStatement(write);
+      for (var i = 0; i < 2; i++) {
+        database.markTablesUpdated({table});
+        await pumpEventQueue();
+      }
+      return seen;
+    }
+
+    test('should emit once for a payment', () async {
+      await till.sellAt(
+        DateTime(2026, 12, 10, 10),
+        reportCart(rum(), 1),
+        payments: const [SalePayment(method: PaymentMethod.yape, amount: 3200)],
+      );
+
+      final seen = await after(
+        database.salePaymentsTable,
+        "UPDATE sale_payments SET method = 'plin'",
+      );
+
+      expect(seen, hasLength(2));
+      expect(
+        [for (final row in seen.last.payments) row.amount],
+        [0, 0, 3200, 0, 0],
+      );
+    });
   });
 
   test('should answer today\'s business day', () async {

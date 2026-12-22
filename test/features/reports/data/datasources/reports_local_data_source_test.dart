@@ -355,6 +355,126 @@ void main() {
     });
   });
 
+  group('sales by payment method', () {
+    Future<List<(PaymentMethod, int)>> payments() async => [
+      for (final row in (await read(ReportPeriodKind.month, today)).payments)
+        (row.method, row.amount),
+    ];
+
+    test('BR-22, BR-81, BR-103: should add up what completed sales were paid '
+        'with, deposits included, and no payment of a tab', () async {
+      await insertTestCustomer(database);
+      // 3200 in two methods, 450 of beer with a 50 deposit, 3200 on a tab.
+      await till.sellAt(
+        DateTime(2026, 12, 10, 10),
+        reportCart(rum(), 1),
+        payments: const [
+          SalePayment(method: PaymentMethod.yape, amount: 1200),
+          SalePayment(method: PaymentMethod.cash, amount: 2000),
+        ],
+      );
+      await till.sellAt(
+        DateTime(2026, 12, 10, 11),
+        reportCart(pilsenBottle(), 1),
+      );
+      await till.sellAt(
+        DateTime(2026, 12, 10, 12),
+        reportCart(rum(), 1),
+        payments: const [SalePayment(method: PaymentMethod.tab, amount: 3200)],
+        customerId: 'customer-1',
+      );
+      await till.tab.recordPayment(
+        customerId: 'customer-1',
+        amount: 1000,
+        method: PaymentMethod.plin,
+        sessionId: 'report-session-3',
+        userId: 'user-admin',
+        occurredAt: clock.current.millisecondsSinceEpoch,
+      );
+      final voided = await till.sellAt(
+        DateTime(2026, 12, 10, 13),
+        reportCart(rum(), 1),
+        payments: const [SalePayment(method: PaymentMethod.card, amount: 3200)],
+      );
+      await till.voidSale(voided);
+
+      expect(await payments(), [
+        (PaymentMethod.cash, 2500),
+        (PaymentMethod.yape, 1200),
+        (PaymentMethod.plin, 0),
+        (PaymentMethod.card, 0),
+        (PaymentMethod.tab, 3200),
+      ]);
+      final report = await read(ReportPeriodKind.month, today);
+      expect(report.paymentsTotal, 6900);
+      expect(
+        report.paymentsTotal,
+        report.figures.sold + report.figures.depositsCollected,
+      );
+    });
+
+    test('should list the five at zero, and no hour, with no sales', () async {
+      final report = await read(ReportPeriodKind.month, today);
+
+      expect(
+        [for (final row in report.payments) (row.method, row.amount)],
+        [for (final method in PaymentMethod.values) (method, 0)],
+      );
+      expect(report.paymentsTotal, 0);
+      expect(report.hours, isEmpty);
+    });
+  });
+
+  group('sales by hour', () {
+    Future<List<(int, int, int)>> hours(DateTime month) async => [
+      for (final row in (await read(ReportPeriodKind.month, month)).hours)
+        (row.hour, row.salesCount, row.sold),
+    ];
+
+    test('should add up each clock hour of the period with a sale, from the '
+        'cutoff on, deposits left out', () async {
+      await till.sellAt(DateTime(2026, 12, 10, 23, 59), reportCart(rum(), 1));
+      await till.sellAt(DateTime(2026, 12, 11, 0, 5), reportCart(rum(), 1));
+      await till.sellAt(
+        DateTime(2026, 12, 11, 10),
+        reportCart(pilsenBottle(), 1),
+      );
+      await till.sellAt(DateTime(2026, 12, 12, 10, 45), reportCart(rum(), 1));
+      final voided = await till.sellAt(
+        DateTime(2026, 12, 12, 15),
+        reportCart(rum(), 1),
+      );
+      await till.voidSale(voided);
+
+      expect(await hours(DateTime(2026, 12)), [
+        (10, 2, 3650),
+        (23, 1, 3200),
+        (0, 1, 3200),
+      ]);
+    });
+
+    test('BR-10: should count a sale at 00:30 on the 1st in the month '
+        'before', () async {
+      await till.sellAt(DateTime(2026, 12, 1, 0, 30), reportCart(rum(), 1));
+
+      expect(await hours(DateTime(2026, 11)), [(0, 1, 3200)]);
+      expect(await hours(DateTime(2026, 12)), isEmpty);
+    });
+
+    test('should start at midnight when the store\'s day does', () async {
+      await sql(
+        'INSERT INTO store (id, created_at, updated_at, trade_name, ruc, '
+        'address, nrus_category, cutoff_hour) VALUES '
+        "('store', 1, 1, 'Licorería Demo', '00000000000', "
+        "'Av. Ficticia 123', '2', 0)",
+      );
+      await till.sellAt(DateTime(2026, 12, 11, 0, 5), reportCart(rum(), 1));
+      await till.sellAt(DateTime(2026, 12, 11, 23), reportCart(rum(), 1));
+
+      expect(await hours(DateTime(2026, 12)), [(0, 1, 3200), (23, 1, 3200)]);
+    });
+  });
+
   test('should give today\'s business day with the cutoff', () async {
     clock.current = DateTime(2026, 12, 11, 0, 30);
 

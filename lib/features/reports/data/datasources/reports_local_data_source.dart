@@ -2,14 +2,17 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/core/utils/search_text.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
+import 'package:licoreria_system/features/reports/domain/entities/payment_total.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
 import 'package:licoreria_system/features/reports/domain/usecases/gross_profit_rules.dart';
 
@@ -31,6 +34,7 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
           .watchTables({
             database.salesTable,
             database.saleLinesTable,
+            database.salePaymentsTable,
             database.productsTable,
             database.storeTable,
           })
@@ -48,7 +52,8 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
 
   Future<PeriodReport> _readReport(ReportPeriod period, DateTime today) async {
     final cutoff = await database.readCutoffMinutes();
-    final lines = await _readSoldLines(period.bounds(cutoff));
+    final bounds = period.bounds(cutoff);
+    final lines = await _readSoldLines(bounds);
 
     final total = ProfitTally();
     final sales = <String>{};
@@ -56,14 +61,18 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
     var chilled = 0;
     var deposits = 0;
     final days = {for (final day in period.daysUpTo(today)) day: _Sum()};
+    final hours = <int, _Sum>{};
     final products = <String, _Sum>{};
 
     for (final line in lines) {
       sales.add(line.saleId);
+      final hour = hours[_hourOf(line.occurredAt)] ??= _Sum();
+      hour.sales.add(line.saleId);
       if (line.isDeposit) {
         deposits += line.subtotal;
         continue;
       }
+      hour.add(line);
       sold += line.subtotal;
       if (line.isChilled) {
         chilled += line.chilledSurcharge * line.packagingQuantity;
@@ -102,7 +111,61 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
       ],
       bestSellers: _ranked(products),
       nonMoving: await _readNonMoving(today, cutoff),
+      payments: await _readPayments(bounds),
+      hours: _fromCutoff(hours, cutoff),
     );
+  }
+
+  /// The hour of the clock at the store.
+  static int _hourOf(int epochMs) =>
+      DateTime.fromMillisecondsSinceEpoch(epochMs).hour;
+
+  /// In the order of the business day: with the cutoff at 05:00, midnight comes
+  /// after 23:00.
+  static List<ReportHour> _fromCutoff(Map<int, _Sum> hours, int cutoff) {
+    final cutoffHour = cutoff ~/ Duration.minutesPerHour;
+    int placeOf(int hour) => (hour - cutoffHour) % Duration.hoursPerDay;
+    final ordered = hours.keys.toList()
+      ..sort((a, b) => placeOf(a).compareTo(placeOf(b)));
+    return [
+      for (final hour in ordered)
+        ReportHour(
+          hour: hour,
+          salesCount: hours[hour]!.sales.length,
+          sold: hours[hour]!.sold,
+        ),
+    ];
+  }
+
+  /// What the completed sales between the bounds were paid with (BR-22). What
+  /// was paid back of a tab is not in `sale_payments` (BR-81).
+  Future<List<PaymentTotal>> _readPayments(
+    ({int start, int end}) bounds,
+  ) async {
+    final rows = await database
+        .customSelect(
+          '''
+          SELECT p.method, SUM(p.amount) AS amount
+          FROM sale_payments p
+          JOIN sales s ON s.id = p.sale_id
+          WHERE s.status = 'completed' AND s.deleted_at IS NULL
+            AND p.deleted_at IS NULL
+            AND s.occurred_at >= ? AND s.occurred_at < ?
+          GROUP BY p.method
+          ''',
+          variables: [Variable<int>(bounds.start), Variable<int>(bounds.end)],
+        )
+        .get();
+    final amounts = {
+      for (final row in rows)
+        PaymentMethod.values.byName(row.read<String>('method')): row.read<int>(
+          'amount',
+        ),
+    };
+    return [
+      for (final method in PaymentMethod.values)
+        PaymentTotal(method: method, amount: amounts[method] ?? 0),
+    ];
   }
 
   /// The lines of the completed sales between the bounds (BR-102), oldest
@@ -222,7 +285,7 @@ typedef _SoldLine = ({
   bool isDeposit,
 });
 
-/// What the merchandise lines of a day or of a product add up to.
+/// What the merchandise lines of a day, an hour or a product add up to.
 class _Sum {
   final Set<String> sales = {};
   final ProfitTally profit = ProfitTally();

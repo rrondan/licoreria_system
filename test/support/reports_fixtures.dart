@@ -7,9 +7,11 @@ import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
+import 'package:licoreria_system/features/reports/domain/entities/payment_total.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
+import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
@@ -120,6 +122,8 @@ PeriodReport buildReport({
   List<ReportDay> days = const [],
   List<BestSeller> bestSellers = const [],
   List<NonMovingProduct> nonMoving = const [],
+  Map<PaymentMethod, int> payments = const {},
+  List<ReportHour> hours = const [],
 }) => PeriodReport(
   figures: ReportFigures(
     sold: sold,
@@ -133,4 +137,9 @@ PeriodReport buildReport({
   days: days,
   bestSellers: bestSellers,
   nonMoving: nonMoving,
+  payments: [
+    for (final method in PaymentMethod.values)
+      PaymentTotal(method: method, amount: payments[method] ?? 0),
+  ],
+  hours: hours,
 );
