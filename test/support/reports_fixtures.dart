@@ -4,7 +4,9 @@ import 'package:licoreria_system/core/datasources/boleta_local_data_source.dart'
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/tab_local_data_source.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/features/catalog/data/datasources/catalog_local_data_source.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
 import 'package:licoreria_system/features/reports/domain/entities/payment_total.dart';
@@ -12,6 +14,9 @@ import 'package:licoreria_system/features/reports/domain/entities/period_report.
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
+import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
 import 'package:licoreria_system/features/sales/data/datasources/sales_local_data_source.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
 import 'package:licoreria_system/features/sales/domain/entities/recorded_sale.dart';
@@ -39,6 +44,13 @@ class ReportTill {
       BoletaLocalDataSource(database),
       tab,
     );
+    catalog = CatalogLocalDataSource(
+      database,
+      clock,
+      outbox,
+      inventory,
+      sessions,
+    );
   }
 
   final AppDatabase database;
@@ -47,6 +59,7 @@ class ReportTill {
   late final CashSessionLocalDataSource sessions;
   late final TabLocalDataSource tab;
   late final SalesLocalDataSource sales;
+  late final CatalogLocalDataSource catalog;
 
   int _sessionCount = 0;
 
@@ -88,12 +101,29 @@ class ReportTill {
   }
 
   /// Voids [sale] while its session is still the open one.
-  Future<void> voidSale(RecordedSale sale) => sales.voidSale(
-    saleId: sale.id,
-    reason: 'Se equivocó',
+  Future<void> voidSale(RecordedSale sale, {String userId = 'user-admin'}) =>
+      sales.voidSale(
+        saleId: sale.id,
+        reason: 'Se equivocó',
+        userId: userId,
+        mayVoidOthers: true,
+        allowOverdraw: true,
+      );
+
+  /// Takes [units] of a product out without a sale, now, for [amount] in cash
+  /// if given.
+  Future<void> recordExit(
+    StockExitType type,
+    String productId,
+    int units, {
+    int? amount,
+  }) => catalog.recordStockExit(
+    productId: productId,
+    type: type,
+    units: units,
+    reason: 'Se rompió',
+    amount: amount,
     userId: 'user-admin',
-    mayVoidOthers: true,
-    allowOverdraw: true,
   );
 }
 
@@ -110,6 +140,14 @@ Cart reportCart(
   return cart.setExchanged(0, exchanged);
 }
 
+/// The totals of a period with nothing that left without a sale.
+const StockExitTotals noExits = StockExitTotals(
+  shrinkageCost: 0,
+  ownUseCost: 0,
+  externalWithdrawalCost: 0,
+  cashReceived: 0,
+);
+
 /// A report with nothing sold, but for [sold] if given.
 PeriodReport buildReport({
   int sold = 0,
@@ -124,6 +162,9 @@ PeriodReport buildReport({
   List<NonMovingProduct> nonMoving = const [],
   Map<PaymentMethod, int> payments = const {},
   List<ReportHour> hours = const [],
+  List<VoidedSale> voidedSales = const [],
+  List<StockExit> stockExits = const [],
+  StockExitTotals exitTotals = noExits,
 }) => PeriodReport(
   figures: ReportFigures(
     sold: sold,
@@ -142,4 +183,7 @@ PeriodReport buildReport({
       PaymentTotal(method: method, amount: payments[method] ?? 0),
   ],
   hours: hours,
+  voidedSales: voidedSales,
+  stockExits: stockExits,
+  exitTotals: exitTotals,
 );

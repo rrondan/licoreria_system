@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/database/store_cutoff.dart';
 import 'package:licoreria_system/core/datasources/base_local_data_source.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/business_day.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
@@ -14,13 +15,18 @@ import 'package:licoreria_system/features/reports/domain/entities/report_day.dar
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
+import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
 import 'package:licoreria_system/features/reports/domain/usecases/gross_profit_rules.dart';
 
 /// Reads what the reports show (BR-101). It writes nothing.
 ///
 /// **What was sold is read from the snapshots of `sale_lines`**, never through
-/// `products` or `packagings` (BR-100, prohibition 9). `products` is read only
-/// for what sits on the shelf today: the products with no recent sale.
+/// `products` or `packagings` (BR-100, prohibition 9). `products` is read for
+/// what sits on the shelf today, the products with no recent sale, and for one
+/// thing of the past: **the name of what left without a sale**, and nothing
+/// else, because `stock_movements` keeps none.
 @lazySingleton
 class ReportsLocalDataSource extends BaseLocalDataSource {
   const ReportsLocalDataSource(super.database, this._clock);
@@ -35,7 +41,10 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
             database.salesTable,
             database.saleLinesTable,
             database.salePaymentsTable,
+            database.stockMovementsTable,
+            database.cashMovementsTable,
             database.productsTable,
+            database.usersTable,
             database.storeTable,
           })
           .asyncMap(
@@ -90,6 +99,7 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
         ..add(line);
     }
 
+    final stockExits = await _readStockExits(bounds);
     return PeriodReport(
       figures: ReportFigures(
         sold: sold,
@@ -113,6 +123,17 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
       nonMoving: await _readNonMoving(today, cutoff),
       payments: await _readPayments(bounds),
       hours: _fromCutoff(hours, cutoff),
+      voidedSales: await _readVoidedSales(bounds),
+      stockExits: stockExits,
+      exitTotals: StockExitTotals(
+        shrinkageCost: _costOf(StockExitType.shrinkage, stockExits),
+        ownUseCost: _costOf(StockExitType.ownUse, stockExits),
+        externalWithdrawalCost: _costOf(
+          StockExitType.externalWithdrawal,
+          stockExits,
+        ),
+        cashReceived: await _readCashOfExits(bounds),
+      ),
     );
   }
 
@@ -204,6 +225,103 @@ class ReportsLocalDataSource extends BaseLocalDataSource {
           isDeposit: row.read<bool>('is_returnable_line'),
         ),
     ];
+  }
+
+  /// The voided sales made between the bounds, whenever they were voided
+  /// (BR-102), newest first.
+  Future<List<VoidedSale>> _readVoidedSales(
+    ({int start, int end}) bounds,
+  ) async {
+    final rows = await database
+        .customSelect(
+          '''
+          SELECT s.id, s.receipt_number, s.occurred_at, s.total, s.void_reason,
+                 v.name AS voided_by_name
+          FROM sales s
+          JOIN users v ON v.id = s.voided_by_user_id
+          WHERE s.status = 'voided' AND s.deleted_at IS NULL
+            AND s.occurred_at >= ? AND s.occurred_at < ?
+          ORDER BY s.occurred_at DESC, s.receipt_number DESC
+          ''',
+          variables: [Variable<int>(bounds.start), Variable<int>(bounds.end)],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        VoidedSale(
+          id: row.read<String>('id'),
+          receiptNumber: row.read<int>('receipt_number'),
+          occurredAt: DateTime.fromMillisecondsSinceEpoch(
+            row.read<int>('occurred_at'),
+          ),
+          total: row.read<int>('total'),
+          reason: row.read<String>('void_reason'),
+          voidedByName: row.read<String>('voided_by_name'),
+        ),
+    ];
+  }
+
+  /// What left without a sale between the bounds (BR-104), newest first. A
+  /// stocktake's adjustment is not one.
+  Future<List<StockExit>> _readStockExits(({int start, int end}) bounds) async {
+    final types = {for (final type in StockExitType.values) type.stored: type};
+    final rows = await database
+        .customSelect(
+          '''
+          SELECT m.id, m.occurred_at, m.type, p.name AS product_name,
+                 m.base_quantity, m.base_unit_cost, m.reason
+          FROM stock_movements m
+          JOIN products p ON p.id = m.product_id
+          WHERE m.type IN (${types.keys.map((_) => '?').join(', ')})
+            AND m.deleted_at IS NULL
+            AND m.occurred_at >= ? AND m.occurred_at < ?
+          ORDER BY m.occurred_at DESC, m.rowid DESC
+          ''',
+          variables: [
+            for (final type in types.keys) Variable<String>(type),
+            Variable<int>(bounds.start),
+            Variable<int>(bounds.end),
+          ],
+        )
+        .get();
+    return [for (final row in rows) _stockExit(row, types)];
+  }
+
+  static StockExit _stockExit(QueryRow row, Map<String, StockExitType> types) {
+    final units = -row.read<int>('base_quantity');
+    // 0 is a cost not known yet (BR-61).
+    final unitCost = row.read<int?>('base_unit_cost') ?? 0;
+    return StockExit(
+      id: row.read<String>('id'),
+      occurredAt: DateTime.fromMillisecondsSinceEpoch(
+        row.read<int>('occurred_at'),
+      ),
+      type: types[row.read<String>('type')]!,
+      productName: row.read<String>('product_name'),
+      units: units,
+      cost: unitCost == 0 ? null : units * unitCost,
+      reason: row.read<String>('reason'),
+    );
+  }
+
+  static int _costOf(StockExitType type, List<StockExit> exits) => exits
+      .where((exit) => exit.type == type)
+      .fold(0, (total, exit) => total + (exit.cost ?? 0));
+
+  /// The cash that external withdrawals brought in between the bounds (BR-63).
+  Future<int> _readCashOfExits(({int start, int end}) bounds) async {
+    final row = await database
+        .customSelect(
+          '''
+          SELECT COALESCE(SUM(amount), 0) AS received
+          FROM cash_movements
+          WHERE type = 'external_withdrawal' AND deleted_at IS NULL
+            AND occurred_at >= ? AND occurred_at < ?
+          ''',
+          variables: [Variable<int>(bounds.start), Variable<int>(bounds.end)],
+        )
+        .getSingle();
+    return row.read<int>('received');
   }
 
   /// Most units first, then by name.

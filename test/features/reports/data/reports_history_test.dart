@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/features/reports/data/datasources/reports_local_data_source.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
 
 import '../../../support/fake_clock.dart';
 import '../../../support/history_fixtures.dart';
+import '../../../support/reports_fixtures.dart';
 import '../../../support/test_database.dart';
 
 /// The reports of BR-101 over the seeded history, seeded on Monday 21 December
@@ -219,6 +222,119 @@ void main() {
       (0, 9, 29450),
       (1, 4, 7550),
     ]);
+  });
+
+  test('the voided sales of the week and the month before', () async {
+    Future<List<(int, DateTime, int, String, String)>> voided(
+      Future<PeriodReport> report,
+    ) async => [
+      for (final s in (await report).voidedSales)
+        (s.receiptNumber, s.occurredAt, s.total, s.reason, s.voidedByName),
+    ];
+    const reason = 'Se equivocó de producto';
+    const who = 'Dueña Demo';
+
+    expect(await voided(aDay()), isEmpty);
+    expect(await voided(lastWeek()), [
+      (176, DateTime(2026, 12, 15, 10, 21), 1400, reason, who),
+    ]);
+    expect(await voided(lastMonth()), [
+      (83, DateTime(2026, 11, 24, 15), 300, reason, who),
+      (52, DateTime(2026, 11, 17, 13, 5), 700, reason, who),
+      (21, DateTime(2026, 11, 10, 10, 28), 8200, reason, who),
+    ]);
+  });
+
+  test('what left without a sale in the week and the month before, and its '
+      'totals', () async {
+    Future<List<(DateTime, StockExitType, String, int, int?, String)>> exits(
+      Future<PeriodReport> report,
+    ) async => [
+      for (final e in (await report).stockExits)
+        (e.occurredAt, e.type, e.productName, e.units, e.cost, e.reason),
+    ];
+    const house = 'Consumo de la casa';
+
+    expect(await exits(aDay()), isEmpty);
+    expect(await exits(lastWeek()), [
+      (
+        DateTime(2026, 12, 17, 9, 45),
+        StockExitType.shrinkage,
+        'Gaseosa Kola Real 3L',
+        1,
+        420,
+        'Vencida',
+      ),
+      (
+        DateTime(2026, 12, 14, 9, 45),
+        StockExitType.ownUse,
+        'Cerveza Pilsen 355ml lata',
+        1,
+        250,
+        house,
+      ),
+    ]);
+    expect(await exits(lastMonth()), [
+      (
+        DateTime(2026, 11, 28, 9, 45),
+        StockExitType.shrinkage,
+        'Ron Cartavio 750ml',
+        1,
+        2000,
+        'Se cayó del estante',
+      ),
+      (
+        DateTime(2026, 11, 23, 9, 45),
+        StockExitType.ownUse,
+        'Gaseosa Inca Kola 500ml',
+        1,
+        170,
+        house,
+      ),
+      (
+        DateTime(2026, 11, 20, 9, 45),
+        StockExitType.externalWithdrawal,
+        'Cerveza Pilsen 650ml retornable',
+        6,
+        1800,
+        'Pedido fuera',
+      ),
+      (
+        DateTime(2026, 11, 16, 9, 45),
+        StockExitType.shrinkage,
+        'Agua Cielo 625ml',
+        3,
+        270,
+        'Envases rotos',
+      ),
+      (
+        DateTime(2026, 11, 14, 9, 45),
+        StockExitType.ownUse,
+        'Cerveza Pilsen 355ml lata',
+        2,
+        500,
+        house,
+      ),
+    ]);
+    expect((await aDay()).exitTotals, noExits);
+    expect(
+      (await lastWeek()).exitTotals,
+      const StockExitTotals(
+        shrinkageCost: 420,
+        ownUseCost: 250,
+        externalWithdrawalCost: 0,
+        cashReceived: 0,
+      ),
+    );
+    expect(
+      (await lastMonth()).exitTotals,
+      const StockExitTotals(
+        shrinkageCost: 2270,
+        ownUseCost: 670,
+        externalWithdrawalCost: 1800,
+        cashReceived: 2000,
+      ),
+    );
   });
 
   test('what has not sold in the last 30 business days', () async {

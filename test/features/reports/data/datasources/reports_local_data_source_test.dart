@@ -1,13 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/database/app_database.dart';
+import 'package:licoreria_system/core/database/outbox_writer.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
+import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/handed_returnable.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
+import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';
 import 'package:licoreria_system/features/reports/data/datasources/reports_local_data_source.dart';
 import 'package:licoreria_system/features/reports/domain/entities/best_seller.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
+import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 
+import '../../../../support/cash_fixtures.dart';
 import '../../../../support/customers_fixtures.dart';
 import '../../../../support/fake_clock.dart';
 import '../../../../support/reports_fixtures.dart';
@@ -472,6 +481,243 @@ void main() {
       await till.sellAt(DateTime(2026, 12, 11, 23), reportCart(rum(), 1));
 
       expect(await hours(DateTime(2026, 12)), [(0, 1, 3200), (23, 1, 3200)]);
+    });
+  });
+
+  group('BR-102: voided sales', () {
+    test('should list each on the business day it was made, at its own time, '
+        'the newest first', () async {
+      await insertTestUser(database, id: 'user-luis', name: 'Luis');
+      final first = await till.sellAt(
+        DateTime(2026, 12, 9, 18),
+        reportCart(rum(), 1),
+      );
+      await till.voidSale(first);
+      // 00:30 on the 10th is still the 9th. 450 of beer and a 50 deposit.
+      final afterMidnight = await till.sellAt(
+        DateTime(2026, 12, 10, 0, 30),
+        reportCart(pilsenBottle(), 1),
+      );
+      await till.voidSale(afterMidnight, userId: 'user-luis');
+      await till.sellAt(DateTime(2026, 12, 9, 12), reportCart(rum(), 1));
+
+      final report = await read(ReportPeriodKind.day, DateTime(2026, 12, 9));
+
+      expect(report.voidedSales, [
+        VoidedSale(
+          id: afterMidnight.id,
+          receiptNumber: 2,
+          occurredAt: DateTime(2026, 12, 10, 0, 30),
+          total: 500,
+          reason: 'Se equivocó',
+          voidedByName: 'Luis',
+        ),
+        VoidedSale(
+          id: first.id,
+          receiptNumber: 1,
+          occurredAt: DateTime(2026, 12, 9, 18),
+          total: 3200,
+          reason: 'Se equivocó',
+          voidedByName: 'Rosa',
+        ),
+      ]);
+      expect(
+        (await read(ReportPeriodKind.day, DateTime(2026, 12, 10))).voidedSales,
+        isEmpty,
+      );
+    });
+
+    test('should go by when the sale was made, not voided', () async {
+      // Made and voided on one business day, which the store then moved to
+      // start between the two.
+      await sql(
+        'INSERT INTO store (id, created_at, updated_at, trade_name, ruc, '
+        'address, nrus_category, cutoff_hour) VALUES '
+        "('store', 1, 1, 'Licorería Demo', '00000000000', "
+        "'Av. Ficticia 123', '2', 360)",
+      );
+      final sale = await till.sellAt(
+        DateTime(2026, 12, 1, 4, 50),
+        reportCart(rum(), 1),
+      );
+      clock.current = DateTime(2026, 12, 1, 5, 10);
+      await till.voidSale(sale);
+      await sql('UPDATE store SET cutoff_hour = 300');
+
+      final november = await read(ReportPeriodKind.month, DateTime(2026, 11));
+
+      expect(november.voidedSales.single.receiptNumber, 1);
+      expect((await read(ReportPeriodKind.month, today)).voidedSales, isEmpty);
+    });
+
+    test('should put the highest number first at the same time', () async {
+      final at = DateTime(2026, 12, 9, 18);
+      for (var i = 0; i < 2; i++) {
+        await till.voidSale(await till.sellAt(at, reportCart(rum(), 1)));
+      }
+
+      final report = await read(ReportPeriodKind.month, today);
+
+      expect([for (final s in report.voidedSales) s.receiptNumber], [2, 1]);
+    });
+  });
+
+  group('BR-104: stock that left without a sale', () {
+    test('should list the three types with what they cost, the newest first, '
+        'and their totals', () async {
+      await sql(
+        "UPDATE products SET average_cost = 0 WHERE id = 'prod-bottle'",
+      );
+      await till.openSessionAt(DateTime(2026, 12, 10, 9));
+      await till.recordExit(StockExitType.shrinkage, 'prod-rum', 2);
+      clock.current = DateTime(2026, 12, 10, 10);
+      await till.recordExit(StockExitType.ownUse, 'prod-pilsen', 3);
+      await till.recordExit(StockExitType.shrinkage, 'prod-bottle', 4);
+      clock.current = DateTime(2026, 12, 11, 0, 30);
+      await till.recordExit(
+        StockExitType.externalWithdrawal,
+        'prod-rum',
+        1,
+        amount: 2900,
+      );
+      await till.recordExit(StockExitType.externalWithdrawal, 'prod-rum', 1);
+
+      final report = await read(ReportPeriodKind.day, DateTime(2026, 12, 10));
+
+      expect(
+        [
+          for (final e in report.stockExits)
+            (e.type, e.productName, e.units, e.cost, e.occurredAt),
+        ],
+        [
+          for (var i = 0; i < 2; i++)
+            (
+              StockExitType.externalWithdrawal,
+              'Ron Cartavio 750ml',
+              1,
+              2400,
+              DateTime(2026, 12, 11, 0, 30),
+            ),
+          (
+            StockExitType.shrinkage,
+            'Botella 650ml retornable',
+            4,
+            null,
+            DateTime(2026, 12, 10, 10),
+          ),
+          (
+            StockExitType.ownUse,
+            'Cerveza Pilsen 650ml retornable',
+            3,
+            930,
+            DateTime(2026, 12, 10, 10),
+          ),
+          (
+            StockExitType.shrinkage,
+            'Ron Cartavio 750ml',
+            2,
+            4800,
+            DateTime(2026, 12, 10, 9),
+          ),
+        ],
+      );
+      expect(report.stockExits.first.reason, 'Se rompió');
+      expect(
+        report.exitTotals,
+        const StockExitTotals(
+          shrinkageCost: 4800,
+          ownUseCost: 930,
+          externalWithdrawalCost: 4800,
+          cashReceived: 2900,
+        ),
+      );
+    });
+
+    test('should leave out a stocktake, a sale, a void, a purchase and the '
+        'empties handed for it', () async {
+      final sale = await till.sellAt(
+        DateTime(2026, 12, 10, 10),
+        reportCart(pilsenBottle(), 1),
+      );
+      await till.voidSale(sale);
+      await till.catalog.recordStocktake('prod-rum', 5);
+      await till.catalog.recordStocktake('prod-rum', 3);
+      await PurchasesLocalDataSource(
+        database,
+        clock,
+        OutboxWriter(database, clock),
+        till.inventory,
+      ).recordPurchase(
+        lines: const [
+          PurchaseLine(
+            productId: 'prod-pilsen',
+            packagingId: 'pack-pilsen-crate',
+            factor: 12,
+            packs: 1,
+            costPerPack: 3600,
+          ),
+        ],
+        documentType: PurchaseDocumentType.none,
+        documentNumber: null,
+        userId: 'user-admin',
+        authorizedByUserId: null,
+        supplierId: null,
+        handedReturnables: const [
+          HandedReturnable(
+            returnableProductId: 'prod-bottle',
+            carried: 12,
+            count: 12,
+          ),
+          HandedReturnable(
+            returnableProductId: 'prod-crate',
+            carried: 1,
+            count: 1,
+          ),
+        ],
+      );
+
+      final report = await read(ReportPeriodKind.month, today);
+
+      expect(report.stockExits, isEmpty);
+      expect(report.exitTotals, noExits);
+    });
+
+    test('BR-10: should count one at 00:30 on the 1st in the month '
+        'before', () async {
+      await till.openSessionAt(DateTime(2026, 12, 1, 0, 30));
+      await till.recordExit(
+        StockExitType.externalWithdrawal,
+        'prod-rum',
+        1,
+        amount: 2900,
+      );
+
+      final november = await read(ReportPeriodKind.month, DateTime(2026, 11));
+      final december = await read(ReportPeriodKind.month, today);
+
+      expect(november.stockExits, hasLength(1));
+      expect(november.exitTotals.externalWithdrawalCost, 2400);
+      expect(november.exitTotals.cashReceived, 2900);
+      expect(december.stockExits, isEmpty);
+      expect(december.exitTotals, noExits);
+    });
+
+    test('BR-100: should show the product\'s name today, also of an inactive '
+        'one, and the cost of then', () async {
+      await till.openSessionAt(DateTime(2026, 12, 10, 9));
+      await till.recordExit(StockExitType.shrinkage, 'prod-rum', 2);
+      await sql(
+        "UPDATE products SET name = 'Ron nuevo', average_cost = 1, "
+        "is_active = 0, deleted_at = 5 WHERE id = 'prod-rum'",
+      );
+
+      final exit = (await read(
+        ReportPeriodKind.month,
+        today,
+      )).stockExits.single;
+
+      expect(exit.productName, 'Ron nuevo');
+      expect(exit.cost, 4800);
     });
   });
 

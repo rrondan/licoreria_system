@@ -5,6 +5,9 @@ import 'package:licoreria_system/features/reports/domain/entities/payment_total.
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_hour.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit.dart';
+import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
+import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
 
 part 'period_report.freezed.dart';
 
@@ -26,6 +29,11 @@ sealed class PeriodReport with _$PeriodReport {
 
     /// Only the hours with a sale, from the store's cutoff on.
     required List<ReportHour> hours,
+
+    /// Newest first, as [stockExits].
+    required List<VoidedSale> voidedSales,
+    required List<StockExit> stockExits,
+    required StockExitTotals exitTotals,
   }) = _PeriodReport;
 
   const PeriodReport._();

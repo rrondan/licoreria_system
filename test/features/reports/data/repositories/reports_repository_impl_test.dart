@@ -161,6 +161,51 @@ void main() {
         [0, 0, 3200, 0, 0],
       );
     });
+
+    test('should emit once for a stock movement', () async {
+      await till.openSessionAt(DateTime(2026, 12, 10, 9));
+      await till.recordExit(StockExitType.shrinkage, 'prod-rum', 2);
+
+      final seen = await after(
+        database.stockMovementsTable,
+        "UPDATE stock_movements SET reason = 'Se cayó'",
+      );
+
+      expect(seen, hasLength(2));
+      expect(seen.last.stockExits.single.reason, 'Se cayó');
+    });
+
+    test('should emit once for a cash movement', () async {
+      await till.openSessionAt(DateTime(2026, 12, 10, 9));
+      await till.recordExit(
+        StockExitType.externalWithdrawal,
+        'prod-rum',
+        1,
+        amount: 2900,
+      );
+
+      final seen = await after(
+        database.cashMovementsTable,
+        'UPDATE cash_movements SET amount = 3000',
+      );
+
+      expect(seen, hasLength(2));
+      expect(seen.last.exitTotals.cashReceived, 3000);
+    });
+
+    test('should emit once for a user', () async {
+      await till.voidSale(
+        await till.sellAt(DateTime(2026, 12, 10, 10), reportCart(rum(), 1)),
+      );
+
+      final seen = await after(
+        database.usersTable,
+        "UPDATE users SET name = 'Rosa María'",
+      );
+
+      expect(seen, hasLength(2));
+      expect(seen.last.voidedSales.single.voidedByName, 'Rosa María');
+    });
   });
 
   test('should answer today\'s business day', () async {
