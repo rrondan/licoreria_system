@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 void main() {

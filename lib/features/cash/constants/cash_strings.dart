@@ -145,7 +145,6 @@ abstract final class CashStrings {
   static const String typeVoidOfTabPayment =
       'Anulación · Cobro de fiado de {name}';
   static const String typeReturnableRefund = 'Devolución de envase';
-  static const String typeExternalWithdrawal = 'Salida externa';
 
   // --------------------------------------------------------------- Errors
   static const String validationAmountInvalid =

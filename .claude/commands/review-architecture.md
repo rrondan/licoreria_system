@@ -67,6 +67,8 @@ orchestrating or composing, does not justify its existence. List them.
 **P9 — Live joins in reports.**
 Any historical report query reading from `products` or `packagings` instead of the snapshots in
 `sale_lines`. This is the one that breaks reports silently, months later.
+The one exception is "Salidas sin venta": it reads the product's name, and nothing else, from
+`products`, because `stock_movements` keeps none (BR-100). Do not report it.
 
 **P10 — Printing blocking a sale.**
 Any path where a printing failure rolls back, blocks or prevents completing a sale. The sale is

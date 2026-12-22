@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/constants/stock_exit_strings.dart';
 import 'package:licoreria_system/core/design_system/forms/text_limits.dart';
 import 'package:licoreria_system/core/design_system/forms/validated_submit.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
@@ -9,9 +10,9 @@ import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/amount_field.dart';
 import 'package:licoreria_system/core/design_system/widgets/close_own_dialog.dart';
 import 'package:licoreria_system/core/design_system/widgets/dialog_shortcuts.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/catalog/presentation/forms/catalog_field_validators.dart';
 
 /// What she typed for a stock exit. [amount] is what was paid in cash for an
@@ -47,13 +48,6 @@ Future<void> showStockExitDialog(
 
 /// What the dialog says about each type.
 extension on StockExitType {
-  String get label => switch (this) {
-    StockExitType.shrinkage => CatalogStrings.stockExitShrinkage,
-    StockExitType.ownUse => CatalogStrings.stockExitOwnUse,
-    StockExitType.externalWithdrawal =>
-      CatalogStrings.stockExitExternalWithdrawal,
-  };
-
   String get help => switch (this) {
     StockExitType.shrinkage => CatalogStrings.stockExitShrinkageHelp,
     StockExitType.ownUse => CatalogStrings.stockExitOwnUseHelp,
@@ -196,7 +190,7 @@ class _StockExitDialogState extends State<_StockExitDialog> {
                           for (final type in StockExitType.values)
                             DropdownMenuItem(
                               value: type,
-                              child: Text(type.label),
+                              child: Text(StockExitStrings.of(type)),
                             ),
                         ],
                         validator: CatalogFieldValidators.exitType,

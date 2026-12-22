@@ -16,9 +16,6 @@ abstract final class BackupStrings {
   static const String lastUsbCopy = 'Última copia en USB';
   static const String never = 'Todavía ninguna';
 
-  /// "sábado 12 dic., 22:40".
-  static const String dayAndTime = '{day}, {time}';
-
   /// Under the last USB copy, once a week has gone by (BR-125).
   static const String usbDueHelp =
       'Hace más de una semana que no se copia. Conecta tu memoria USB.';
@@ -68,7 +65,6 @@ abstract final class BackupStrings {
   static const String usbFull =
       'No queda espacio en el USB. Libera espacio y vuelve a intentar.';
   static const String usbNotRead = 'No se pudieron buscar las memorias USB.';
-  static const String folderNotOpened = 'No se pudo abrir la carpeta.';
   static const String settingsNotRead =
       'No se pudo leer cuándo fue la última copia a USB.';
   static const String settingsNotSaved =

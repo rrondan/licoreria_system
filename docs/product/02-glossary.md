@@ -374,6 +374,31 @@ The products of the period, ranked by units.
 An active product with no sale in the last 30 business days, returnables left out.
 → `NonMovingProduct`
 
+**Sales by payment method** — *"por método de pago"*
+What the completed sales of a period were paid with, deposits included. For the tab, what was sold on
+it, not what was paid back.
+→ `PaymentTotal`
+
+**Sales by hour** — *"por hora"*
+What sold in each hour of the clock, over all the days of a period.
+→ `ReportHour`
+
+**Voided sale** — *"venta anulada"*
+A sale taken back. It is not in what was sold, and the reports list it apart (BR-102).
+→ `VoidedSale`
+
+**Exits without a sale** — *"salidas sin venta"*
+The stock exits of a period, as the reports list them (BR-104). See **Stock exit**.
+→ `StockExit`
+
+**Exit totals** — *"costo de mermas"*, *"costo de autoconsumo"*, *"costo de salidas externas"*, *"cobrado en efectivo"*
+What the stock exits of a period cost, by type, and the cash received for the external withdrawals.
+→ `StockExitTotals` (`shrinkageCost`, `ownUseCost`, `externalWithdrawalCost`, `cashReceived`)
+
+**Export** — *"exportar"*
+Saving the tables of a period as CSV files, which a spreadsheet opens.
+→ `exportReport`
+
 ---
 
 ## Cash

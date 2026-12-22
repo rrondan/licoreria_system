@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/database/seeds/demo_seed.dart';
 import 'package:licoreria_system/core/datasources/cash_session_local_data_source.dart';
 import 'package:licoreria_system/core/datasources/inventory_local_data_source.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/clock.dart';
 import 'package:licoreria_system/features/cash/domain/entities/cash_movement_type.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
@@ -15,7 +16,6 @@ import 'package:licoreria_system/features/catalog/data/datasources/catalog_local
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 import 'package:licoreria_system/features/purchases/data/datasources/purchases_local_data_source.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_document_type.dart';
 import 'package:licoreria_system/features/purchases/domain/entities/purchase_line.dart';

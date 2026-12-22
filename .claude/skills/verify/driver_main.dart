@@ -14,13 +14,17 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 const root = String.fromEnvironment('VROOT');
 
+/// With the separators of the system, as the real one answers: Explorer opens
+/// Documents when it is given a path that mixes `/` and `\`.
+final data = '$root/data'.replaceAll('/', Platform.pathSeparator);
+
 class _Paths extends PathProviderPlatform {
   @override
-  Future<String?> getApplicationDocumentsPath() async => '$root/data';
+  Future<String?> getApplicationDocumentsPath() async => data;
   @override
-  Future<String?> getApplicationSupportPath() async => '$root/data';
+  Future<String?> getApplicationSupportPath() async => data;
   @override
-  Future<String?> getTemporaryPath() async => '$root/data';
+  Future<String?> getTemporaryPath() async => data;
 }
 
 final keys = {

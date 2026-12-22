@@ -195,6 +195,11 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- ~~**The screenshots of chapter 14 of the manual (`rrondan/issue-84`, 2026-12-21).**~~ **Closed 2026-12-21** — moved to
+  Decisions made. Original text: "The chapter now explains "Pagos y horas", "Anuladas y salidas" and "Exportar a Excel",
+  but `reportes-resumen.png` and `reportes-productos.png` are from before the four section pills and "Exportar CSV", and
+  the two new sections have no image. They are taken in the app with `SEED=history` on the previous month, at 2049×1152,
+  with no image showing the path of the notice."
 - **The reports, first pull request (`rrondan/issue-77`, 2026-12-21).** One QA case is not fully seen in the app: in
   C1 of `docs/qa/business-reports.md`, the rows of "Por día" for 24 to 30 November 2026 were never on screen, because
   the driver cannot scroll. The scroll test of `reports_page_test.dart` covers it: it scrolls a long table of
@@ -1804,6 +1809,13 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-21 — Chapter 14 of the manual shows its four sections
+
+On `rrondan/issue-84`. `reportes-resumen.png` and `reportes-productos.png` were taken again, because the section pills
+and "Exportar CSV" changed the top of the screen, and `reportes-pagos-y-horas.png` and `reportes-anuladas-y-salidas.png`
+are new. All four are of November 2026, taken in the app with `SEED=history` in a window of 1366×768 at 150 %, saved at
+2049×1152. None shows the notice of the export, whose path can hold the name of a Windows user.
 
 ### 2026-12-21 — Chapter 14 of the manual has its screenshots
 

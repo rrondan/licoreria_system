@@ -8,7 +8,7 @@ import 'package:licoreria_system/features/reports/constants/reports_strings.dart
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_day.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_figures.dart';
-import 'package:licoreria_system/features/reports/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/features/reports/presentation/widgets/molecules.dart';
 import 'package:licoreria_system/features/reports/presentation/widgets/organisms/report_table.dart';
 
 /// "Resumen": the six figures and, for a week or a month, each day. Slivers.
@@ -44,10 +44,10 @@ class SummarySection extends StatelessWidget {
           ReportTable(
             title: ReportsStrings.byDayTitle,
             columns: const [
-              ReportsStrings.columnDay,
-              ReportsStrings.columnSales,
-              ReportsStrings.columnSold,
-              ReportsStrings.columnProfit,
+              ReportColumn.text(ReportsStrings.columnDay),
+              ReportColumn.figure(ReportsStrings.columnSales),
+              ReportColumn.figure(ReportsStrings.columnSold),
+              ReportColumn.figure(ReportsStrings.columnProfit),
             ],
             rowCount: report.days.length,
             cellsOf: (row) => _dayCells(report.days[row]),
@@ -58,29 +58,21 @@ class SummarySection extends StatelessWidget {
 
   static Widget _figures(ReportFigures figures) {
     final margin = figures.marginPercent;
-    final tiles = [
-      (ReportsStrings.sold, Money.format(figures.sold)),
-      (ReportsStrings.salesCount, Money.formatQuantity(figures.salesCount)),
-      (ReportsStrings.grossProfit, _profit(figures.grossProfit)),
-      (
-        ReportsStrings.margin,
-        margin == null
-            ? ReportsStrings.noFigure
-            : AppStrings.replace(ReportsStrings.percent, {
-                'percent': '$margin',
-              }),
-      ),
-      (ReportsStrings.chilledRevenue, Money.format(figures.chilledRevenue)),
-      (ReportsStrings.deposits, Money.format(figures.depositsCollected)),
-    ];
-    return Row(
-      children: [
-        for (final (index, (label, value)) in tiles.indexed) ...[
-          if (index > 0) AppSpacing.horizontalMd,
-          Expanded(
-            child: FigureTile(label: label, value: value),
-          ),
-        ],
+    return FigureRow(
+      figures: [
+        (ReportsStrings.sold, Money.format(figures.sold)),
+        (ReportsStrings.salesCount, Money.formatQuantity(figures.salesCount)),
+        (ReportsStrings.grossProfit, _profit(figures.grossProfit)),
+        (
+          ReportsStrings.margin,
+          margin == null
+              ? ReportsStrings.noFigure
+              : AppStrings.replace(ReportsStrings.percent, {
+                  'percent': '$margin',
+                }),
+        ),
+        (ReportsStrings.chilledRevenue, Money.format(figures.chilledRevenue)),
+        (ReportsStrings.deposits, Money.format(figures.depositsCollected)),
       ],
     );
   }

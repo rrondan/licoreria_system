@@ -2,4 +2,6 @@
 library;
 
 export 'atoms/figure_tile.dart';
+export 'atoms/line_text.dart';
+export 'atoms/reason_text.dart';
 export 'atoms/stock_figure.dart';

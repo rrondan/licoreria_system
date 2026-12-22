@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/constants/stock_exit_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_colors.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
@@ -35,7 +36,7 @@ class CashMovementRow extends StatelessWidget {
     CashMovementType.cashDeposit => CashStrings.typeDeposit,
     CashMovementType.tabPayment => CashStrings.typeTabPayment,
     CashMovementType.returnableRefund => CashStrings.typeReturnableRefund,
-    CashMovementType.externalWithdrawal => CashStrings.typeExternalWithdrawal,
+    CashMovementType.externalWithdrawal => StockExitStrings.externalWithdrawal,
   };
 
   String get _label =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
+import 'package:licoreria_system/core/design_system/theme/app_text_styles.dart';
 import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 import 'package:licoreria_system/core/design_system/widgets/on_hidden.dart';
 import 'package:licoreria_system/core/di/injection.dart';
@@ -33,6 +34,7 @@ class ReportsPageBody extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text(ReportsStrings.title)),
       body: OnHidden(
+        onHidden: () => bloc.add(const ReportsEvent.messageDismissed()),
         onShown: () => bloc.add(const ReportsEvent.shownAgain()),
         child: BlocBuilder<ReportsBloc, ReportsState>(
           builder: (context, state) => switch (state) {
@@ -47,7 +49,7 @@ class ReportsPageBody extends StatelessWidget {
   }
 }
 
-/// The period and the sections on top, the section chosen scrolling under
+/// The period, the export and the sections on top, the section chosen scrolling under
 /// them.
 class _Ready extends StatelessWidget {
   const _Ready({required this.state});
@@ -71,15 +73,29 @@ class _Ready extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PeriodBar(
-                period: state.period,
-                today: state.today,
-                onKindChosen: (kind) =>
-                    bloc.add(ReportsEvent.periodKindChosen(kind)),
-                onPrevious: () =>
-                    bloc.add(const ReportsEvent.previousPeriodRequested()),
-                onNext: () =>
-                    bloc.add(const ReportsEvent.nextPeriodRequested()),
+              Row(
+                children: [
+                  Expanded(
+                    child: PeriodBar(
+                      period: state.period,
+                      today: state.today,
+                      onKindChosen: (kind) =>
+                          bloc.add(ReportsEvent.periodKindChosen(kind)),
+                      onPrevious: () => bloc.add(
+                        const ReportsEvent.previousPeriodRequested(),
+                      ),
+                      onNext: () =>
+                          bloc.add(const ReportsEvent.nextPeriodRequested()),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: report == null || state.isExporting
+                        ? null
+                        : () => bloc.add(const ReportsEvent.exportRequested()),
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text(ReportsStrings.export),
+                  ),
+                ],
               ),
               AppSpacing.verticalMd,
               Wrap(
@@ -91,6 +107,10 @@ class _Ready extends StatelessWidget {
                         ReportSection.summary => ReportsStrings.summarySection,
                         ReportSection.products =>
                           ReportsStrings.productsSection,
+                        ReportSection.paymentsAndHours =>
+                          ReportsStrings.paymentsSection,
+                        ReportSection.voidsAndExits =>
+                          ReportsStrings.exitsSection,
                       },
                       isSelected: section == state.section,
                       onPressed: () =>
@@ -98,6 +118,18 @@ class _Ready extends StatelessWidget {
                     ),
                 ],
               ),
+              if (state.exportError case final error?) ...[
+                AppSpacing.verticalMd,
+                Text(error, style: AppTextStyles.error),
+              ] else if (state.exportedTo case final folder?) ...[
+                AppSpacing.verticalMd,
+                ExportNotice(
+                  folder: folder,
+                  folderError: state.folderError,
+                  onOpenFolder: () =>
+                      bloc.add(const ReportsEvent.folderRequested()),
+                ),
+              ],
             ],
           ),
         ),
@@ -117,6 +149,12 @@ class _Ready extends StatelessWidget {
                           listsDays: state.period.kind != ReportPeriodKind.day,
                         ),
                         ReportSection.products => ProductsSection(
+                          report: report,
+                        ),
+                        ReportSection.paymentsAndHours => PaymentsSection(
+                          report: report,
+                        ),
+                        ReportSection.voidsAndExits => ExitsSection(
                           report: report,
                         ),
                       },

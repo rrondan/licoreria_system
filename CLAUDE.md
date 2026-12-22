@@ -113,7 +113,8 @@ review time. `/review-architecture` verifies them.
    classes.
 8. **Never** a use case that only forwards one line to the repository.
 9. **Never** a live join to `products` for historical reports. Reports read the snapshots in
-   `sale_lines`.
+   `sale_lines`. The one exception is "Salidas sin venta", which reads the product's name, and nothing
+   else, from `products`, because `stock_movements` keeps none (BR-100).
 10. **Never** block recording a sale because printing failed.
 
 ### Closing a record moves it. It never deletes it.
@@ -221,8 +222,9 @@ No i18n. One language in the UI.
   autoincrement.
 - Every table carries `created_at`, `updated_at`, `deleted_at` (logical deletion).
 - Enums are stored as `TEXT` with a `CHECK`, never as an integer index.
-- File location: `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` next to it
-  (ADR-0031). The folder is visible on purpose, so the shopkeeper can copy it to a USB stick.
+- File location: `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` next to it and, once a
+  report is exported, `reports\` too (ADR-0031). The folder is visible on purpose, so the shopkeeper can copy it to a
+  USB stick.
 - **The SQLite native library is bundled by drift. Never add `sqlite3_flutter_libs`.** With drift
   >= 2.32.0 and `sqlite3` on the 3.x line — which is what resolves today, 3.5.1 — drift ships the
   library itself on both platforms, so behaviour does not differ between macOS and Windows. The

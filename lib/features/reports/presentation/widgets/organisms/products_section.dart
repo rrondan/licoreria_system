@@ -7,6 +7,7 @@ import 'package:licoreria_system/features/reports/domain/entities/best_seller.da
 import 'package:licoreria_system/features/reports/domain/entities/non_moving_product.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/presentation/widgets/atoms.dart';
+import 'package:licoreria_system/features/reports/presentation/widgets/molecules.dart';
 import 'package:licoreria_system/features/reports/presentation/widgets/organisms/report_table.dart';
 
 /// "Productos": what sold the most in the period, and what has not sold in the
@@ -23,10 +24,10 @@ class ProductsSection extends StatelessWidget {
         ReportTable(
           title: ReportsStrings.bestSellersTitle,
           columns: const [
-            ReportsStrings.columnProduct,
-            ReportsStrings.columnUnits,
-            ReportsStrings.columnSold,
-            ReportsStrings.columnProfit,
+            ReportColumn.text(ReportsStrings.columnProduct),
+            ReportColumn.figure(ReportsStrings.columnUnits),
+            ReportColumn.figure(ReportsStrings.columnSold),
+            ReportColumn.figure(ReportsStrings.columnProfit),
           ],
           rowCount: report.bestSellers.length,
           cellsOf: (row) => _sellerCells(report.bestSellers[row]),
@@ -35,9 +36,9 @@ class ProductsSection extends StatelessWidget {
         ReportTable(
           title: ReportsStrings.nonMovingTitle,
           columns: const [
-            ReportsStrings.columnProduct,
-            ReportsStrings.columnStock,
-            ReportsStrings.columnLastSale,
+            ReportColumn.text(ReportsStrings.columnProduct),
+            ReportColumn.figure(ReportsStrings.columnStock),
+            ReportColumn.figure(ReportsStrings.columnLastSale),
           ],
           rowCount: report.nonMoving.length,
           cellsOf: (row) => _idleCells(report.nonMoving[row]),
@@ -47,12 +48,8 @@ class ProductsSection extends StatelessWidget {
     );
   }
 
-  static Widget _name(String name) => Text(
-    name,
-    style: AppTextStyles.bodyStrong,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-  );
+  static Widget _name(String name) =>
+      LineText(name, style: AppTextStyles.bodyStrong);
 
   static List<Widget> _sellerCells(BestSeller seller) => [
     _name(seller.name),

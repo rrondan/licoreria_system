@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/database/database_location.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/utils/disk_full.dart';
 import 'package:licoreria_system/features/backup/constants/backup_strings.dart';
 import 'package:licoreria_system/features/backup/domain/entities/usb_drive.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -234,18 +235,11 @@ class BackupFilesDataSource {
     FileSystemException exception,
     String message, {
     String? fullMessage,
-  }) {
-    final code = exception.osError?.errorCode;
-    return AppError.persistence(
-      message: _diskFullCodes.contains(code) ? fullMessage ?? message : message,
-      code: '$code',
-      context: '$exception',
-    );
-  }
-
-  /// `ERROR_HANDLE_DISK_FULL` and `ERROR_DISK_FULL` on Windows, `ENOSPC` on
-  /// macOS.
-  static const Set<int> _diskFullCodes = {39, 112, 28};
+  }) => AppError.persistence(
+    message: exception.isDiskFull ? fullMessage ?? message : message,
+    code: '${exception.osError?.errorCode}',
+    context: '$exception',
+  );
 
   static String _nameOf(DateTime day) {
     final date = day.toIso8601String().split('T').first;

@@ -7,6 +7,7 @@ import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/reports/domain/entities/period_report.dart';
 import 'package:licoreria_system/features/reports/domain/entities/report_period.dart';
 import 'package:licoreria_system/features/reports/domain/repositories/reports_repository.dart';
+import 'package:licoreria_system/features/reports/domain/usecases/export_report_usecase.dart';
 import 'package:licoreria_system/features/reports/domain/usecases/watch_report_usecase.dart';
 
 part 'reports_bloc.freezed.dart';
@@ -19,17 +20,20 @@ part 'reports_state.dart';
 /// Today's business day is read on opening, on each change of period and on
 /// being shown again, never on its own: nothing moves while she is on the
 /// screen. A failed read is not a state (ADR-0022).
+///
+/// What the last export said stays until she exports again, changes the period
+/// or leaves the tab.
 @injectable
 class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
-  ReportsBloc(this._repository, this._watchReport)
+  ReportsBloc(this._repository, this._watchReport, this._exportReport)
     : super(const ReportsState.loading()) {
     on<ReportsStarted>(_onStarted);
     on<ReportsPeriodKindChosen>(_onPeriodKindChosen);
     on<ReportsPreviousPeriodRequested>(
-      (event, emit) => _move(emit, (shown, _) => shown.period.previous),
+      (event, emit) => _changePeriod(emit, (shown, _) => shown.period.previous),
     );
     on<ReportsNextPeriodRequested>(
-      (event, emit) => _move(
+      (event, emit) => _changePeriod(
         emit,
         (shown, today) =>
             shown.period.holds(today) ? shown.period : shown.period.next,
@@ -43,10 +47,14 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
       ),
     );
     on<ReportsReportReceived>(_onReportReceived);
+    on<ReportsExportRequested>(_onExportRequested);
+    on<ReportsFolderRequested>(_onFolderRequested);
+    on<ReportsMessageDismissed>((event, emit) => _clearMessage(emit));
   }
 
   final ReportsRepository _repository;
   final WatchReportUseCase _watchReport;
+  final ExportReportUseCase _exportReport;
 
   StreamSubscription<PeriodReport>? _report;
 
@@ -72,15 +80,21 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
   Future<void> _onPeriodKindChosen(
     ReportsPeriodKindChosen event,
     Emitter<ReportsState> emit,
-  ) => _move(
-    emit,
-    (shown, today) => shown.period.kind == event.kind
-        ? shown.period
-        : ReportPeriod.of(
-            event.kind,
-            shown.period.holds(shown.today) ? today : shown.period.firstDay,
-          ),
-  );
+  ) {
+    final current = state;
+    if (current is ReportsReady && current.period.kind == event.kind) {
+      return _move(emit, (shown, _) => shown.period);
+    }
+    return _changePeriod(
+      emit,
+      (shown, today) => shown.period.kind == event.kind
+          ? shown.period
+          : ReportPeriod.of(
+              event.kind,
+              shown.period.holds(shown.today) ? today : shown.period.firstDay,
+            ),
+    );
+  }
 
   void _onSectionChosen(
     ReportsSectionChosen event,
@@ -102,6 +116,79 @@ class ReportsBloc extends Bloc<ReportsEvent, ReportsState> {
       return;
     }
     emit(current.copyWith(report: event.report));
+  }
+
+  /// Saves the figures on the screen, whatever she opens meanwhile, and says how
+  /// it went on whatever is shown by then.
+  Future<void> _onExportRequested(
+    ReportsExportRequested event,
+    Emitter<ReportsState> emit,
+  ) async {
+    final shown = state;
+    if (shown is! ReportsReady || shown.isExporting) return;
+    final report = shown.report;
+    if (report == null) return;
+    emit(
+      shown.copyWith(
+        isExporting: true,
+        exportedTo: null,
+        exportError: null,
+        folderError: null,
+      ),
+    );
+    final result = await _exportReport(
+      ExportReportParams(
+        period: shown.period,
+        today: shown.today,
+        report: report,
+      ),
+    );
+    final current = state;
+    if (current is! ReportsReady) return;
+    emit(switch (result) {
+      Success(:final data) => current.copyWith(
+        isExporting: false,
+        exportedTo: data,
+      ),
+      Error(:final error) => current.copyWith(
+        isExporting: false,
+        exportError: error.message,
+      ),
+    });
+  }
+
+  Future<void> _onFolderRequested(
+    ReportsFolderRequested event,
+    Emitter<ReportsState> emit,
+  ) async {
+    final shown = state;
+    if (shown is! ReportsReady) return;
+    emit(shown.copyWith(folderError: null));
+    final result = await _repository.openFolder();
+    final current = state;
+    // With the notice gone, there is nothing for the error to go under.
+    if (current is! ReportsReady || current.exportedTo == null) return;
+    if (result case Error(:final error)) {
+      emit(current.copyWith(folderError: error.message));
+    }
+  }
+
+  void _clearMessage(Emitter<ReportsState> emit) {
+    final current = state;
+    if (current is! ReportsReady) return;
+    emit(
+      current.copyWith(exportedTo: null, exportError: null, folderError: null),
+    );
+  }
+
+  /// [_move], when she asks for it. What the last export said goes away at
+  /// once: one that ends while today is being read has still to be told.
+  Future<void> _changePeriod(
+    Emitter<ReportsState> emit,
+    ReportPeriod Function(ReportsReady shown, DateTime today) choose,
+  ) {
+    _clearMessage(emit);
+    return _move(emit, choose);
   }
 
   /// Shows the period [choose] picks, seen on today's business day.

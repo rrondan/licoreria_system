@@ -4,9 +4,9 @@ import 'package:path_provider/path_provider.dart';
 
 /// Where the database lives — ADR-0031.
 ///
-/// `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` beside it. **The
-/// folder is visible on purpose.** `AppData\Roaming` is the correct choice by Windows
-/// convention and it was rejected for a practical reason that outweighs it: the
+/// `Documents\LicoreriaSystem\licoreria.sqlite`, with `backups\` beside it and,
+/// once she exports a report, `reports\` too. **The folder is visible on purpose.**
+/// `AppData\Roaming` is the correct choice by Windows convention and it was rejected for a practical reason that outweighs it: the
 /// shopkeeper will never find that folder to copy the database onto a USB stick, and
 /// the manual backup is the project's last safety net.
 ///
@@ -24,6 +24,9 @@ abstract final class DatabaseLocation {
   static const String fileName = 'licoreria.sqlite';
 
   static const String backupsFolderName = 'backups';
+
+  /// The CSV files of the reports. The export creates it, not the app's start.
+  static const String reportsFolderName = 'reports';
 
   /// Creates the folder tree if it is not there and returns the database file.
   ///

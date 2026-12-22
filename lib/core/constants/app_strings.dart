@@ -104,6 +104,9 @@ abstract final class AppStrings {
   /// "9 dic.": `{day}`, `{month}`.
   static const String shortDayFormat = '{day} {month}';
 
+  /// "sábado 12 dic., 22:40": `{day}`, `{time}`.
+  static const String dayAndTime = '{day}, {time}';
+
   /// Monday first, as `DateTime.weekday` counts (1 to 7).
   static const List<String> weekdays = [
     'lunes',
@@ -208,6 +211,11 @@ abstract final class AppStrings {
   static const String persistenceUnexpected =
       'No se pudo guardar la información. Vuelve a intentar; si continúa, avisa '
       'al técnico.';
+
+  // ----------------------------------------------------------------- Folders
+
+  /// Explorer did not open the folder of the copies or of the reports.
+  static const String folderNotOpened = 'No se pudo abrir la carpeta.';
 
   // ----------------------------------------------------------------- Startup
   //

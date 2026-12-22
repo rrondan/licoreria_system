@@ -1,11 +1,11 @@
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_returnable.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
-import 'package:licoreria_system/features/catalog/domain/entities/stock_exit_type.dart';
 
 /// The catalog's contract — ADR-0006.
 ///

@@ -15,6 +15,17 @@ void main() {
     expect(DayLabel.numeric(DateTime(2026, 12, 3)), '03/12/2026');
   });
 
+  test('weekdayShortWithTime adds the time of the clock, in 24 hours', () {
+    expect(
+      DayLabel.weekdayShortWithTime(DateTime(2026, 12, 9, 17, 5)),
+      'mié 9 dic., 17:05',
+    );
+    expect(
+      DayLabel.weekdayShortWithTime(DateTime(2026, 12, 10, 0, 30)),
+      'jue 10 dic., 00:30',
+    );
+  });
+
   test('weekdayShort shortens the weekday, for a column of days', () {
     expect(DayLabel.weekdayShort(DateTime(2026, 12, 9)), 'mié 9 dic.');
   });

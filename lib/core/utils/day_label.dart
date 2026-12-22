@@ -6,6 +6,7 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 /// (ADR-0030), so the sale's banner and the bar's cash chip agree.
 abstract final class DayLabel {
   static final DateFormat _numeric = DateFormat('dd/MM/yyyy');
+  static final DateFormat _time = DateFormat.Hm();
 
   static String long(DateTime day) => AppStrings.replace(AppStrings.dayFormat, {
     'weekday': AppStrings.weekdays[day.weekday - 1],
@@ -20,6 +21,13 @@ abstract final class DayLabel {
         'day': '${day.day}',
         'month': AppStrings.monthsShort[day.month - 1],
       });
+
+  /// "mié 9 dic., 17:05", by the clock: when something happened, which after
+  /// midnight is not its business day.
+  static String weekdayShortWithTime(DateTime at) => AppStrings.replace(
+    AppStrings.dayAndTime,
+    {'day': weekdayShort(at), 'time': _time.format(at)},
+  );
 
   static String short(DateTime day) => AppStrings.replace(
     AppStrings.shortDayFormat,

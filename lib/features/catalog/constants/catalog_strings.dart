@@ -181,12 +181,6 @@ abstract final class CatalogStrings {
 
   static const String stockExitTypeLabel = 'Tipo de salida';
 
-  static const String stockExitShrinkage = 'Merma';
-
-  static const String stockExitOwnUse = 'Autoconsumo';
-
-  static const String stockExitExternalWithdrawal = 'Salida externa';
-
   // Under the type: what the chosen one means.
 
   static const String stockExitShrinkageHelp =
