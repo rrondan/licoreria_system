@@ -54,3 +54,15 @@ updated from them after QA passes.
 - "Anuló" has a fixed width, and a longer name ends in "…". Only the reason has a tooltip.
 - "Anuló" is the user's name today.
 - "Sin costo" is written as plain text, not as an amount.
+
+## 2026-12-21, at `f02a688`
+
+More choices of the second build, which the section above leaves out.
+
+- "Exportar CSV" is also disabled while another period is being read.
+- If she opens another tab while the files are being written, the notice or the error shows when she comes back, as in
+  Respaldo.
+- When the period moves by itself to the new business day, a message that is showing stays.
+- The tooltip is on every reason, cut or not.
+- In the tables with a reason, text is on the left, and amounts and units on the right.
+- The amount of "Total" is larger than those of the five methods.
