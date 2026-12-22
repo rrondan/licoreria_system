@@ -22,6 +22,15 @@ sealed class ReportsEvent with _$ReportsEvent {
   /// She came back to its tab.
   const factory ReportsEvent.shownAgain() = ReportsShownAgain;
 
+  /// "Exportar CSV".
+  const factory ReportsEvent.exportRequested() = ReportsExportRequested;
+
+  /// "Abrir carpeta".
+  const factory ReportsEvent.folderRequested() = ReportsFolderRequested;
+
+  /// She left for another tab: what the export said goes away.
+  const factory ReportsEvent.messageDismissed() = ReportsMessageDismissed;
+
   /// What the reports of [period], seen on [today], are now.
   const factory ReportsEvent.reportReceived(
     ReportPeriod period,

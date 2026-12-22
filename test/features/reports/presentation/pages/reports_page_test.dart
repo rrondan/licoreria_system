@@ -16,6 +16,7 @@ import 'package:licoreria_system/features/reports/domain/entities/report_period.
 import 'package:licoreria_system/features/reports/domain/entities/stock_exit.dart';
 import 'package:licoreria_system/features/reports/domain/entities/stock_exit_totals.dart';
 import 'package:licoreria_system/features/reports/domain/entities/voided_sale.dart';
+import 'package:licoreria_system/features/reports/domain/usecases/export_report_usecase.dart';
 import 'package:licoreria_system/features/reports/domain/usecases/watch_report_usecase.dart';
 import 'package:licoreria_system/features/reports/presentation/bloc/reports_bloc.dart';
 import 'package:licoreria_system/features/reports/presentation/pages/reports_page.dart';
@@ -41,11 +42,19 @@ void main() {
     ReportSection section = ReportSection.summary,
     PeriodReport? report,
     bool isReading = false,
+    bool isExporting = false,
+    String? exportedTo,
+    String? exportError,
+    String? folderError,
   }) => ReportsState.ready(
     period: ReportPeriod.of(kind, day ?? today),
     today: today,
     section: section,
     report: isReading ? null : report ?? buildReport(),
+    isExporting: isExporting,
+    exportedTo: exportedTo,
+    exportError: exportError,
+    folderError: folderError,
   );
 
   Future<void> pump(WidgetTester tester, ReportsState state) async {
@@ -579,6 +588,75 @@ void main() {
     });
   });
 
+  group('"Exportar CSV"', () {
+    bool isExportEnabled(WidgetTester tester) =>
+        tester
+            .widget<ButtonStyleButton>(
+              find.ancestor(
+                of: find.text('Exportar CSV'),
+                matching: find.bySubtype<ButtonStyleButton>(),
+              ),
+            )
+            .onPressed !=
+        null;
+
+    testWidgets('should be on only with the figures there and no export '
+        'running', (tester) async {
+      await pump(tester, const ReportsState.loading());
+      expect(find.text('Exportar CSV'), findsNothing);
+
+      await pump(tester, ready(isReading: true));
+      expect(isExportEnabled(tester), isFalse);
+
+      await pump(tester, ready(isExporting: true));
+      expect(isExportEnabled(tester), isFalse);
+
+      await pump(tester, ready());
+      expect(isExportEnabled(tester), isTrue);
+
+      await tester.tap(find.text('Exportar CSV'));
+      verify(() => bloc.add(const ReportsEvent.exportRequested())).called(1);
+    });
+
+    testWidgets('should say where the files are and open that folder, a long '
+        'path whole', (tester) async {
+      await loadAppFont(tester);
+      final folder = r'C:\Users\Demo\carpeta de nombre largo' * 8;
+      await pump(
+        tester,
+        ready(
+          section: ReportSection.voidsAndExits,
+          exportedTo: folder,
+          folderError: 'No se pudo abrir la carpeta.',
+        ),
+      );
+
+      final notice = find.text('Se guardó en $folder.');
+      expect(notice, findsOneWidget);
+      expect(tester.getRect(notice).right, lessThan(storeScreen.width));
+      expect(
+        tester.getTopLeft(find.text('No se pudo abrir la carpeta.')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(notice).dy),
+      );
+      expect(find.text('Semana'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Abrir carpeta'));
+      verify(() => bloc.add(const ReportsEvent.folderRequested())).called(1);
+    });
+
+    testWidgets('should say why it failed in the place of the notice', (
+      tester,
+    ) async {
+      await pump(tester, ready(exportError: 'No se pudo guardar a.csv.'));
+
+      final error = tester.widget<Text>(find.text('No se pudo guardar a.csv.'));
+      expect(error.style?.color, AppColors.danger);
+      expect(find.textContaining('Se guardó en'), findsNothing);
+      expect(find.text('Abrir carpeta'), findsNothing);
+    });
+  });
+
   testWidgets('should scroll a long table under the selector, which '
       'stays', (tester) async {
     await loadAppFont(tester);
@@ -622,13 +700,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('should keep the period and the section after another tab, and '
-      'read today again', (tester) async {
+  testWidgets('should keep the period and the section after another tab, not '
+      'the notice, and read today again', (tester) async {
     final repository = MockReportsRepository();
     registerFallbackValue(
       ReportPeriod.of(ReportPeriodKind.day, DateTime(2026)),
     );
     registerFallbackValue(DateTime(2026));
+    registerFallbackValue(buildReport());
+    when(
+      () => repository.exportReport(
+        period: any(named: 'period'),
+        today: any(named: 'today'),
+        report: any(named: 'report'),
+      ),
+    ).thenAnswer((_) async => const Success(r'C:\reports'));
     var businessDay = today;
     when(repository.businessToday)
         .thenAnswer((_) async => Success(businessDay));
@@ -637,6 +723,7 @@ void main() {
     final real = ReportsBloc(
       repository,
       WatchReportUseCase(repository, signedInAdmin()),
+      ExportReportUseCase(repository, signedInAdmin()),
     )..add(const ReportsEvent.started());
     addTearDown(real.close);
     await pumpHosted(
@@ -651,6 +738,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Productos'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Exportar CSV'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Se guardó en C:\reports.'), findsOneWidget);
 
     await setTabShown(tester, shown: false);
     businessDay = DateTime(2026, 12, 10);
@@ -658,6 +748,7 @@ void main() {
 
     expect(find.text('martes 8 dic.'), findsOneWidget);
     expect(find.text('Más vendidos'), findsOneWidget);
+    expect(find.textContaining('Se guardó en'), findsNothing);
     expect((real.state as ReportsReady).today, DateTime(2026, 12, 10));
   });
 }

@@ -85,6 +85,12 @@ abstract final class ReportsStrings {
 
   // --------------------------------------------------------------- CSV files
 
+  static const String export = 'Exportar CSV';
+
+  /// `{folder}` is the full path.
+  static const String exported = 'Se guardó en {folder}.';
+  static const String openFolder = 'Abrir carpeta';
+
   /// `{file}`: there are nine, and she has to know which one to close.
   static const String exportFailed =
       'No se pudo guardar {file}. Ciérralo si está abierto y vuelve a '
