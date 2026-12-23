@@ -75,6 +75,22 @@ void main() {
         isA<QuickAddReady>(),
       ],
     );
+
+    for (final chained in [false, true]) {
+      blocTest<QuickAddBloc, QuickAddState>(
+        'issue #72: should choose no category by itself '
+        '(${chained ? 'bulk load' : 'quick add'})',
+        build: build,
+        act: (bloc) =>
+            bloc.add(QuickAddEvent.opened(barcode: null, chained: chained)),
+        skip: 1,
+        expect: () => [
+          isA<QuickAddReady>()
+              .having((s) => s.categories, 'categories', [buildCategory()])
+              .having((s) => s.categoryId, 'categoryId', isNull),
+        ],
+      );
+    }
   });
 
   group('submitted', () {

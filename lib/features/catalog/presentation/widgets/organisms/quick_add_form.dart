@@ -168,8 +168,8 @@ class _QuickAddFormState extends State<QuickAddForm> {
             AppSpacing.verticalSm,
             // The buttons are not a text field, so the form field around them
             // carries the error and writes it under them (ADR-0039). It reads
-            // the BLoC's choice, which may arrive after the field was built
-            // (the first category, or the one inherited in bulk load).
+            // the BLoC's choice, which may not come from a press on this field
+            // (the one inherited in bulk load).
             FormField<String>(
               validator: (_) =>
                   CatalogFieldValidators.category(widget.state.categoryId),

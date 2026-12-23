@@ -48,7 +48,7 @@ Si el stock no es el que hay en la tienda, el administrador lo corrige con «Con
 2. Presiona «Nuevo producto». Sale «Alta rápida».
 3. En «Código escaneado», escanea el código del producto. Si no tiene, déjalo vacío.
 4. Escribe el «Nombre», con la marca y el tamaño, por ejemplo «Gaseosa Inca Kola 1L».
-5. En «Categoría», haz clic en la suya. Si ya hay categorías, la primera viene elegida: cámbiala si no es esa. Si la suya no está, o todavía no hay ninguna, [créala](#crear-o-renombrar-una-categoría) antes: sin categoría no se puede guardar.
+5. En «Categoría», haz clic en la suya. Ninguna viene elegida, y sin una no se guarda: sale «Elige una categoría.». Si la suya no está, o todavía no hay ninguna, [créala](#crear-o-renombrar-una-categoría) antes.
 6. Escribe el «Precio» de una unidad.
 7. Si también se vende helado, activa «Permite frío».
 8. Presiona «Guardar».
@@ -158,7 +158,7 @@ Cuando el asistente agrega un producto en medio de una venta, el producto queda 
 
 1. En «Catálogo», presiona «Por revisar». Si dice «Por revisar · 0», no hay ninguno.
 2. Elige el producto y presiona «Editar».
-3. Corrige lo que esté mal y completa lo que falte: la categoría, el stock mínimo, las presentaciones. Mira sobre todo la «Categoría»: el asistente no puede crear categorías, así que el producto puede venir en una que no le va, casi siempre la primera. Si falta la suya, [créala](#crear-o-renombrar-una-categoría) antes.
+3. Corrige lo que esté mal y completa lo que falte: la categoría, el stock mínimo, las presentaciones. Mira sobre todo la «Categoría»: el asistente no puede crear categorías, así que el producto puede venir en una que solo se le parece. Si falta la suya, [créala](#crear-o-renombrar-una-categoría) antes.
 4. Presiona «Guardar». Aunque no cambies nada, guardar le quita la marca.
 
 ### Qué debes ver al final
