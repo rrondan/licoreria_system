@@ -147,6 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     BlocProvider.of<QuickAddBloc>(tester.element(find.byType(QuickAddForm)))
       ..add(const QuickAddEvent.nameChanged('Nuevo'))
+      ..add(const QuickAddEvent.categorySelected('cat-1'))
       ..add(const QuickAddEvent.priceChanged('6.00'))
       ..add(const QuickAddEvent.submitted());
     await tester.pumpAndSettle();
@@ -303,6 +304,7 @@ void main() {
       await tester.pumpAndSettle();
       bloc
         ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.categorySelected('cat-1'))
         ..add(const QuickAddEvent.priceChanged('6.00'))
         ..add(const QuickAddEvent.submitted());
       await tester.pumpAndSettle();
@@ -411,6 +413,7 @@ void main() {
       await tester.pumpAndSettle();
       bloc
         ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.categorySelected('cat-1'))
         ..add(const QuickAddEvent.priceChanged('6.00'))
         ..add(const QuickAddEvent.submitted());
       await tester.pumpAndSettle();
@@ -478,6 +481,7 @@ void main() {
     await tester.pumpAndSettle();
     bloc
       ..add(const QuickAddEvent.nameChanged('Nuevo'))
+      ..add(const QuickAddEvent.categorySelected('cat-1'))
       ..add(const QuickAddEvent.priceChanged('6.00'))
       ..add(const QuickAddEvent.submitted());
     await tester.pumpAndSettle();
@@ -499,6 +503,92 @@ void main() {
     expect(state.errorMessage, 'disk full');
     expect(state.isSaving, isFalse);
   });
+
+  for (final returnsToSale in [false, true]) {
+    final origin = returnsToSale ? 'sale' : 'catalog';
+    testWidgets('issue #72: opened from the $origin, no category is chosen, '
+        'and saving asks for one before it goes on', (tester) async {
+      // Arrange
+      repository = _MockCatalogRepository();
+      when(() => repository.watchCategories()).thenAnswer(
+        (_) => Stream.value([
+          buildCategory(id: 'cat-1', name: 'Cerveza'),
+          buildCategory(id: 'cat-2', name: 'Ron', sortOrder: 1),
+        ]),
+      );
+      registerFallbackValue(
+        const QuickAddProductParams(
+          barcode: '',
+          name: '',
+          categoryId: '',
+          price: 0,
+          isChillable: false,
+        ),
+      );
+      final quickAdd = _MockQuickAddProductUseCase();
+      // It fails, so that the page stays open: what matters is what was sent.
+      when(() => quickAdd(any())).thenAnswer(
+        (_) async => const Error(
+          AppError.persistence(message: 'disk full', code: null, context: null),
+        ),
+      );
+      final bloc = QuickAddBloc(
+        repository,
+        quickAdd,
+        SetProductActiveUseCase(repository, signedInAdmin()),
+      )..add(const QuickAddEvent.opened(barcode: null, chained: false));
+      addTearDown(bloc.close);
+      tester.view
+        ..physicalSize = storeScreen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: BlocProvider.value(
+            value: bloc,
+            child: QuickAddPageBody(returnsToSale: returnsToSale),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final save = find.byKey(const ValueKey('quick_add_submit'));
+      final error = find.text(CatalogStrings.validationCategoryRequired);
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_name')),
+        'Ron Demo',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_price')),
+        '6.00',
+      );
+
+      // Act
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(error, findsOneWidget);
+      verifyNever(() => quickAdd(any()));
+
+      // Act
+      await tester.tap(find.byKey(const ValueKey('quick_add_category_cat-2')));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(error, findsNothing);
+
+      // Act
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      // Assert
+      final sent =
+          verify(() => quickAdd(captureAny())).captured.single
+              as QuickAddProductParams;
+      expect(sent.categoryId, 'cat-2');
+    });
+  }
 
   group('D50.1: leaving with something written asks first', () {
     final question = find.text(CatalogStrings.leaveQuickAddQuestion);
@@ -761,6 +851,7 @@ void main() {
       await pumpPage(tester, quickAdd: quickAdd);
       bloc
         ..add(const QuickAddEvent.nameChanged('Nuevo'))
+        ..add(const QuickAddEvent.categorySelected('cat-1'))
         ..add(const QuickAddEvent.priceChanged('6.00'))
         ..add(const QuickAddEvent.submitted());
       await tester.pump();

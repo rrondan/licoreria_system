@@ -1309,7 +1309,7 @@ its merge rather than add a commit to an audited branch (the answer on #44, issu
 | D44.4 | **Chapter 04 names one label of the edit button** (`docs/manual/04-anular-una-venta-y-anotar-boletas.md`, "Anotarla", step 2): it reads «Cambiar número» when the DNI is required (`lib/core/design_system/widgets/boleta_fields.dart`). | The step names both labels, and when each shows. |
 | D44.5 | **The close's left side lists rows that come and go** (`docs/manual/02-abrir-y-cerrar-la-caja.md`, "Cerrar la caja", step 2): «Anulaciones», «Cobros de fiado», «Salidas externas» and «Otros movimientos» show only when not zero (`lib/features/cash/presentation/widgets/organisms/cash_summary.dart`). | The step lists the four rows that always show and says the others show only when they have an amount. |
 
-### D45 — What writing the manual's catalog chapters noticed in the app — opened 2026-12-18, one closed the same day
+### D45 — What writing the manual's catalog chapters noticed in the app — opened 2026-12-18, one closed the same day, D45.4 on 2026-12-23
 
 Found on `docs/user-manual-catalog-stock` while trying each step of chapters 05 to 07 in the app with the demo data
 at 1366×768, and in its first-day try. None stops a task, and the manual works around each. They are recorded, not
@@ -1320,7 +1320,7 @@ fixed, because that branch changes no code.
 | ~~D45.1~~ | **Closed 2026-12-19** on `fix/bulk-load-counter-singular`: the counter says "1 producto agregado en esta sesión" (`CatalogStrings.bulkLoadCounterOne`), with a widget test in `bulk_load_page_test.dart`, see Decisions made. Until then "Carga masiva" said **"1 productos agregados en esta sesión"** after the first product (`CatalogStrings.bulkLoadCounter` had no singular), as D33 did in the purchase. |
 | D45.2 | **The catalog's search hint is cut for the administrator**: "Buscar por nomb…", because "Carga masiva", "Categorías" and "Nuevo producto" take the room. The assistant, who has no buttons, reads it whole. Visible in `docs/manual/images/catalogo.png`. |
 | ~~D45.3~~ | **Closed 2026-12-18** on `fix/product-form-before-install`, see Decisions made. **Leaving "Editar producto" without "Guardar" drops every change without asking**, the packagings saved with "Guardar presentación" too, except one: on a packaging already stored, "Presentación activa" is written to the database as soon as "Guardar presentación" is pressed (`ProductFormBloc._onPackagingSaved`), and leaving does not undo it. If that packaging was the default, INV-01 has already moved the default to another one. "Carga masiva" asks before dropping a half-written product; this form does not. The manual warns in bold and names the exception. **To fix before the app is installed at the store**, decided by the owner on 2026-12-18. **The fix moves that flag into the draft**, decided by the owner on 2026-12-18 on the audit of #45: nothing is stored until "Guardar", so the warning covers every change. `ProductFormBloc`'s class doc gives the reason the flag was made immediate (INV-01's promotion read from the database), and the fix answers it. *Until the audit of #45 this row said every change was dropped, the flag too.* |
-| D45.4 | **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
+| ~~D45.4~~ | **Closed 2026-12-23** on `rrondan/issue-72` ([#72](https://github.com/rrondan/licoreria_system/issues/72)), see Decisions made. **Quick add starts on the first category, and the assistant cannot create one**, so a product with no category of its own, added mid-sale, lands in "Cerveza" with nothing saying so. The first-day try did exactly that. The manual tells the assistant to leave it and the administrator to check the category on review. |
 | D45.5 | **With a sixth category, the catalog's filter buttons take two rows** at 1366×768, "Inactivos" alone on the second, and the table loses a row. A real store will have more than the demo's five. |
 
 **Closes with:** the owner deciding which ones to take, with the next change to each screen; D45.3 before the app is installed at the store, with a stored packaging's active flag kept in the draft until "Guardar", the form asking before it drops unsaved changes, a widget test of leaving it after switching that flag, and chapter 05's warning rewritten in the same change.
@@ -1809,6 +1809,15 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-23 — D45.4 closed: quick add starts with no category chosen
+
+Closed on `rrondan/issue-72` (issue #72, no schema change). **Decided by the owner on 2026-12-21**: "Alta rápida" opens
+with no category chosen, from a sale and from the catalog, and saving without one says "Elige una categoría.". Until
+then it started on the first one, and a product that fitted none landed there with nothing saying so. In "Carga masiva"
+only the first product starts empty: the next one keeps the category of the one before (2026-08-16 decision). Chapters
+03 and 05 of the manual and task **q** of `docs/qa/user-manual.md` say it. An assistant with no category that fits
+chooses the closest one, and the administrator corrects it on review (BR-114).
 
 ### 2026-12-22 — The void dialog of a tab payment covers a wrong amount or method, and a short drawer
 

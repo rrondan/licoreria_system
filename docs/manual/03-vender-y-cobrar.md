@@ -171,7 +171,7 @@ Sale «No encontramos el código …. Puede ser un producto nuevo.» Puede ser n
 
 1. Borra el código con Esc y escribe el nombre del producto. Si sale en la lista, agrégalo y sigue con la venta. Avísale al administrador que el código no lo encontró.
 2. Si no sale, escanéalo otra vez y presiona Enter, o presiona «Darlo de alta». Sale «Alta rápida», con el código ya escrito.
-3. Escribe el «Nombre», elige la «Categoría» y escribe el «Precio». Marca «Permite frío» si se vende helado. Si ninguna categoría le va, deja la que sale: el administrador la corrige al revisar el producto.
+3. Escribe el «Nombre», elige la «Categoría» y escribe el «Precio». Marca «Permite frío» si se vende helado. Ninguna categoría viene elegida, y sin una no se guarda: sale «Elige una categoría.». Si ninguna le va, elige la más parecida: el administrador la corrige al revisar el producto.
 4. Presiona «Guardar».
 
 **Al final:** sale «Producto agregado.» y el producto está en la venta. El administrador completa después sus presentaciones y su stock en «Catálogo».

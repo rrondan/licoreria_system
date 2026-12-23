@@ -111,12 +111,9 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
   ) {
     final current = state;
     if (current is! QuickAddReady) return;
-    emit(
-      current.copyWith(
-        categories: event.categories,
-        categoryId: current.categoryId ?? _firstCategoryId(event.categories),
-      ),
-    );
+    // None is chosen for her: a product left in the first category says nothing
+    // about being in the wrong one (issue #72).
+    emit(current.copyWith(categories: event.categories));
   }
 
   void _onBarcodeChanged(
@@ -294,9 +291,6 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
       (ready.isChillable
           ? CatalogFieldValidators.surcharge(ready.surchargeInput)
           : null);
-
-  String? _firstCategoryId(List<Category> categories) =>
-      categories.isEmpty ? null : categories.first.id;
 
   @override
   Future<void> close() async {

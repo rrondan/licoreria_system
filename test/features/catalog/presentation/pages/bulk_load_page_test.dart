@@ -139,6 +139,82 @@ void main() {
     expect(find.textContaining('1 productos'), findsNothing);
   });
 
+  testWidgets('issue #72: only the first product asks for its category, and '
+      'the next one keeps it', (tester) async {
+    // Arrange
+    repository = _MockCatalogRepository();
+    final quickAdd = _MockQuickAddProductUseCase();
+    when(() => repository.watchCategories()).thenAnswer(
+      (_) => Stream.value([
+        buildCategory(id: 'cat-1', name: 'Cerveza'),
+        buildCategory(id: 'cat-2', name: 'Ron', sortOrder: 1),
+      ]),
+    );
+    when(() => quickAdd(any())).thenAnswer((invocation) async {
+      final params =
+          invocation.positionalArguments.single as QuickAddProductParams;
+      return Success(
+        buildEntry(
+          product: buildProduct(id: params.name, name: params.name),
+        ),
+      );
+    });
+    final bloc = QuickAddBloc(
+      repository,
+      quickAdd,
+      SetProductActiveUseCase(repository, signedInAdmin()),
+    )..add(const QuickAddEvent.opened(barcode: null, chained: true));
+    addTearDown(bloc.close);
+    tester.view
+      ..physicalSize = storeScreen
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: BlocProvider.value(value: bloc, child: const BulkLoadPageBody()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> save(String name) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_name')),
+        name,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_add_price')),
+        '2.50',
+      );
+      await tester.tap(find.byKey(const ValueKey('quick_add_submit')));
+      await tester.pumpAndSettle();
+    }
+
+    // Act
+    await save('Ron Uno');
+
+    // Assert
+    expect(
+      find.text(CatalogStrings.validationCategoryRequired),
+      findsOneWidget,
+    );
+    verifyNever(() => quickAdd(any()));
+
+    // Act
+    await tester.tap(find.byKey(const ValueKey('quick_add_category_cat-2')));
+    await tester.pumpAndSettle();
+    await save('Ron Uno');
+    await save('Ron Dos');
+
+    // Assert
+    final sent = verify(() => quickAdd(captureAny())).captured
+        .cast<QuickAddProductParams>();
+    expect(
+      [for (final params in sent) (params.name, params.categoryId)],
+      [('Ron Uno', 'cat-2'), ('Ron Dos', 'cat-2')],
+    );
+  });
+
   group('D50.2: leaving with something written asks first', () {
     final question = find.text(CatalogStrings.bulkLoadExitConfirmMessage);
     final stayButton = find.text(AppStrings.cancel);
@@ -362,6 +438,7 @@ void main() {
       await pumpPage(tester, quickAdd: quickAdd);
       bloc
         ..add(const QuickAddEvent.nameChanged('Ron'))
+        ..add(const QuickAddEvent.categorySelected('cat-1'))
         ..add(const QuickAddEvent.priceChanged('2.50'))
         ..add(const QuickAddEvent.submitted());
       await tester.pumpAndSettle();
