@@ -1810,6 +1810,17 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-23 — The gaps in chapters 05 and 07, and BR-114 names the category
+
+On `rrondan/issue-78` (issue [#78](https://github.com/rrondan/licoreria_system/issues/78)), from the audits of #76 and
+#91. No code changes. **Decided by the owner on 2026-12-21**: a wrong cash amount on a stock exit is corrected with a
+withdrawal or a deposit only while that cash session is open; afterwards the difference already stayed in that close, and
+correcting it in the next session would leave a false one there (item 11 of "Rules not yet decided", BR-62, chapter 07).
+**Approved by the owner on 2026-12-23**: BR-114 says that the assistant fills in the category too, the closest one if
+none fits, as the app has asked since #91. In chapter 05, "Agregar un producto nuevo" now says to press "Todas" before
+searching, because the name search keeps the chosen filter, and to look for the category before opening "Alta rápida",
+because leaving it discards what was typed.
+
 ### 2026-12-23 — D45.4 closed: quick add starts with no category chosen
 
 Closed on `rrondan/issue-72` (issue #72, no schema change). **Decided by the owner on 2026-12-21**: "Alta rápida" opens

@@ -374,7 +374,8 @@ external withdrawal, the three stock exits:
   cost yet (BR-61), so what left without a sale (BR-104) can be valued later without reading today's
   cost. The average cost itself does not change.
 - **An exit is not voided or edited yet** (item 11 of "Rules not yet decided"). A count corrects the
-  stock, and a withdrawal in Caja the cash, if there was any. The wrong exit stays in the records.
+  stock, and a withdrawal or a deposit in Caja the cash, if there was any and only while that cash
+  session is open. The wrong exit stays in the records.
 
 **BR-63 — Own use and external withdrawal are distinct types.**
 `own_use`: consumed by the shopkeeper or her family; no money comes in.
@@ -712,8 +713,10 @@ the data.
 **BR-114 — The assistant can create an unknown product in the middle of a sale, for later
 review.**
 Decided by the shopkeeper on 2026-12-09. BR-93 still applies to the assistant: an unknown barcode
-opens quick add, and the assistant may fill in the name and the price, so the sale is never held
-up (vision: the system never prevents a sale).
+opens quick add, and the assistant fills in the name, the category and the price, so the sale is
+never held up (vision: the system never prevents a sale). If no category fits, they choose the
+closest one. The category was approved by the owner on 2026-12-23: quick add starts with none chosen
+and does not save without one. *Until then this rule named the name and the price only.*
 - The product is marked **pending review**.
 - The administrator sees the pending products and confirms or corrects them.
 - Saving such a product in the product form clears the mark, whatever was changed: also if only a
@@ -967,8 +970,11 @@ with no rule of its own.
     corrected with a count (BR-65), and the cash, if there was any, with a withdrawal or a deposit
     (BR-73); the wrong exit stays in the records. **The cash part decided 2026-12-18**, by the project
     owner, on PR #44, and recorded on the audit of #45: an amount typed too high is corrected with a
-    withdrawal for the difference, and one typed too low with a deposit, each with its reason. How the
-    exit itself is undone is still to decide. *Until then this item named the withdrawal only.*
+    withdrawal for the difference, and one typed too low with a deposit, each with its reason. *Until
+    then this item named the withdrawal only.* **Only while that cash session is open, decided
+    2026-12-21**, by the project owner: once it is closed, nothing is corrected in the next one,
+    because the difference already stayed in that close (BR-72), and correcting it again would leave a
+    false difference in the next. How the exit itself is undone is still to decide.
 12. Does the purchase record the deposits the supplier charges for the empties not handed? Added
     2026-12-17 (spec empties-to-supplier). Today it does not: she types the cost per pack without the
     deposit, and pays the deposit as she pays the rest. There is no column for it, which is a
