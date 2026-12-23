@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
+import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
@@ -694,9 +695,11 @@ void main() {
           allowOverdraw: allowOverdraw,
         );
     when(() => voided(allowOverdraw: false)).thenAnswer(
-      (_) async => const Error(
+      (_) async => Error(
         AppError.business(
-          message: 'Según el sistema hay S/ 5.00 en caja.',
+          message: AppStrings.replace(CustomersStrings.voidOverdraw, {
+            'expected': 'S/ 5.00',
+          }),
           code: 'BR-77',
           context: 'voidMovement',
         ),
@@ -708,17 +711,23 @@ void main() {
 
     // Act
     await tap(tester, find.text(CustomersStrings.voidAction));
+    final giveBack = find.text(
+      'Si el cliente quiere su dinero, devuélvele S/ 10.00 de la caja. '
+      'Si solo lo registraste mal (cliente, monto o forma de pago), no '
+      'devuelvas nada y registra el pago correcto.',
+    );
+    expect(giveBack, findsOneWidget);
+    await tester.enterText(field(CustomersStrings.reasonLabel), 'Era otro');
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(giveBack, findsOneWidget);
     expect(
       find.text(
-        'Si el cliente quiere su dinero, devuélvele S/ 10.00 de la caja. '
-        'Si te equivocaste de cliente, no devuelvas nada y registra el pago '
-        'a quien pagó.',
+        'Según el sistema hay S/ 5.00 en caja, menos que este pago. Si '
+        'devuelves el dinero, la diferencia saldrá en el arqueo. ¿Anular '
+        'igual?',
       ),
       findsOneWidget,
     );
-    await tester.enterText(field(CustomersStrings.reasonLabel), 'Era otro');
-    await press(tester, LogicalKeyboardKey.enter);
-    expect(find.text('Según el sistema hay S/ 5.00 en caja.'), findsOneWidget);
     await tap(tester, confirm(CustomersStrings.voidAnyway));
 
     // Assert
@@ -727,7 +736,7 @@ void main() {
   });
 
   testWidgets('BR-83: voiding a payment by another method says to give it back '
-      'outside the system, or nothing if it was the wrong customer', (
+      'outside the system, or nothing if it was recorded wrong', (
     tester,
   ) async {
     await pumpPage(
@@ -738,8 +747,8 @@ void main() {
     expect(
       find.text(
         'Si el cliente quiere su dinero, devuélvele S/ 10.00 por Yape, fuera '
-        'del sistema. Si te equivocaste de cliente, no devuelvas nada y '
-        'registra el pago a quien pagó.',
+        'del sistema. Si solo lo registraste mal (cliente, monto o forma de '
+        'pago), no devuelvas nada y registra el pago correcto.',
       ),
       findsOneWidget,
     );

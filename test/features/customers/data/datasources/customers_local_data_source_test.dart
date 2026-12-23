@@ -414,8 +414,9 @@ void main() {
         voidIt(id),
         refusedWith(
           'BR-77',
-          'Según el sistema hay S/ 10.00 en caja. ¿Devolver S/ 20.00 igual? '
-              'La diferencia saldrá en el arqueo.',
+          'Según el sistema hay S/ 10.00 en caja, menos que este pago. Si '
+              'devuelves el dinero, la diferencia saldrá en el arqueo. '
+              '¿Anular igual?',
         ),
       );
       await voidIt(id, allowOverdraw: true);

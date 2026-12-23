@@ -44,14 +44,14 @@ El día no termina a la medianoche: termina a la hora de corte de la tienda, que
 1. En «Clientes», elige al cliente que tiene el pago equivocado.
 2. En «Movimientos», busca el pago y presiona «Anular», debajo de su monto.
 3. Lee cómo queda la cuenta, por ejemplo «Cliente Dos pasa a deber S/ 120.00.»
-4. Lee «Si el cliente quiere su dinero, devuélvele …». Devuelve el dinero solo si el cliente te pagó y quiere su dinero de vuelta. Si solo lo registraste mal, por ejemplo a otro cliente, no devuelvas nada: lo registras bien en el último paso.
+4. Lee «Si el cliente quiere su dinero, devuélvele …». Devuelve el dinero solo si el cliente te pagó y quiere su dinero de vuelta. Si solo lo registraste mal (cliente, monto o forma de pago), no devuelvas nada: lo registras bien en el último paso.
 5. Escribe el «Motivo», por ejemplo «Me equivoqué de cliente». Es obligatorio.
 6. Presiona «Anular».
 7. Si alguien sí pagó, registra el pago correcto, como en [Cobrar un fiado](#cobrar-un-fiado), a nombre de quien pagó.
 
-![Anular un pago de S/ 30.00 en efectivo de Cliente Dos: dice cuánto pasa a deber, cuánto devolver si quiere su dinero, y que no se devuelve nada si te equivocaste de cliente.](images/anular-pago.png)
+![Anular un pago de S/ 30.00 en efectivo de Cliente Dos: dice cuánto pasa a deber, cuánto devolver si quiere su dinero, y que no se devuelve nada si solo lo registraste mal.](images/anular-pago.png)
 
-> **Si sale «Según el sistema hay … en caja. ¿Devolver … igual?»**, el programa espera menos efectivo en el cajón del que sale con la anulación. Revisa el monto. Si está bien, presiona «Anular igual». Si de verdad le devolviste el dinero, la diferencia saldrá al cerrar la caja. Si solo lo registraste mal, por ejemplo a otro cliente, también es «Anular igual»: al registrar el pago correcto en efectivo, el monto vuelve a la caja y no queda ninguna diferencia.
+> **Si sale «Según el sistema hay … en caja, menos que este pago.»**, el programa espera menos efectivo en el cajón del que sale con la anulación. Revisa el monto. Si está bien, presiona «Anular igual». Si de verdad le devolviste el dinero, la diferencia saldrá al cerrar la caja. Si solo lo registraste mal, también es «Anular igual»: no devuelvas nada y registra el pago correcto. En la caja queda lo que el cliente pagó de verdad en efectivo.
 
 ### Qué debes ver al final
 

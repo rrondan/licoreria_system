@@ -134,25 +134,26 @@ abstract final class CustomersStrings {
   static const String willBeInFavour = '{name} queda con {amount} a su favor.';
 
   /// `{amount}`: from the drawer. Both texts leave room for a payment recorded
-  /// on the wrong customer, where nothing is given back.
+  /// wrong (customer, amount or method), where nothing is given back.
   static const String voidPaymentCash =
-      'Si el cliente quiere su dinero, devuélvele {amount} de la caja. Si te '
-      'equivocaste de cliente, no devuelvas nada y registra el pago a quien '
-      'pagó.';
+      'Si el cliente quiere su dinero, devuélvele {amount} de la caja. Si '
+      'solo lo registraste mal (cliente, monto o forma de pago), no devuelvas '
+      'nada y registra el pago correcto.';
 
   /// `{amount}`, `{method}`.
   static const String voidPaymentOther =
       'Si el cliente quiere su dinero, devuélvele {amount} por {method}, fuera '
-      'del sistema. Si te equivocaste de cliente, no devuelvas nada y registra '
-      'el pago a quien pagó.';
+      'del sistema. Si solo lo registraste mal (cliente, monto o forma de '
+      'pago), no devuelvas nada y registra el pago correcto.';
   static const String reasonLabel = 'Motivo';
   static const String reasonHint = 'Por ejemplo: me equivoqué de cliente';
   static const String voidAnyway = 'Anular igual';
 
-  /// As BR-77. `{expected}`, `{amount}`.
+  /// As BR-77. There is a difference only if the money is given back.
+  /// `{expected}`.
   static const String voidOverdraw =
-      'Según el sistema hay {expected} en caja. ¿Devolver {amount} igual? '
-      'La diferencia saldrá en el arqueo.';
+      'Según el sistema hay {expected} en caja, menos que este pago. Si '
+      'devuelves el dinero, la diferencia saldrá en el arqueo. ¿Anular igual?';
   static const String voided = 'Movimiento anulado.';
 
   // ------------------------------------------------------------- Validation

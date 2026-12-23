@@ -1810,6 +1810,15 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
 before coding are listed at the end of `docs/domain/01-data-model.md`.
 
+### 2026-12-22 — The void dialog of a tab payment covers a wrong amount or method, and a short drawer
+
+On `rrondan/issue-89` (issue [#89](https://github.com/rrondan/licoreria_system/issues/89)), from the audit of #88. The
+texts of D52.2, below, named only the wrong customer, and the short-drawer warning announced a difference that there is
+only when the money is given back. **Decided by the owner on 2026-12-22**: "Si solo lo registraste mal (cliente, monto o
+forma de pago), no devuelvas nada y registra el pago correcto.", for cash and for the other methods, and a warning that
+says so (`CustomersStrings.voidPaymentCash`, `voidPaymentOther`, `voidOverdraw`). No rule changes. Chapter 09, its
+screenshot `anular-pago.png` and task x of the QA sheet agree with it.
+
 ### 2026-12-21 — D52.2 closed: voiding a tab payment no longer always says to give the money back
 
 Closed on `rrondan/issue-71` (issue [#71](https://github.com/rrondan/licoreria_system/issues/71)). The text told her to hand
