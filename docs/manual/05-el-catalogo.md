@@ -44,14 +44,15 @@ Si el stock no es el que hay en la tienda, el administrador lo corrige con «Con
 
 ### Pasos
 
-1. Busca el producto antes, con su nombre y con su código. Un producto repetido no se puede borrar. Si sale con «Inactivo», no lo crees: elígelo y presiona «Reactivar».
-2. Presiona «Nuevo producto». Sale «Alta rápida».
-3. En «Código escaneado», escanea el código del producto. Si no tiene, déjalo vacío.
-4. Escribe el «Nombre», con la marca y el tamaño, por ejemplo «Gaseosa Inca Kola 1L».
-5. En «Categoría», haz clic en la suya. Ninguna viene elegida, y sin una no se guarda: sale «Elige una categoría.». Si la suya no está, o todavía no hay ninguna, [créala](#crear-o-renombrar-una-categoría) antes.
-6. Escribe el «Precio» de una unidad.
-7. Si también se vende helado, activa «Permite frío».
-8. Presiona «Guardar».
+1. Busca el producto antes, con su nombre y con su código. Presiona «Todas» primero: con otro botón elegido, la búsqueda por nombre solo mira esa parte. Un producto repetido no se puede borrar. Si sale con «Inactivo», no lo crees: elígelo y presiona «Reactivar».
+2. Mira si su categoría está entre los botones de debajo del buscador. Si no está, o todavía no hay ninguna, [créala](#crear-o-renombrar-una-categoría) ahora: si sales de «Alta rápida» para crearla, pierdes lo que escribiste.
+3. Presiona «Nuevo producto». Sale «Alta rápida».
+4. En «Código escaneado», escanea el código del producto. Si no tiene, déjalo vacío.
+5. Escribe el «Nombre», con la marca y el tamaño, por ejemplo «Gaseosa Inca Kola 1L».
+6. En «Categoría», haz clic en la suya. Ninguna viene elegida, y sin una no se guarda: sale «Elige una categoría.».
+7. Escribe el «Precio» de una unidad.
+8. Si también se vende helado, activa «Permite frío».
+9. Presiona «Guardar».
 
 ### Qué debes ver al final
 
