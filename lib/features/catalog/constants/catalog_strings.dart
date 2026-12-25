@@ -237,6 +237,17 @@ abstract final class CatalogStrings {
       'La caja abierta es de un día anterior. Ciérrala primero, o deja el '
       'monto vacío.';
 
+  /// BR-128: what was paid needs a license, as a sale does.
+  static const String stockExitLicenseMissing =
+      'Falta una licencia vigente para anotar el cobro. Cárgala, o deja el '
+      'monto vacío.';
+  static const String stockExitClockBehind =
+      'La fecha de la computadora está atrasada. Corrígela para anotar el '
+      'cobro, o deja el monto vacío.';
+  static const String stockExitLicenseUnreadable =
+      'No se pudo leer la licencia. Deja el monto vacío, o vuelve a abrir el '
+      'programa.';
+
   /// Only active products have exits, as only those are counted.
   static const String stockExitInactive =
       'No se puede registrar una salida de un producto inactivo.';

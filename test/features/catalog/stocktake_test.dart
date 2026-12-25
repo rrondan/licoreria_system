@@ -18,6 +18,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/catalog_pag
 import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.dart';
 
 import '../../support/fake_clock.dart';
+import '../../support/license_mocks.dart';
 import '../../support/test_database.dart';
 import '../../support/user_fixtures.dart';
 import '../../support/widget_host.dart';
@@ -54,7 +55,7 @@ void main() {
       repository,
       SetProductActiveUseCase(repository, admin),
       RecordStocktakeUseCase(repository, admin),
-      RecordStockExitUseCase(repository, admin),
+      RecordStockExitUseCase(repository, admin, FakeLicensing()),
     )..add(const CatalogEvent.opened());
     await pumpHosted(
       tester,

@@ -4,8 +4,11 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
+import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
 import 'package:licoreria_system/core/utils/result.dart';
+import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/stock_exit_rules.dart';
 
@@ -16,12 +19,20 @@ part 'record_stock_exit_usecase.freezed.dart';
 ///
 /// Reserved for the administrator (BR-113): an exit can hide a shortfall. The
 /// button is hidden from the assistant; this is the line behind it.
+///
+/// What was paid for an external withdrawal needs a license for this PC, as a
+/// sale does (BR-128). With nothing paid, no exit does.
 @injectable
 class RecordStockExitUseCase implements UseCase<int, RecordStockExitParams> {
-  const RecordStockExitUseCase(this._repository, this._currentUser);
+  const RecordStockExitUseCase(
+    this._repository,
+    this._currentUser,
+    this._licensing,
+  );
 
   final CatalogRepository _repository;
   final CurrentUser _currentUser;
+  final Licensing _licensing;
 
   static const String _context = 'RecordStockExitUseCase';
 
@@ -45,6 +56,11 @@ class RecordStockExitUseCase implements UseCase<int, RecordStockExitParams> {
             : StockExitRules.amount(amount, context: _context));
     if (invalid != null) return Error(invalid);
 
+    if (amount != null) {
+      final unlicensed = _refusalFor(await _licensing.check());
+      if (unlicensed != null) return Error(unlicensed);
+    }
+
     return _repository.recordStockExit(
       productId: params.productId,
       type: params.type,
@@ -52,6 +68,26 @@ class RecordStockExitUseCase implements UseCase<int, RecordStockExitParams> {
       reason: params.reason.trim(),
       amount: amount,
       userId: _currentUser.value!.id,
+    );
+  }
+
+  /// Why the license does not let it take money, or `null` when it does.
+  static AppError? _refusalFor(LicenseStatus status) {
+    final message = switch (status) {
+      LicenseNone() ||
+      LicenseExpired() => CatalogStrings.stockExitLicenseMissing,
+      LicenseClockBehind() => CatalogStrings.stockExitClockBehind,
+      LicenseUnreadable() => CatalogStrings.stockExitLicenseUnreadable,
+      LicenseNotRequired() ||
+      LicenseActive() ||
+      LicenseExpiring() ||
+      LicenseGrace() => null,
+    };
+    if (message == null) return null;
+    return AppError.business(
+      message: message,
+      code: 'BR-128',
+      context: _context,
     );
   }
 }

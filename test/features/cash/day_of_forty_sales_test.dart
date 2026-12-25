@@ -33,6 +33,7 @@ import 'package:licoreria_system/features/sales/domain/usecases/void_sale_usecas
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/fake_clock.dart';
+import '../../support/license_mocks.dart';
 import '../../support/printing_mocks.dart';
 import '../../support/test_database.dart';
 
@@ -100,7 +101,7 @@ void main() {
     when(() => printing.printSessionClose(any())).thenAnswer((_) async {});
     who = CurrentUser();
     openSession = OpenCashSessionUseCase(cash, who);
-    recordSale = RecordSaleUseCase(sales, who, printing);
+    recordSale = RecordSaleUseCase(sales, who, printing, FakeLicensing());
     voidSale = VoidSaleUseCase(sales, who);
     payTab = RecordTabPaymentUseCase(customers, who);
     voidTabMovement = VoidTabMovementUseCase(customers, who);

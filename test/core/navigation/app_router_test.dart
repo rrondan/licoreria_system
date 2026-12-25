@@ -64,6 +64,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../support/cash_mocks.dart';
 import '../../support/catalog_fixtures.dart';
+import '../../support/license_mocks.dart';
 import '../../support/purchases_fixtures.dart';
 import '../../support/purchases_mocks.dart';
 import '../../support/sales_fixtures.dart';
@@ -445,7 +446,7 @@ void _purchaseTests() {
             repository,
             SetProductActiveUseCase(repository, currentUser),
             RecordStocktakeUseCase(repository, currentUser),
-            RecordStockExitUseCase(repository, currentUser),
+            RecordStockExitUseCase(repository, currentUser, FakeLicensing()),
           ),
         )
         ..registerFactory(
@@ -1271,7 +1272,7 @@ void _catalogViewTests() {
             repository,
             SetProductActiveUseCase(repository, admin),
             RecordStocktakeUseCase(repository, admin),
-            RecordStockExitUseCase(repository, admin),
+            RecordStockExitUseCase(repository, admin, FakeLicensing()),
           ),
         )
         ..registerFactory(

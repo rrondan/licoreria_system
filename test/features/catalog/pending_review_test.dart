@@ -34,6 +34,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../support/catalog_fixtures.dart';
 import '../../support/fake_clock.dart';
+import '../../support/license_mocks.dart';
 import '../../support/printing_mocks.dart';
 import '../../support/test_database.dart';
 
@@ -138,7 +139,7 @@ void main() {
       repository,
       setProductActive,
       RecordStocktakeUseCase(repository, admin),
-      RecordStockExitUseCase(repository, admin),
+      RecordStockExitUseCase(repository, admin, FakeLicensing()),
     )..add(const CatalogEvent.opened());
     await until((state) => state.allProducts.isNotEmpty);
     bloc.add(const CatalogEvent.filterSelected(CatalogFilter.pendingReview()));
@@ -276,7 +277,7 @@ void main() {
 
     // Act
     done(
-      await RecordSaleUseCase(sales, assistant, printing)(
+      await RecordSaleUseCase(sales, assistant, printing, FakeLicensing())(
         RecordSaleParams(
           cart: cart,
           payments: const [

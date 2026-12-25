@@ -7,6 +7,8 @@ import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/tab_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
+import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/printing/receipt_printing.dart';
 import 'package:licoreria_system/core/usecase/usecase.dart';
@@ -29,17 +31,26 @@ part 'record_sale_usecase.freezed.dart';
 /// part with no customer (INV-23). Both roles sell, on the tab too (BR-110);
 /// who did it is recorded (BR-112).
 ///
+/// Selling needs a license for this PC, checked last, so that a sale that could
+/// not be recorded anyway says its own reason (BR-128).
+///
 /// What depends on the moment — an open session of today (BR-20, BR-76), the
 /// next receipt number (BR-25), the Boleta against the book and the
 /// thresholds (BR-41, INV-14), and whether the customer may take a charge
 /// (BR-80) — is checked inside the transaction, by the datasource.
 @injectable
 class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
-  const RecordSaleUseCase(this._repository, this._currentUser, this._printing);
+  const RecordSaleUseCase(
+    this._repository,
+    this._currentUser,
+    this._printing,
+    this._licensing,
+  );
 
   final SalesRepository _repository;
   final CurrentUser _currentUser;
   final ReceiptPrinting _printing;
+  final Licensing _licensing;
 
   static const String _context = 'RecordSaleUseCase';
 
@@ -59,6 +70,9 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
     final invalid = _checkCart(params.cart) ?? _checkPayments(params);
     if (invalid != null) return Error(invalid);
 
+    final unlicensed = _refusalFor(await _licensing.check());
+    if (unlicensed != null) return Error(unlicensed);
+
     final result = await _repository.recordSale(
       cart: params.cart,
       payments: params.payments,
@@ -73,6 +87,25 @@ class RecordSaleUseCase implements UseCase<RecordedSale, RecordSaleParams> {
       unawaited(_printing.printSale(data.id, change: params.change));
     }
     return result;
+  }
+
+  /// Why the license does not let it sell, or `null` when it does.
+  static AppError? _refusalFor(LicenseStatus status) {
+    final message = switch (status) {
+      LicenseNone() || LicenseExpired() => SalesStrings.licenseMissing,
+      LicenseClockBehind() => SalesStrings.licenseClockBehind,
+      LicenseUnreadable() => SalesStrings.licenseUnreadable,
+      LicenseNotRequired() ||
+      LicenseActive() ||
+      LicenseExpiring() ||
+      LicenseGrace() => null,
+    };
+    if (message == null) return null;
+    return AppError.business(
+      message: message,
+      code: 'BR-128',
+      context: _context,
+    );
   }
 
   AppError? _checkCart(Cart cart) {

@@ -340,6 +340,16 @@ abstract final class SalesStrings {
       'El código {barcode} está en más de un producto. Pídele al '
       'administrador que lo corrija.';
 
+  /// BR-128: no license, or one past its grace.
+  static const String licenseMissing =
+      'Falta una licencia vigente para vender. Cárgala en «Licencia», en el '
+      'menú de tu nombre.';
+  static const String licenseClockBehind =
+      'La fecha de la computadora está atrasada. Corrígela en Windows para '
+      'vender.';
+  static const String licenseUnreadable =
+      'No se pudo leer la licencia. Cierra el programa y vuelve a abrirlo.';
+
   // ------------------------------------------------------------- Datasource
 
   /// BR-20.
