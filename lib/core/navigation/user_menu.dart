@@ -12,7 +12,8 @@ import 'package:licoreria_system/core/navigation/leave_questions.dart';
 /// Who is at the counter, and "Cambiar usuario" — BR-111.
 ///
 /// Lives in `core/` because every screen's bar carries it, and features do not
-/// import each other. Every screen it lists is the administrator's (BR-113).
+/// import each other. Every screen it lists is the administrator's (BR-113),
+/// except "Licencia", which both roles open (BR-128).
 ///
 /// Signing out does not navigate: the router hears the current user change and
 /// takes the screen to the sign-in by itself.
@@ -79,6 +80,13 @@ class UserMenu extends StatelessWidget {
               title: Text(AppStrings.backup),
             ),
           ),
+        PopupMenuItem(
+          value: () => _open(context, '/license'),
+          child: const ListTile(
+            leading: Icon(Icons.vpn_key_outlined),
+            title: Text(AppStrings.license),
+          ),
+        ),
         if (currentUser.can(Permission.viewReports))
           PopupMenuItem(
             value: () => _open(context, '/reports'),

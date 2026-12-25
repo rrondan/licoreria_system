@@ -49,6 +49,7 @@ abstract final class AppStrings {
   static const String printerSettings = 'Impresora';
   static const String storeData = 'Datos de la tienda';
   static const String backup = 'Respaldo';
+  static const String license = 'Licencia';
   static const String reports = 'Reportes';
 
   static const String roleAdmin = 'Administrador';
