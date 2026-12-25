@@ -15,6 +15,9 @@ abstract final class LicensePeriod {
 
   static DateTime lastGraceDay(DateTime until) => addDays(until, gracePeriod);
 
+  static DateTime firstWarningDay(DateTime until) =>
+      addDays(until, -warningDays);
+
   /// [months] calendar months after [day]. A day that the month does not have
   /// becomes its last one.
   static DateTime addMonths(DateTime day, int months) {
