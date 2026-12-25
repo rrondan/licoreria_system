@@ -29,6 +29,10 @@ abstract final class TextLimits {
   /// rest is room for a store's own codes.
   static const int barcode = 32;
 
+  /// A license as pasted (BR-128): about 200 characters, with room for the
+  /// blanks of a message.
+  static const int license = 1000;
+
   /// The number of a supplier's document on a purchase: a series and a
   /// correlative, such as `F001-00012345`, with room to spare.
   static const int documentNumber = 20;

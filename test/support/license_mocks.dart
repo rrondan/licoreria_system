@@ -6,7 +6,9 @@ import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/features/license/data/datasources/license_file_data_source.dart';
 import 'package:licoreria_system/features/license/data/datasources/license_local_data_source.dart';
 import 'package:licoreria_system/features/license/domain/entities/stored_license.dart';
+import 'package:licoreria_system/features/license/domain/repositories/license_repository.dart';
 import 'package:licoreria_system/features/license/domain/repositories/pc_code_reader.dart';
+import 'package:licoreria_system/features/license/domain/usecases/load_license_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'license_fixtures.dart';
@@ -92,3 +94,7 @@ class FakeLicenseDatabase extends Fake implements LicenseLocalDataSource {
     return 300;
   }
 }
+
+class MockLicenseRepository extends Mock implements LicenseRepository {}
+
+class MockLoadLicenseUseCase extends Mock implements LoadLicenseUseCase {}
