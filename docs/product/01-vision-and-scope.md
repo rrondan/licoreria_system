@@ -95,7 +95,7 @@ If the system is correct but she goes back to the notebook, it failed.
 |---|---|
 | The printer might speak TSPL instead of ESC/POS | Verify with the self-test page before writing the printing layer |
 | Initial catalog loading could sink the project | It is its own roadmap phase, with a guided session |
-| She abandons the system if it is slow or gets in the way | Sales screen operable by keyboard alone; never block checkout |
+| She abandons the system if it is slow or gets in the way | Sales screen operable by keyboard alone; never block checkout, except without a license (BR-128) |
 | Data loss from disk failure | Automatic backup to a visible folder + copy to USB |
 | Schema migration with real data | Mandatory migration test and automatic prior backup |
 
