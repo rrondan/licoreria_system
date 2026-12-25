@@ -200,12 +200,13 @@ Genuinely finished, not merely created:
   the developer issues with `tool/license.dart`. "Licencia", in the user menu, shows the PC's code and loads it, for both
   roles. No schema change; one new package, `cryptography`. Written and tested; its decisions are in Decisions made. Still
   to do before the merge:
-  - The owner accepts ADR-0043, which is `Proposed`.
+  - ~~The owner accepts ADR-0043, which is `Proposed`.~~ **Closed 2026-12-25** — moved to Decisions made.
   - The QA cases of `docs/qa/store-license.md` have not been run in the app.
   - The screenshot `licencia.png` of `docs/manual/15-la-licencia.md`, taken in the app without `SEED`, with fictional data,
     a throwaway key and the code `TEST-TEST-TEST-TEST`, at 2049×1152. The chapter has no image until then: a link to a file
     that is not there stops `tool/build_manual.dart`. It goes after the steps of "Cargar una licencia".
-  - The owner checks the screen choices in `docs/specs/store-license.screens.md`.
+  - ~~The owner checks the screen choices in `docs/specs/store-license.screens.md`.~~ **Closed 2026-12-25** — moved to
+    Decisions made.
 - ~~**The screenshots of chapter 14 of the manual (`rrondan/issue-84`, 2026-12-21).**~~ **Closed 2026-12-21** — moved to
   Decisions made. Original text: "The chapter now explains "Pagos y horas", "Anuladas y salidas" and "Exportar a Excel",
   but `reportes-resumen.png` and `reportes-productos.png` are from before the four section pills and "Exportar CSV", and
@@ -1817,14 +1818,13 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 43, one is `Proposed` (ADR-0043, until the owner accepts it before
-the merge of issue #93), two are superseded (ADR-0008 by
+All design-phase decisions are recorded as ADRs. Of the 43, two are superseded (ADR-0008 by
 ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of its §5 superseded by ADR-0042. ADR-0037 and ADR-0038 were `Proposed` until PR
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042; 43 since
-2026-12-25, with ADR-0043. Modelling decisions worth revisiting before coding are listed at the end of `docs/domain/01-data-model.md`.
+2026-12-25, with ADR-0043, accepted that same day. Modelling decisions worth revisiting before coding are listed at the end of `docs/domain/01-data-model.md`.
 
 ### 2026-12-25 — The store license: what the owner decided before writing it
 
@@ -1855,7 +1855,14 @@ ADR-0043, no schema change). The app is not installed in any store yet.
 5. **A screen detail that the spec does not decide follows the closest screen of the app**, "Respaldo" first; with none,
    the builder chooses. The owner checks each one: they are in `docs/specs/store-license.screens.md`.
 
-The developer's public key is in the source since `4113cf3`. The private one is on the owner's PC, never here.
+**Closed on 2026-12-25, before the pull request:**
+
+- **ADR-0043 is `Accepted`.** The owner accepted it, which was its exit condition.
+- **The screen choices are accepted.** The owner accepted the ones in `docs/specs/store-license.screens.md`, so none is left
+  to check.
+
+The developer's public key is in the source since `4113cf3`. The private one is on the owner's PC, never here. The owner
+confirmed on 2026-12-25 that its folder has a second copy in a safe place.
 
 **Checks run on 2026-12-25**, on Windows, at `4113cf3`: `flutter analyze` with no issues; `flutter test`, 2902 passing across
 299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. Not run yet:

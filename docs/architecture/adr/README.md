@@ -61,7 +61,7 @@ it replaces a form pattern that had been copied from screen to screen without ev
 | 0040 | Run CI once per change, and not for changes to documents only | Accepted |
 | 0041 | Back up with `VACUUM INTO`, check each copy, and recognize the stick by its folder | Accepted |
 | 0042 | Save a packaging's active flag with the product form | Accepted |
-| 0043 | Sign a license per PC with Ed25519 | Proposed, until the owner accepts it before the merge |
+| 0043 | Sign a license per PC with Ed25519 | Accepted |
 
 \* ADR-0020 is accepted with a narrowed scope: its rule 5 (the business operations log) is specified
 in Phase 2, once there are real sales to observe. The rest is a Phase 0 deliverable. The condition is
@@ -78,8 +78,8 @@ merged. **0040** was accepted by the project owner on 2026-12-11, before its pul
 **0041** on 2026-12-13, with the plan of the backup.
 **0042** was accepted by the project owner on 2026-12-19, before the commits that answer the audit of its pull
 request (#46) were pushed.
-**0043** is `Proposed` since 2026-12-25, with its exit condition in its header: the project owner accepts it before
-the pull request of issue #93 is merged. No other ADR is `Proposed` today.
+**0043** was written as `Proposed` on 2026-12-25, until the project owner accepted it, which they did that same day,
+before the pull request of issue #93 was opened. No ADR is `Proposed` today.
 
 ## How to add an ADR
 

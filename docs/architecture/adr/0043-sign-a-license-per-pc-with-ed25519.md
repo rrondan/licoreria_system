@@ -1,8 +1,8 @@
 # ADR-0043: Sign a license per PC with Ed25519
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-25
-Exit condition: `Accepted` once the project owner accepts it, before the pull request of issue #93 is merged.
+Accepted: 2026-12-25, by the project owner, before the pull request of issue #93 was opened.
 
 > **Scope.** How a license is written, checked and kept, how a PC is told from another, and how a clock set back is
 > noticed. What the license allows each day, and what stops without it, is a business rule (BR-128).
