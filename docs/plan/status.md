@@ -195,6 +195,17 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- **The store license (`rrondan/issue-93`, 2026-12-25).** Issue [#93](https://github.com/rrondan/licoreria_system/issues/93),
+  spec `docs/specs/store-license.md`, BR-128. Selling, and money in a "Salida externa", need a license for the PC, which
+  the developer issues with `tool/license.dart`. "Licencia", in the user menu, shows the PC's code and loads it, for both
+  roles. No schema change; one new package, `cryptography`. Written and tested; its decisions are in Decisions made. Still
+  to do before the merge:
+  - The owner accepts ADR-0043, which is `Proposed`.
+  - The QA cases of `docs/qa/store-license.md` have not been run in the app.
+  - The screenshot `licencia.png` of `docs/manual/15-la-licencia.md`, taken in the app without `SEED`, with fictional data,
+    a throwaway key and the code `TEST-TEST-TEST-TEST`, at 2049×1152. The chapter has no image until then: a link to a file
+    that is not there stops `tool/build_manual.dart`. It goes after the steps of "Cargar una licencia".
+  - The owner checks the screen choices in `docs/specs/store-license.screens.md`.
 - ~~**The screenshots of chapter 14 of the manual (`rrondan/issue-84`, 2026-12-21).**~~ **Closed 2026-12-21** — moved to
   Decisions made. Original text: "The chapter now explains "Pagos y horas", "Anuladas y salidas" and "Exportar a Excel",
   but `reportes-resumen.png` and `reportes-productos.png` are from before the four section pills and "Exportar CSV", and
@@ -1515,6 +1526,10 @@ Written 2026-12-16, when Phase 4 started. The order follows `docs/plan/roadmap.m
 
 ## Next concrete step
 
+**After the merge of the store license ([#93](https://github.com/rrondan/licoreria_system/issues/93)), and before the first
+installation ([#52](https://github.com/rrondan/licoreria_system/issues/52)): the owner rehearses it** with the installer of `main` and the real key, following "The rehearsal with the real installer" in
+`docs/qa/store-license.md`. Written 2026-12-25. What is left before that merge is in "What is half-finished".
+
 **Since 2026-12-19 the pending work that is ready to be taken is in the repository's
 [issues](https://github.com/rrondan/licoreria_system/issues)**, see Decisions made: the restocking panel ([#50](https://github.com/rrondan/licoreria_system/issues/50)),
 the timed QA case with the scanner ([#51](https://github.com/rrondan/licoreria_system/issues/51)) and the checks at the store ([#52](https://github.com/rrondan/licoreria_system/issues/52)).
@@ -1802,13 +1817,49 @@ because something around it was rewritten, and the convention in `CLAUDE.md` now
 
 ## Decisions made
 
-All design-phase decisions are recorded as ADRs. Of the 42, two are superseded (ADR-0008 by
+All design-phase decisions are recorded as ADRs. Of the 43, one is `Proposed` (ADR-0043, until the owner accepts it before
+the merge of issue #93), two are superseded (ADR-0008 by
 ADR-0023, ADR-0032 by ADR-0035) and the rest are `Accepted`; ADR-0010 stays accepted with its
 palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of its §5 superseded by ADR-0042. ADR-0037 and ADR-0038 were `Proposed` until PR
 #3 was approved and merged on 2026-12-09, and ADR-0039 until PR #6 was merged on 2026-12-10. The count was updated 2026-12-13; it had said 33, then
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
-took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042. Modelling decisions worth revisiting
-before coding are listed at the end of `docs/domain/01-data-model.md`.
+took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042; 43 since
+2026-12-25, with ADR-0043. Modelling decisions worth revisiting before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-25 — The store license: what the owner decided before writing it
+
+On `rrondan/issue-93` (issue [#93](https://github.com/rrondan/licoreria_system/issues/93), spec store-license, BR-128,
+ADR-0043, no schema change). The app is not installed in any store yet.
+
+**Decided by the owner on 2026-12-23:**
+
+1. **A license covers one PC until a date**: first a trial of 3 months, then a year each time.
+2. **The trial does not start by itself**: a new installation has no license.
+3. **It warns from 15 days before**, and after the last day there are 7 days of grace with everything working.
+4. **With no license two things stop**: selling, and money in a "Salida externa". Nothing else.
+5. **Renewing early loses no days**: the year is added to the old date.
+6. **The vision's "never prevent a sale" gets this one exception**, with its rule and its ADR.
+7. **Someone who builds the app from its source can remove the check**, and that is accepted.
+
+**Decided by the owner on 2026-12-25:**
+
+1. **Windows' `MachineGuid` identifies the PC.** It is always there and simple to read, and some cheap PCs have the
+   motherboard's identifier empty or repeated. After Windows is reinstalled, the developer issues a license for the new
+   code with the same last day.
+2. **A clock that is behind stops the sale until the date is corrected**, and says so. She corrects it herself, and those
+   sales would have gone to the wrong day. What this does not prevent is accepted, and is in ADR-0043.
+3. **Both roles may load a license.** Only one signed by the developer is accepted, so it does no harm, and the store is
+   not stuck while the administrator is away.
+4. **A late renewal counts from the old date during the 7 days of grace**, because they were used, and from the day it is
+   issued after them, because days without selling are not part of the year.
+5. **A screen detail that the spec does not decide follows the closest screen of the app**, "Respaldo" first; with none,
+   the builder chooses. The owner checks each one: they are in `docs/specs/store-license.screens.md`.
+
+The developer's public key is in the source since `4113cf3`. The private one is on the owner's PC, never here.
+
+**Checks run on 2026-12-25**, on Windows, at `4113cf3`: `flutter analyze` with no issues; `flutter test`, 2902 passing across
+299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. Not run yet:
+the QA cases in the app, `installer/test.ps1` and the two workflows, which run on the pull request.
 
 ### 2026-12-23 — The gaps in chapters 05 and 07, and BR-114 names the category
 
