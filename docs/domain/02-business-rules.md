@@ -86,7 +86,8 @@ on per line when the customer wants it cold.
 ## 4. Sale
 
 **BR-20 — Every sale belongs to an open cash session.**
-No open session, no selling. The app blocks it and offers to open the session.
+No open session, no selling. The app blocks it and offers to open the session. Selling
+also needs a license for this PC (BR-128).
 
 **BR-21 — The sale is persisted before printing.**
 Validate → transaction (sale + lines + payments + stock movements + cash movement + outbox) →
@@ -388,6 +389,8 @@ Decided by the project owner on 2026-12-17 (spec stock-adjustments):
   with the stock movement in one transaction: both are recorded or neither is.
 - **It needs the open session of today's business day** (BR-20, BR-76). Without one, the whole exit is
   refused and nothing is written. With nothing paid, no exit needs a session.
+- **It also needs a license for this PC** (BR-128), and is refused in the same way without one. With
+  nothing paid, no exit needs it.
 
 **BR-64 — Reorder level alert.**
 An active product with `current_stock <= reorder_level` appears in the restocking panel.
@@ -714,8 +717,8 @@ the data.
 review.**
 Decided by the shopkeeper on 2026-12-09. BR-93 still applies to the assistant: an unknown barcode
 opens quick add, and the assistant fills in the name, the category and the price, so the sale is
-never held up (vision: the system never prevents a sale). If no category fits, they choose the
-closest one. The category was approved by the owner on 2026-12-23: quick add starts with none chosen
+never held up (vision: the system never prevents a sale; its one exception is BR-128). If no category
+fits, they choose the closest one. The category was approved by the owner on 2026-12-23: quick add starts with none chosen
 and does not save without one. *Until then this rule named the name and the price only.*
 - The product is marked **pending review**.
 - The administrator sees the pending products and confirms or corrects them.
@@ -927,6 +930,30 @@ with no rule of its own.
   Purchases recorded before keep no supplier.
 - **A supplier is not deleted or deactivated yet.** A misspelled one is corrected with "Editar". The
   table has no `is_active`, and no rule says what a deleted supplier's purchases show.
+
+---
+
+## 18. License
+
+Decided by the project owner on 2026-12-23 (issue #93) and 2026-12-25 (spec store-license). How it is
+signed, kept and checked is ADR-0043.
+
+**BR-128 — Selling needs a license for this PC.**
+The developer issues it. It names one PC and the last day it covers, and the app checks its signature with
+no internet. It is the one exception to "the system must never prevent a sale" (vision), accepted by the
+project owner on 2026-12-23.
+- **Days are business days** (BR-10), so a license never ends in the middle of a night of sales.
+- The app warns from 15 days before the last day. After it there are **7 days of grace** with everything
+  working.
+- **With no license, or after the grace, two things are refused**: recording a sale, whatever it is paid
+  with, and money taken in a "Salida externa" (BR-63). Everything else works, taking a tab payment included.
+- A new installation has no license, and no trial starts by itself.
+- **Both roles may load a license.** The one issued last is the one that counts: an earlier one never
+  replaces it.
+- **Renewing adds a year to the old date**, also during the grace. After the grace, the year counts from the
+  day the new license is issued.
+- **A clock set back does not make it last longer**: on a day that the app already left behind, it does not
+  sell until the clock is right.
 
 ---
 

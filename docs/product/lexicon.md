@@ -196,7 +196,13 @@ how they land in the code without losing anything.
 | Parámetros | Parameters | `Parameter` |
 | Respaldo, copia | Backup | `backup` |
 | Memoria USB | USB stick | `UsbDrive` |
+| Licencia | License | `License` |
+| Código de la computadora | PC code | `pcCode` |
+| Días de gracia | Grace period | `gracePeriod` |
 | Sembrado / seeds | Seed | `seed` |
+
+> `Licencia` is the one of this PC (BR-128). The municipal *licencia de funcionamiento* is another thing,
+> and is not modelled.
 
 ## 10b. Prose terms
 

@@ -43,6 +43,13 @@ scan replaces the code instead.
 Minimum fields: name, category, unit price. Everything else is completed later. On save, the
 product goes into the cart and the sale continues.
 
+### Variant: no license
+
+With no license for this PC, or after its grace, step 6 does not open the checkout and the line under
+"Cobrar" says why (BR-128). The cart can still be built, and is not lost: "Ver licencia", in the notice
+across the top, opens "Licencia", and loading one turns "Cobrar" on. If the license stops selling with
+the checkout already open, step 8 is refused there and nothing is recorded.
+
 ### Variant: switching user, or closing the program, in the middle of a sale
 
 "Cambiar usuario" and closing the program ask before discarding a cart with products. "Volver" goes back to the sale
@@ -292,7 +299,9 @@ Administrator only (BR-110), one active product at a time.
 4. Write the "Motivo", required for the three (BR-62).
 5. Only for "Salida externa", type what was "Cobrado en efectivo", or leave it empty if nothing was
    paid (BR-63). An amount needs the open session of today's business day (BR-20, BR-76). Without
-   one the whole exit is refused, and the dialog stays open with what she typed.
+   one the whole exit is refused, and the dialog stays open with what she typed. An amount also needs
+   a license for this PC, and is refused in the same way without one (BR-128); with it empty, the exit
+   is recorded.
 6. Save. In a single transaction (BR-60, ADR-0024):
    - The stock goes out with a movement of the chosen type, which keeps the reason and the product's
      average cost of that moment. The average cost does not change (BR-61).
@@ -347,7 +356,10 @@ registers and edits them: name, phone, note, whether they may take a tab and its
    optionally, the receipt footer (BR-121). Then the administrator, and the recovery code (BR-116).
 2. Printer selection from those installed in Windows.
 3. Printing a test receipt.
-4. Backup: nothing to configure. The folder is always `Documentos\LicoreriaSystem\backups`.
+4. License: "Licencia", in the user menu, shows the PC's code to send to the developer, and takes the
+   license they answer with (BR-128). It comes after the printer because a new installation has none,
+   and cannot sell without it.
+5. Backup: nothing to configure. The folder is always `Documentos\LicoreriaSystem\backups`.
 
 These values are **never versioned in git**. They live only in the local database.
 
@@ -364,6 +376,8 @@ an app preference of this PC, in `shared_preferences` (CLAUDE.md, prohibition 6 
 decided by the developer on 2026-12-11. Until one is chosen, every receipt waits in the queue
 (BR-90).
 
-Step 4 exists since 2026-12-13. The copies on the PC start by themselves (BR-123). What is left for her is to
-connect a USB stick and take "Copiar a USB" once, in "Respaldo"; after that the stick is recognized (BR-124).
+Step 4 exists since 2026-12-25. Both roles may load a license, and no trial starts by itself.
+
+Step 5 exists since 2026-12-13; it was step 4 until 2026-12-25. The copies on the PC start by themselves
+(BR-123). What is left for her is to connect a USB stick and take "Copiar a USB" once, in "Respaldo"; after that the stick is recognized (BR-124).
 If she does not, the dark bar reminds her after a week (BR-125).
