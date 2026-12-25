@@ -158,6 +158,15 @@ fvm flutter run -d macos --dart-define=SEED=demo     # secondary, must keep comp
 The `SEED=demo` flag loads a fictional catalog that exercises every edge case in the domain.
 See [`docs/domain/03-test-data.md`](docs/domain/03-test-data.md).
 
+Without `SEED`, selling needs a license for the PC (BR-128). To try that, make a throwaway pair of
+keys with `fvm dart run tool/license.dart keys --dir <a folder outside the repository>`, and give the
+app a code and the public key when it is compiled. A release build ignores both:
+
+| Value | What it replaces |
+|---|---|
+| `--dart-define=LICENSE_PC_CODE=TEST-TEST-TEST-TEST` | The code of this PC |
+| `--dart-define=LICENSE_PUBLIC_KEY=<Base64>` | The developer's public keys |
+
 ## Privacy
 
 This repository contains no real business data. Trade name, RUC, address, phone, prices and
