@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:injectable/injectable.dart';
 import 'package:licoreria_system/core/license/license_build.dart';
+import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/features/license/data/datasources/fixed_pc_code_data_source.dart';
 import 'package:licoreria_system/features/license/data/datasources/license_file_data_source.dart';
 import 'package:licoreria_system/features/license/data/datasources/windows_pc_code_data_source.dart';
+import 'package:licoreria_system/features/license/domain/repositories/license_repository.dart';
 import 'package:licoreria_system/features/license/domain/repositories/pc_code_reader.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -24,4 +26,8 @@ abstract class LicenseModule {
     null when Platform.isWindows => const WindowsPcCodeDataSource(),
     null => const FixedPcCodeDataSource(),
   };
+
+  /// The one instance, as sales and catalog see it.
+  @lazySingleton
+  Licensing licensing(LicenseRepository licenses) => licenses;
 }
