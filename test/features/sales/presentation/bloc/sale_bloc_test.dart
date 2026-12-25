@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -14,17 +15,20 @@ import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usec
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/license_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 
 void main() {
   late MockSalesRepository repository;
   late MockRecordSaleUseCase recordSale;
+  late FakeLicensing licensing;
 
   final catalog = [pilsenBottle(), pilsenCrate(), rum()];
   final ready = SaleReady(
     catalog: catalog,
     sellingStatus: const SellingStatus.open(),
+    license: LicenseStatus.active(until: DateTime(2030)),
   );
   const recorded = RecordedSale(
     id: 'sale-1',
@@ -43,9 +47,10 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     recordSale = MockRecordSaleUseCase();
+    licensing = FakeLicensing();
   });
 
-  SaleBloc build() => SaleBloc(repository, recordSale);
+  SaleBloc build() => SaleBloc(repository, recordSale, licensing);
 
   group('started', () {
     blocTest<SaleBloc, SaleState>(
@@ -72,6 +77,76 @@ void main() {
       },
       act: (bloc) => bloc.add(const SaleEvent.started()),
       expect: () => [const SaleState.failed(SalesStrings.loadFailed)],
+    );
+  });
+
+  group('BR-128: the license', () {
+    test('checkout needs one that sells, and none is known at first', () {
+      final cart = ready.copyWith(cart: cartOf([(rum(), 1)]));
+      final until = DateTime(2027, 3, 26);
+      final today = DateTime(2027, 4, 20);
+
+      for (final (license, isOn) in [
+        (null, false),
+        (const LicenseStatus.none(), false),
+        (const LicenseStatus.unreadable(), false),
+        (LicenseStatus.clockBehind(now: today), false),
+        (LicenseStatus.expired(until: until, now: today), false),
+        (const LicenseStatus.notRequired(), true),
+        (LicenseStatus.active(until: until), true),
+        (LicenseStatus.expiring(until: until, isLastDay: true), true),
+        (LicenseStatus.grace(until: until), true),
+      ]) {
+        expect(
+          cart.copyWith(license: license).canCheckout,
+          isOn,
+          reason: '$license',
+        );
+      }
+    });
+
+    blocTest<SaleBloc, SaleState>(
+      'one that arrives before the catalog is kept until it does',
+      build: build,
+      setUp: () {
+        when(repository.watchSellablePackagings).thenAnswer(
+          (_) => Stream.fromFuture(
+            Future.delayed(const Duration(milliseconds: 20), () => catalog),
+          ),
+        );
+        when(repository.watchSellingStatus)
+            .thenAnswer((_) => const Stream.empty());
+      },
+      act: (bloc) => bloc.add(const SaleEvent.started()),
+      wait: const Duration(milliseconds: 60),
+      expect: () => [ready.copyWith(sellingStatus: null)],
+    );
+
+    blocTest<SaleBloc, SaleState>(
+      'one loaded meanwhile turns checkout on, and the cart stays',
+      build: build,
+      setUp: () {
+        licensing.status = const LicenseStatus.none();
+        when(repository.watchSellablePackagings)
+            .thenAnswer((_) => Stream.value(catalog));
+        when(repository.watchSellingStatus)
+            .thenAnswer((_) => Stream.value(const SellingStatus.open()));
+      },
+      act: (bloc) async {
+        bloc.add(const SaleEvent.started());
+        await pumpEventQueue();
+        bloc.add(
+          const SaleEvent.barcodeEntered(barcode: '7751234000011', quantity: 1),
+        );
+        await pumpEventQueue();
+        expect((bloc.state as SaleReady).canCheckout, isFalse);
+        licensing.status = LicenseStatus.active(until: DateTime(2030));
+      },
+      verify: (bloc) {
+        final state = bloc.state as SaleReady;
+        expect(state.canCheckout, isTrue);
+        expect(state.cart.lines, hasLength(1));
+      },
     );
   });
 

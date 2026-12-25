@@ -8,6 +8,7 @@ import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
+import 'package:licoreria_system/features/sales/presentation/forms/license_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/atoms.dart';
 import 'package:licoreria_system/features/sales/presentation/widgets/molecules.dart';
@@ -146,6 +147,10 @@ class _Checkout extends StatelessWidget {
     if (state.unavailableLines.isNotEmpty) {
       return SalesStrings.reasonUnavailable;
     }
+    final license = state.license;
+    // Not known yet: it lasts a moment.
+    if (license == null) return null;
+    if (LicenseLabels.reason(license) case final reason?) return reason;
     return switch (state.sellingStatus) {
       SellingNoOpenSession() => SalesStrings.reasonNoSession,
       SellingEarlierDaySession(:final businessDay, :final daysBehind) =>

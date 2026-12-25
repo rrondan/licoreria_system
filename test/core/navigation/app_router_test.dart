@@ -17,6 +17,7 @@ import 'package:licoreria_system/core/design_system/widgets/choice_button.dart';
 import 'package:licoreria_system/core/design_system/widgets/filter_pill.dart';
 import 'package:licoreria_system/core/di/injection.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
 import 'package:licoreria_system/core/navigation/app_router.dart';
 import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/needs_administrator_screen.dart';
@@ -367,6 +368,7 @@ void _purchaseTests() {
     late GoRouter router;
     late _CatalogInMemory catalog;
     late MockRecordSaleUseCase recordSale;
+    late FakeLicensing licensing;
 
     setUpAll(
       () => registerFallbackValue(
@@ -390,11 +392,11 @@ void _purchaseTests() {
       final users = MockUsersRepository();
       when(users.watchUsers).thenAnswer((_) => Stream.value([buildUser()]));
 
+      licensing = FakeLicensing();
       final licenses = MockLicenseRepository();
       when(licenses.readPcCode)
           .thenAnswer((_) async => const Success(testPcCode));
-      when(licenses.watchStatus)
-          .thenAnswer((_) => FakeLicensing().watchStatus());
+      when(licenses.watchStatus).thenAnswer((_) => licensing.watchStatus());
 
       final sales = MockSalesRepository();
       when(sales.watchSellablePackagings)
@@ -477,7 +479,7 @@ void _purchaseTests() {
             SetProductActiveUseCase(repository, currentUser),
           ),
         )
-        ..registerFactory(() => SaleBloc(sales, recordSale))
+        ..registerFactory(() => SaleBloc(sales, recordSale, licensing))
         ..registerFactory(() => LicenseBloc(licenses, MockLoadLicenseUseCase()))
         ..registerFactory<BackupBloc>(() => backup)
         ..registerFactory<PrintQueueBloc>(() => prints)
@@ -1085,6 +1087,45 @@ void _purchaseTests() {
       expect(find.byType(LicensePage), findsNothing);
       expect(router.routeInformationProvider.value.uri.path, '/');
     });
+
+    testWidgets('BR-128: "Ver licencia" opens it from the sale, after asking '
+        'for a product edited, and the cart stays', (tester) async {
+      // Arrange — no license, a sale half built and a product edited.
+      licensing.status = const LicenseStatus.none();
+      currentUser.signIn(buildUser());
+      await openPurchases(tester);
+      router.go('/products/prod-1/edit');
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, CatalogStrings.nameLabel),
+        'Otro nombre',
+      );
+      await tap(tester, find.text(AppStrings.tabSale));
+      await tester.enterText(
+        find.widgetWithText(TextField, SalesStrings.searchHint),
+        '7751234000011',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      // Act
+      await click(tester, find.text(SalesStrings.seeLicense));
+      await click(tester, find.text(CatalogStrings.leaveProductFormBack));
+
+      // Assert — still in the sale, and the next scan lands there.
+      expect(find.byType(LicensePage), findsNothing);
+      expect(saleFieldHasFocus(tester), isTrue);
+
+      // Act
+      await click(tester, find.text(SalesStrings.seeLicense));
+      await click(tester, find.text(CatalogStrings.leaveProductFormConfirm));
+
+      // Assert
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(saleFieldHasFocus(tester), isFalse);
+      await tap(tester, find.text(AppStrings.tabSale));
+      expect(find.text('Ron Cartavio 750ml'), findsOneWidget);
+    }, variant: onWindows);
 
     testWidgets('D47: "Licencia" asks before it drops a product edited, and '
         '"Volver" keeps it', (tester) async {

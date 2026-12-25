@@ -12,6 +12,10 @@ sealed class SaleState with _$SaleState {
     /// `null` until the session has been read once.
     SellingStatus? sellingStatus,
 
+    /// `null` until it has been worked out once. **Not a case of
+    /// [sellingStatus]**, which also says whether a tab can be paid (BR-128).
+    LicenseStatus? license,
+
     /// `null` until it has been read: checkout then suggests no number.
     BoletaBook? boletaBook,
 
@@ -64,6 +68,7 @@ extension SaleReadyView on SaleReady {
   bool get canCheckout =>
       !cart.isEmpty &&
       sellingStatus is SellingOpen &&
+      (license?.sells ?? false) &&
       !isSaving &&
       unavailableLines.isEmpty;
 

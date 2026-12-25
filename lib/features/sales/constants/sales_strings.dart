@@ -151,6 +151,13 @@ abstract final class SalesStrings {
   static const String reasonEmpty = 'Agrega un producto para cobrar.';
   static const String reasonNoSession =
       'Abre la caja para cobrar. El carrito no se pierde.';
+
+  /// BR-128.
+  static const String reasonNoLicense = 'Carga la licencia para cobrar.';
+  static const String reasonClockBehind =
+      'Corrige la fecha de la computadora para cobrar.';
+  static const String reasonLicenseUnreadable = 'No se pudo leer la licencia.';
+
   static const String reasonUnavailable =
       'Quita lo que ya no se vende para cobrar.';
 
@@ -171,6 +178,31 @@ abstract final class SalesStrings {
 
   /// `{amount}`: what went on the tab.
   static const String lastOnTab = 'Fiado: {amount}';
+
+  // --------------------------------------------------------- License banner
+  // BR-128. `{day}`: the last day covered, the last day of the grace, or the
+  // date Windows shows.
+
+  static const String noLicenseLead = 'Esta computadora no tiene licencia.';
+  static const String noLicenseRest =
+      ' Puedes armar la venta, pero para cobrar hay que cargar una.';
+  static const String licenseExpiringLead = 'La licencia vence el {day}.';
+  static const String licenseExpiringRest =
+      ' Pide la renovación. No pierdes los días que quedan.';
+  static const String licenseLastDayLead = 'La licencia vence hoy.';
+  static const String licenseLastDayRest =
+      ' Pide la renovación. Puedes vender hasta el {day}.';
+  static const String licenseEndedLead = 'La licencia venció el {day}.';
+  static const String licenseGraceRest =
+      ' Puedes vender hasta el {day}. Pide la renovación.';
+  static const String licenseExpiredRest =
+      ' Para cobrar hay que cargar una nueva.';
+  static const String clockBehindLead =
+      'La fecha de esta computadora está atrasada: dice {day}.';
+  static const String clockBehindRest = ' Corrígela en Windows para cobrar.';
+  static const String licenseUnreadableRest =
+      ' Cierra el programa y vuelve a abrirlo.';
+  static const String seeLicense = 'Ver licencia';
 
   // --------------------------------------------------------- Session banner
 

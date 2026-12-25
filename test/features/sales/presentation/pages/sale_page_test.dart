@@ -10,6 +10,8 @@ import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/constants/boleta_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
+import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -26,6 +28,7 @@ import 'package:licoreria_system/features/sales/presentation/widgets/widgets.dar
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/boleta_fixtures.dart';
+import '../../../../support/license_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
 import '../../../../support/widget_host.dart';
@@ -36,6 +39,7 @@ void main() {
   late MockSalesRepository repository;
   late MockRecordSaleUseCase recordSale;
   late SaleBloc bloc;
+  late FakeLicensing licensing;
 
   const recorded = RecordedSale(
     id: 'sale-1',
@@ -53,6 +57,7 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     recordSale = MockRecordSaleUseCase();
+    licensing = FakeLicensing();
     when(() => recordSale(any()))
         .thenAnswer((_) async => const Success(recorded));
   });
@@ -61,6 +66,7 @@ void main() {
     WidgetTester tester, {
     SellingStatus status = const SellingStatus.open(),
     int rumStock = 12,
+    Licensing? license,
     Stream<List<SellablePackaging>>? catalog,
   }) async {
     when(repository.watchSellablePackagings).thenAnswer(
@@ -73,7 +79,8 @@ void main() {
           ]),
     );
     when(repository.watchSellingStatus).thenAnswer((_) => Stream.value(status));
-    bloc = SaleBloc(repository, recordSale)..add(const SaleEvent.started());
+    bloc = SaleBloc(repository, recordSale, license ?? licensing)
+      ..add(const SaleEvent.started());
     addTearDown(bloc.close);
     await pumpHosted(
       tester,
@@ -508,6 +515,200 @@ void main() {
       findsOneWidget,
     );
     expect(state().canCheckout, isFalse);
+  });
+
+  group('BR-128: the license', () {
+    final until = DateTime(2027, 3, 26);
+    final today = DateTime(2027, 4, 20);
+    const loadIt = 'Carga la licencia para cobrar.';
+
+    /// The notice, whole, and what is under Cobrar with a line in the cart.
+    final notices = [
+      (
+        status: const LicenseStatus.none(),
+        text:
+            'Esta computadora no tiene licencia. Puedes armar la venta, pero '
+            'para cobrar hay que cargar una.',
+        reason: loadIt,
+      ),
+      (
+        status: LicenseStatus.expiring(until: until, isLastDay: false),
+        text:
+            'La licencia vence el 26/03/2027. Pide la renovación. No pierdes '
+            'los días que quedan.',
+        reason: SalesStrings.checkoutOrEnter,
+      ),
+      (
+        status: LicenseStatus.expiring(until: until, isLastDay: true),
+        text:
+            'La licencia vence hoy. Pide la renovación. Puedes vender hasta '
+            'el 02/04/2027.',
+        reason: SalesStrings.checkoutOrEnter,
+      ),
+      (
+        status: LicenseStatus.grace(until: until),
+        text:
+            'La licencia venció el 26/03/2027. Puedes vender hasta el '
+            '02/04/2027. Pide la renovación.',
+        reason: SalesStrings.checkoutOrEnter,
+      ),
+      (
+        status: LicenseStatus.expired(until: until, now: today),
+        text:
+            'La licencia venció el 26/03/2027. Para cobrar hay que cargar una '
+            'nueva.',
+        reason: loadIt,
+      ),
+      (
+        status: LicenseStatus.clockBehind(now: today),
+        text:
+            'La fecha de esta computadora está atrasada: dice 20/04/2027. '
+            'Corrígela en Windows para cobrar.',
+        reason: 'Corrige la fecha de la computadora para cobrar.',
+      ),
+      (
+        status: const LicenseStatus.unreadable(),
+        text:
+            'No se pudo leer la licencia. Cierra el programa y vuelve a '
+            'abrirlo.',
+        reason: 'No se pudo leer la licencia.',
+      ),
+    ];
+
+    for (final (:status, :text, :reason) in notices) {
+      testWidgets('the notice of $status, and what is under Cobrar', (
+        tester,
+      ) async {
+        licensing.status = status;
+        await pumpPage(tester);
+        await scan(tester, '7751234000011');
+
+        final banner = tester.widget<SaleBanner>(find.byType(SaleBanner));
+        expect(banner.lead + banner.rest, text);
+        expect(banner.actionLabel, 'Ver licencia');
+        expect(banner.isError, !status.sells);
+        expect(find.text(reason), findsOneWidget);
+
+        // The button, F12 and Enter.
+        final opens = status.sells ? findsOneWidget : findsNothing;
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, SalesStrings.checkout),
+              )
+              .enabled,
+          status.sells,
+        );
+        await press(tester, LogicalKeyboardKey.f12);
+        expect(find.byType(Dialog), opens);
+        if (status.sells) await press(tester, LogicalKeyboardKey.escape);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), opens);
+        expect(state().cart.lines, hasLength(1));
+      });
+    }
+
+    testWidgets('one that is active, or not needed, says nothing', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      expect(find.byType(SaleBanner), findsNothing);
+
+      licensing.status = const LicenseStatus.notRequired();
+      await tester.pumpAndSettle();
+      expect(find.byType(SaleBanner), findsNothing);
+    });
+
+    testWidgets('until it is known, Cobrar is off with no notice', (
+      tester,
+    ) async {
+      final unknown = MockLicenseRepository();
+      when(unknown.watchStatus).thenAnswer((_) => const Stream.empty());
+      await pumpPage(tester, license: unknown);
+      await scan(tester, '7751234000011');
+
+      await press(tester, LogicalKeyboardKey.f12);
+
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SaleBanner), findsNothing);
+      expect(find.text(SalesStrings.checkoutOrEnter), findsOneWidget);
+    });
+
+    testWidgets('its notice goes above the one of the cash session, and its '
+        'reason first; an empty cart, and a line no longer sold, go '
+        'before', (tester) async {
+      // Arrange
+      final catalog = StreamController<List<SellablePackaging>>();
+      addTearDown(catalog.close);
+      licensing.status = const LicenseStatus.none();
+      catalog.add([rum()]);
+      await pumpPage(
+        tester,
+        status: const SellingStatus.noOpenSession(),
+        catalog: catalog.stream,
+      );
+
+      // Assert
+      expect(
+        tester
+            .widgetList<SaleBanner>(find.byType(SaleBanner))
+            .map((banner) => banner.lead),
+        ['Esta computadora no tiene licencia.', SalesStrings.noOpenSessionLead],
+      );
+      expect(find.text(SalesStrings.reasonEmpty), findsOneWidget);
+      await scan(tester, '7751234000011');
+      expect(find.text(loadIt), findsOneWidget);
+      catalog.add([pilsenBottle()]);
+      await tester.pumpAndSettle();
+      expect(find.text(SalesStrings.reasonUnavailable), findsOneWidget);
+    });
+
+    testWidgets('a clock corrected turns Cobrar on, with the cart as it '
+        'was', (tester) async {
+      licensing.status = LicenseStatus.clockBehind(now: today);
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+
+      licensing.status = LicenseStatus.active(until: until);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.f12);
+
+      expect(find.byType(SaleBanner), findsNothing);
+      expect(find.byType(Dialog), findsOneWidget);
+    });
+
+    testWidgets('a grace that ends with the checkout open is refused in the '
+        'dialog, and the cart stays', (tester) async {
+      when(() => recordSale(any())).thenAnswer((_) async {
+        licensing.status = LicenseStatus.expired(until: until, now: today);
+        return const Error(
+          AppError.business(
+            message: SalesStrings.licenseMissing,
+            code: 'BR-128',
+            context: null,
+          ),
+        );
+      });
+      licensing.status = LicenseStatus.grace(until: until);
+      await pumpPage(tester);
+      await scan(tester, '7751234000011');
+
+      await press(tester, LogicalKeyboardKey.f12);
+      await tester.enterText(find.byType(TextFormField), '50');
+      await press(tester, LogicalKeyboardKey.enter);
+
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text(SalesStrings.licenseMissing),
+        ),
+        findsOneWidget,
+      );
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(state().cart.lines, hasLength(1));
+      expect(find.text(loadIt), findsOneWidget);
+    });
   });
 
   testWidgets('F3: the quantity dialog sets the selected line', (tester) async {
