@@ -25,7 +25,7 @@ El mensaje «Caja abierta.» y, en la barra de arriba, «Caja abierta · hoy».
 
 ### Qué no se puede deshacer
 
-- El monto inicial no se cambia después. Si escribiste de menos, registra la diferencia como [ingreso](#registrar-un-retiro-o-un-ingreso). Si escribiste de más, como retiro. En el «Motivo», explica que corriges el monto inicial.
+- El monto inicial no se cambia después. Si escribiste de menos, registra la diferencia como [ingreso](#registrar-un-retiro-o-un-ingreso). Si escribiste de más, como retiro. En el «Motivo», explica que corriges el monto inicial. Hazlo solo mientras esa caja siga abierta y la barra de arriba diga «Caja abierta · hoy»: después ya no se corrige, como explica [Registrar un retiro o un ingreso](#registrar-un-retiro-o-un-ingreso).
 
 ## Registrar un retiro o un ingreso
 
@@ -52,6 +52,7 @@ El mensaje «Movimiento registrado.». En «Movimientos» sale una fila con la h
 ### Qué no se puede deshacer
 
 - Un retiro o un ingreso registrado no se puede borrar ni cambiar. Si te equivocaste, registra el contrario por el mismo monto y explica en el «Motivo» qué corriges.
+- Un monto mal escrito, también el inicial, se corrige solo mientras esa caja siga abierta y la barra de arriba diga «Caja abierta · hoy». Si ya se cerró, no lo corrijas en la caja siguiente: la diferencia ya quedó en ese cierre, y la caja siguiente saldría con una diferencia falsa. Si sigue abierta pero es de un día anterior, tampoco se corrige: ciérrala y explica la diferencia en «Nota (opcional)».
 
 ## Cerrar la caja
 
