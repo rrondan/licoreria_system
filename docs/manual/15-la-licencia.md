@@ -1,6 +1,6 @@
 # La licencia
 
-La licencia permite vender en una computadora hasta una fecha. Te la da quien instaló el programa, y se carga sin internet. Sin ella no se puede cobrar una venta; todo lo demás sigue funcionando.
+La licencia permite vender en una computadora hasta una fecha. Te la da quien instaló el programa, y se carga sin internet. Sin ella no se puede cobrar una venta ni anotar lo cobrado en una «Salida externa»; todo lo demás sigue funcionando.
 
 > **No esperes al último día.** El programa avisa desde 15 días antes. Si cargas la renovación antes de que venza, no pierdes los días que quedan.
 

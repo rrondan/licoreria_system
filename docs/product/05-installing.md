@@ -109,7 +109,13 @@ If the PC's date is ahead, the app may say that the license expired, with the da
 ### The private key is lost, or someone copied it
 
 Create a new pair in another folder, and copy `issued.csv` to it if you still have it, because renewals are counted from
-it. Then:
+it.
+
+**From then on, every `issue` needs `--dir <new folder>`.** Without it, the tool reads `licoreria-licencias`. If the old
+key is still there, it signs with it and gives no warning, and an app that carries only the new public key refuses that
+license. To go without `--dir`, give the old folder another name, and the new one the name `licoreria-licencias`.
+
+Then:
 
 | What happened | The next version of the app carries | The stores |
 |---|---|---|
