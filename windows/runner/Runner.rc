@@ -91,7 +91,8 @@ BEGIN
         BEGIN
             // CompanyName and ProductName are also the folder of the app's
             // preferences, %APPDATA%\LicoreriaSystem\LicoreriaSystem: changing
-            // them forgets the chosen printer on every PC that updates.
+            // them forgets the chosen printer on every PC that updates, and
+            // loses its license, without which it cannot sell.
             VALUE "CompanyName", "LicoreriaSystem" "\0"
             VALUE "FileDescription", "Licorería" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"

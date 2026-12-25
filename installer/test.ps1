@@ -13,9 +13,13 @@ $name = "Licorer$([char]0xED)a"
 $app = "$env:LOCALAPPDATA\Programs\LicoreriaSystem"
 $exe = "$app\licoreria_system.exe"
 $data = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'LicoreriaSystem'
-# Where the chosen printer is kept (ADR-0021). The names in Runner.rc are this
-# folder: if they change, an update forgets it.
+# Where the chosen printer (ADR-0021) and the license (BR-128) are kept. The
+# names in Runner.rc are this folder: if they change, an update forgets the
+# printer and loses the license, and the PC cannot sell.
 $preferences = "$env:APPDATA\LicoreriaSystem\LicoreriaSystem"
+$license = "$preferences\license.txt"
+# Not a license, and the app leaves it alone.
+$licenseText = 'installer test'
 $shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"),
     (Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk")
@@ -106,6 +110,7 @@ Assert-That (Test-Path $preferences) 'the preferences are in their folder'
 '--- Update'
 $before = Get-DataState
 Set-Content "$preferences\shared_preferences.json" '{"installer.test":"kept"}'
+Set-Content $license $licenseText
 Set-Content "$app\data\left-over.txt" 'from an earlier version'
 Assert-That ((Invoke-Silently $Installer) -eq 0) 'it installs over itself'
 Assert-That (-not (Test-Path "$app\data\left-over.txt")) 'what the earlier version left is gone'
@@ -113,6 +118,7 @@ Assert-That ((Get-DataState) -eq $before) 'the data is the same'
 Stop-App (Start-App)
 'ok: the app opens again'
 Assert-That ((Get-Content "$preferences\shared_preferences.json" -Raw) -like '*"kept"*') 'the preferences are the same'
+Assert-That ((Get-Content $license) -eq $licenseText) 'the license is the same'
 
 '--- An older installer'
 $key = (Get-Installed).PSPath
@@ -128,5 +134,6 @@ Assert-That (Wait-Until { -not (Test-Path $app) }) 'the program is gone'
 foreach ($shortcut in $shortcuts) { Assert-That (-not (Test-Path $shortcut)) "there is no $shortcut" }
 Assert-That (-not (Get-Installed)) 'Windows does not list it'
 Assert-That ((Get-DataState) -eq $before) 'the data is the same'
+Assert-That ((Test-Path $license) -and (Get-Content $license) -eq $licenseText) 'the license is still there'
 
 'All passed.'

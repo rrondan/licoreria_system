@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
@@ -8,6 +9,7 @@ import 'package:licoreria_system/core/license/license_days.dart';
 import 'package:licoreria_system/core/license/license_status.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/license/constants/license_strings.dart';
+import 'package:licoreria_system/features/license/data/datasources/license_file_data_source.dart';
 import 'package:licoreria_system/features/license/data/repositories/license_repository_impl.dart';
 import 'package:licoreria_system/features/license/domain/entities/loaded_license.dart';
 import 'package:licoreria_system/features/license/domain/entities/stored_license.dart';
@@ -92,6 +94,32 @@ void main() {
         expect(await repository.check(), const LicenseStatus.none());
       }
       expect(file.writes, 0);
+    });
+
+    // What `installer/test.ps1` relies on: it leaves one that is no license,
+    // and looks for the same text after an update.
+    test('BR-128: a file that is no license should stay as it was', () async {
+      final folder = Directory.systemTemp.createTempSync('license');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final onDisk = File('${folder.path}/license.txt')
+        ..writeAsStringSync('installer test\r\n');
+      final app = LicenseRepositoryImpl(
+        LicenseFileDataSource(() async => folder),
+        pcCode,
+        database,
+        LicenseBuild(
+          isRelease: false,
+          isDemo: false,
+          testPcCode: '',
+          testPublicKey: keys.publicKey,
+        ),
+        clock,
+        logger,
+      );
+
+      expect(await app.check(), const LicenseStatus.none());
+
+      expect(onDisk.readAsStringSync(), 'installer test\r\n');
     });
 
     test('BR-128: a good license should be active, and today noted '
