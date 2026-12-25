@@ -65,9 +65,11 @@ class QuickAddBloc extends Bloc<QuickAddEvent, QuickAddState> {
 
   /// Whether the form holds something she typed or scanned and has not saved
   /// (D50). The code it opened with does not count, nor the category and the
-  /// chilled switch a bulk-load session carries over.
+  /// chilled switch a bulk-load session carries over. Not chained, a save keeps
+  /// the fields as they were, but the product is stored (issue #74).
   bool get hasWrittenInput => switch (state) {
     QuickAddLoading() => false,
+    QuickAddReady(chained: false, :final saveToken) when saveToken > 0 => false,
     QuickAddReady(
       :final name,
       :final priceInput,

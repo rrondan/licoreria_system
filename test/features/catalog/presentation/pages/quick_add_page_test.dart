@@ -620,22 +620,39 @@ void main() {
       addTearDown(tester.view.reset);
       router = GoRouter(
         routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => Scaffold(
-              body: TextButton(
-                onPressed: () async =>
-                    returned.add(await context.push<Object>('/new')),
-                child: const Text('origin'),
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) => navigationShell,
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) => Scaffold(
+                      body: TextButton(
+                        onPressed: () async =>
+                            returned.add(await context.push<Object>('/new')),
+                        child: const Text('origin'),
+                      ),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => BlocProvider.value(
+                          value: bloc,
+                          child: QuickAddPageBody(returnsToSale: returnsToSale),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ),
-            routes: [
-              GoRoute(
-                path: 'new',
-                builder: (context, state) => BlocProvider.value(
-                  value: bloc,
-                  child: QuickAddPageBody(returnsToSale: returnsToSale),
-                ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/other',
+                    builder: (context, state) => const Text('other tab'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -834,8 +851,18 @@ void main() {
       expect(await sale, isFalse);
     });
 
-    testWidgets('while it saves, the way out asks nothing', (tester) async {
-      // Arrange — a save that has not answered yet.
+    final saved = Success<ProductWithPackagings, AppError>(
+      buildEntry(
+        product: buildProduct(id: 'p-new', name: 'Nuevo'),
+        packagings: [buildPackaging(productId: 'p-new', barcode: null)],
+      ),
+    );
+
+    /// Fills the form and saves: the answer comes when the test completes it.
+    Future<Completer<Result<ProductWithPackagings, AppError>>> pumpSaving(
+      WidgetTester tester, {
+      bool returnsToSale = false,
+    }) async {
       final saving = Completer<Result<ProductWithPackagings, AppError>>();
       final quickAdd = _MockQuickAddProductUseCase();
       registerFallbackValue(
@@ -848,13 +875,19 @@ void main() {
         ),
       );
       when(() => quickAdd(any())).thenAnswer((_) => saving.future);
-      await pumpPage(tester, quickAdd: quickAdd);
+      await pumpPage(tester, returnsToSale: returnsToSale, quickAdd: quickAdd);
       bloc
         ..add(const QuickAddEvent.nameChanged('Nuevo'))
         ..add(const QuickAddEvent.categorySelected('cat-1'))
         ..add(const QuickAddEvent.priceChanged('6.00'))
         ..add(const QuickAddEvent.submitted());
-      await tester.pump();
+      await tester.pumpAndSettle();
+      return saving;
+    }
+
+    testWidgets('while it saves, the way out asks nothing', (tester) async {
+      // Arrange — a save that has not answered yet.
+      final saving = await pumpSaving(tester);
 
       // Act
       final answer = tester.binding.handleRequestAppExit();
@@ -870,15 +903,65 @@ void main() {
       expect(await signedOut, isFalse);
 
       // Let the save answer: closing the BLoC waits for it.
+      saving.complete(saved);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('issue #74: "Cancelar" is disabled while it saves, and enabled '
+        'again when the save fails', (tester) async {
+      // Arrange
+      bool isEnabled() => tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, AppStrings.cancel),
+          )
+          .enabled;
+      final saving = await pumpSaving(tester);
+
+      // Act — the save answers before anything is asserted: closing the BLoC
+      // waits for it, so a failure here would hang.
+      final whileSaving = isEnabled();
       saving.complete(
-        Success(
-          buildEntry(
-            product: buildProduct(id: 'p-new', name: 'Nuevo'),
-            packagings: [buildPackaging(productId: 'p-new', barcode: null)],
-          ),
+        const Error(
+          AppError.persistence(message: 'disk full', code: null, context: null),
         ),
       );
       await tester.pumpAndSettle();
+
+      // Assert
+      expect(whileSaving, isFalse);
+      expect(isEnabled(), isTrue);
     });
+
+    for (final returnsToSale in [false, true]) {
+      final origin = returnsToSale ? 'sale' : 'catalog';
+      testWidgets('issue #74: opened from the $origin, a product saved while '
+          'she is in another tab is not reported as about to be lost', (
+        tester,
+      ) async {
+        // Arrange
+        final saving = await pumpSaving(tester, returnsToSale: returnsToSale);
+        router.go('/other');
+        await tester.pumpAndSettle();
+        saving.complete(saved);
+        await tester.pumpAndSettle();
+        expect(find.text('other tab'), findsOneWidget);
+
+        // Act
+        final signedOut = questions.maySignOut();
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsNothing);
+        expect(await signedOut, isTrue);
+
+        // Act
+        final closed = tester.binding.handleRequestAppExit();
+        await tester.pumpAndSettle();
+
+        // Assert
+        expect(question, findsNothing);
+        expect(await closed, AppExitResponse.exit);
+      });
+    }
   });
 }

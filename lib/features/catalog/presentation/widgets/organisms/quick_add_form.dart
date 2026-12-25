@@ -287,7 +287,7 @@ class _QuickAddFormState extends State<QuickAddForm> {
               children: [
                 if (widget.onCancelled case final cancel?) ...[
                   OutlinedButton(
-                    onPressed: cancel,
+                    onPressed: state.isSaving ? null : cancel,
                     child: const Text(AppStrings.cancel),
                   ),
                   AppSpacing.horizontalMd,
