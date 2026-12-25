@@ -4,4 +4,6 @@
 ///
 /// More than one when a key was lost: the old one stays, for the licenses
 /// already loaded. Only the new one when a key was copied by someone.
-const List<String> licensePublicKeys = [];
+const List<String> licensePublicKeys = [
+  'mi4bYUg+PCT18S5Qv0caKNI4nOZgTj2aGjMoS91SPKU=',
+];
