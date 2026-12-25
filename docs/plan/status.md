@@ -201,10 +201,12 @@ Genuinely finished, not merely created:
   roles. No schema change; one new package, `cryptography`. Written and tested; its decisions are in Decisions made. Still
   to do before the merge:
   - ~~The owner accepts ADR-0043, which is `Proposed`.~~ **Closed 2026-12-25** — moved to Decisions made.
-  - The QA cases of `docs/qa/store-license.md` have not been run in the app.
-  - The screenshot `licencia.png` of `docs/manual/15-la-licencia.md`, taken in the app without `SEED`, with fictional data,
+  - ~~The QA cases of `docs/qa/store-license.md` have not been run in the app.~~ **Closed 2026-12-25** — moved to Decisions
+    made.
+  - ~~The screenshot `licencia.png` of `docs/manual/15-la-licencia.md`, taken in the app without `SEED`, with fictional data,
     a throwaway key and the code `TEST-TEST-TEST-TEST`, at 2049×1152. The chapter has no image until then: a link to a file
-    that is not there stops `tool/build_manual.dart`. It goes after the steps of "Cargar una licencia".
+    that is not there stops `tool/build_manual.dart`. It goes after the steps of "Cargar una licencia".~~
+    **Closed 2026-12-25** — moved to Decisions made.
   - ~~The owner checks the screen choices in `docs/specs/store-license.screens.md`.~~ **Closed 2026-12-25** — moved to
     Decisions made.
 - ~~**The screenshots of chapter 14 of the manual (`rrondan/issue-84`, 2026-12-21).**~~ **Closed 2026-12-21** — moved to
@@ -1860,13 +1862,17 @@ ADR-0043, no schema change). The app is not installed in any store yet.
 - **ADR-0043 is `Accepted`.** The owner accepted it, which was its exit condition.
 - **The screen choices are accepted.** The owner accepted the ones in `docs/specs/store-license.screens.md`, so none is left
   to check.
+- **The QA cases are run.** The ten of `docs/qa/store-license.md` passed in the app at `69464f2`, on throwaway data and with
+  a throwaway key.
+- **The screenshot `licencia.png` is in chapter 15**, taken in the app without `SEED`, with fictional data, a throwaway key
+  and the code `TEST-TEST-TEST-TEST`, at 2049×1152.
 
 The developer's public key is in the source since `4113cf3`. The private one is on the owner's PC, never here. The owner
 confirmed on 2026-12-25 that its folder has a second copy in a safe place.
 
 **Checks run on 2026-12-25**, on Windows, at `4113cf3`: `flutter analyze` with no issues; `flutter test`, 2902 passing across
-299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. Not run yet:
-the QA cases in the app, `installer/test.ps1` and the two workflows, which run on the pull request.
+299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. The QA cases
+passed later that day, at `69464f2`. Not run yet: `installer/test.ps1` and the two workflows, which run on the pull request.
 
 ### 2026-12-23 — The gaps in chapters 05 and 07, and BR-114 names the category
 

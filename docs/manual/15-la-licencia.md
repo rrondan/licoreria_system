@@ -18,6 +18,8 @@ Se hace igual la primera vez y en cada renovación.
 4. Pégalo en «Pega aquí la licencia».
 5. Presiona «Cargar licencia».
 
+![«Licencia», después de cargar una.](images/licencia.png)
+
 ### Qué debes ver al final
 
 «Licencia cargada. Vence el …», con la fecha, y arriba «Licencia activa.». En «Venta» ya no sale el aviso de la licencia y puedes cobrar.
