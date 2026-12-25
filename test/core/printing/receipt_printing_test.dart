@@ -32,6 +32,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/customers_fixtures.dart';
 import '../../support/fake_clock.dart';
+import '../../support/license_mocks.dart';
 import '../../support/sales_fixtures.dart';
 import '../../support/test_database.dart';
 import '../../support/user_fixtures.dart';
@@ -99,6 +100,7 @@ void main() {
       sales,
       admin,
       ReceiptPrintingService(queue, logger),
+      FakeLicensing(),
     );
     voidSale = VoidSaleUseCase(sales, admin);
   });

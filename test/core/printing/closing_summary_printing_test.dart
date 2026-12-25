@@ -35,6 +35,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/boleta_fixtures.dart';
 import '../../support/fake_clock.dart';
+import '../../support/license_mocks.dart';
 import '../../support/sales_fixtures.dart';
 import '../../support/test_database.dart';
 import '../../support/user_fixtures.dart';
@@ -108,7 +109,7 @@ void main() {
       ),
     );
     final admin = signedInAdmin();
-    recordSale = RecordSaleUseCase(sales, admin, printing);
+    recordSale = RecordSaleUseCase(sales, admin, printing, FakeLicensing());
     voidSale = VoidSaleUseCase(sales, admin);
     recordMovement = RecordCashMovementUseCase(cash, admin);
     closeSession = CloseCashSessionUseCase(cash, admin, printing);

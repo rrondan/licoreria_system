@@ -11,6 +11,7 @@ import 'package:licoreria_system/core/logging/app_logger.dart';
 import 'package:licoreria_system/core/startup/startup_failure_app.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/backup/domain/usecases/automatic_backup.dart';
+import 'package:licoreria_system/features/license/domain/usecases/license_watch.dart';
 import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 import 'package:licoreria_system/main.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,20 +22,25 @@ class _MockPrintQueueWorker extends Mock implements PrintQueueWorker {}
 
 class _MockAutomaticBackup extends Mock implements AutomaticBackup {}
 
+class _MockLicenseWatch extends Mock implements LicenseWatch {}
+
 /// What `main()` starts, besides the window.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('ADR-0027, BR-123: the app starts draining the print queue and '
-      'watching for the backup', () async {
+  test('ADR-0027, BR-123, BR-128: the app starts draining the print queue, '
+      'watching for the backup and checking the license', () async {
     // Arrange
     final worker = _MockPrintQueueWorker();
     when(worker.start).thenAnswer((_) async {});
     final backup = _MockAutomaticBackup();
     when(backup.start).thenAnswer((_) async {});
+    final license = _MockLicenseWatch();
+    when(license.start).thenAnswer((_) async {});
     final container = GetIt.asNewInstance()
       ..registerSingleton<PrintQueueWorker>(worker)
       ..registerSingleton<AutomaticBackup>(backup)
+      ..registerSingleton<LicenseWatch>(license)
       ..registerSingleton(CurrentUser())
       ..registerSingleton(StorePresence(isSetUp: true));
 
@@ -44,6 +50,7 @@ void main() {
     // Assert
     verify(worker.start).called(1);
     verify(backup.start).called(1);
+    verify(license.start).called(1);
   });
 
   test('ADR-0020 rule 4: a database that cannot open shows the failure and '

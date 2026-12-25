@@ -3,18 +3,21 @@ import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
 import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:licoreria_system/features/catalog/domain/usecases/record_stock_exit_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/license_mocks.dart';
 import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
 
 void main() {
   late _MockCatalogRepository repository;
+  late FakeLicensing licensing;
 
   Future<Result<int, AppError>> anyExit() => repository.recordStockExit(
     productId: any(named: 'productId'),
@@ -29,6 +32,7 @@ void main() {
 
   setUp(() {
     repository = _MockCatalogRepository();
+    licensing = FakeLicensing();
     when(anyExit).thenAnswer((_) async => const Success(5));
   });
 
@@ -38,7 +42,7 @@ void main() {
     String reason = 'Se rompió',
     int? amount,
     CurrentUser? by,
-  }) => RecordStockExitUseCase(repository, by ?? signedInAdmin())(
+  }) => RecordStockExitUseCase(repository, by ?? signedInAdmin(), licensing)(
     RecordStockExitParams(
       productId: 'p1',
       type: type,
@@ -150,6 +154,55 @@ void main() {
         ).called(1);
       }
     }
+  });
+
+  test('BR-128: what was paid should need a license that sells, and nothing '
+      'of the exit be recorded without one', () async {
+    final day = DateTime(2027, 3);
+    const missing =
+        'Falta una licencia vigente para anotar el cobro. Cárgala, o deja el '
+        'monto vacío.';
+    for (final (status, message) in [
+      (const LicenseStatus.none(), missing),
+      (LicenseStatus.expired(until: day, now: day), missing),
+      (
+        LicenseStatus.clockBehind(now: day),
+        'La fecha de la computadora está atrasada. Corrígela para anotar el '
+            'cobro, o deja el monto vacío.',
+      ),
+      (
+        const LicenseStatus.unreadable(),
+        'No se pudo leer la licencia. Deja el monto vacío, o vuelve a abrir '
+            'el programa.',
+      ),
+    ]) {
+      licensing.status = status;
+
+      final result = await record(
+        type: StockExitType.externalWithdrawal,
+        amount: 1250,
+      );
+
+      expect(result, refusedWith(message));
+      expect(result.errorOrNull?.code, 'BR-128');
+    }
+    verifyNever(anyExit);
+  });
+
+  test('BR-128: an exit with nothing paid should need no license', () async {
+    licensing.status = const LicenseStatus.none();
+
+    for (final (type, amount) in [
+      (StockExitType.externalWithdrawal, null),
+      (StockExitType.shrinkage, 1250),
+      (StockExitType.ownUse, 1250),
+    ]) {
+      expect(
+        await record(type: type, amount: amount),
+        isA<Success<int, AppError>>(),
+      );
+    }
+    expect(licensing.checks, 0);
   });
 
   test("BR-62: should answer the repository's stock or error", () async {

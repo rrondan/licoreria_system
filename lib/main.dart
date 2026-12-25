@@ -12,6 +12,7 @@ import 'package:licoreria_system/core/startup/startup_failure_app.dart';
 import 'package:licoreria_system/core/store/store_presence.dart';
 import 'package:licoreria_system/features/backup/domain/usecases/automatic_backup.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/license/domain/usecases/license_watch.dart';
 import 'package:licoreria_system/features/printing/domain/usecases/print_queue_worker.dart';
 
 Future<void> main() async {
@@ -50,12 +51,13 @@ Future<Widget> launch() async {
   }
 }
 
-/// The app as [container] wires it, with the print queue already draining and
-/// the automatic copies watching.
+/// The app as [container] wires it, with the print queue already draining, the
+/// automatic copies watching and the license being checked.
 ///
-/// Apart from `main()` so a test can check that both are started: without the
-/// first every ticket would stay in the queue, without the second there would be
-/// no copies, and nothing else would fail (PR #12 review, 7).
+/// Apart from `main()` so a test can check that the three are started: without
+/// the first every ticket would stay in the queue, without the second there would
+/// be no copies, without the third a corrected clock would not be noticed, and
+/// nothing else would fail (PR #12 review, 7).
 @visibleForTesting
 Future<LicoreriaApp> startApp(GetIt container) async {
   // The print queue drains from here on, whoever is signed in (ADR-0027):
@@ -67,6 +69,10 @@ Future<LicoreriaApp> startApp(GetIt container) async {
   // It only starts watching: a copy that is due is made while the app is
   // already in use (BR-123).
   await container<AutomaticBackup>().start();
+
+  // It does not wait for the first check either (BR-128): the days are noted
+  // also with nobody signed in.
+  await container<LicenseWatch>().start();
 
   // The router needs the signed-in user and whether the store is set up, and
   // this is the composition root: the one place that may resolve them from the

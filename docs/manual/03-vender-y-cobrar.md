@@ -163,6 +163,20 @@ La venta registrada. En «Ventas», su detalle dice «Boleta 001-000047».
 
 ## Problemas comunes
 
+### Sale «Carga la licencia para cobrar.»
+
+Esta computadora no tiene licencia, o la que tenía ya venció. Puedes armar la venta, pero no cobrarla.
+
+**Quién puede:** el administrador y el asistente.
+
+1. Presiona «Ver licencia», en el aviso de arriba. La venta te espera.
+2. Carga la licencia, como explica el capítulo «La licencia».
+3. Vuelve a «Venta» y cobra.
+
+**Al final:** «Cobrar» vuelve a funcionar, con los mismos productos.
+
+Si sale «Corrige la fecha de la computadora para cobrar.», el mismo capítulo dice qué hacer.
+
 ### El código no está en el catálogo
 
 Sale «No encontramos el código …. Puede ser un producto nuevo.» Puede ser nuevo, o estar en el catálogo sin ese código. Búscalo antes de crearlo: un producto repetido no se puede borrar.

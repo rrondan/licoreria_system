@@ -9,12 +9,14 @@ import 'package:licoreria_system/core/constants/app_strings.dart';
 import 'package:licoreria_system/core/design_system/theme/app_spacing.dart';
 import 'package:licoreria_system/core/design_system/widgets/question_dialog.dart';
 import 'package:licoreria_system/core/di/injection.dart';
+import 'package:licoreria_system/core/navigation/app_shell.dart';
 import 'package:licoreria_system/core/navigation/is_covered.dart';
 import 'package:licoreria_system/core/navigation/leave_questions.dart';
 import 'package:licoreria_system/core/utils/day_label.dart';
 import 'package:licoreria_system/core/utils/submission.dart';
 import 'package:licoreria_system/features/sales/constants/sales_strings.dart';
 import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart';
+import 'package:licoreria_system/features/sales/presentation/forms/license_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_labels.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/sale_query.dart';
 import 'package:licoreria_system/features/sales/presentation/forms/scan_detector.dart';
@@ -352,6 +354,16 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
         );
       });
 
+  /// "Ver licencia" (BR-128). It opens in Catálogo, so it asks what that tab
+  /// would drop, as the user menu does; this one keeps its cart.
+  Future<void> _openLicense() async {
+    final questions = context
+        .getInheritedWidgetOfExactType<LeaveQuestionsScope>()
+        ?.questions;
+    final may = await questions?.mayReplace(AppShell.catalogTab) ?? true;
+    if (may && mounted) context.go('/license');
+  }
+
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
@@ -515,6 +527,15 @@ class _SalePageBodyState extends State<SalePageBody> with AsksBeforeLeaving {
   }
 
   List<Widget> _banners(SaleReady state) => [
+    if (state.license case final license?)
+      if (LicenseLabels.notice(license) case final notice?)
+        SaleBanner(
+          lead: notice.lead,
+          rest: notice.rest,
+          actionLabel: SalesStrings.seeLicense,
+          onAction: _openLicense,
+          isError: !license.sells,
+        ),
     ...switch (state.sellingStatus) {
       SellingNoOpenSession() => [
         _cashBanner(

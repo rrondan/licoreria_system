@@ -37,6 +37,7 @@ El administrador y el asistente pueden:
 - Buscar en el catálogo y agregar un producto en medio de una venta.
 - Ver las cuentas de los clientes, venderles al fiado y cobrarles.
 - Registrar una compra. El asistente necesita el PIN del administrador.
+- Cargar la licencia, en «Licencia», en el menú de su nombre, como explica el capítulo «La licencia».
 
 Solo el administrador puede:
 

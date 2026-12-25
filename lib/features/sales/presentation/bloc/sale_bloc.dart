@@ -7,6 +7,8 @@ import 'package:licoreria_system/core/boleta/boleta.dart';
 import 'package:licoreria_system/core/boleta/boleta_book.dart';
 import 'package:licoreria_system/core/cash/selling_status.dart';
 import 'package:licoreria_system/core/constants/app_strings.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
+import 'package:licoreria_system/core/license/licensing.dart';
 import 'package:licoreria_system/core/tab/tab_customer.dart';
 import 'package:licoreria_system/core/utils/money.dart';
 import 'package:licoreria_system/core/utils/result.dart';
@@ -35,11 +37,12 @@ part 'sale_state.dart';
 @injectable
 class SaleBloc extends Bloc<SaleEvent, SaleState>
     with SellingStatusWatch<SaleEvent, SaleState> {
-  SaleBloc(this._repository, this._recordSale)
+  SaleBloc(this._repository, this._recordSale, this._licensing)
     : super(const SaleState.loading()) {
     on<SaleStarted>(_onStarted);
     on<SaleCatalogUpdated>(_onCatalogUpdated);
     on<SaleSellingStatusUpdated>(_onSellingStatusUpdated);
+    on<SaleLicenseUpdated>(_onLicenseUpdated);
     on<SaleBoletaBookUpdated>(_onBoletaBookUpdated);
     on<SaleTabCustomersUpdated>(_onTabCustomersUpdated);
     on<SaleLoadFailed>(_onLoadFailed);
@@ -62,12 +65,15 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
 
   final SalesRepository _repository;
   final RecordSaleUseCase _recordSale;
+  final Licensing _licensing;
 
   StreamSubscription<List<SellablePackaging>>? _catalog;
   StreamSubscription<List<TabCustomer>>? _customers;
+  StreamSubscription<LicenseStatus>? _licenseStatus;
 
   /// The last ones read, kept while there is no state to hold them yet.
   BoletaBook? _book;
+  LicenseStatus? _license;
   List<TabCustomer> _tabCustomers = const [];
 
   @override
@@ -96,6 +102,11 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
       (customers) => add(SaleEvent.tabCustomersUpdated(customers)),
       onError: (Object _) => add(const SaleEvent.loadFailed()),
     );
+    await _licenseStatus?.cancel();
+    // It has no failure to show: one that cannot be read is a status.
+    _licenseStatus = _licensing.watchStatus().listen(
+      (license) => add(SaleEvent.licenseUpdated(license)),
+    );
     watchSellingStatus();
     watchBoletaBook();
   }
@@ -106,6 +117,11 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
   ) {
     _tabCustomers = event.customers;
     _update(emit, (s) => s.copyWith(tabCustomers: event.customers));
+  }
+
+  void _onLicenseUpdated(SaleLicenseUpdated event, Emitter<SaleState> emit) {
+    _license = event.license;
+    _update(emit, (s) => s.copyWith(license: event.license));
   }
 
   void _onBoletaBookUpdated(
@@ -127,6 +143,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
           )
         : SaleState.ready(
             catalog: event.catalog,
+            license: _license,
             boletaBook: _book,
             tabCustomers: _tabCustomers,
           ) as SaleReady;
@@ -146,6 +163,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
         SaleState.ready(
           catalog: const [],
           sellingStatus: event.status,
+          license: _license,
           boletaBook: _book,
           tabCustomers: _tabCustomers,
         ),
@@ -457,6 +475,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState>
   Future<void> close() async {
     await _catalog?.cancel();
     await _customers?.cancel();
+    await _licenseStatus?.cancel();
     return super.close();
   }
 }

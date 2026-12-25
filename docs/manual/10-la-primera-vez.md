@@ -37,7 +37,7 @@ La primera vez que se abre el programa, el administrador lo prepara en tres paso
 
 ### Qué debes ver al final
 
-Tu nombre arriba a la derecha, con «Administrador», y la pantalla «Impresora». Si todavía no vas a elegir la impresora, sigue con otra cosa en la barra de arriba: las ventas se registran igual y los tickets esperan.
+Tu nombre arriba a la derecha, con «Administrador», y la pantalla «Impresora». Si todavía no vas a elegir la impresora, sigue con otra cosa en la barra de arriba: las ventas se registran igual y los tickets esperan. Para cobrar la primera venta sí hace falta la licencia: mira [Lo que sigue](#lo-que-sigue).
 
 ### Qué no se puede deshacer
 
@@ -51,13 +51,14 @@ Tu nombre arriba a la derecha, con «Administrador», y la pantalla «Impresora�
 
 ### Pasos
 
-1. Crea las categorías de tus productos, por ejemplo «Cerveza» o «Gaseosa», como explica «Crear o renombrar una categoría», en el capítulo «El catálogo». Sin una categoría no se guarda ningún producto.
-2. Registra tus productos con «Carga masiva», como explica el capítulo «El catálogo».
-3. Pon cuántas unidades tienes de cada uno, como explica el capítulo «Contar el stock».
-4. Si alguien te ayuda en el mostrador, crea su usuario, como explica el capítulo «Usuarios y PIN».
-5. Haz tu primera copia en una memoria USB, como explica el capítulo «Respaldo».
-6. Registra a los clientes que ya te deben, como explica el capítulo «Registrar clientes».
+1. Carga la licencia, como explica el capítulo «La licencia». Sin ella puedes hacer todo lo demás de esta lista, pero no cobrar una venta.
+2. Crea las categorías de tus productos, por ejemplo «Cerveza» o «Gaseosa», como explica «Crear o renombrar una categoría», en el capítulo «El catálogo». Sin una categoría no se guarda ningún producto.
+3. Registra tus productos con «Carga masiva», como explica el capítulo «El catálogo».
+4. Pon cuántas unidades tienes de cada uno, como explica el capítulo «Contar el stock».
+5. Si alguien te ayuda en el mostrador, crea su usuario, como explica el capítulo «Usuarios y PIN».
+6. Haz tu primera copia en una memoria USB, como explica el capítulo «Respaldo».
+7. Registra a los clientes que ya te deben, como explica el capítulo «Registrar clientes».
 
 ### Qué debes ver al final
 
-Tus productos en «Catálogo», con su stock, y en «Respaldo» una fecha en «Última copia en USB».
+«Licencia activa.» en «Licencia», tus productos en «Catálogo», con su stock, y en «Respaldo» una fecha en «Última copia en USB».

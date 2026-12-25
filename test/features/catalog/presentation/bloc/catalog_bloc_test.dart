@@ -18,6 +18,7 @@ import 'package:licoreria_system/features/catalog/presentation/bloc/catalog_bloc
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/license_mocks.dart';
 import '../../../../support/user_fixtures.dart';
 
 class _MockCatalogRepository extends Mock implements CatalogRepository {}
@@ -46,7 +47,7 @@ void main() {
     repository,
     SetProductActiveUseCase(repository, signedInAdmin()),
     RecordStocktakeUseCase(repository, signedInAdmin()),
-    RecordStockExitUseCase(repository, signedInAdmin()),
+    RecordStockExitUseCase(repository, signedInAdmin(), FakeLicensing()),
   );
 
   /// Opens the BLoC and waits for the catalog to arrive, so each case below

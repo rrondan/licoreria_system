@@ -18,6 +18,7 @@ void main() {
   const storeDataScreen = Key('store-screen');
   const backupScreen = Key('backup-screen');
   const reportsScreen = Key('reports-screen');
+  const licenseScreen = Key('license-screen');
 
   Future<void> pumpMenu(WidgetTester tester, CurrentUser currentUser) async {
     tester.view
@@ -54,6 +55,10 @@ void main() {
         GoRoute(
           path: '/backup',
           builder: (_, _) => const SizedBox(key: backupScreen),
+        ),
+        GoRoute(
+          path: '/license',
+          builder: (_, _) => const SizedBox(key: licenseScreen),
         ),
         GoRoute(
           path: '/reports',
@@ -130,6 +135,40 @@ void main() {
 
     // Assert
     expect(find.byKey(backupScreen), findsOneWidget);
+  });
+
+  // Either of them may load it, so the store is not stuck while the
+  // administrator is away.
+  for (final (role, currentUser) in [
+    ('administrator', signedInAdmin()),
+    ('assistant', signedInAssistant()),
+  ]) {
+    testWidgets('BR-128: should offer "Licencia" to the $role and take her '
+        'there', (tester) async {
+      await pumpMenu(tester, currentUser);
+      await openMenu(tester);
+
+      await tester.tap(find.text('Licencia'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(licenseScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('BR-128: "Licencia" should come right after "Respaldo"', (
+    tester,
+  ) async {
+    await pumpMenu(tester, signedInAdmin());
+    await openMenu(tester);
+
+    final entries = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .map((tile) => (tile.title! as Text).data)
+        .toList();
+    expect(
+      entries.indexOf(AppStrings.license),
+      entries.indexOf(AppStrings.backup) + 1,
+    );
   });
 
   testWidgets('BR-110: should offer "Reportes" to the administrator and take '

@@ -47,7 +47,9 @@ would replace the old ones.
    shows no sales: they are not lost. Only when all is right, connect the stick again.
 
 On a new PC the printer has to be chosen again in "Impresora": that setting belongs to the PC and is not in the
-copy.
+copy. **It also needs a license of its own to sell** (BR-128): the copy carries none, and the one of the old PC is
+not good here. The developer issues one for the code in "Licencia", with the same last day
+(`05-installing.md`, "The license"). On the same PC the license stays.
 
 If the app does not open, or what it shows is wrong, close it and repeat from step 2 with the copy of the day
 before, **with another new folder in step 3**. What was there at first is still in the first folder you created

@@ -100,6 +100,12 @@ dependencies:
   # in the graph through drift_dev and others; declared because users' data layer
   # imports it. Dart-team maintained, pure Dart, no native code.
   crypto: ^3.0.6
+
+  # Ed25519, for the license of each PC (BR-128, ADR-0043). `crypto` above has no
+  # public key signatures. Pinned exactly: it decides whether the store can sell,
+  # so it moves only when somebody chooses to move it. Pure Dart, no native code.
+  cryptography: 2.9.0
+
   go_router: ^17.5.0
 
   # The receipt printer, raw ESC/POS through the Windows spooler (ADR-0028,

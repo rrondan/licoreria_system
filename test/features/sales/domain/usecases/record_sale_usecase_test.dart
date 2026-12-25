@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/constants/tab_strings.dart';
 import 'package:licoreria_system/core/error/app_error.dart';
+import 'package:licoreria_system/core/license/license_status.dart';
 import 'package:licoreria_system/core/payments/payment_method.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/sales/domain/entities/cart.dart';
@@ -13,6 +14,7 @@ import 'package:licoreria_system/features/sales/domain/entities/sale_payment.dar
 import 'package:licoreria_system/features/sales/domain/usecases/record_sale_usecase.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/license_mocks.dart';
 import '../../../../support/printing_mocks.dart';
 import '../../../../support/sales_fixtures.dart';
 import '../../../../support/sales_mocks.dart';
@@ -21,6 +23,7 @@ import '../../../../support/user_fixtures.dart';
 void main() {
   late MockSalesRepository repository;
   late MockReceiptPrinting printing;
+  late FakeLicensing licensing;
 
   const recorded = RecordedSale(
     id: 'sale-1',
@@ -34,6 +37,7 @@ void main() {
   setUp(() {
     repository = MockSalesRepository();
     printing = MockReceiptPrinting();
+    licensing = FakeLicensing();
     when(() => printing.printSale(any(), change: any(named: 'change')))
         .thenAnswer((_) async {});
     when(
@@ -47,8 +51,12 @@ void main() {
     ).thenAnswer((_) async => const Success(recorded));
   });
 
-  RecordSaleUseCase build([CurrentUser? user]) =>
-      RecordSaleUseCase(repository, user ?? signedInAdmin(), printing);
+  RecordSaleUseCase build([CurrentUser? user]) => RecordSaleUseCase(
+    repository,
+    user ?? signedInAdmin(),
+    printing,
+    licensing,
+  );
 
   Future<AppError> refusal(
     RecordSaleUseCase useCase,
@@ -66,6 +74,73 @@ void main() {
     );
     return (result as Error<RecordedSale, AppError>).error;
   }
+
+  final oneRum = RecordSaleParams(
+    change: 0,
+    cart: cartOf([(rum(), 1)]),
+    payments: const [SalePayment(method: PaymentMethod.cash, amount: 3200)],
+  );
+
+  test('BR-128: with no license that sells it should be refused, and nothing '
+      'recorded or printed', () async {
+    final day = DateTime(2027, 3);
+    const missing =
+        'Falta una licencia vigente para vender. Cárgala en «Licencia», en el '
+        'menú de tu nombre.';
+    for (final (status, message) in [
+      (const LicenseStatus.none(), missing),
+      (LicenseStatus.expired(until: day, now: day), missing),
+      (
+        LicenseStatus.clockBehind(now: day),
+        'La fecha de la computadora está atrasada. Corrígela en Windows para '
+            'vender.',
+      ),
+      (
+        const LicenseStatus.unreadable(),
+        'No se pudo leer la licencia. Cierra el programa y vuelve a abrirlo.',
+      ),
+    ]) {
+      licensing.status = status;
+
+      final error = await refusal(build(), oneRum);
+
+      expect(
+        error,
+        isA<BusinessError>()
+            .having((e) => e.message, 'message', message)
+            .having((e) => e.code, 'code', 'BR-128'),
+      );
+    }
+    verifyNever(() => printing.printSale(any(), change: any(named: 'change')));
+  });
+
+  test('BR-128: it should sell until the grace is over, and in a '
+      'demo', () async {
+    final day = DateTime(2027, 3);
+    for (final status in [
+      const LicenseStatus.notRequired(),
+      LicenseStatus.expiring(until: day, isLastDay: true),
+      LicenseStatus.grace(until: day),
+    ]) {
+      licensing.status = status;
+
+      expect(await build()(oneRum), isA<Success<RecordedSale, AppError>>());
+    }
+  });
+
+  test('BR-128: nobody signed in, an empty cart and a wrong payment should be '
+      'refused before the license is looked at', () async {
+    licensing.status = const LicenseStatus.none();
+
+    final codes = [
+      (await refusal(build(CurrentUser()), oneRum)).code,
+      (await refusal(build(), oneRum.copyWith(cart: const Cart()))).code,
+      (await refusal(build(), oneRum.copyWith(payments: const []))).code,
+    ];
+
+    expect(codes, ['BR-112', 'cart', 'amount']);
+    expect(licensing.checks, 0);
+  });
 
   test(
     'BR-110, BR-112: the assistant sells, and the sale records who',

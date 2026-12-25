@@ -18,7 +18,9 @@ That has design consequences which are not negotiable:
 - The sales screen must be operable **without a mouse**: scan, type quantity, charge, Enter.
 - No unnecessary confirmations. No dialogs that interrupt the flow.
 - Errors are explained in plain Spanish and say what to do, not what failed.
-- The system must never prevent a sale. When in doubt, record it and warn afterwards.
+- The system must never prevent a sale. When in doubt, record it and warn afterwards. **One
+  exception, accepted by the project owner on 2026-12-23:** with no license for the PC, or once its
+  7 days of grace are over, it does not sell (BR-128, ADR-0043).
 
 **Secondary user.** An assistant who occasionally covers the counter. **Decided 2026-12-09:** the
 assistant gets a user of their own, with less power than the administrator: no editing of products

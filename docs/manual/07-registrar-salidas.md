@@ -57,6 +57,17 @@ Hay una caja de otro día sin cerrar, y el dinero de hoy no puede entrar en ella
 
 **Al final:** sale «Salida registrada.» y el cobro queda en la caja de hoy.
 
+### Sale «Falta una licencia vigente para anotar el cobro. Cárgala, o deja el monto vacío.»
+
+Sin licencia no se puede anotar dinero cobrado, ni en una venta ni en una salida externa.
+
+**Quién puede:** el administrador.
+
+1. Si no te pagaron, borra el monto y guarda.
+2. Si te pagaron, presiona «Cancelar», carga la licencia como explica el capítulo «La licencia», y registra la salida otra vez.
+
+**Al final:** sale «Salida registrada.» y, en «Caja», el monto cobrado.
+
 ### No sale el botón «Registrar salida»
 
 - Si eres el asistente, no puedes registrar salidas: avisa al administrador.

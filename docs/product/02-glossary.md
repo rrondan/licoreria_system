@@ -557,6 +557,25 @@ The Peruvian tax authority. **Not translated.**
 
 ---
 
+## License
+
+**License** — *"licencia"*
+What lets one PC sell until a date. The developer issues it, and the app checks its signature with no
+internet (BR-128, ADR-0043). On screen, "Licencia". The municipal *"licencia de funcionamiento"* of a
+store is another thing, and is not modelled. Added 2026-12-25.
+→ `License`, `LicenseStatus`
+
+**PC code** — *"código de la computadora"*
+The sixteen characters that tell one PC from another, which a license names. On screen, "Código de esta
+computadora". Added 2026-12-25.
+→ `pcCode`
+
+**Grace period** — *"días de gracia"*
+The 7 days after the last one a license covers, with everything still working. Added 2026-12-25.
+→ `gracePeriod`
+
+---
+
 ## Local infrastructure
 
 Technical terms used as if they were domain terms, which is why they are here.

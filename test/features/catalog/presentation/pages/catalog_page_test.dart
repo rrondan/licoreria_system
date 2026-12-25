@@ -27,6 +27,7 @@ import 'package:licoreria_system/features/catalog/presentation/widgets/widgets.d
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/catalog_fixtures.dart';
+import '../../../../support/license_mocks.dart';
 import '../../../../support/user_fixtures.dart';
 import '../../../../support/widget_host.dart';
 
@@ -76,7 +77,7 @@ void main() {
       repository,
       SetProductActiveUseCase(repository, signedInAdmin()),
       RecordStocktakeUseCase(repository, signedInAdmin()),
-      RecordStockExitUseCase(repository, signedInAdmin()),
+      RecordStockExitUseCase(repository, signedInAdmin(), FakeLicensing()),
     )..add(const CatalogEvent.opened());
     addTearDown(bloc.close);
     if (quickAdd == null) {

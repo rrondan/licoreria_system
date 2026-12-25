@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+// Flutter has a page of that name, for the licenses of its packages.
+import 'package:flutter/material.dart' hide LicensePage;
 import 'package:go_router/go_router.dart';
 import 'package:licoreria_system/core/auth/current_user.dart';
 import 'package:licoreria_system/core/auth/permission.dart';
@@ -20,6 +21,7 @@ import 'package:licoreria_system/features/catalog/presentation/pages/category_ma
 import 'package:licoreria_system/features/catalog/presentation/pages/product_form_page.dart';
 import 'package:licoreria_system/features/catalog/presentation/pages/quick_add_page.dart';
 import 'package:licoreria_system/features/customers/presentation/pages/customers_page.dart';
+import 'package:licoreria_system/features/license/presentation/pages/license_page.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/print_status_entry.dart';
 import 'package:licoreria_system/features/printing/presentation/pages/printer_settings_page.dart';
 import 'package:licoreria_system/features/purchases/presentation/pages/purchase_page.dart';
@@ -245,6 +247,11 @@ GoRouter buildAppRouter(CurrentUser currentUser, StorePresence storePresence) {
                       Permission.manageBackups,
                       const BackupPage(),
                     ),
+                  ),
+                  // Both roles: either of them may load it (BR-128).
+                  GoRoute(
+                    path: 'license',
+                    builder: (context, state) => const LicensePage(),
                   ),
                   GoRoute(
                     path: 'reports',

@@ -130,6 +130,9 @@ It is in Spanish because the person reads it.
 >
 > **gg.** Entra como Dueña Demo. Quieres saber cuánto de lo vendido hoy te pagaron en efectivo, qué venta se anuló y
 > qué salió de la tienda sin venderse. Después guarda los reportes de hoy para verlos en Excel.
+>
+> **hh.** Entra como Asistente Demo. Quien instaló el programa te pide el código de la computadora para renovar la
+> licencia: búscalo. Después di qué se deja de poder hacer cuando la licencia se termina, y qué se puede seguir haciendo.
 
 ## While they work
 
@@ -186,4 +189,5 @@ Then close the app, run the first two commands of "Open it" again and then the t
 | dd | "Copia guardada en usb-simulado (…). Ya puedes retirarla." and today's date in "Última copia en USB". |
 | ff | In "Reportes", "Día" and "Resumen". With tasks b, f, g, h and v done that day and no other sale: "Vendido S/ 78.00", "Ventas 2", "Ganancia bruta S/ 6.00", "Margen 21%", "Por frío S/ 5.00", "Depósitos cobrados S/ 0.00" and "S/ 50.00 vendidos sin costo conocido no entran en la ganancia.". In "Productos", "Cerveza Pilsen 650ml retornable" heads "Más vendidos" with 12 units. |
 | gg | In "Reportes", "Día". With tasks f, g, h, m, n and v done that day and no other sale or exit: "Pagos y horas" shows "Efectivo S/ 50.00", "Fiado S/ 28.00" and "Total S/ 78.00". "Anuladas y salidas" shows sale 2, S/ 5.00, with its reason and who voided it; a "Merma" of 2 units and a "Salida externa" of 15, both "Sin costo"; and "Cobrado en efectivo S/ 18.00". Then "Exportar CSV" and "Se guardó en …": nine files in `data/LicoreriaSystem/reports`, inside the folder of the run. Added 2026-12-21. |
+| hh | "Licencia", from the user menu: "Esta es la versión de demostración: no necesita licencia." and, under "Código de esta computadora", four groups of four characters. "Copiar código" answers "Código copiado.". The answer: 7 days after the last one, charging a sale and noting what was paid for a "Salida externa" stop, and everything else goes on. The code is of the PC it runs on: do not write it down in the results. Added 2026-12-25. |
 | ee | The three steps, a recovery code written on paper before "Ya lo anoté", and the screen "Impresora" with the person's name and "Administrador" at the top right. |

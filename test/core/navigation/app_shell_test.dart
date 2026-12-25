@@ -20,6 +20,7 @@ import 'package:licoreria_system/features/sales/presentation/bloc/sale_bloc.dart
 import 'package:licoreria_system/features/sales/presentation/pages/sale_page.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/license_mocks.dart';
 import '../../support/sales_fixtures.dart';
 import '../../support/sales_mocks.dart';
 import '../../support/user_fixtures.dart';
@@ -165,7 +166,7 @@ void main() {
           .thenAnswer((_) => Stream.value(const SellingStatus.open()));
       // A new BLoC each time: if the tab were rebuilt, the cart would be lost.
       getIt.registerFactory<SaleBloc>(
-        () => SaleBloc(repository, MockRecordSaleUseCase()),
+        () => SaleBloc(repository, MockRecordSaleUseCase(), FakeLicensing()),
       );
     });
 

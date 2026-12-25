@@ -11,6 +11,10 @@ sealed class SaleEvent with _$SaleEvent {
   const factory SaleEvent.sellingStatusUpdated(SellingStatus status) =
       SaleSellingStatusUpdated;
 
+  /// What the license allows now (BR-128).
+  const factory SaleEvent.licenseUpdated(LicenseStatus license) =
+      SaleLicenseUpdated;
+
   const factory SaleEvent.boletaBookUpdated(BoletaBook book) =
       SaleBoletaBookUpdated;
 
