@@ -1874,6 +1874,15 @@ confirmed on 2026-12-25 that its folder has a second copy in a safe place.
 299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. The QA cases
 passed later that day, at `69464f2`. Not run yet: `installer/test.ps1` and the two workflows, which run on the pull request.
 
+### 2026-12-25 — Until when a wrong cash amount can be corrected
+
+On `rrondan/issue-95` (issue [#95](https://github.com/rrondan/licoreria_system/issues/95)), from the audit of #94. No code
+changes: the app already worked this way. **Decided by the owner on 2026-12-23**, extending the decision of 2026-12-21: a
+withdrawal, a deposit, an opening float or the cash of a stock exit typed wrong is corrected only while that cash session
+is open and belongs to today's business day. Once it is closed, nothing is corrected in the next session, because the
+difference already stayed in that close (BR-72). One left open from an earlier day takes no withdrawal or deposit (BR-76):
+it is closed with its difference. Chapters 02 and 07, BR-62, BR-73 and item 11 of "Rules not yet decided" say so.
+
 ### 2026-12-23 — The gaps in chapters 05 and 07, and BR-114 names the category
 
 On `rrondan/issue-78` (issue [#78](https://github.com/rrondan/licoreria_system/issues/78)), from the audits of #76 and

@@ -376,7 +376,7 @@ external withdrawal, the three stock exits:
   cost. The average cost itself does not change.
 - **An exit is not voided or edited yet** (item 11 of "Rules not yet decided"). A count corrects the
   stock, and a withdrawal or a deposit in Caja the cash, if there was any and only while that cash
-  session is open. The wrong exit stays in the records.
+  session is open and belongs to today's business day (BR-73). The wrong exit stays in the records.
 
 **BR-63 — Own use and external withdrawal are distinct types.**
 `own_use`: consumed by the shopkeeper or her family; no money comes in.
@@ -442,6 +442,11 @@ numbers.
 
 **BR-73 — Withdrawals and cash deposits require a reason.**
 Taking money out to pay a supplier is a `withdrawal` with a reason, not a discrepancy.
+- **They also correct a cash amount typed wrong**: a withdrawal, a deposit, the opening float or the cash
+  of a stock exit (BR-62). **Only while that session is open and belongs to today's business day**,
+  decided by the project owner on 2026-12-23. After the close, nothing is corrected in the next session:
+  the difference already stayed in that close (BR-72). A session of an earlier business day takes no
+  withdrawal or deposit (BR-76): it is closed with its difference.
 
 **BR-74 — Closing prints the summary.**
 Total per payment method, number of sales, expected, counted, variance, undocumented-sales
@@ -1001,7 +1006,10 @@ project owner on 2026-12-23.
     then this item named the withdrawal only.* **Only while that cash session is open, decided
     2026-12-21**, by the project owner: once it is closed, nothing is corrected in the next one,
     because the difference already stayed in that close (BR-72), and correcting it again would leave a
-    false difference in the next. How the exit itself is undone is still to decide.
+    false difference in the next. **And only while it belongs to today's business day, decided
+    2026-12-23**, by the project owner: one left open from an earlier day takes no withdrawal or deposit
+    (BR-76). *Until then this item named only the close.* How the exit itself is undone is still to
+    decide.
 12. Does the purchase record the deposits the supplier charges for the empties not handed? Added
     2026-12-17 (spec empties-to-supplier). Today it does not: she types the cost per pack without the
     deposit, and pays the deposit as she pays the rest. There is no column for it, which is a
