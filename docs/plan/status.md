@@ -1874,6 +1874,14 @@ confirmed on 2026-12-25 that its folder has a second copy in a safe place.
 299 files; `check_architecture`, 565 files and no violation; the format check of the Windows workflow, clean. The QA cases
 passed later that day, at `69464f2`. Not run yet: `installer/test.ps1` and the two workflows, which run on the pull request.
 
+### 2026-12-25 — Quick add: "Cancelar" is disabled while it saves, and a stored product is not asked about
+
+On `rrondan/issue-74` (issue [#74](https://github.com/rrondan/licoreria_system/issues/74)), from the audits of #62 and #73.
+No schema change. While "Alta rápida" saves, "Cancelar" is disabled, as "Guardar" is; since D38.3 it looked enabled and
+did nothing. The back arrow still waits for the answer. Once the product is stored, leaving asks nothing, also when the
+save answered with the tab hidden: `hasWrittenInput` no longer counts what a save that is not chained leaves in the
+fields. "Carga masiva" does not change.
+
 ### 2026-12-25 — Until when a wrong cash amount can be corrected
 
 On `rrondan/issue-95` (issue [#95](https://github.com/rrondan/licoreria_system/issues/95)), from the audit of #94. No code
