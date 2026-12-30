@@ -198,7 +198,8 @@ Genuinely finished, not merely created:
 - **Counting in packs and loose units (`rrondan/issue-108`, 2026-12-29).** Issue
   [#108](https://github.com/rrondan/licoreria_system/issues/108), spec `docs/specs/count-in-packs.md`, BR-65. Written, with
   its tests; its decisions are in Decisions made. No schema change. Still to do before the merge:
-  - The QA in the app: `docs/qa/count-in-packs.md` is not written yet, and nobody has seen the dialog in the running app.
+  - ~~The QA cases, `docs/qa/count-in-packs.md`, are not written yet.~~ **Closed 2026-12-29** — moved to Decisions made.
+  - Those QA cases have not been run: nobody has seen the dialog in the running app.
   - The screenshot `contar-en-empaques.png` of `docs/manual/06-contar-el-stock.md`, taken in the app with the demo data
     after changing a pack to "Compra y venta", and cropped to the dialog at 1.5 pixels for each one of the app. The chapter
     does not link it until then: a link to a file that is not there stops `tool/build_manual.dart`. It goes after
@@ -1859,6 +1860,12 @@ and typed as 407.
 
 What is recorded does not change: one movement in base units for the difference, with no trace of how many packs were
 counted.
+
+**Closed on 2026-12-29, before the pull request:**
+
+- **The QA cases are written**, in `docs/qa/count-in-packs.md`, because the spec asks for them and what is read whole at
+  1366×768 is also checked in the app. Running them is still in "What is half-finished". Original text: "The
+  QA in the app: `docs/qa/count-in-packs.md` is not written yet, and nobody has seen the dialog in the running app."
 
 ### 2026-12-25 — The store license: what the owner decided before writing it
 
