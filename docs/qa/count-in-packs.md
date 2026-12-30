@@ -30,7 +30,9 @@ screenshot: that field has the focused border.
 
 Every pack of the demo data is "Solo venta", so none has a field in the count. As Dueña Demo, in Catálogo, before C1,
 "Editar" each product below, make its changes and press "Guardar". A new pack is "Agregar presentación", with no barcode,
-"Tipo" "Solo compra" and no price unless it says another thing, then "Guardar presentación". **Leave "Cerveza Pilsen 355ml
+"Tipo" "Solo compra" and no price unless it says another thing, then "Guardar presentación". Type its name with
+`type~*~<name>`, since that field opens with the keyboard: `type~Nombre~...` writes in the product's form behind. Its
+factor is `type~Factor (unidades base)~<n>`. **Leave "Cerveza Pilsen 355ml
 lata" as it is**: C2 changes it.
 
 1. Cerveza Pilsen 650ml retornable: "Tipo" of "Jaba x12" to "Compra y venta".
@@ -40,8 +42,9 @@ lata" as it is**: C2 changes it.
    open "Paquete x10", switch "Presentación activa" off and save both again.
 4. Gaseosa Inca Kola 500ml: add "Parihuela de botellas de 500 ml con plástico y esquinas Demo", which is 60 characters,
    factor 1000. Leave "Paquete x12" as "Solo venta".
-5. Gaseosa Kola Real 3L: add eight packs, "Paquete x2", "Paquete x3", "Paquete x4", "Paquete x5", "Paquete x6", "Paquete
-   x8", "Paquete x10" and "Paquete x12", each with the factor of its name.
+5. Gaseosa Kola Real 3L: add twelve packs, "Paquete x2", "Paquete x3", "Paquete x4", "Paquete x5", "Paquete x6", "Paquete
+   x8", "Paquete x10", "Paquete x12", "Paquete x15", "Paquete x20", "Paquete x24" and "Paquete x30", each with the factor
+   of its name.
 
 Expected:
 - Every save says it was saved, and no stock changed.
@@ -180,15 +183,15 @@ Expected:
 Rule: BR-65; ADR-0038, ADR-0039
 
 1. Open the count of Gaseosa Kola Real 3L. Take a screenshot.
-2. Press Tab eight times. Take a screenshot.
+2. Press Tab twelve times. Take a screenshot.
 3. Press "Guardar". Take a screenshot.
 4. Type 99999 with `type~*~99999` and press "Guardar". Take a screenshot.
 5. Press Esc.
 
 Expected:
-- Step 1: "Paquete x12 (12 u.)" is first, and "Cancelar" and "Guardar" are read whole though not every field fits.
+- Step 1: "Paquete x30 (30 u.)" is first, and "Cancelar" and "Guardar" are read whole though not every field fits.
 - Step 2: the content scrolled to "Unidades sueltas", which has the keyboard and is read whole. The buttons did not move.
-- Step 3: it scrolled back to "Paquete x12 (12 u.)", which has the keyboard, and "Escribe cuánto hay. Si no hay nada,
+- Step 3: it scrolled back to "Paquete x30 (30 u.)", which has the keyboard, and "Escribe cuánto hay. Si no hay nada,
   escribe 0." is read whole under it.
 - Step 4: "El total pasa de 99,999 unidades. Revisa lo que escribiste." is read whole above the buttons.
 - After step 5 the stock is still 24.
