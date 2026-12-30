@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product.dart';
 
 part 'product_with_packagings.freezed.dart';
@@ -66,6 +67,19 @@ sealed class ProductWithPackagings with _$ProductWithPackagings {
     }
     return null;
   }
+
+  /// The packs a count is typed in (BR-65), from the largest factor to the
+  /// smallest: the active ones merchandise arrives in, less the loose unit.
+  List<Packaging> get countablePacks =>
+      packagings
+          .where(
+            (packaging) =>
+                packaging.isActive &&
+                packaging.factor > 1 &&
+                packaging.type != PackagingType.sale,
+          )
+          .toList()
+        ..sort((a, b) => b.factor.compareTo(a.factor));
 
   static String _normalize(String value) {
     var result = value.toLowerCase().trim();

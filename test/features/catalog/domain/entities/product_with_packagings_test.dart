@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 
 import '../../../../support/catalog_fixtures.dart';
@@ -130,6 +131,87 @@ void main() {
       // INV-02 says this cannot exist and its enforcing code is Phase 1, so the
       // type does not promise otherwise.
       expect(entry.defaultPackaging, isNull);
+    });
+  });
+
+  group('countablePacks', () {
+    /// A pack beside the unit every product keeps (INV-02).
+    Packaging pack(
+      String id,
+      int factor, {
+      PackagingType type = PackagingType.both,
+      bool isActive = true,
+    }) => buildPackaging(
+      id: id,
+      name: 'Caja x$factor',
+      factor: factor,
+      type: type,
+      barcode: null,
+      isDefault: false,
+      isActive: isActive,
+    );
+
+    test('BR-65: should be the active packs merchandise arrives in', () {
+      // Arrange
+      final entry = buildEntry(
+        packagings: [
+          buildPackaging(),
+          pack('sold', 3, type: PackagingType.sale),
+          pack('both', 6),
+          pack('inactive', 12, isActive: false),
+          pack('bought', 20, type: PackagingType.purchase),
+        ],
+      );
+
+      // Act & Assert
+      expect(entry.countablePacks.map((pack) => pack.id), ['bought', 'both']);
+    });
+
+    test('BR-65: should go from the largest factor to the smallest, without an '
+        'inactive pack of the same factor', () {
+      // Arrange
+      final entry = buildEntry(
+        packagings: [
+          buildPackaging(),
+          pack('six', 6),
+          pack('old-twelve', 12, isActive: false),
+          pack('twelve', 12),
+          pack('twenty', 20),
+        ],
+      );
+
+      // Act & Assert
+      expect(entry.countablePacks.map((pack) => pack.id), [
+        'twenty',
+        'twelve',
+        'six',
+      ]);
+    });
+
+    test('BR-65: a factor-1 packaging is never one, whatever its type or '
+        'name', () {
+      for (final type in PackagingType.values) {
+        // Arrange
+        final entry = buildEntry(
+          packagings: [buildPackaging(name: 'Caja', type: type)],
+        );
+
+        // Act & Assert
+        expect(entry.countablePacks, isEmpty, reason: type.name);
+      }
+    });
+
+    test('BR-65: should be empty when every pack is only sold', () {
+      // Arrange
+      final entry = buildEntry(
+        packagings: [
+          buildPackaging(),
+          pack('sold', 6, type: PackagingType.sale),
+        ],
+      );
+
+      // Act & Assert
+      expect(entry.countablePacks, isEmpty);
     });
   });
 
