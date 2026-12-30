@@ -1,0 +1,39 @@
+>> tap~Gaseosa Inca Kola 500ml~0
+>> type~*~Gaseosa Kola Real 3L
+>> tap~Gaseosa Kola Real 3L~1
+>> tap~Contar
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> shot~C9-open
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Gaseosa Kola Real 3L · Stock actual: 24 unidades | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> key~tab
+Contar stock | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> shot~C9-tab12
+>> tap~Guardar
+Contar stock | Escribe cuánto hay. Si no hay nada, escribe 0. | Cancelar | Guardar | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> shot~C9-refused
+>> type~*~99999
+Contar stock | Cancelar | Guardar | [99999] | [] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> tap~Guardar
+Contar stock | El total pasa de 99,999 unidades. Revisa lo que escribiste. | Cancelar | Guardar | [99999] | [] | [] | [] | [] | [] | [] | [] | [] | [] | []
+>> shot~C9-toobig

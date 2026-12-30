@@ -1,0 +1,2 @@
+﻿Query 2 repeated by the reviewer, counted: rows with a difference | products | movements
+0 | 12 | 18

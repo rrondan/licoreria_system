@@ -1,0 +1,22 @@
+>> type~Parihuela de botellas de 500 ml con plástico y esquinas Demo~99
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 99,001 unidades | Diferencia: +98,953 | Cancelar | Guardar | [99] | [1]
+>> shot~C8-99
+>> type~Parihuela de botellas de 500 ml con plástico y esquinas Demo~100
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 100,001 unidades | Cancelar | Guardar | [100] | [1]
+>> tap~Guardar
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 100,001 unidades | El total pasa de 99,999 unidades. Revisa lo que escribiste. | Cancelar | Guardar | [100] | [1]
+>> shot~C8-again
+>> type~Parihuela de botellas de 500 ml con plástico y esquinas Demo~
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 1 unidades | Diferencia: -47 | Cancelar | Guardar | [] | [1]
+>> shot~C8-nopack
+>> type~Unidades sueltas~
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Cancelar | Guardar | [] | []
+>> shot~C8-empty
+>> type~Parihuela de botellas de 500 ml con plástico y esquinas Demo~99
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 99,000 unidades | Diferencia: +98,952 | Cancelar | Guardar | [99] | []
+>> type~Unidades sueltas~999
+Contar stock | Gaseosa Inca Kola 500ml · Stock actual: 48 unidades | Total: 99,999 unidades | Diferencia: +99,951 | Cancelar | Guardar | [99] | [999]
+>> shot~C8-99999
+>> tap~Guardar
+Stock de Gaseosa Inca Kola 500ml: 99,999 unidades. 
+>> shot~C8-saved

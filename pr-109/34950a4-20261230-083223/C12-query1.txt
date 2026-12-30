@@ -1,0 +1,15 @@
+Agua Cielo 625ml | opening_stock | 60 | NULL | NULL | NULL
+Agua Cielo 625ml | adjustment | 11 | stocktake | NULL | NULL
+Agua Cielo 625ml | adjustment | -10 | stocktake | NULL | NULL
+Botella 650ml retornable | opening_stock | 240 | NULL | NULL | NULL
+Cerveza Pilsen 355ml lata | opening_stock | 72 | NULL | NULL | NULL
+Cerveza Pilsen 355ml lata | adjustment | 15 | stocktake | NULL | NULL
+Cerveza Pilsen 355ml lata | adjustment | -87 | stocktake | NULL | NULL
+Cerveza Pilsen 650ml retornable | opening_stock | 96 | NULL | NULL | NULL
+Cerveza Pilsen 650ml retornable | adjustment | 16 | stocktake | NULL | NULL
+Gaseosa Inca Kola 500ml | opening_stock | 48 | NULL | NULL | NULL
+Gaseosa Inca Kola 500ml | adjustment | 99951 | stocktake | NULL | NULL
+Gaseosa Kola Real 3L | opening_stock | 24 | NULL | NULL | NULL
+Jaba pl stica x12 | opening_stock | 20 | NULL | NULL | NULL
+Ron Cartavio 750ml | opening_stock | 12 | NULL | NULL | NULL
+Ron Cartavio 750ml | adjustment | 395 | stocktake | NULL | NULL

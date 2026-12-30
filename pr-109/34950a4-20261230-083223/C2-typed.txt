@@ -1,0 +1,18 @@
+>> type~Six-pack~-5
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 30 unidades | Diferencia: -42 | Cancelar | Guardar | [5] | []
+>> shot~C2-typed-a1
+>> type~Six-pack~2.5
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 150 unidades | Diferencia: +78 | Cancelar | Guardar | [25] | []
+>> shot~C2-typed-a2
+>> type~Six-pack~1234567
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 740,736 unidades | Cancelar | Guardar | [123456] | []
+>> shot~C2-typed-a3
+>> type~Unidades sueltas~-5
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 5 unidades | Diferencia: -67 | Cancelar | Guardar | [] | [5]
+>> shot~C2-typed-b1
+>> type~Unidades sueltas~2.5
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 25 unidades | Diferencia: -47 | Cancelar | Guardar | [] | [25]
+>> shot~C2-typed-b2
+>> type~Unidades sueltas~1234567
+Contar stock | Cerveza Pilsen 355ml lata · Stock actual: 72 unidades | Total: 123,456 unidades | Cancelar | Guardar | [] | [123456]
+>> shot~C2-typed-b3

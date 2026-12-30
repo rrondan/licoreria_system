@@ -1,0 +1,42 @@
+>> tap~Contar
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Cancelar | Guardar | [] | [] | [] | []
+>> key~tab
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Cancelar | Guardar | [] | [] | [] | []
+>> shot~C7-tab1
+shot 2049x1152
+>> key~tab
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Cancelar | Guardar | [] | [] | [] | []
+>> shot~C7-tab2
+shot 2049x1152
+>> key~tab
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Cancelar | Guardar | [] | [] | [] | []
+>> shot~C7-tab3
+shot 2049x1152
+>> type~Caja x30~2
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 60 unidades | Diferencia: -11 | Cancelar | Guardar | [2] | [] | [] | []
+>> tap~Agua Cielo 625ml · Stock actual: 71 unidades
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 60 unidades | Diferencia: -11 | Cancelar | Guardar | [2] | [] | [] | []
+>> shot~C7-tapped
+shot 2049x1152
+>> key~enter
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 60 unidades | Diferencia: -11 | Cancelar | Guardar | [2] | [] | [] | []
+>> key~numpad enter
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 60 unidades | Diferencia: -11 | Cancelar | Guardar | [2] | [] | [] | []
+>> shot~C7-enters
+shot 2049x1152
+>> tap~Contar
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Cancelar | Guardar | [] | [] | [] | []
+>> type~Caja x30~2
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 60 unidades | Diferencia: -11 | Cancelar | Guardar | [2] | [] | [] | []
+>> type~Unidades sueltas~1
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 61 unidades | Diferencia: -10 | Cancelar | Guardar | [2] | [] | [] | [1]
+>> key~tab
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 61 unidades | Diferencia: -10 | Cancelar | Guardar | [2] | [] | [] | [1]
+>> key~tab
+Contar stock | Agua Cielo 625ml · Stock actual: 71 unidades | Total: 61 unidades | Diferencia: -10 | Cancelar | Guardar | [2] | [] | [] | [1]
+>> shot~C7-save-focus
+shot 2049x1152
+>> key~enter
+LICORERÍA | Venta | Catálogo | Caja | Ventas | Clientes | Compras | Sin caja abierta | Dueña Demo · Administrador | Carga masiva | Categorías | Nuevo producto | Stock de Agua Cielo 625ml: 61 unidades. | Todas · 12 | Cerveza · 4 | Gaseosa · 3 | Agua · 2 | Ron · 1 | Envases · 2 | Por reponer · 3 | Por revisar · 0 | Inactivos · 1 | PRODUCTO | CATEGORÍA | STOCK | ESTADO | PRECIO UND | ATRIBUTOS | Agua Cielo 625ml | Agua | 61 | S/ 1.50 | Permite frío | Agua | Agua Cielo 625ml | Permite frío | Stock | 61 unidades | Stock mínimo | 0 unidades | Presentaciones | Unidad￼× 1 | S/ 1.50 | Por defecto | Helada +S/ 0.50 | Código 7751271004010 | Paquete x3￼× 3 | S/ 4.00 | Sin código | Paquete x6￼× 6 | Sin precio | Solo compra | Sin código | Paquete x10￼× 10 | Sin precio | Inactiva | Solo compra | Sin código | Paquete x15￼× 15 | S/ 18.00 | Sin código | Contar | Registrar salida | Editar | Desactivar | [Agua Cielo 625ml]
+>> shot~C7-saved
+shot 2049x1152
