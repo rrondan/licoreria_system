@@ -34,7 +34,7 @@ Cuando llega mercadería, regístrala en «Compras». El programa suma lo que ll
 ### Qué no se puede deshacer
 
 - Una compra registrada no se puede cambiar ni borrar.
-- Si te equivocaste en la cantidad, el administrador corrige el stock en «Catálogo»: elige el producto, presiona «Contar» y escribe cuántas unidades hay en total en la tienda. El costo no se corrige ahí.
+- Si te equivocaste en la cantidad, el administrador corrige el stock en «Catálogo»: elige el producto, presiona «Contar» y escribe todo lo que hay en la tienda, en empaques y unidades sueltas o solo en unidades, según los campos que salgan. El costo no se corrige ahí.
 - Si presionas «Descartar compra» y confirmas con «Descartar», la compra se pierde.
 - Si usas «Cambiar usuario» o cierras el programa con una compra a medias, te pregunta antes: «¿Descartar esta compra?». «Volver» la deja como estaba, y «Descartar» la pierde. Si solo abres otra pestaña, te espera.
 

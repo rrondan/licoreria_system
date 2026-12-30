@@ -134,6 +134,8 @@ how they land in the code without losing anything.
 | Salida de stock | Stock exit | `StockExit` |
 | Inventario inicial | Opening stock | `openingStock` |
 | Conteo físico | Stocktake | `stocktake` |
+| — (no shopkeeper-facing name) | Countable pack | `countablePack` |
+| Unidades sueltas | Loose units | `looseUnits` |
 | Compra | Purchase | `Purchase` |
 | Costo por empaque | Cost per pack | `costPerPack` |
 | Autorización | Authorization | `AdministratorAuthorization` |

@@ -195,6 +195,15 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- **Counting in packs and loose units (`rrondan/issue-108`, 2026-12-29).** Issue
+  [#108](https://github.com/rrondan/licoreria_system/issues/108), spec `docs/specs/count-in-packs.md`, BR-65. Written, with
+  its tests; its decisions are in Decisions made. No schema change. Still to do before the merge:
+  - The QA in the app: `docs/qa/count-in-packs.md` is not written yet, and nobody has seen the dialog in the running app.
+  - The screenshot `contar-en-empaques.png` of `docs/manual/06-contar-el-stock.md`, taken in the app with the demo data
+    after changing a pack to "Compra y venta", and cropped to the dialog at 1.5 pixels for each one of the app. The chapter
+    does not link it until then: a link to a file that is not there stops `tool/build_manual.dart`. It goes after
+    `contar-stock.png`.
+  - The owner checks the screen choices that the spec does not decide.
 - **The store license (`rrondan/issue-93`, 2026-12-25).** Issue [#93](https://github.com/rrondan/licoreria_system/issues/93),
   spec `docs/specs/store-license.md`, BR-128. Selling, and money in a "Salida externa", need a license for the PC, which
   the developer issues with `tool/license.dart`. "Licencia", in the user menu, shows the PC's code and loads it, for both
@@ -1827,6 +1836,29 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042; 43 since
 2026-12-25, with ADR-0043, accepted that same day. Modelling decisions worth revisiting before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-29 — Counting in packs and loose units: what the owner decided before writing it
+
+On `rrondan/issue-108` (issue [#108](https://github.com/rrondan/licoreria_system/issues/108), spec count-in-packs, BR-65, no
+schema change). Asked by the owner at the first installation: 20 boxes of 20 and 7 loose ones had to be multiplied by hand
+and typed as 407.
+
+**Decided by the owner on 2026-12-29:**
+
+- **One field per pack, plus the loose units**, for a product with several packs. Boxes and six-packs on the same shelf are
+  counted in one go; choosing one pack from a list would leave a sum to do by hand.
+- **Only the packs a purchase offers have a field.** One that is only sold, such as "3 cigarros", is not how goods sit
+  closed on the shelf, and "Tipo" already says it.
+- **An empty field counts as 0 if another one has a number**, so she does not type zeros. With every field empty, saving is
+  refused.
+- **Enter goes to the next field and saves on the last**, so Enter after the boxes does not save 400 without the 7 loose
+  ones.
+- **"Registrar salida" stays in units, for now**: what leaves is usually a few units.
+- **A screen detail that the spec does not decide follows the design, or else the closest screen of the app**; with none, the
+  builder chooses. The owner checks each one. What changes what a user can do, the data or a business rule is asked.
+
+What is recorded does not change: one movement in base units for the difference, with no trace of how many packs were
+counted.
 
 ### 2026-12-25 — The store license: what the owner decided before writing it
 

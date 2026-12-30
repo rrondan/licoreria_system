@@ -281,7 +281,16 @@ Closing the program with a purchase that has a line asks the same. Decided 2026-
 Administrator only (BR-110), one active product at a time.
 
 1. In the catalog, scan or select the product and click "Contar".
-2. Type the units counted. The dialog shows the product's stock and the difference.
+2. Type what was counted. The dialog shows the product's stock and the difference.
+   - A product with packs that merchandise arrives in has one field per pack, "{packaging} ({factor}
+     u.)", from the largest factor to the smallest, and last "Unidades sueltas". Under them it says
+     "Total: {count} unidades". An empty field counts as 0 when another one has a number. Enter goes
+     to the next field, and in "Unidades sueltas" it saves. A packaging that is "Solo venta" or
+     inactive has no field.
+   - Any other product has one field, "Unidades contadas".
+
+   *Until 2026-12-29 this step read "Type the units counted. The dialog shows the product's stock and
+   the difference." Decided by the project owner on 2026-12-29 (spec count-in-packs).*
 3. Save. The system generates a movement for the difference: `opening_stock` on the product's
    first count, then `adjustment` with reason "stocktake" (BR-65). With no difference, nothing is
    recorded. **It never overwrites stock directly.**

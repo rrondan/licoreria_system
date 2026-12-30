@@ -133,6 +133,9 @@ It is in Spanish because the person reads it.
 >
 > **hh.** Entra como Asistente Demo. Quien instaló el programa te pide el código de la computadora para renovar la
 > licencia: búscalo. Después di qué se deja de poder hacer cuando la licencia se termina, y qué se puede seguir haciendo.
+>
+> **ii.** Entra como Dueña Demo. Contaste la Cerveza Pilsen de 355 ml lata de toda la tienda: hay 14 six-packs y 3
+> latas sueltas. Corrige el stock.
 
 ## While they work
 
@@ -160,7 +163,7 @@ Then close the app, run the first two commands of "Open it" again and then the t
 | a | "Compra registrada · S/ 84.00", "Proveedor: Bebidas del Norte Demo", and Cerveza Pilsen 355ml lata from 72 to 96 units. The six-pack is for sale only in the demo data, so they have to make it "Compra y venta" first. It warns that the six-pack sells under its cost. |
 | b | "Compra registrada · S/ 264.00" and Ron Cartavio 750ml from 12 to 24 units. The catalog has no box of rum: only the administrator can add it, and changing user means discarding a half-written purchase. |
 | c | "Gaseosa Demo 2L" in the catalog, and "Compra registrada · S/ 24.00" with it from 0 to 6 units. |
-| d | The stock of Cerveza Pilsen 355ml lata at 90, set with "Contar". The purchase itself stays at 4 six-packs: it cannot be changed. |
+| d | The stock of Cerveza Pilsen 355ml lata at 90, set with "Contar". The dialog has a field for the six-pack too, since task a makes it "Compra y venta": 15 six-packs, or 90 loose units, are both right. The purchase itself stays at 4 six-packs: it cannot be changed. |
 | e | "Caja abierta." and, on the dark bar, "Caja abierta · hoy". Caja says "Monto inicial S/ 150.00". |
 | f | "Venta N° 1 registrada", "Vuelto S/ 50.00": the crate at S/ 45.00 and its chilled surcharge of S/ 5.00, with "Devuelve todo" and no deposit. Botella 650ml retornable goes from 240 to 252, Jaba plástica x12 from 20 to 21. |
 | g | "Venta N° 2 registrada" and "Recibió S/ 5.00 · Mixto": S/ 2.00 by Yape and S/ 3.00 in cash. The checkout does not ask for a Boleta: it is not over S/ 5.00. |
@@ -190,4 +193,5 @@ Then close the app, run the first two commands of "Open it" again and then the t
 | ff | In "Reportes", "Día" and "Resumen". With tasks b, f, g, h and v done that day and no other sale: "Vendido S/ 78.00", "Ventas 2", "Ganancia bruta S/ 6.00", "Margen 21%", "Por frío S/ 5.00", "Depósitos cobrados S/ 0.00" and "S/ 50.00 vendidos sin costo conocido no entran en la ganancia.". In "Productos", "Cerveza Pilsen 650ml retornable" heads "Más vendidos" with 12 units. |
 | gg | In "Reportes", "Día". With tasks f, g, h, m, n and v done that day and no other sale or exit: "Pagos y horas" shows "Efectivo S/ 50.00", "Fiado S/ 28.00" and "Total S/ 78.00". "Anuladas y salidas" shows sale 2, S/ 5.00, with its reason and who voided it; a "Merma" of 2 units and a "Salida externa" of 15, both "Sin costo"; and "Cobrado en efectivo S/ 18.00". Then "Exportar CSV" and "Se guardó en …": nine files in `data/LicoreriaSystem/reports`, inside the folder of the run. Added 2026-12-21. |
 | hh | "Licencia", from the user menu: "Esta es la versión de demostración: no necesita licencia." and, under "Código de esta computadora", four groups of four characters. "Copiar código" answers "Código copiado.". The answer: 7 days after the last one, charging a sale and noting what was paid for a "Salida externa" stop, and everything else goes on. The code is of the PC it runs on: do not write it down in the results. Added 2026-12-25. |
+| ii | In "Contar stock", 14 in "Six-pack (6 u.)" and 3 in "Unidades sueltas": "Total: 87 unidades". Then "Stock de Cerveza Pilsen 355ml lata: 87 unidades.". The six-pack has its field because task a makes it "Compra y venta". Added 2026-12-29. |
 | ee | The three steps, a recovery code written on paper before "Ya lo anoté", and the screen "Impresora" with the person's name and "Administrador" at the top right. |

@@ -491,6 +491,15 @@ Counting the units on the shelf and recording the difference: as opening stock o
 first count, as an adjustment after that (BR-65).
 → `stocktake`
 
+**Countable pack** — *no shopkeeper-facing name*
+A packaging that a stocktake can be typed in: active, with a factor above 1, and whose type is not
+`sale`. They are the ones a purchase offers, less the loose unit (BR-65). Added 2026-12-29.
+→ `countablePack`
+
+**Loose units** — *"unidades sueltas"*
+The units of a stocktake that are typed outside any pack (BR-65). Added 2026-12-29.
+→ `looseUnits`
+
 **Average cost** — *"costo promedio"*
 Cost per base unit, recomputed as a weighted average on each purchase.
 → `averageCost`
