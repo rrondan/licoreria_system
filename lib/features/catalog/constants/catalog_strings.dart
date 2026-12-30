@@ -425,6 +425,14 @@ abstract final class CatalogStrings {
   static const String validationCountInvalid =
       'Escribe cuántas unidades hay, de 0 a 99,999.';
 
+  /// BR-65: a count in packs with every field empty.
+  static const String validationCountEmpty =
+      'Escribe cuánto hay. Si no hay nada, escribe 0.';
+
+  /// BR-65: what a count in packs adds up to, over the use case's limit.
+  static const String stocktakeOverLimit =
+      'El total pasa de 99,999 unidades. Revisa lo que escribiste.';
+
   static const String validationExitTypeRequired = 'Elige el tipo de salida.';
 
   /// BR-62: the exit's field, and the use case's refusal.

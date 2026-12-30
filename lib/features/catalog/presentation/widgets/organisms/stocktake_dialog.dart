@@ -69,6 +69,9 @@ class _StocktakeDialogState extends State<_StocktakeDialog> {
   bool _isSaving = false;
   String? _refusal;
 
+  /// Whether the last save was refused for a total that is still too large.
+  bool _isOverLimit = false;
+
   @override
   void dispose() {
     for (final pack in _packs) {
@@ -81,8 +84,15 @@ class _StocktakeDialogState extends State<_StocktakeDialog> {
   Future<void> _submit() async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validateAndFocusFirstError()) return;
-    final countedUnits = _countedUnits;
-    if (countedUnits == null) return;
+    // With a number in no field, the validators have refused it.
+    final countedUnits = _countedUnits!;
+    if (countedUnits > RecordStocktakeUseCase.maxCountedUnits) {
+      setState(() {
+        _isOverLimit = true;
+        _refusal = null;
+      });
+      return;
+    }
     setState(() {
       _isSaving = true;
       _refusal = null;
@@ -102,7 +112,24 @@ class _StocktakeDialogState extends State<_StocktakeDialog> {
 
   void _cancel() => Navigator.of(context).maybePop();
 
-  void _typed(String _) => setState(() {});
+  void _typed(String _) => setState(() {
+    final countedUnits = _countedUnits ?? 0;
+    if (countedUnits <= RecordStocktakeUseCase.maxCountedUnits) {
+      _isOverLimit = false;
+    }
+  });
+
+  /// Under the first pack's field, for all of them.
+  String? _validateNotEmpty(String? _) =>
+      _countedUnits == null ? CatalogStrings.validationCountEmpty : null;
+
+  /// Enter in the field of the pack at [index]: on to the one below it.
+  void _focusAfter(int index) {
+    final next = index + 1 < _packs.length
+        ? _packs[index + 1].input
+        : _looseUnits;
+    next.focusNode.requestFocus();
+  }
 
   /// What she typed, in units, or `null` while every field is empty.
   int? get _countedUnits => StocktakeRules.countedUnits(
@@ -130,80 +157,107 @@ class _StocktakeDialogState extends State<_StocktakeDialog> {
     );
   }
 
+  /// A product with no countable pack: the one field, in units.
+  Widget get _unitsField => _CountField(
+    input: _looseUnits,
+    label: const Text(CatalogStrings.countedUnitsLabel),
+    autofocus: true,
+    validator: CatalogFieldValidators.countedUnits,
+    onChanged: _typed,
+  );
+
+  /// A field per pack, the loose units, and what they add up to.
+  List<Widget> get _packFields => [
+    for (final (index, pack) in _packs.indexed) ...[
+      _CountField(
+        input: pack.input,
+        label: _PackLabel(pack.packaging),
+        autofocus: index == 0,
+        validator: index == 0 ? _validateNotEmpty : null,
+        onChanged: _typed,
+        onEnter: () => _focusAfter(index),
+      ),
+      AppSpacing.verticalMd,
+    ],
+    _CountField(
+      input: _looseUnits,
+      label: const Text(CatalogStrings.looseUnitsLabel),
+      onChanged: _typed,
+      onEnter: _submit,
+    ),
+    if (_countedUnits case final total?) ...[
+      AppSpacing.verticalSm,
+      Text(
+        AppStrings.replace(CatalogStrings.stocktakeTotal, {
+          'count': Money.formatQuantity(total),
+        }),
+        style: AppTextStyles.bodyStrong,
+      ),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final message = _isOverLimit ? CatalogStrings.stocktakeOverLimit : _refusal;
     // Leaving while it saves would lose the answer, a refusal included.
     return PopScope(
       canPop: !_isSaving,
       child: DialogShortcuts(
+        // In packs each field has its own Enter: one for the whole dialog would
+        // save the packs without the loose units.
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.enter): _submit,
-          const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
+          if (_packs.isEmpty) ...{
+            const SingleActivator(LogicalKeyboardKey.enter): _submit,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
+          },
         },
         child: AlertDialog(
           title: const Text(CatalogStrings.stocktakeTitle),
           content: SizedBox(
             width: AppSpacing.formColumnWidth,
-            child: SingleChildScrollView(
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      AppStrings.replace(CatalogStrings.stocktakeSubtitle, {
-                        'name': widget.productName,
-                        'count': Money.formatQuantity(widget.currentStock),
-                      }),
-                      style: AppTextStyles.bodySecondary,
-                    ),
-                    AppSpacing.verticalMd,
-                    if (_packs.isEmpty)
-                      _CountField(
-                        input: _looseUnits,
-                        label: const Text(CatalogStrings.countedUnitsLabel),
-                        autofocus: true,
-                        validator: CatalogFieldValidators.countedUnits,
-                        onChanged: _typed,
-                      )
-                    else ...[
-                      for (final (index, pack) in _packs.indexed) ...[
-                        _CountField(
-                          input: pack.input,
-                          label: _PackLabel(pack.packaging),
-                          autofocus: index == 0,
-                          onChanged: _typed,
-                        ),
-                        AppSpacing.verticalMd,
-                      ],
-                      _CountField(
-                        input: _looseUnits,
-                        label: const Text(CatalogStrings.looseUnitsLabel),
-                        onChanged: _typed,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Form(
+                      key: _formKey,
+                      autovalidateMode:
+                          AutovalidateMode.onUserInteractionIfError,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            AppStrings.replace(
+                              CatalogStrings.stocktakeSubtitle,
+                              {
+                                'name': widget.productName,
+                                'count': Money.formatQuantity(
+                                  widget.currentStock,
+                                ),
+                              },
+                            ),
+                            style: AppTextStyles.bodySecondary,
+                          ),
+                          AppSpacing.verticalMd,
+                          if (_packs.isEmpty) _unitsField else ..._packFields,
+                          if (_difference case final difference?) ...[
+                            AppSpacing.verticalSm,
+                            Text(difference, style: AppTextStyles.bodyStrong),
+                          ],
+                        ],
                       ),
-                      if (_countedUnits case final total?) ...[
-                        AppSpacing.verticalSm,
-                        Text(
-                          AppStrings.replace(CatalogStrings.stocktakeTotal, {
-                            'count': Money.formatQuantity(total),
-                          }),
-                          style: AppTextStyles.bodyStrong,
-                        ),
-                      ],
-                    ],
-                    if (_difference case final difference?) ...[
-                      AppSpacing.verticalSm,
-                      Text(difference, style: AppTextStyles.bodyStrong),
-                    ],
-                    if (_refusal case final refusal?) ...[
-                      AppSpacing.verticalMd,
-                      Text(refusal, style: AppTextStyles.error),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
-              ),
+                // Outside what scrolls, so that it is always in view.
+                if (message != null) ...[
+                  AppSpacing.verticalMd,
+                  Text(message, style: AppTextStyles.error),
+                ],
+              ],
             ),
           ),
           actions: [
@@ -251,6 +305,7 @@ class _CountField extends StatelessWidget {
     required this.onChanged,
     this.autofocus = false,
     this.validator,
+    this.onEnter,
   });
 
   final _CountInput input;
@@ -259,15 +314,32 @@ class _CountField extends StatelessWidget {
   final bool autofocus;
   final FormFieldValidator<String>? validator;
 
+  /// What Enter does here, or `null` to leave it to the dialog.
+  final VoidCallback? onEnter;
+
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: input.controller,
-    focusNode: input.focusNode,
-    autofocus: autofocus,
-    inputFormatters: TextLimits.wholeNumber,
-    decoration: InputDecoration(label: label),
-    validator: validator,
-    onChanged: onChanged,
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      if (onEnter case final onEnter?)
+        for (final key in const [
+          LogicalKeyboardKey.enter,
+          LogicalKeyboardKey.numpadEnter,
+        ]) ...{
+          SingleActivator(key, includeRepeats: false): onEnter,
+          // Held down it acts once, or it would run through the fields and
+          // save. Its repeats are taken here: Windows would end the typing.
+          SingleActivator(key): () {},
+        },
+    },
+    child: TextFormField(
+      controller: input.controller,
+      focusNode: input.focusNode,
+      autofocus: autofocus,
+      inputFormatters: TextLimits.wholeNumber,
+      decoration: InputDecoration(label: label),
+      validator: validator,
+      onChanged: onChanged,
+    ),
   );
 }
 
