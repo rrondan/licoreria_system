@@ -20,6 +20,8 @@ Contar es poner en el programa las unidades que hay de verdad en la tienda. Se u
 
 ![Contar stock: había 8 gaseosas anotadas, se contaron 30 y la diferencia es +22.](images/contar-stock.png)
 
+![Contar stock por empaques: 14 six-packs y 3 latas sueltas son 87 unidades.](images/contar-en-empaques.png)
+
 ### Qué debes ver al final
 
 «Stock de …: … unidades.», con el número que contaste, en el detalle del producto y en la lista. Si no había diferencia, sale «Sin diferencia: … sigue con … unidades.» y no se anota nada.

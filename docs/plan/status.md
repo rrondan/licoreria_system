@@ -197,14 +197,8 @@ Genuinely finished, not merely created:
 
 - **Counting in packs and loose units (`rrondan/issue-108`, 2026-12-29).** Issue
   [#108](https://github.com/rrondan/licoreria_system/issues/108), spec `docs/specs/count-in-packs.md`, BR-65. Written, with
-  its tests; its decisions are in Decisions made. No schema change. Still to do before the merge:
-  - ~~The QA cases, `docs/qa/count-in-packs.md`, are not written yet.~~ **Closed 2026-12-29** — moved to Decisions made.
-  - Those QA cases have not been run: nobody has seen the dialog in the running app.
-  - The screenshot `contar-en-empaques.png` of `docs/manual/06-contar-el-stock.md`, taken in the app with the demo data
-    after changing a pack to "Compra y venta", and cropped to the dialog at 1.5 pixels for each one of the app. The chapter
-    does not link it until then: a link to a file that is not there stops `tool/build_manual.dart`. It goes after
-    `contar-stock.png`.
-  - The owner checks the screen choices that the spec does not decide.
+  its tests; its decisions are in Decisions made. No schema change. Its cases passed in the
+  app on 2026-12-30, and what was left before the merge is closed there. Only the pull request is missing.
 - **The store license (`rrondan/issue-93`, 2026-12-25).** Issue [#93](https://github.com/rrondan/licoreria_system/issues/93),
   spec `docs/specs/store-license.md`, BR-128. Selling, and money in a "Salida externa", need a license for the PC, which
   the developer issues with `tool/license.dart`. "Licencia", in the user menu, shows the PC's code and loads it, for both
@@ -1478,6 +1472,17 @@ first commit of the manual's next pull request, before the store install of 2026
 
 **Closes with:** each row as said.
 
+### D54 — No button shows that the keyboard is on it — opened 2026-12-30
+
+Seen in the app in the QA of issue #108: Tab reaches "Cancelar" and "Guardar" of "Contar stock" and Enter does what each
+one says, but neither changes how it looks. The theme draws nothing for the focus: `overlayColor` is transparent in the
+filled, outlined and text buttons (`lib/core/design_system/theme/app_theme.dart`), so it is the same in the whole app. It
+was not made by that issue. Seen with the keys of the `verify` driver, not with a keyboard. Whoever moves with Tab cannot
+tell what Enter will do. Recorded by the owner on 2026-12-30.
+
+**Closes with:** a mark for the focus in the three button themes, with the `focus` colour the fields already use, a widget
+test of each, and a look at it in the app with a real keyboard.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1866,6 +1871,19 @@ counted.
 - **The QA cases are written**, in `docs/qa/count-in-packs.md`, because the spec asks for them and what is read whole at
   1366×768 is also checked in the app. Running them is still in "What is half-finished". Original text: "The
   QA in the app: `docs/qa/count-in-packs.md` is not written yet, and nobody has seen the dialog in the running app."
+
+**Closed on 2026-12-30, before the pull request:**
+
+- **The QA cases ran in the app**, at `34950a4`, with the demo data at 1366×768: 12 of 12 passed. C9 was changed before
+  the run, with the owner's yes: eight packs fit whole, so it takes twelve to make the fields scroll. Original text: "Those
+  QA cases have not been run: nobody has seen the dialog in the running app."
+- **The screenshot `contar-en-empaques.png` is taken and linked** in `docs/manual/06-contar-el-stock.md`, after
+  `contar-stock.png`, with the demo data and the six-pack as "Compra y venta", cropped to the dialog at 1.5 pixels for each
+  one of the app.
+- **The owner accepted the screen choices** of `docs/specs/count-in-packs.screens.md`. Two were shown again from the app
+  and kept: with twelve packs the total scrolls out of view with the fields, because so many packs are very rare; and the
+  message of a total over 99,999 takes two lines, read whole. Original text: "The owner checks the screen choices that the
+  spec does not decide."
 
 ### 2026-12-25 — The store license: what the owner decided before writing it
 
