@@ -98,6 +98,7 @@ class _CatalogPageBodyState extends State<CatalogPageBody> {
       context,
       productName: entry.product.name,
       currentStock: entry.product.currentStock,
+      countablePacks: entry.countablePacks,
       onSubmit: (units) => _save(
         bloc,
         CatalogEvent.stocktakeSubmitted(

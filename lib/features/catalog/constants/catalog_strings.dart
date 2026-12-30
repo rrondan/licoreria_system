@@ -151,6 +151,15 @@ abstract final class CatalogStrings {
 
   static const String countedUnitsLabel = 'Unidades contadas';
 
+  /// The field of a pack the product is counted in. `{packaging}`, `{factor}`.
+  static const String countablePackLabel = '{packaging} ({factor} u.)';
+
+  /// The last field of a product counted in packs: the units outside any.
+  static const String looseUnitsLabel = 'Unidades sueltas';
+
+  /// `{count}` is what the packs and the loose units add up to (BR-01).
+  static const String stocktakeTotal = 'Total: {count} unidades';
+
   /// `{count}` is how many units the count adds.
   static const String stocktakeDifferenceUp = 'Diferencia: +{count}';
 

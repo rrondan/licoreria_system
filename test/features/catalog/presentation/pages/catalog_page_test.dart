@@ -15,6 +15,7 @@ import 'package:licoreria_system/core/inventory/stock_exit_type.dart';
 import 'package:licoreria_system/core/utils/result.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/category.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/packaging_type.dart';
 import 'package:licoreria_system/features/catalog/domain/entities/product_with_packagings.dart';
 import 'package:licoreria_system/features/catalog/domain/repositories/catalog_repository.dart';
@@ -995,6 +996,52 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(CatalogStrings.countProduct), findsNothing);
+    });
+
+    testWidgets('BR-65: only an active pack merchandise arrives in should have '
+        'a field', (tester) async {
+      // Arrange
+      Packaging pack(
+        String name,
+        int factor, {
+        PackagingType type = PackagingType.both,
+        bool isActive = true,
+      }) => buildPackaging(
+        id: name,
+        name: name,
+        factor: factor,
+        type: type,
+        isActive: isActive,
+        barcode: null,
+        isDefault: false,
+      );
+      when(() => repository.watchCatalog()).thenAnswer(
+        (_) => Stream.value([
+          buildEntry(
+            packagings: [
+              buildPackaging(),
+              pack('Tira x3', 3, type: PackagingType.sale),
+              pack('Six-pack', 6),
+              pack('Jaba x12', 12, isActive: false),
+            ],
+          ),
+        ]),
+      );
+      await pumpCatalog(tester);
+
+      // Act
+      await tester.tap(countButton);
+      await tester.pumpAndSettle();
+
+      // Assert
+      Finder inDialog(Finder finder) =>
+          find.descendant(of: find.byType(AlertDialog), matching: finder);
+      expect(inDialog(find.byType(TextFormField)), findsNWidgets(2));
+      expect(inDialog(find.text('Six-pack')), findsOneWidget);
+      expect(
+        inDialog(find.text(CatalogStrings.looseUnitsLabel)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a count that is saved should go to the product, close the '

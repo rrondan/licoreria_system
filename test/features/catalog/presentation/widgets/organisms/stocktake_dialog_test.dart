@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoreria_system/features/catalog/constants/catalog_strings.dart';
+import 'package:licoreria_system/features/catalog/domain/entities/packaging.dart';
 import 'package:licoreria_system/features/catalog/presentation/widgets/organisms.dart';
 
+import '../../../../../support/catalog_fixtures.dart';
 import '../../../../../support/widget_host.dart';
 
 /// The stocktake's dialog on its own (BR-65). What saving does is covered
@@ -19,7 +22,11 @@ void main() {
     answer = (_) async => null;
   });
 
-  Future<void> open(WidgetTester tester, {int currentStock = 22}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    int currentStock = 22,
+    List<Packaging> countablePacks = const [],
+  }) async {
     await pumpHosted(
       tester,
       Builder(
@@ -28,6 +35,7 @@ void main() {
             context,
             productName: 'Gaseosa 1.5L',
             currentStock: currentStock,
+            countablePacks: countablePacks,
             onSubmit: (units) {
               submitted.add(units);
               return answer(units);
@@ -270,5 +278,195 @@ void main() {
     final message = tester.getRect(find.text('No se pudo guardar.'));
     final button = tester.getRect(find.byType(FilledButton).last);
     expect(message.bottom, lessThanOrEqualTo(button.top));
+  });
+
+  testWidgets('BR-65: with no countable pack there should be no total', (
+    tester,
+  ) async {
+    // Arrange
+    await open(tester);
+
+    // Act
+    await type(tester, '30');
+
+    // Assert
+    expect(find.textContaining('Total:'), findsNothing);
+  });
+
+  group('in packs (BR-65)', () {
+    Packaging pack(int factor, {String? name}) => buildPackaging(
+      id: 'pack-$factor',
+      name: name ?? 'Caja x$factor',
+      factor: factor,
+      barcode: null,
+      isDefault: false,
+    );
+    final box = pack(20);
+    final sixPack = pack(6, name: 'Six-pack');
+
+    Finder labelled(Finder label) =>
+        find.ancestor(of: label, matching: find.byType(TextFormField));
+    Finder packField(String name) => labelled(find.text(name));
+    final looseUnits = labelled(find.text(CatalogStrings.looseUnitsLabel));
+
+    Future<void> typeIn(WidgetTester tester, Finder field, String text) async {
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+    }
+
+    EditableText input(WidgetTester tester, Finder field) =>
+        tester.widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        );
+
+    List<String> typedIn(WidgetTester tester) => [
+      for (final input in tester.widgetList<EditableText>(
+        find.byType(EditableText),
+      ))
+        input.controller.text,
+    ];
+
+    /// What each field's label says, from top to bottom.
+    List<String> labels(WidgetTester tester) => [
+      for (final element in field.evaluate())
+        tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byWidget(element.widget),
+                matching: find.byType(Text),
+              ),
+            )
+            .map((text) => text.data)
+            .join(),
+    ];
+
+    testWidgets('should have an empty field per pack and one for the loose '
+        'units, the first focused', (tester) async {
+      // Act
+      await open(tester, countablePacks: [pack(1200), box, sixPack]);
+
+      // Assert
+      expect(labels(tester), [
+        'Caja x1200 (1,200 u.)',
+        'Caja x20 (20 u.)',
+        'Six-pack (6 u.)',
+        'Unidades sueltas',
+      ]);
+      final tops = [
+        for (var i = 0; i < 4; i++) tester.getRect(field.at(i)).top,
+      ];
+      expect(tops, [...tops]..sort());
+      expect(typedIn(tester), ['', '', '', '']);
+      expect(input(tester, field.first).focusNode.hasFocus, isTrue);
+      expect(find.text(CatalogStrings.countedUnitsLabel), findsNothing);
+      expect(find.textContaining('Total:'), findsNothing);
+      expect(find.textContaining('iferencia'), findsNothing);
+    });
+
+    testWidgets('BR-119: every field should take digits only, six at most', (
+      tester,
+    ) async {
+      // Arrange
+      await open(tester, countablePacks: [box]);
+
+      for (final each in [packField('Caja x20'), looseUnits]) {
+        // Act & Assert
+        await typeIn(tester, each, '-1.5');
+        expect(input(tester, each).controller.text, '15');
+        await typeIn(tester, each, '12345678');
+        expect(input(tester, each).controller.text, '123456');
+      }
+    });
+
+    testWidgets('should add up the packs and the loose units, and say the '
+        'difference', (tester) async {
+      // Arrange
+      await open(tester, countablePacks: [box, sixPack]);
+
+      // Act & Assert: one field alone counts, the empty ones as 0.
+      await typeIn(tester, packField('Caja x20'), '20');
+      expect(find.text('Total: 400 unidades'), findsOneWidget);
+      expect(find.text('Diferencia: +378'), findsOneWidget);
+
+      await typeIn(tester, looseUnits, '7');
+      expect(find.text('Total: 407 unidades'), findsOneWidget);
+      expect(find.text('Diferencia: +385'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Diferencia: +385')).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text('Total: 407 unidades')).bottom,
+        ),
+      );
+
+      await typeIn(tester, packField('Caja x20'), '');
+      await typeIn(tester, packField('Six-pack'), '2');
+      expect(find.text('Total: 19 unidades'), findsOneWidget);
+      expect(find.text('Diferencia: -3'), findsOneWidget);
+
+      await typeIn(tester, looseUnits, '10');
+      expect(find.text('Total: 22 unidades'), findsOneWidget);
+      expect(find.text('Sin diferencia'), findsOneWidget);
+
+      await typeIn(tester, packField('Six-pack'), '');
+      await typeIn(tester, looseUnits, '0');
+      expect(find.text('Total: 0 unidades'), findsOneWidget);
+      expect(find.text('Diferencia: -22'), findsOneWidget);
+
+      await typeIn(tester, looseUnits, '');
+      expect(find.textContaining('Total:'), findsNothing);
+      expect(find.textContaining('iferencia'), findsNothing);
+    });
+
+    testWidgets('should say the difference up to the limit, and only the total '
+        'past it', (tester) async {
+      // Arrange
+      await open(tester, currentStock: 0, countablePacks: [box]);
+      await typeIn(tester, packField('Caja x20'), '4999');
+
+      // Act & Assert
+      await typeIn(tester, looseUnits, '19');
+      expect(find.text('Total: 99,999 unidades'), findsOneWidget);
+      expect(find.text('Diferencia: +99,999'), findsOneWidget);
+
+      await typeIn(tester, looseUnits, '20');
+      expect(find.text('Total: 100,000 unidades'), findsOneWidget);
+      expect(find.textContaining('iferencia'), findsNothing);
+    });
+
+    // From here on the app's font is loaded, and it stays loaded: these go
+    // last.
+    testWidgets('BR-119: the longest name should leave its factor whole', (
+      tester,
+    ) async {
+      // Arrange
+      await loadAppFont(tester);
+      final longName = 'Caja de cartón '.padRight(60, 'W');
+      await open(tester, countablePacks: [pack(1200, name: longName)]);
+      final factor = find.textContaining('(1,200 u.)');
+
+      void expectWhole() {
+        final frame = tester.getRect(field.first);
+        final rect = tester.getRect(factor);
+        expect(rect.left, greaterThan(frame.left));
+        expect(rect.right, lessThan(frame.right));
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: factor, matching: find.byType(RichText)),
+        );
+        expect(
+          text.size.width,
+          greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
+        );
+        expect(text.didExceedMaxLines, isFalse);
+      }
+
+      // Act & Assert: over the border while it has the keyboard, inside the
+      // empty field without it, and over the border again once filled.
+      expectWhole();
+      await tester.tap(looseUnits);
+      await tester.pumpAndSettle();
+      expectWhole();
+      await typeIn(tester, field.first, '20');
+      expectWhole();
+    });
   });
 }
