@@ -367,8 +367,9 @@ external withdrawal, the three stock exits:
 - **Only the administrator records one** (BR-110), from the product in the catalog, beside "Contar",
   one product at a time: an exit can hide a shortfall, as a count can (BR-65).
 - **There is no manual adjustment.** The count is the adjustment (BR-65).
-- **In units, from 1 to 99,999**, never in packs, and **only of an active product**, as the count. An
-  inactive one is reactivated first.
+- **In units, from 1 to 99,999**, never in packs, and **only of an active product**. The limit and the
+  active product are as in the count; how it is typed is not, since a count also takes packs (BR-65).
+  An inactive product is reactivated first.
 - **More units than there are warns and is allowed**, as a sale is (BR-23): negative stock says that
   goods came in unrecorded.
 - **Each exit keeps the product's average cost of that moment** (`base_unit_cost`), 0 when it has no
@@ -403,6 +404,14 @@ Decided by the project owner on 2026-12-14:
   movement yet. A later count is an `adjustment`, with reason "stocktake", so the first count is
   never confused with a later correction.
 - **Only active products are counted.** An inactive one is counted after reactivating it.
+
+Decided by the project owner on 2026-12-29 (spec count-in-packs):
+- **A count can be typed in packs and loose units**, and the system adds them up: 20 boxes of 20 and 7
+  loose units are 407. A field left empty counts as 0 when another one has a number.
+- **The packs are the product's active packagings with a factor above 1 that are not of type `sale`**:
+  the ones a purchase offers, less the loose unit. A product with none is counted in units only.
+- **What is recorded stays in base units** (BR-01): one movement for the difference, which does not keep
+  how many packs were counted. The total goes from 0 to 99,999 units, however it is typed.
 
 **BR-66 — Warning when price falls below cost.**
 If after a purchase any packaging's `price` ends up below the new `average_cost` scaled by the

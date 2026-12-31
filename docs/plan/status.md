@@ -195,6 +195,10 @@ Genuinely finished, not merely created:
 
 ## What is half-finished
 
+- **Counting in packs and loose units (`rrondan/issue-108`, 2026-12-29).** Issue
+  [#108](https://github.com/rrondan/licoreria_system/issues/108), spec `docs/specs/count-in-packs.md`, BR-65. Written, with
+  its tests; its decisions are in Decisions made. No schema change. Its cases passed in the
+  app on 2026-12-30, and what was left before the merge is closed there. Only the pull request is missing.
 - **The store license (`rrondan/issue-93`, 2026-12-25).** Issue [#93](https://github.com/rrondan/licoreria_system/issues/93),
   spec `docs/specs/store-license.md`, BR-128. Selling, and money in a "Salida externa", need a license for the PC, which
   the developer issues with `tool/license.dart`. "Licencia", in the user menu, shows the PC's code and loads it, for both
@@ -1468,6 +1472,17 @@ first commit of the manual's next pull request, before the store install of 2026
 
 **Closes with:** each row as said.
 
+### D54 — No button shows that the keyboard is on it — opened 2026-12-30
+
+Seen in the app in the QA of issue #108: Tab reaches "Cancelar" and "Guardar" of "Contar stock" and Enter does what each
+one says, but neither changes how it looks. The theme draws nothing for the focus: `overlayColor` is transparent in the
+filled, outlined and text buttons (`lib/core/design_system/theme/app_theme.dart`), so it is the same in the whole app. It
+was not made by that issue. Seen with the keys of the `verify` driver, not with a keyboard. Whoever moves with Tab cannot
+tell what Enter will do. Recorded by the owner on 2026-12-30.
+
+**Closes with:** a mark for the focus in the three button themes, with the `focus` colour the fields already use, a widget
+test of each, and a look at it in the app with a real keyboard.
+
 ### ~~D3 — `suppliers` is the only table without a business rule of its own~~ — closed 2026-12-16
 
 **Closed 2026-12-16** on `phase-4/suppliers`, by BR-127; see Decisions made. The record as it was opened:
@@ -1827,6 +1842,48 @@ palette and typography values amended by ADR-0037, and ADR-0038 with item 10 of 
 36, then 37, then 38, then 39. Counted again 2026-12-16: still 41, since Compras and its sub-screen
 took a dated amendment of ADR-0013 rather than an ADR of their own; 42 since 2026-12-19, with ADR-0042; 43 since
 2026-12-25, with ADR-0043, accepted that same day. Modelling decisions worth revisiting before coding are listed at the end of `docs/domain/01-data-model.md`.
+
+### 2026-12-29 — Counting in packs and loose units: what the owner decided before writing it
+
+On `rrondan/issue-108` (issue [#108](https://github.com/rrondan/licoreria_system/issues/108), spec count-in-packs, BR-65, no
+schema change). Asked by the owner at the first installation: 20 boxes of 20 and 7 loose ones had to be multiplied by hand
+and typed as 407.
+
+**Decided by the owner on 2026-12-29:**
+
+- **One field per pack, plus the loose units**, for a product with several packs. Boxes and six-packs on the same shelf are
+  counted in one go; choosing one pack from a list would leave a sum to do by hand.
+- **Only the packs a purchase offers have a field.** One that is only sold, such as "3 cigarros", is not how goods sit
+  closed on the shelf, and "Tipo" already says it.
+- **An empty field counts as 0 if another one has a number**, so she does not type zeros. With every field empty, saving is
+  refused.
+- **Enter goes to the next field and saves on the last**, so Enter after the boxes does not save 400 without the 7 loose
+  ones.
+- **"Registrar salida" stays in units, for now**: what leaves is usually a few units.
+- **A screen detail that the spec does not decide follows the design, or else the closest screen of the app**; with none, the
+  builder chooses. The owner checks each one. What changes what a user can do, the data or a business rule is asked.
+
+What is recorded does not change: one movement in base units for the difference, with no trace of how many packs were
+counted.
+
+**Closed on 2026-12-29, before the pull request:**
+
+- **The QA cases are written**, in `docs/qa/count-in-packs.md`, because the spec asks for them and what is read whole at
+  1366×768 is also checked in the app. Running them is still in "What is half-finished". Original text: "The
+  QA in the app: `docs/qa/count-in-packs.md` is not written yet, and nobody has seen the dialog in the running app."
+
+**Closed on 2026-12-30, before the pull request:**
+
+- **The QA cases ran in the app**, at `34950a4`, with the demo data at 1366×768: 12 of 12 passed. C9 was changed before
+  the run, with the owner's yes: eight packs fit whole, so it takes twelve to make the fields scroll. Original text: "Those
+  QA cases have not been run: nobody has seen the dialog in the running app."
+- **The screenshot `contar-en-empaques.png` is taken and linked** in `docs/manual/06-contar-el-stock.md`, after
+  `contar-stock.png`, with the demo data and the six-pack as "Compra y venta", cropped to the dialog at 1.5 pixels for each
+  one of the app.
+- **The owner accepted the screen choices** of `docs/specs/count-in-packs.screens.md`. Two were shown again from the app
+  and kept: with twelve packs the total scrolls out of view with the fields, because so many packs are very rare; and the
+  message of a total over 99,999 takes two lines, read whole. Original text: "The owner checks the screen choices that the
+  spec does not decide."
 
 ### 2026-12-25 — The store license: what the owner decided before writing it
 

@@ -151,6 +151,15 @@ abstract final class CatalogStrings {
 
   static const String countedUnitsLabel = 'Unidades contadas';
 
+  /// The field of a pack the product is counted in. `{packaging}`, `{factor}`.
+  static const String countablePackLabel = '{packaging} ({factor} u.)';
+
+  /// The last field of a product counted in packs: the units outside any.
+  static const String looseUnitsLabel = 'Unidades sueltas';
+
+  /// `{count}` is what the packs and the loose units add up to (BR-01).
+  static const String stocktakeTotal = 'Total: {count} unidades';
+
   /// `{count}` is how many units the count adds.
   static const String stocktakeDifferenceUp = 'Diferencia: +{count}';
 
@@ -415,6 +424,14 @@ abstract final class CatalogStrings {
   /// BR-65: the stocktake's field, and the use case's refusal.
   static const String validationCountInvalid =
       'Escribe cuántas unidades hay, de 0 a 99,999.';
+
+  /// BR-65: a count in packs with every field empty.
+  static const String validationCountEmpty =
+      'Escribe cuánto hay. Si no hay nada, escribe 0.';
+
+  /// BR-65: what a count in packs adds up to, over the use case's limit.
+  static const String stocktakeOverLimit =
+      'El total pasa de 99,999 unidades. Revisa lo que escribiste.';
 
   static const String validationExitTypeRequired = 'Elige el tipo de salida.';
 
